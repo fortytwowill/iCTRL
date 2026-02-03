@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Package, Users, FolderKanban, Plus, Pencil, Trash2 } from "lucide-react";
+import { Package, Users, FolderKanban, Plus, Pencil, Trash2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,6 +13,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -20,12 +27,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   useItems,
   useCreateItem,
   useUpdateItem,
   useDeleteItem,
+  useRestockItem,
   usePersonnel,
   useCreatePersonnel,
   useUpdatePersonnel,
@@ -34,8 +43,9 @@ import {
   useCreateProject,
   useUpdateProject,
   useDeleteProject,
+  useABCThresholds,
 } from "@/hooks/useInventory";
-import { Item, Personnel, Project } from "@/types/inventory";
+import { Item, Personnel, Project, ABCClassification, isLowStock } from "@/types/inventory";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,6 +56,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 
 // Item Form
 function ItemForm({
@@ -59,30 +70,51 @@ function ItemForm({
 }) {
   const [formData, setFormData] = useState({
     item_code: item?.item_code || "",
+    external_item_code: item?.external_item_code || "",
+    category: item?.category || "General",
     description: item?.description || "",
     amount: item?.amount || 0,
+    initial_quantity: item?.initial_quantity || 0,
+    restock_level: item?.restock_level || 0,
+    abc_curve: item?.abc_curve || "C" as ABCClassification,
+    optimal_inventory: item?.optimal_inventory || 10,
+    unit_value: item?.unit_value || 0,
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(formData);
+    onSubmit({
+      ...formData,
+      external_item_code: formData.external_item_code || null,
+    });
     onClose();
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <Label htmlFor="item_code">Item Code</Label>
-        <Input
-          id="item_code"
-          value={formData.item_code}
-          onChange={(e) => setFormData((f) => ({ ...f, item_code: e.target.value }))}
-          required
-          disabled={!!item}
-        />
+    <form onSubmit={handleSubmit} className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="item_code">Item Code *</Label>
+          <Input
+            id="item_code"
+            value={formData.item_code}
+            onChange={(e) => setFormData((f) => ({ ...f, item_code: e.target.value }))}
+            required
+            disabled={!!item}
+          />
+        </div>
+        <div>
+          <Label htmlFor="external_item_code">External Code</Label>
+          <Input
+            id="external_item_code"
+            value={formData.external_item_code}
+            onChange={(e) => setFormData((f) => ({ ...f, external_item_code: e.target.value }))}
+          />
+        </div>
       </div>
+
       <div>
-        <Label htmlFor="description">Description</Label>
+        <Label htmlFor="description">Description *</Label>
         <Input
           id="description"
           value={formData.description}
@@ -90,14 +122,134 @@ function ItemForm({
           required
         />
       </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="category">Category</Label>
+          <Input
+            id="category"
+            value={formData.category}
+            onChange={(e) => setFormData((f) => ({ ...f, category: e.target.value }))}
+          />
+        </div>
+        <div>
+          <Label htmlFor="abc_curve">ABC Classification</Label>
+          <Select
+            value={formData.abc_curve}
+            onValueChange={(value) => setFormData((f) => ({ ...f, abc_curve: value as ABCClassification }))}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="A">A - High Priority</SelectItem>
+              <SelectItem value="B">B - Medium Priority</SelectItem>
+              <SelectItem value="C">C - Low Priority</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div>
+          <Label htmlFor="amount">Current Quantity</Label>
+          <Input
+            id="amount"
+            type="number"
+            min="0"
+            value={formData.amount}
+            onChange={(e) => setFormData((f) => ({ ...f, amount: parseInt(e.target.value) || 0 }))}
+          />
+        </div>
+        <div>
+          <Label htmlFor="optimal_inventory">Optimal Inventory</Label>
+          <Input
+            id="optimal_inventory"
+            type="number"
+            min="0"
+            value={formData.optimal_inventory}
+            onChange={(e) => setFormData((f) => ({ ...f, optimal_inventory: parseInt(e.target.value) || 0 }))}
+          />
+        </div>
+        <div>
+          <Label htmlFor="restock_level">Restock Level</Label>
+          <Input
+            id="restock_level"
+            type="number"
+            min="0"
+            value={formData.restock_level}
+            onChange={(e) => setFormData((f) => ({ ...f, restock_level: parseInt(e.target.value) || 0 }))}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="initial_quantity">Initial Quantity</Label>
+          <Input
+            id="initial_quantity"
+            type="number"
+            min="0"
+            value={formData.initial_quantity}
+            onChange={(e) => setFormData((f) => ({ ...f, initial_quantity: parseInt(e.target.value) || 0 }))}
+          />
+        </div>
+        <div>
+          <Label htmlFor="unit_value">Unit Value ($)</Label>
+          <Input
+            id="unit_value"
+            type="number"
+            min="0"
+            step="0.01"
+            value={formData.unit_value}
+            onChange={(e) => setFormData((f) => ({ ...f, unit_value: parseFloat(e.target.value) || 0 }))}
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-end gap-2 pt-4">
+        <Button type="button" variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit">{item ? "Update" : "Create"}</Button>
+      </div>
+    </form>
+  );
+}
+
+// Restock Form
+function RestockForm({
+  item,
+  onSubmit,
+  onClose,
+}: {
+  item: Item;
+  onSubmit: (quantity: number) => void;
+  onClose: () => void;
+}) {
+  const [quantity, setQuantity] = useState(1);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit(quantity);
+    onClose();
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <Label htmlFor="amount">Quantity</Label>
+        <p className="text-sm text-muted-foreground mb-4">
+          Restocking: <strong>{item.description}</strong>
+          <br />
+          Current stock: <strong>{item.amount}</strong> units
+        </p>
+        <Label htmlFor="restock_qty">Quantity to Add</Label>
         <Input
-          id="amount"
+          id="restock_qty"
           type="number"
-          min="0"
-          value={formData.amount}
-          onChange={(e) => setFormData((f) => ({ ...f, amount: parseInt(e.target.value) || 0 }))}
+          min="1"
+          value={quantity}
+          onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
           required
         />
       </div>
@@ -105,7 +257,10 @@ function ItemForm({
         <Button type="button" variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit">{item ? "Update" : "Create"}</Button>
+        <Button type="submit" className="bg-green-600 hover:bg-green-700">
+          <RefreshCw className="h-4 w-4 mr-2" />
+          Restock +{quantity}
+        </Button>
       </div>
     </form>
   );
@@ -215,9 +370,11 @@ function ProjectForm({
 
 export default function Manage() {
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
+  const [restockDialogOpen, setRestockDialogOpen] = useState(false);
   const [personDialogOpen, setPersonDialogOpen] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Item | undefined>();
+  const [restockingItem, setRestockingItem] = useState<Item | undefined>();
   const [editingPerson, setEditingPerson] = useState<Personnel | undefined>();
   const [editingProject, setEditingProject] = useState<Project | undefined>();
   const [deleteConfirm, setDeleteConfirm] = useState<{
@@ -229,16 +386,20 @@ export default function Manage() {
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: personnel, isLoading: personnelLoading } = usePersonnel();
   const { data: projects, isLoading: projectsLoading } = useProjects();
+  const { data: thresholds } = useABCThresholds();
 
   const createItem = useCreateItem();
   const updateItem = useUpdateItem();
   const deleteItem = useDeleteItem();
+  const restockItem = useRestockItem();
   const createPersonnel = useCreatePersonnel();
   const updatePersonnel = useUpdatePersonnel();
   const deletePersonnel = useDeletePersonnel();
   const createProject = useCreateProject();
   const updateProject = useUpdateProject();
   const deleteProject = useDeleteProject();
+
+  const activeThresholds = thresholds || { A: 30, B: 20, C: 10 };
 
   const handleDeleteConfirm = () => {
     if (!deleteConfirm) return;
@@ -251,6 +412,29 @@ export default function Manage() {
     }
     setDeleteConfirm(null);
   };
+
+  const handleRestock = (quantity: number) => {
+    if (restockingItem) {
+      restockItem.mutate({
+        item_code: restockingItem.item_code,
+        quantity,
+      });
+    }
+  };
+
+  const ABCBadge = ({ curve }: { curve: string }) => (
+    <Badge
+      variant="outline"
+      className={cn(
+        "font-bold text-xs",
+        curve === "A" && "border-destructive text-destructive",
+        curve === "B" && "border-warning text-warning",
+        curve === "C" && "border-muted-foreground"
+      )}
+    >
+      {curve}
+    </Badge>
+  );
 
   return (
     <div className="space-y-6">
@@ -294,7 +478,7 @@ export default function Manage() {
                     Add Item
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-w-lg">
                   <DialogHeader>
                     <DialogTitle>{editingItem ? "Edit Item" : "Add New Item"}</DialogTitle>
                   </DialogHeader>
@@ -319,8 +503,11 @@ export default function Manage() {
                     <TableRow>
                       <TableHead>Code</TableHead>
                       <TableHead>Description</TableHead>
+                      <TableHead className="hidden md:table-cell">Category</TableHead>
+                      <TableHead className="text-center">ABC</TableHead>
                       <TableHead className="text-right">Qty</TableHead>
-                      <TableHead className="w-24" />
+                      <TableHead className="text-right hidden lg:table-cell">Value</TableHead>
+                      <TableHead className="w-32" />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -329,13 +516,16 @@ export default function Manage() {
                         <TableRow key={i}>
                           <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                           <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                          <TableCell><Skeleton className="h-4 w-12" /></TableCell>
-                          <TableCell><Skeleton className="h-8 w-16" /></TableCell>
+                          <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
+                          <TableCell><Skeleton className="h-6 w-8 mx-auto" /></TableCell>
+                          <TableCell><Skeleton className="h-4 w-12 ml-auto" /></TableCell>
+                          <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-16 ml-auto" /></TableCell>
+                          <TableCell><Skeleton className="h-8 w-24" /></TableCell>
                         </TableRow>
                       ))
                     ) : items?.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                           No items yet
                         </TableCell>
                       </TableRow>
@@ -343,10 +533,39 @@ export default function Manage() {
                       items?.map((item) => (
                         <TableRow key={item.item_code}>
                           <TableCell className="font-mono">{item.item_code}</TableCell>
-                          <TableCell>{item.description}</TableCell>
-                          <TableCell className="text-right font-bold">{item.amount}</TableCell>
+                          <TableCell className="max-w-[150px] truncate">{item.description}</TableCell>
+                          <TableCell className="hidden md:table-cell">
+                            <Badge variant="secondary" className="text-xs">{item.category}</Badge>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <ABCBadge curve={item.abc_curve} />
+                          </TableCell>
+                          <TableCell 
+                            className={cn(
+                              "text-right font-bold",
+                              item.amount === 0 && "text-destructive",
+                              isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning"
+                            )}
+                          >
+                            {item.amount}
+                          </TableCell>
+                          <TableCell className="text-right hidden lg:table-cell">
+                            ${(item.amount * item.unit_value).toFixed(2)}
+                          </TableCell>
                           <TableCell>
                             <div className="flex gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-green-500 hover:text-green-600 hover:bg-green-500/10"
+                                onClick={() => {
+                                  setRestockingItem(item);
+                                  setRestockDialogOpen(true);
+                                }}
+                                title="Restock"
+                              >
+                                <RefreshCw className="h-4 w-4" />
+                              </Button>
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -600,6 +819,22 @@ export default function Manage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Restock Dialog */}
+      <Dialog open={restockDialogOpen} onOpenChange={setRestockDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Restock Item</DialogTitle>
+          </DialogHeader>
+          {restockingItem && (
+            <RestockForm
+              item={restockingItem}
+              onSubmit={handleRestock}
+              onClose={() => setRestockDialogOpen(false)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
