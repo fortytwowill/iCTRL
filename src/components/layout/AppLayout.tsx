@@ -1,21 +1,64 @@
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Package, ScanLine, ClipboardList, Settings } from "lucide-react";
+import { Package, ScanLine, ClipboardList, Settings, ArrowDownLeft, ArrowUpRight, ChevronDown, Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 
 interface AppLayoutProps {
   children: ReactNode;
 }
 
-const navItems = [
+const mainNavItems = [
   { path: "/", label: "Inventory", icon: Package },
   { path: "/scanner", label: "Scanner", icon: ScanLine },
-  { path: "/logs", label: "Logs", icon: ClipboardList },
-  { path: "/manage", label: "Manage", icon: Settings },
+];
+
+const logSubItems = [
+  { path: "/logs/output", label: "Output Log", icon: ArrowDownLeft },
+  { path: "/logs/input", label: "Input Log", icon: ArrowUpRight },
+];
+
+const settingsSubItems = [
+  { path: "/manage", label: "Manage Items", icon: Package },
+  { path: "/settings", label: "ABC Settings", icon: Settings },
 ];
 
 export function AppLayout({ children }: AppLayoutProps) {
   const location = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const isLogsActive = location.pathname.startsWith("/logs");
+  const isSettingsActive = location.pathname === "/manage" || location.pathname === "/settings";
+
+  const NavLink = ({ path, label, icon: Icon, onClick }: { path: string; label: string; icon: React.ElementType; onClick?: () => void }) => {
+    const isActive = location.pathname === path;
+    return (
+      <Link
+        to={path}
+        onClick={onClick}
+        className={cn(
+          "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all",
+          isActive
+            ? "bg-primary text-primary-foreground"
+            : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+        )}
+      >
+        <Icon className="h-4 w-4" />
+        {label}
+      </Link>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-background industrial-grid">
@@ -31,26 +74,106 @@ export function AppLayout({ children }: AppLayoutProps) {
           
           {/* Desktop Nav */}
           <nav className="hidden md:flex items-center gap-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = location.pathname === item.path;
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
+            {mainNavItems.map((item) => (
+              <NavLink key={item.path} {...item} />
+            ))}
+
+            {/* Logs Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
                   className={cn(
-                    "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all",
-                    isActive
-                      ? "bg-primary text-primary-foreground"
+                    "flex items-center gap-2 px-4 py-2 h-auto text-sm font-medium",
+                    isLogsActive
+                      ? "bg-primary text-primary-foreground hover:bg-primary/90"
                       : "text-muted-foreground hover:text-foreground hover:bg-secondary"
                   )}
                 >
-                  <Icon className="h-4 w-4" />
-                  {item.label}
-                </Link>
-              );
-            })}
+                  <ClipboardList className="h-4 w-4" />
+                  Logs
+                  <ChevronDown className="h-3 w-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {logSubItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <DropdownMenuItem key={item.path} asChild>
+                      <Link to={item.path} className="flex items-center gap-2">
+                        <Icon className="h-4 w-4" />
+                        {item.label}
+                      </Link>
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* Settings Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className={cn(
+                    "flex items-center gap-2 px-4 py-2 h-auto text-sm font-medium",
+                    isSettingsActive
+                      ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                      : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                  )}
+                >
+                  <Settings className="h-4 w-4" />
+                  Settings
+                  <ChevronDown className="h-3 w-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {settingsSubItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <DropdownMenuItem key={item.path} asChild>
+                      <Link to={item.path} className="flex items-center gap-2">
+                        <Icon className="h-4 w-4" />
+                        {item.label}
+                      </Link>
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </nav>
+
+          {/* Mobile Menu Button */}
+          <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+            <SheetTrigger asChild className="md:hidden">
+              <Button variant="ghost" size="icon">
+                <Menu className="h-5 w-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-64">
+              <nav className="flex flex-col gap-2 mt-6">
+                {mainNavItems.map((item) => (
+                  <NavLink key={item.path} {...item} onClick={() => setMobileMenuOpen(false)} />
+                ))}
+                
+                <div className="border-t my-2" />
+                <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Logs
+                </span>
+                {logSubItems.map((item) => (
+                  <NavLink key={item.path} {...item} onClick={() => setMobileMenuOpen(false)} />
+                ))}
+                
+                <div className="border-t my-2" />
+                <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Settings
+                </span>
+                {settingsSubItems.map((item) => (
+                  <NavLink key={item.path} {...item} onClick={() => setMobileMenuOpen(false)} />
+                ))}
+              </nav>
+            </SheetContent>
+          </Sheet>
         </div>
       </header>
 
@@ -60,9 +183,18 @@ export function AppLayout({ children }: AppLayoutProps) {
       {/* Mobile Bottom Nav */}
       <nav className="fixed bottom-0 left-0 right-0 z-50 glass-card border-t md:hidden">
         <div className="flex items-center justify-around py-2">
-          {navItems.map((item) => {
+          {[
+            { path: "/", label: "Inventory", icon: Package },
+            { path: "/scanner", label: "Scanner", icon: ScanLine },
+            { path: "/logs/output", label: "Logs", icon: ClipboardList },
+            { path: "/manage", label: "Manage", icon: Settings },
+          ].map((item) => {
             const Icon = item.icon;
-            const isActive = location.pathname === item.path;
+            const isActive = item.path === "/logs/output" 
+              ? location.pathname.startsWith("/logs")
+              : item.path === "/manage"
+              ? location.pathname === "/manage" || location.pathname === "/settings"
+              : location.pathname === item.path;
             return (
               <Link
                 key={item.path}

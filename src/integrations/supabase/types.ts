@@ -16,24 +16,45 @@ export type Database = {
     Tables: {
       items: {
         Row: {
+          abc_curve: Database["public"]["Enums"]["abc_classification"] | null
           amount: number
+          category: string | null
           created_at: string
           description: string
+          external_item_code: string | null
+          initial_quantity: number | null
           item_code: string
+          optimal_inventory: number | null
+          restock_level: number | null
+          unit_value: number | null
           updated_at: string
         }
         Insert: {
+          abc_curve?: Database["public"]["Enums"]["abc_classification"] | null
           amount?: number
+          category?: string | null
           created_at?: string
           description: string
+          external_item_code?: string | null
+          initial_quantity?: number | null
           item_code: string
+          optimal_inventory?: number | null
+          restock_level?: number | null
+          unit_value?: number | null
           updated_at?: string
         }
         Update: {
+          abc_curve?: Database["public"]["Enums"]["abc_classification"] | null
           amount?: number
+          category?: string | null
           created_at?: string
           description?: string
+          external_item_code?: string | null
+          initial_quantity?: number | null
           item_code?: string
+          optimal_inventory?: number | null
+          restock_level?: number | null
+          unit_value?: number | null
           updated_at?: string
         }
         Relationships: []
@@ -83,6 +104,30 @@ export type Database = {
           project_id?: string
           project_name?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      settings: {
+        Row: {
+          created_at: string
+          id: string
+          key: string
+          updated_at: string
+          value: Json
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          key: string
+          updated_at?: string
+          value?: Json
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key?: string
+          updated_at?: string
+          value?: Json
         }
         Relationships: []
       }
@@ -146,7 +191,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      abc_classification: "A" | "B" | "C"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -273,6 +318,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      abc_classification: ["A", "B", "C"],
+    },
   },
 } as const

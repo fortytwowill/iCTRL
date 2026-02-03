@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Item, Personnel, Project, TransactionLog } from "@/types/inventory";
+import { Item, Personnel, Project, TransactionLog, Settings, ABCThresholds } from "@/types/inventory";
 import { toast } from "sonner";
 
 // Items
@@ -67,6 +67,65 @@ export function useDeleteItem() {
       toast.success("Item deleted successfully");
     },
     onError: (error) => toast.error(`Failed to delete item: ${error.message}`),
+  });
+}
+
+// Restock Item
+export function useRestockItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      item_code,
+      quantity,
+      person_id,
+      project_id,
+    }: {
+      item_code: string;
+      quantity: number;
+      person_id?: string;
+      project_id?: string;
+    }) => {
+      // First get current item
+      const { data: item, error: itemError } = await supabase
+        .from("items")
+        .select("amount")
+        .eq("item_code", item_code)
+        .single();
+      
+      if (itemError) throw itemError;
+
+      // Update stock
+      const newAmount = item.amount + quantity;
+      const { error: updateError } = await supabase
+        .from("items")
+        .update({ amount: newAmount })
+        .eq("item_code", item_code);
+      
+      if (updateError) throw updateError;
+
+      // Create transaction log if person/project provided
+      if (person_id && project_id) {
+        const { error: logError } = await supabase
+          .from("transaction_logs")
+          .insert({
+            person_id,
+            project_id,
+            item_code,
+            quantity,
+            transaction_type: "restock",
+          });
+        
+        if (logError) throw logError;
+      }
+
+      return { newAmount };
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
+      toast.success(`Stock updated to ${data.newAmount} units`);
+    },
+    onError: (error) => toast.error(`Restock failed: ${error.message}`),
   });
 }
 
@@ -204,12 +263,18 @@ export function useDeleteProject() {
   });
 }
 
-// Transaction Logs
-export function useTransactionLogs() {
+// Transaction Logs with filters
+export function useTransactionLogs(filters?: {
+  type?: 'checkout' | 'restock';
+  category?: string;
+  projectId?: string;
+  month?: number;
+  year?: number;
+}) {
   return useQuery({
-    queryKey: ["transaction_logs"],
+    queryKey: ["transaction_logs", filters],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("transaction_logs")
         .select(`
           *,
@@ -217,10 +282,37 @@ export function useTransactionLogs() {
           projects(*),
           items(*)
         `)
-        .order("created_at", { ascending: false })
-        .limit(100);
+        .order("created_at", { ascending: false });
+      
+      if (filters?.type) {
+        query = query.eq("transaction_type", filters.type);
+      }
+      
+      if (filters?.projectId) {
+        query = query.eq("project_id", filters.projectId);
+      }
+      
+      if (filters?.year) {
+        const startDate = new Date(filters.year, filters.month ? filters.month - 1 : 0, 1);
+        const endDate = filters.month
+          ? new Date(filters.year, filters.month, 0, 23, 59, 59)
+          : new Date(filters.year, 11, 31, 23, 59, 59);
+        
+        query = query
+          .gte("created_at", startDate.toISOString())
+          .lte("created_at", endDate.toISOString());
+      }
+      
+      const { data, error } = await query.limit(500);
       if (error) throw error;
-      return data as TransactionLog[];
+      
+      // Filter by category client-side (since it's on the joined items table)
+      let result = data as TransactionLog[];
+      if (filters?.category) {
+        result = result.filter(log => log.items?.category === filters.category);
+      }
+      
+      return result;
     },
   });
 }
@@ -280,6 +372,71 @@ export function useCheckoutItem() {
       queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
     },
     onError: (error) => toast.error(`Checkout failed: ${error.message}`),
+  });
+}
+
+// Settings
+export function useSettings() {
+  return useQuery({
+    queryKey: ["settings"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("settings")
+        .select("*");
+      if (error) throw error;
+      return data as Settings[];
+    },
+  });
+}
+
+export function useABCThresholds() {
+  return useQuery({
+    queryKey: ["settings", "abc_thresholds"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("settings")
+        .select("*")
+        .eq("key", "abc_thresholds")
+        .single();
+      if (error) throw error;
+      return data.value as unknown as ABCThresholds;
+    },
+  });
+}
+
+export function useUpdateABCThresholds() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (thresholds: ABCThresholds) => {
+      const { data, error } = await supabase
+        .from("settings")
+        .update({ value: { A: thresholds.A, B: thresholds.B, C: thresholds.C } })
+        .eq("key", "abc_thresholds")
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings"] });
+      toast.success("ABC thresholds updated successfully");
+    },
+    onError: (error) => toast.error(`Failed to update thresholds: ${error.message}`),
+  });
+}
+
+// Categories (derived from items)
+export function useCategories() {
+  return useQuery({
+    queryKey: ["categories"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("items")
+        .select("category");
+      if (error) throw error;
+      const categories = [...new Set(data.map(item => item.category).filter(Boolean))];
+      return categories.sort();
+    },
   });
 }
 

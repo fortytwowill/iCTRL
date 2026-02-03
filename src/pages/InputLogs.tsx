@@ -1,0 +1,207 @@
+import { useState, useMemo } from "react";
+import { format } from "date-fns";
+import { Download, ArrowUpRight, Package, User, FolderKanban, Filter, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useTransactionLogs } from "@/hooks/useInventory";
+import { exportLogsToExcel } from "@/lib/exportExcel";
+import { cn } from "@/lib/utils";
+
+const MONTHS = [
+  { value: "1", label: "January" },
+  { value: "2", label: "February" },
+  { value: "3", label: "March" },
+  { value: "4", label: "April" },
+  { value: "5", label: "May" },
+  { value: "6", label: "June" },
+  { value: "7", label: "July" },
+  { value: "8", label: "August" },
+  { value: "9", label: "September" },
+  { value: "10", label: "October" },
+  { value: "11", label: "November" },
+  { value: "12", label: "December" },
+];
+
+const currentYear = new Date().getFullYear();
+const YEARS = Array.from({ length: 5 }, (_, i) => ({
+  value: String(currentYear - i),
+  label: String(currentYear - i),
+}));
+
+export default function InputLogs() {
+  const [month, setMonth] = useState<string>("");
+  const [year, setYear] = useState<string>("");
+
+  const filters = useMemo(() => ({
+    type: 'restock' as const,
+    month: month ? parseInt(month) : undefined,
+    year: year ? parseInt(year) : undefined,
+  }), [month, year]);
+
+  const { data: logs, isLoading } = useTransactionLogs(filters);
+
+  const hasFilters = month || year;
+
+  const clearFilters = () => {
+    setMonth("");
+    setYear("");
+  };
+
+  const handleExport = () => {
+    if (logs && logs.length > 0) {
+      exportLogsToExcel(logs, 'input_logs');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold gradient-text">Input Logs</h1>
+          <p className="text-muted-foreground">Restocks and new additions</p>
+        </div>
+        <Button onClick={handleExport} disabled={!logs?.length}>
+          <Download className="h-4 w-4 mr-2" />
+          Export Excel
+        </Button>
+      </div>
+
+      {/* Filters */}
+      <Card className="glass-card">
+        <CardContent className="pt-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-medium">Filters</span>
+            {hasFilters && (
+              <Button variant="ghost" size="sm" onClick={clearFilters} className="h-6 px-2 text-xs">
+                <X className="h-3 w-3 mr-1" />
+                Clear
+              </Button>
+            )}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Select value={month} onValueChange={setMonth}>
+              <SelectTrigger>
+                <SelectValue placeholder="All Months" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Months</SelectItem>
+                {MONTHS.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={year} onValueChange={setYear}>
+              <SelectTrigger>
+                <SelectValue placeholder="All Years" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Years</SelectItem>
+                {YEARS.map((y) => (
+                  <SelectItem key={y.value} value={y.value}>{y.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Results count */}
+      {!isLoading && logs && (
+        <p className="text-sm text-muted-foreground">
+          Showing {logs.length} restock{logs.length !== 1 ? 's' : ''}
+        </p>
+      )}
+
+      {/* Logs List */}
+      <div className="space-y-3">
+        {isLoading ? (
+          Array.from({ length: 5 }).map((_, i) => (
+            <Card key={i} className="glass-card">
+              <CardContent className="p-4">
+                <Skeleton className="h-16 w-full" />
+              </CardContent>
+            </Card>
+          ))
+        ) : logs?.length === 0 ? (
+          <Card className="glass-card">
+            <CardContent className="py-12 text-center text-muted-foreground">
+              No input transactions found
+            </CardContent>
+          </Card>
+        ) : (
+          logs?.map((log) => (
+            <Card key={log.id} className="glass-card hover:border-primary/30 transition-colors">
+              <CardContent className="p-4">
+                <div className="flex items-start gap-4">
+                  {/* Icon */}
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-500/10">
+                    <ArrowUpRight className="h-5 w-5 text-green-500" />
+                  </div>
+
+                  {/* Details */}
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Package className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-medium truncate">
+                          {log.items?.description || log.item_code}
+                        </span>
+                        <Badge variant="secondary" className="shrink-0 bg-green-500/20 text-green-500">
+                          +{log.quantity}
+                        </Badge>
+                        {log.items?.abc_curve && (
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "shrink-0",
+                              log.items.abc_curve === 'A' && "border-destructive text-destructive",
+                              log.items.abc_curve === 'B' && "border-warning text-warning",
+                              log.items.abc_curve === 'C' && "border-muted-foreground"
+                            )}
+                          >
+                            {log.items.abc_curve}
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="text-xs text-muted-foreground shrink-0">
+                        {format(new Date(log.created_at), "MMM d, yyyy h:mm a")}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <User className="h-3 w-3" />
+                        {log.personnel?.name || "System"}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <FolderKanban className="h-3 w-3" />
+                        {log.projects?.project_name || "Restock"}
+                      </span>
+                      {log.items?.category && (
+                        <span className="text-xs bg-muted px-2 py-0.5 rounded">
+                          {log.items.category}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

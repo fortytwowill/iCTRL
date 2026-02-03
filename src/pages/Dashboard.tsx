@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { Search, Package, AlertTriangle, TrendingDown } from "lucide-react";
+import { useState, useMemo } from "react";
+import { Search, Package, AlertTriangle, TrendingDown, Download, LayoutGrid, List } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -11,155 +12,394 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useItems } from "@/hooks/useInventory";
+import { useItems, useABCThresholds, useCategories } from "@/hooks/useInventory";
+import { isLowStock, getLowStockThreshold, ABCThresholds } from "@/types/inventory";
+import { exportLowStockToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
 
 export default function Dashboard() {
   const [search, setSearch] = useState("");
-  const { data: items, isLoading } = useItems();
+  const [categoryFilter, setCategoryFilter] = useState<string>("");
+  const [abcFilter, setAbcFilter] = useState<string>("");
+  const [stockFilter, setStockFilter] = useState<string>("");
+  const [viewMode, setViewMode] = useState<"table" | "grid">("table");
 
-  const filteredItems = items?.filter(
-    (item) =>
-      item.item_code.toLowerCase().includes(search.toLowerCase()) ||
-      item.description.toLowerCase().includes(search.toLowerCase())
-  );
+  const { data: items, isLoading: itemsLoading } = useItems();
+  const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
+  const { data: categories } = useCategories();
 
-  const totalItems = items?.length ?? 0;
-  const lowStockItems = items?.filter((item) => item.amount <= 5).length ?? 0;
-  const outOfStockItems = items?.filter((item) => item.amount === 0).length ?? 0;
+  const defaultThresholds: ABCThresholds = { A: 30, B: 20, C: 10 };
+  const activeThresholds = thresholds || defaultThresholds;
+  const isLoading = itemsLoading || thresholdsLoading;
 
-  const getStockStatus = (amount: number) => {
-    if (amount === 0) return { label: "Out of Stock", variant: "destructive" as const };
-    if (amount <= 5) return { label: "Low Stock", variant: "warning" as const };
+  const filteredItems = useMemo(() => {
+    return items?.filter((item) => {
+      // Search filter
+      const matchesSearch =
+        item.item_code.toLowerCase().includes(search.toLowerCase()) ||
+        item.description.toLowerCase().includes(search.toLowerCase()) ||
+        (item.external_item_code?.toLowerCase().includes(search.toLowerCase()) ?? false);
+
+      // Category filter
+      const matchesCategory = !categoryFilter || categoryFilter === "all" || item.category === categoryFilter;
+
+      // ABC filter
+      const matchesABC = !abcFilter || abcFilter === "all" || item.abc_curve === abcFilter;
+
+      // Stock filter
+      let matchesStock = true;
+      if (stockFilter === "low") {
+        matchesStock = isLowStock(item, activeThresholds);
+      } else if (stockFilter === "out") {
+        matchesStock = item.amount === 0;
+      } else if (stockFilter === "ok") {
+        matchesStock = item.amount > 0 && !isLowStock(item, activeThresholds);
+      }
+
+      return matchesSearch && matchesCategory && matchesABC && matchesStock;
+    });
+  }, [items, search, categoryFilter, abcFilter, stockFilter, activeThresholds]);
+
+  const stats = useMemo(() => {
+    const total = items?.length ?? 0;
+    const lowStock = items?.filter((item) => isLowStock(item, activeThresholds) && item.amount > 0).length ?? 0;
+    const outOfStock = items?.filter((item) => item.amount === 0).length ?? 0;
+    const totalValue = items?.reduce((sum, item) => sum + item.amount * item.unit_value, 0) ?? 0;
+    
+    return { total, lowStock, outOfStock, totalValue };
+  }, [items, activeThresholds]);
+
+  const getStockStatus = (item: typeof filteredItems[number]) => {
+    if (item.amount === 0) return { label: "Out of Stock", variant: "destructive" as const };
+    if (isLowStock(item, activeThresholds)) {
+      const threshold = getLowStockThreshold(item, activeThresholds);
+      return { label: `Low Stock (≤${threshold})`, variant: "warning" as const };
+    }
     return { label: "In Stock", variant: "default" as const };
   };
+
+  const handleExportLowStock = () => {
+    if (items) {
+      exportLowStockToExcel(items, activeThresholds, 'low_stock_report');
+    }
+  };
+
+  const ABCBadge = ({ curve }: { curve: string }) => (
+    <Badge
+      variant="outline"
+      className={cn(
+        "font-bold",
+        curve === "A" && "border-destructive text-destructive bg-destructive/10",
+        curve === "B" && "border-warning text-warning bg-warning/10",
+        curve === "C" && "border-muted-foreground"
+      )}
+    >
+      {curve}
+    </Badge>
+  );
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold gradient-text">Inventory Dashboard</h1>
-        <p className="text-muted-foreground">Track and manage your stock levels</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold gradient-text">Inventory Dashboard</h1>
+          <p className="text-muted-foreground">Track and manage your stock levels with ABC analysis</p>
+        </div>
+        <Button onClick={handleExportLowStock} variant="outline">
+          <Download className="h-4 w-4 mr-2" />
+          Low Stock Report
+        </Button>
       </div>
 
       {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-4">
         <Card className="glass-card">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Items
-            </CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Total Items</CardTitle>
             <Package className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalItems}</div>
+            <div className="text-2xl font-bold">{stats.total}</div>
           </CardContent>
         </Card>
 
         <Card className="glass-card">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Low Stock
-            </CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Low Stock</CardTitle>
             <TrendingDown className="h-4 w-4 text-warning" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-warning">{lowStockItems}</div>
+            <div className="text-2xl font-bold text-warning">{stats.lowStock}</div>
           </CardContent>
         </Card>
 
         <Card className="glass-card">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Out of Stock
-            </CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Out of Stock</CardTitle>
             <AlertTriangle className="h-4 w-4 text-destructive" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-destructive">{outOfStockItems}</div>
+            <div className="text-2xl font-bold text-destructive">{stats.outOfStock}</div>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-card">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Total Value</CardTitle>
+            <Package className="h-4 w-4 text-green-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-500">
+              ${stats.totalValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search by code or description..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-10"
-        />
+      {/* Filters */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search by code, description, or external code..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+        
+        <div className="flex gap-2 flex-wrap">
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger className="w-[140px]">
+              <SelectValue placeholder="Category" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Categories</SelectItem>
+              {categories?.map((cat) => (
+                <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={abcFilter} onValueChange={setAbcFilter}>
+            <SelectTrigger className="w-[100px]">
+              <SelectValue placeholder="ABC" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All ABC</SelectItem>
+              <SelectItem value="A">A</SelectItem>
+              <SelectItem value="B">B</SelectItem>
+              <SelectItem value="C">C</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={stockFilter} onValueChange={setStockFilter}>
+            <SelectTrigger className="w-[120px]">
+              <SelectValue placeholder="Stock" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Stock</SelectItem>
+              <SelectItem value="ok">In Stock</SelectItem>
+              <SelectItem value="low">Low Stock</SelectItem>
+              <SelectItem value="out">Out of Stock</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <div className="flex border rounded-md">
+            <Button
+              variant={viewMode === "table" ? "secondary" : "ghost"}
+              size="icon"
+              className="rounded-r-none"
+              onClick={() => setViewMode("table")}
+            >
+              <List className="h-4 w-4" />
+            </Button>
+            <Button
+              variant={viewMode === "grid" ? "secondary" : "ghost"}
+              size="icon"
+              className="rounded-l-none"
+              onClick={() => setViewMode("grid")}
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
       </div>
 
-      {/* Items Table */}
-      <Card className="glass-card">
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Item Code</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Quantity</TableHead>
-                  <TableHead className="text-right">Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <TableRow key={i}>
-                      <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-48" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-12 ml-auto" /></TableCell>
-                      <TableCell><Skeleton className="h-6 w-20 ml-auto" /></TableCell>
-                    </TableRow>
-                  ))
-                ) : filteredItems?.length === 0 ? (
+      {/* Results count */}
+      {!isLoading && filteredItems && (
+        <p className="text-sm text-muted-foreground">
+          Showing {filteredItems.length} of {items?.length ?? 0} items
+        </p>
+      )}
+
+      {/* Items Display */}
+      {viewMode === "table" ? (
+        <Card className="glass-card">
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                      {search ? "No items match your search" : "No items in inventory"}
-                    </TableCell>
+                    <TableHead>Code</TableHead>
+                    <TableHead className="hidden sm:table-cell">External Code</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead className="hidden md:table-cell">Category</TableHead>
+                    <TableHead className="text-center">ABC</TableHead>
+                    <TableHead className="text-right">Qty</TableHead>
+                    <TableHead className="text-right hidden lg:table-cell">Optimal</TableHead>
+                    <TableHead className="text-right hidden lg:table-cell">Value</TableHead>
+                    <TableHead className="text-right">Status</TableHead>
                   </TableRow>
-                ) : (
-                  filteredItems?.map((item) => {
-                    const status = getStockStatus(item.amount);
-                    return (
-                      <TableRow key={item.item_code}>
-                        <TableCell className="font-mono font-medium">
-                          {item.item_code}
-                        </TableCell>
-                        <TableCell>{item.description}</TableCell>
-                        <TableCell
-                          className={cn(
-                            "text-right font-bold",
-                            item.amount === 0 && "text-destructive",
-                            item.amount <= 5 && item.amount > 0 && "text-warning"
-                          )}
-                        >
-                          {item.amount}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Badge
-                            variant={status.variant === "warning" ? "outline" : status.variant}
+                </TableHeader>
+                <TableBody>
+                  {isLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <TableRow key={i}>
+                        <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                        <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-20" /></TableCell>
+                        <TableCell><Skeleton className="h-4 w-48" /></TableCell>
+                        <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-20" /></TableCell>
+                        <TableCell><Skeleton className="h-6 w-8 mx-auto" /></TableCell>
+                        <TableCell><Skeleton className="h-4 w-12 ml-auto" /></TableCell>
+                        <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-12 ml-auto" /></TableCell>
+                        <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-16 ml-auto" /></TableCell>
+                        <TableCell><Skeleton className="h-6 w-20 ml-auto" /></TableCell>
+                      </TableRow>
+                    ))
+                  ) : filteredItems?.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                        {search || categoryFilter || abcFilter || stockFilter
+                          ? "No items match your filters"
+                          : "No items in inventory"}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filteredItems?.map((item) => {
+                      const status = getStockStatus(item);
+                      return (
+                        <TableRow key={item.item_code}>
+                          <TableCell className="font-mono font-medium">{item.item_code}</TableCell>
+                          <TableCell className="hidden sm:table-cell font-mono text-muted-foreground text-xs">
+                            {item.external_item_code || "-"}
+                          </TableCell>
+                          <TableCell className="max-w-[200px] truncate">{item.description}</TableCell>
+                          <TableCell className="hidden md:table-cell">
+                            <Badge variant="secondary" className="font-normal">{item.category}</Badge>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <ABCBadge curve={item.abc_curve} />
+                          </TableCell>
+                          <TableCell
                             className={cn(
-                              status.variant === "warning" &&
-                                "border-warning text-warning bg-warning/10"
+                              "text-right font-bold",
+                              item.amount === 0 && "text-destructive",
+                              isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning"
                             )}
                           >
-                            {status.label}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+                            {item.amount}
+                          </TableCell>
+                          <TableCell className="text-right hidden lg:table-cell text-muted-foreground">
+                            {item.optimal_inventory}
+                          </TableCell>
+                          <TableCell className="text-right hidden lg:table-cell">
+                            ${(item.amount * item.unit_value).toFixed(2)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Badge
+                              variant={status.variant === "warning" ? "outline" : status.variant}
+                              className={cn(
+                                status.variant === "warning" && "border-warning text-warning bg-warning/10"
+                              )}
+                            >
+                              {status.label}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {isLoading ? (
+            Array.from({ length: 8 }).map((_, i) => (
+              <Card key={i} className="glass-card">
+                <CardContent className="p-4">
+                  <Skeleton className="h-24 w-full" />
+                </CardContent>
+              </Card>
+            ))
+          ) : filteredItems?.length === 0 ? (
+            <Card className="glass-card col-span-full">
+              <CardContent className="py-12 text-center text-muted-foreground">
+                {search || categoryFilter || abcFilter || stockFilter
+                  ? "No items match your filters"
+                  : "No items in inventory"}
+              </CardContent>
+            </Card>
+          ) : (
+            filteredItems?.map((item) => {
+              const status = getStockStatus(item);
+              return (
+                <Card key={item.item_code} className="glass-card hover:border-primary/30 transition-colors">
+                  <CardContent className="p-4 space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <p className="font-mono text-xs text-muted-foreground">{item.item_code}</p>
+                        <p className="font-medium line-clamp-2">{item.description}</p>
+                      </div>
+                      <ABCBadge curve={item.abc_curve} />
+                    </div>
+                    
+                    <div className="flex items-center justify-between">
+                      <Badge variant="secondary" className="text-xs">{item.category}</Badge>
+                      <span
+                        className={cn(
+                          "text-2xl font-bold",
+                          item.amount === 0 && "text-destructive",
+                          isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning"
+                        )}
+                      >
+                        {item.amount}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>Optimal: {item.optimal_inventory}</span>
+                      <span>${(item.amount * item.unit_value).toFixed(2)}</span>
+                    </div>
+
+                    <Badge
+                      variant={status.variant === "warning" ? "outline" : status.variant}
+                      className={cn(
+                        "w-full justify-center",
+                        status.variant === "warning" && "border-warning text-warning bg-warning/10"
+                      )}
+                    >
+                      {status.label}
+                    </Badge>
+                  </CardContent>
+                </Card>
+              );
+            })
+          )}
+        </div>
+      )}
     </div>
   );
 }
