@@ -41,15 +41,16 @@ export default function InputLogs() {
   const [month, setMonth] = useState<string>("");
   const [year, setYear] = useState<string>("");
 
+  // Convert "all" or empty string to undefined for proper filtering
   const filters = useMemo(() => ({
     type: 'restock' as const,
-    month: month ? parseInt(month) : undefined,
-    year: year ? parseInt(year) : undefined,
+    month: month && month !== "all" ? parseInt(month) : undefined,
+    year: year && year !== "all" ? parseInt(year) : undefined,
   }), [month, year]);
 
   const { data: logs, isLoading } = useTransactionLogs(filters);
 
-  const hasFilters = month || year;
+  const hasFilters = (month && month !== "all") || (year && year !== "all");
 
   const clearFilters = () => {
     setMonth("");
@@ -60,6 +61,15 @@ export default function InputLogs() {
     if (logs && logs.length > 0) {
       exportLogsToExcel(logs, 'input_logs');
     }
+  };
+
+  // Handle filter changes - reset to empty when "all" is selected
+  const handleMonthChange = (value: string) => {
+    setMonth(value === "all" ? "" : value);
+  };
+
+  const handleYearChange = (value: string) => {
+    setYear(value === "all" ? "" : value);
   };
 
   return (
@@ -90,7 +100,7 @@ export default function InputLogs() {
             )}
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Select value={month} onValueChange={setMonth}>
+            <Select value={month || "all"} onValueChange={handleMonthChange}>
               <SelectTrigger>
                 <SelectValue placeholder="All Months" />
               </SelectTrigger>
@@ -102,7 +112,7 @@ export default function InputLogs() {
               </SelectContent>
             </Select>
 
-            <Select value={year} onValueChange={setYear}>
+            <Select value={year || "all"} onValueChange={handleYearChange}>
               <SelectTrigger>
                 <SelectValue placeholder="All Years" />
               </SelectTrigger>

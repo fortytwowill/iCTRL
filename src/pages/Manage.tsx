@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Package, Users, FolderKanban, Plus, Pencil, Trash2, RefreshCw } from "lucide-react";
+import { Package, Users, FolderKanban, Plus, Pencil, Trash2, RefreshCw, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -30,6 +30,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   useItems,
   useCreateItem,
   useUpdateItem,
@@ -43,9 +49,13 @@ import {
   useCreateProject,
   useUpdateProject,
   useDeleteProject,
+  useCategories,
+  useCreateCategory,
+  useUpdateCategory,
+  useDeleteCategory,
   useABCThresholds,
 } from "@/hooks/useInventory";
-import { Item, Personnel, Project, ABCClassification, isLowStock } from "@/types/inventory";
+import { Item, Personnel, Project, ABCClassification, Category, isLowStock } from "@/types/inventory";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -58,13 +68,15 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 
-// Item Form
+// Item Form - Removed Current Quantity, uses only Initial Quantity
 function ItemForm({
   item,
+  categories,
   onSubmit,
   onClose,
 }: {
   item?: Item;
+  categories?: Category[];
   onSubmit: (data: Omit<Item, "created_at" | "updated_at">) => void;
   onClose: () => void;
 }) {
@@ -85,7 +97,12 @@ function ItemForm({
     e.preventDefault();
     onSubmit({
       ...formData,
-      external_item_code: formData.external_item_code || null,
+      // Trim text fields
+      item_code: formData.item_code.trim(),
+      external_item_code: formData.external_item_code?.trim() || null,
+      description: formData.description.trim(),
+      // For new items, amount = initial_quantity
+      amount: item ? formData.amount : formData.initial_quantity,
     });
     onClose();
   };
@@ -126,11 +143,19 @@ function ItemForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="category">Category</Label>
-          <Input
-            id="category"
+          <Select
             value={formData.category}
-            onChange={(e) => setFormData((f) => ({ ...f, category: e.target.value }))}
-          />
+            onValueChange={(value) => setFormData((f) => ({ ...f, category: value }))}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select category" />
+            </SelectTrigger>
+            <SelectContent>
+              {categories?.map((cat) => (
+                <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div>
           <Label htmlFor="abc_curve">ABC Classification</Label>
@@ -150,17 +175,32 @@ function ItemForm({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div>
-          <Label htmlFor="amount">Current Quantity</Label>
-          <Input
-            id="amount"
-            type="number"
-            min="0"
-            value={formData.amount}
-            onChange={(e) => setFormData((f) => ({ ...f, amount: parseInt(e.target.value) || 0 }))}
-          />
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {/* Show Initial Quantity for new items, Current Amount for editing */}
+        {item ? (
+          <div>
+            <Label htmlFor="amount">Current Quantity</Label>
+            <Input
+              id="amount"
+              type="number"
+              min="0"
+              value={formData.amount}
+              onChange={(e) => setFormData((f) => ({ ...f, amount: parseInt(e.target.value) || 0 }))}
+            />
+          </div>
+        ) : (
+          <div>
+            <Label htmlFor="initial_quantity">Initial Quantity *</Label>
+            <Input
+              id="initial_quantity"
+              type="number"
+              min="0"
+              value={formData.initial_quantity}
+              onChange={(e) => setFormData((f) => ({ ...f, initial_quantity: parseInt(e.target.value) || 0 }))}
+              required
+            />
+          </div>
+        )}
         <div>
           <Label htmlFor="optimal_inventory">Optimal Inventory</Label>
           <Input
@@ -171,29 +211,9 @@ function ItemForm({
             onChange={(e) => setFormData((f) => ({ ...f, optimal_inventory: parseInt(e.target.value) || 0 }))}
           />
         </div>
-        <div>
-          <Label htmlFor="restock_level">Restock Level</Label>
-          <Input
-            id="restock_level"
-            type="number"
-            min="0"
-            value={formData.restock_level}
-            onChange={(e) => setFormData((f) => ({ ...f, restock_level: parseInt(e.target.value) || 0 }))}
-          />
-        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="initial_quantity">Initial Quantity</Label>
-          <Input
-            id="initial_quantity"
-            type="number"
-            min="0"
-            value={formData.initial_quantity}
-            onChange={(e) => setFormData((f) => ({ ...f, initial_quantity: parseInt(e.target.value) || 0 }))}
-          />
-        </div>
         <div>
           <Label htmlFor="unit_value">Unit Value ($)</Label>
           <Input
@@ -205,6 +225,19 @@ function ItemForm({
             onChange={(e) => setFormData((f) => ({ ...f, unit_value: parseFloat(e.target.value) || 0 }))}
           />
         </div>
+        {item && (
+          <div>
+            <Label htmlFor="restock_level">Total Restocked</Label>
+            <Input
+              id="restock_level"
+              type="number"
+              min="0"
+              value={formData.restock_level}
+              disabled
+              className="bg-muted"
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex justify-end gap-2 pt-4">
@@ -242,6 +275,8 @@ function RestockForm({
           Restocking: <strong>{item.description}</strong>
           <br />
           Current stock: <strong>{item.amount}</strong> units
+          <br />
+          Total restocked: <strong>{item.restock_level || 0}</strong> units
         </p>
         <Label htmlFor="restock_qty">Quantity to Add</Label>
         <Input
@@ -261,6 +296,45 @@ function RestockForm({
           <RefreshCw className="h-4 w-4 mr-2" />
           Restock +{quantity}
         </Button>
+      </div>
+    </form>
+  );
+}
+
+// Category Form
+function CategoryForm({
+  category,
+  onSubmit,
+  onClose,
+}: {
+  category?: Category;
+  onSubmit: (name: string) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(category?.name || "");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit(name.trim());
+    onClose();
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <Label htmlFor="category_name">Category Name</Label>
+        <Input
+          id="category_name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit">{category ? "Update" : "Create"}</Button>
       </div>
     </form>
   );
@@ -373,12 +447,14 @@ export default function Manage() {
   const [restockDialogOpen, setRestockDialogOpen] = useState(false);
   const [personDialogOpen, setPersonDialogOpen] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Item | undefined>();
   const [restockingItem, setRestockingItem] = useState<Item | undefined>();
   const [editingPerson, setEditingPerson] = useState<Personnel | undefined>();
   const [editingProject, setEditingProject] = useState<Project | undefined>();
+  const [editingCategory, setEditingCategory] = useState<Category | undefined>();
   const [deleteConfirm, setDeleteConfirm] = useState<{
-    type: "item" | "person" | "project";
+    type: "item" | "person" | "project" | "category";
     id: string;
     name: string;
   } | null>(null);
@@ -386,6 +462,7 @@ export default function Manage() {
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: personnel, isLoading: personnelLoading } = usePersonnel();
   const { data: projects, isLoading: projectsLoading } = useProjects();
+  const { data: categories, isLoading: categoriesLoading } = useCategories();
   const { data: thresholds } = useABCThresholds();
 
   const createItem = useCreateItem();
@@ -398,6 +475,9 @@ export default function Manage() {
   const createProject = useCreateProject();
   const updateProject = useUpdateProject();
   const deleteProject = useDeleteProject();
+  const createCategory = useCreateCategory();
+  const updateCategory = useUpdateCategory();
+  const deleteCategory = useDeleteCategory();
 
   const activeThresholds = thresholds || { A: 30, B: 20, C: 10 };
 
@@ -409,6 +489,8 @@ export default function Manage() {
       deletePersonnel.mutate(deleteConfirm.id);
     } else if (deleteConfirm.type === "project") {
       deleteProject.mutate(deleteConfirm.id);
+    } else if (deleteConfirm.type === "category") {
+      deleteCategory.mutate(deleteConfirm.id);
     }
     setDeleteConfirm(null);
   };
@@ -437,425 +519,545 @@ export default function Manage() {
   );
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold gradient-text">Management</h1>
-        <p className="text-muted-foreground">Add and edit inventory data</p>
+    <TooltipProvider>
+      <div className="space-y-6">
+        {/* Header */}
+        <div>
+          <h1 className="text-2xl font-bold gradient-text">Management</h1>
+          <p className="text-muted-foreground">Add and edit inventory data</p>
+        </div>
+
+        <Tabs defaultValue="items" className="space-y-4">
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="items" className="flex items-center gap-2">
+              <Package className="h-4 w-4" />
+              <span className="hidden sm:inline">Items</span>
+            </TabsTrigger>
+            <TabsTrigger value="categories" className="flex items-center gap-2">
+              <Tag className="h-4 w-4" />
+              <span className="hidden sm:inline">Categories</span>
+            </TabsTrigger>
+            <TabsTrigger value="personnel" className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              <span className="hidden sm:inline">Personnel</span>
+            </TabsTrigger>
+            <TabsTrigger value="projects" className="flex items-center gap-2">
+              <FolderKanban className="h-4 w-4" />
+              <span className="hidden sm:inline">Projects</span>
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Items Tab */}
+          <TabsContent value="items">
+            <Card className="glass-card">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Inventory Items</CardTitle>
+                <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setEditingItem(undefined);
+                        setItemDialogOpen(true);
+                      }}
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Item
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-2xl">
+                    <DialogHeader>
+                      <DialogTitle>{editingItem ? "Edit Item" : "Add New Item"}</DialogTitle>
+                    </DialogHeader>
+                    <ItemForm
+                      item={editingItem}
+                      categories={categories}
+                      onSubmit={(data) => {
+                        if (editingItem) {
+                          updateItem.mutate({ ...data, item_code: editingItem.item_code });
+                        } else {
+                          createItem.mutate(data);
+                        }
+                      }}
+                      onClose={() => setItemDialogOpen(false)}
+                    />
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-[120px]">Code</TableHead>
+                        <TableHead className="min-w-[250px] w-[40%]">Description</TableHead>
+                        <TableHead className="hidden md:table-cell w-[120px]">Category</TableHead>
+                        <TableHead className="text-center w-[60px]">ABC</TableHead>
+                        <TableHead className="text-right w-[80px]">Qty</TableHead>
+                        <TableHead className="text-right hidden lg:table-cell w-[100px]">Value</TableHead>
+                        <TableHead className="w-[120px]" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {itemsLoading ? (
+                        Array.from({ length: 3 }).map((_, i) => (
+                          <TableRow key={i}>
+                            <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                            <TableCell><Skeleton className="h-4 w-full" /></TableCell>
+                            <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
+                            <TableCell><Skeleton className="h-6 w-8 mx-auto" /></TableCell>
+                            <TableCell><Skeleton className="h-4 w-12 ml-auto" /></TableCell>
+                            <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-16 ml-auto" /></TableCell>
+                            <TableCell><Skeleton className="h-8 w-24" /></TableCell>
+                          </TableRow>
+                        ))
+                      ) : items?.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                            No items yet
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        items?.map((item) => (
+                          <TableRow key={item.item_code}>
+                            <TableCell className="font-mono text-sm">{item.item_code}</TableCell>
+                            <TableCell className="max-w-[250px]">
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span className="block truncate cursor-help">
+                                    {item.description}
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" className="max-w-[300px]">
+                                  <p>{item.description}</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TableCell>
+                            <TableCell className="hidden md:table-cell">
+                              <Badge variant="secondary" className="text-xs">{item.category}</Badge>
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <ABCBadge curve={item.abc_curve} />
+                            </TableCell>
+                            <TableCell 
+                              className={cn(
+                                "text-right font-bold",
+                                item.amount === 0 && "text-destructive",
+                                isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning"
+                              )}
+                            >
+                              {item.amount}
+                            </TableCell>
+                            <TableCell className="text-right hidden lg:table-cell">
+                              ${(item.amount * item.unit_value).toFixed(2)}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-green-500 hover:text-green-600 hover:bg-green-500/10"
+                                  onClick={() => {
+                                    setRestockingItem(item);
+                                    setRestockDialogOpen(true);
+                                  }}
+                                  title="Restock"
+                                >
+                                  <RefreshCw className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  onClick={() => {
+                                    setEditingItem(item);
+                                    setItemDialogOpen(true);
+                                  }}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-destructive"
+                                  onClick={() =>
+                                    setDeleteConfirm({
+                                      type: "item",
+                                      id: item.item_code,
+                                      name: item.description,
+                                    })
+                                  }
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Categories Tab */}
+          <TabsContent value="categories">
+            <Card className="glass-card">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Categories</CardTitle>
+                <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setEditingCategory(undefined);
+                        setCategoryDialogOpen(true);
+                      }}
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Category
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{editingCategory ? "Edit Category" : "Add New Category"}</DialogTitle>
+                    </DialogHeader>
+                    <CategoryForm
+                      category={editingCategory}
+                      onSubmit={(name) => {
+                        if (editingCategory) {
+                          updateCategory.mutate({ id: editingCategory.id, name });
+                        } else {
+                          createCategory.mutate(name);
+                        }
+                      }}
+                      onClose={() => setCategoryDialogOpen(false)}
+                    />
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Category Name</TableHead>
+                        <TableHead className="w-24" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {categoriesLoading ? (
+                        Array.from({ length: 3 }).map((_, i) => (
+                          <TableRow key={i}>
+                            <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                            <TableCell><Skeleton className="h-8 w-16" /></TableCell>
+                          </TableRow>
+                        ))
+                      ) : categories?.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={2} className="text-center py-8 text-muted-foreground">
+                            No categories yet
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        categories?.map((cat) => (
+                          <TableRow key={cat.id}>
+                            <TableCell className="font-medium">{cat.name}</TableCell>
+                            <TableCell>
+                              <div className="flex gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  onClick={() => {
+                                    setEditingCategory(cat);
+                                    setCategoryDialogOpen(true);
+                                  }}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-destructive"
+                                  onClick={() =>
+                                    setDeleteConfirm({
+                                      type: "category",
+                                      id: cat.id,
+                                      name: cat.name,
+                                    })
+                                  }
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Personnel Tab */}
+          <TabsContent value="personnel">
+            <Card className="glass-card">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Personnel</CardTitle>
+                <Dialog open={personDialogOpen} onOpenChange={setPersonDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setEditingPerson(undefined);
+                        setPersonDialogOpen(true);
+                      }}
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Person
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{editingPerson ? "Edit Person" : "Add New Person"}</DialogTitle>
+                    </DialogHeader>
+                    <PersonnelForm
+                      person={editingPerson}
+                      onSubmit={(data) => {
+                        if (editingPerson) {
+                          updatePersonnel.mutate({ ...data, person_id: editingPerson.person_id });
+                        } else {
+                          createPersonnel.mutate(data);
+                        }
+                      }}
+                      onClose={() => setPersonDialogOpen(false)}
+                    />
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Badge ID</TableHead>
+                        <TableHead className="w-24" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {personnelLoading ? (
+                        Array.from({ length: 3 }).map((_, i) => (
+                          <TableRow key={i}>
+                            <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                            <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                            <TableCell><Skeleton className="h-8 w-16" /></TableCell>
+                          </TableRow>
+                        ))
+                      ) : personnel?.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                            No personnel yet
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        personnel?.map((person) => (
+                          <TableRow key={person.person_id}>
+                            <TableCell className="font-medium">{person.name}</TableCell>
+                            <TableCell className="font-mono text-muted-foreground">
+                              {person.person_barcode}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  onClick={() => {
+                                    setEditingPerson(person);
+                                    setPersonDialogOpen(true);
+                                  }}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-destructive"
+                                  onClick={() =>
+                                    setDeleteConfirm({
+                                      type: "person",
+                                      id: person.person_id,
+                                      name: person.name,
+                                    })
+                                  }
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Projects Tab */}
+          <TabsContent value="projects">
+            <Card className="glass-card">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Projects</CardTitle>
+                <Dialog open={projectDialogOpen} onOpenChange={setProjectDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setEditingProject(undefined);
+                        setProjectDialogOpen(true);
+                      }}
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Project
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>
+                        {editingProject ? "Edit Project" : "Add New Project"}
+                      </DialogTitle>
+                    </DialogHeader>
+                    <ProjectForm
+                      project={editingProject}
+                      onSubmit={(data) => {
+                        if (editingProject) {
+                          updateProject.mutate({ ...data, project_id: editingProject.project_id });
+                        } else {
+                          createProject.mutate(data);
+                        }
+                      }}
+                      onClose={() => setProjectDialogOpen(false)}
+                    />
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Project Name</TableHead>
+                        <TableHead>Barcode</TableHead>
+                        <TableHead className="w-24" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {projectsLoading ? (
+                        Array.from({ length: 3 }).map((_, i) => (
+                          <TableRow key={i}>
+                            <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                            <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                            <TableCell><Skeleton className="h-8 w-16" /></TableCell>
+                          </TableRow>
+                        ))
+                      ) : projects?.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                            No projects yet
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        projects?.map((project) => (
+                          <TableRow key={project.project_id}>
+                            <TableCell className="font-medium">{project.project_name}</TableCell>
+                            <TableCell className="font-mono text-muted-foreground">
+                              {project.project_barcode}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  onClick={() => {
+                                    setEditingProject(project);
+                                    setProjectDialogOpen(true);
+                                  }}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-destructive"
+                                  onClick={() =>
+                                    setDeleteConfirm({
+                                      type: "project",
+                                      id: project.project_id,
+                                      name: project.project_name,
+                                    })
+                                  }
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+
+        {/* Restock Dialog */}
+        <Dialog open={restockDialogOpen} onOpenChange={setRestockDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Restock Item</DialogTitle>
+            </DialogHeader>
+            {restockingItem && (
+              <RestockForm
+                item={restockingItem}
+                onSubmit={handleRestock}
+                onClose={() => setRestockDialogOpen(false)}
+              />
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Confirmation */}
+        <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will permanently delete "{deleteConfirm?.name}". This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDeleteConfirm}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
-
-      <Tabs defaultValue="items" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="items" className="flex items-center gap-2">
-            <Package className="h-4 w-4" />
-            <span className="hidden sm:inline">Items</span>
-          </TabsTrigger>
-          <TabsTrigger value="personnel" className="flex items-center gap-2">
-            <Users className="h-4 w-4" />
-            <span className="hidden sm:inline">Personnel</span>
-          </TabsTrigger>
-          <TabsTrigger value="projects" className="flex items-center gap-2">
-            <FolderKanban className="h-4 w-4" />
-            <span className="hidden sm:inline">Projects</span>
-          </TabsTrigger>
-        </TabsList>
-
-        {/* Items Tab */}
-        <TabsContent value="items">
-          <Card className="glass-card">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Inventory Items</CardTitle>
-              <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setEditingItem(undefined);
-                      setItemDialogOpen(true);
-                    }}
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Item
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-lg">
-                  <DialogHeader>
-                    <DialogTitle>{editingItem ? "Edit Item" : "Add New Item"}</DialogTitle>
-                  </DialogHeader>
-                  <ItemForm
-                    item={editingItem}
-                    onSubmit={(data) => {
-                      if (editingItem) {
-                        updateItem.mutate({ ...data, item_code: editingItem.item_code });
-                      } else {
-                        createItem.mutate(data);
-                      }
-                    }}
-                    onClose={() => setItemDialogOpen(false)}
-                  />
-                </DialogContent>
-              </Dialog>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Code</TableHead>
-                      <TableHead>Description</TableHead>
-                      <TableHead className="hidden md:table-cell">Category</TableHead>
-                      <TableHead className="text-center">ABC</TableHead>
-                      <TableHead className="text-right">Qty</TableHead>
-                      <TableHead className="text-right hidden lg:table-cell">Value</TableHead>
-                      <TableHead className="w-32" />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {itemsLoading ? (
-                      Array.from({ length: 3 }).map((_, i) => (
-                        <TableRow key={i}>
-                          <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                          <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                          <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
-                          <TableCell><Skeleton className="h-6 w-8 mx-auto" /></TableCell>
-                          <TableCell><Skeleton className="h-4 w-12 ml-auto" /></TableCell>
-                          <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-16 ml-auto" /></TableCell>
-                          <TableCell><Skeleton className="h-8 w-24" /></TableCell>
-                        </TableRow>
-                      ))
-                    ) : items?.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                          No items yet
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      items?.map((item) => (
-                        <TableRow key={item.item_code}>
-                          <TableCell className="font-mono">{item.item_code}</TableCell>
-                          <TableCell className="max-w-[150px] truncate">{item.description}</TableCell>
-                          <TableCell className="hidden md:table-cell">
-                            <Badge variant="secondary" className="text-xs">{item.category}</Badge>
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <ABCBadge curve={item.abc_curve} />
-                          </TableCell>
-                          <TableCell 
-                            className={cn(
-                              "text-right font-bold",
-                              item.amount === 0 && "text-destructive",
-                              isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning"
-                            )}
-                          >
-                            {item.amount}
-                          </TableCell>
-                          <TableCell className="text-right hidden lg:table-cell">
-                            ${(item.amount * item.unit_value).toFixed(2)}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-green-500 hover:text-green-600 hover:bg-green-500/10"
-                                onClick={() => {
-                                  setRestockingItem(item);
-                                  setRestockDialogOpen(true);
-                                }}
-                                title="Restock"
-                              >
-                                <RefreshCw className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8"
-                                onClick={() => {
-                                  setEditingItem(item);
-                                  setItemDialogOpen(true);
-                                }}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-destructive"
-                                onClick={() =>
-                                  setDeleteConfirm({
-                                    type: "item",
-                                    id: item.item_code,
-                                    name: item.description,
-                                  })
-                                }
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Personnel Tab */}
-        <TabsContent value="personnel">
-          <Card className="glass-card">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Personnel</CardTitle>
-              <Dialog open={personDialogOpen} onOpenChange={setPersonDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setEditingPerson(undefined);
-                      setPersonDialogOpen(true);
-                    }}
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Person
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>{editingPerson ? "Edit Person" : "Add New Person"}</DialogTitle>
-                  </DialogHeader>
-                  <PersonnelForm
-                    person={editingPerson}
-                    onSubmit={(data) => {
-                      if (editingPerson) {
-                        updatePersonnel.mutate({ ...data, person_id: editingPerson.person_id });
-                      } else {
-                        createPersonnel.mutate(data);
-                      }
-                    }}
-                    onClose={() => setPersonDialogOpen(false)}
-                  />
-                </DialogContent>
-              </Dialog>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Badge ID</TableHead>
-                      <TableHead className="w-24" />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {personnelLoading ? (
-                      Array.from({ length: 3 }).map((_, i) => (
-                        <TableRow key={i}>
-                          <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                          <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                          <TableCell><Skeleton className="h-8 w-16" /></TableCell>
-                        </TableRow>
-                      ))
-                    ) : personnel?.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
-                          No personnel yet
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      personnel?.map((person) => (
-                        <TableRow key={person.person_id}>
-                          <TableCell className="font-medium">{person.name}</TableCell>
-                          <TableCell className="font-mono text-muted-foreground">
-                            {person.person_barcode}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8"
-                                onClick={() => {
-                                  setEditingPerson(person);
-                                  setPersonDialogOpen(true);
-                                }}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-destructive"
-                                onClick={() =>
-                                  setDeleteConfirm({
-                                    type: "person",
-                                    id: person.person_id,
-                                    name: person.name,
-                                  })
-                                }
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Projects Tab */}
-        <TabsContent value="projects">
-          <Card className="glass-card">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Projects</CardTitle>
-              <Dialog open={projectDialogOpen} onOpenChange={setProjectDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setEditingProject(undefined);
-                      setProjectDialogOpen(true);
-                    }}
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Project
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>
-                      {editingProject ? "Edit Project" : "Add New Project"}
-                    </DialogTitle>
-                  </DialogHeader>
-                  <ProjectForm
-                    project={editingProject}
-                    onSubmit={(data) => {
-                      if (editingProject) {
-                        updateProject.mutate({ ...data, project_id: editingProject.project_id });
-                      } else {
-                        createProject.mutate(data);
-                      }
-                    }}
-                    onClose={() => setProjectDialogOpen(false)}
-                  />
-                </DialogContent>
-              </Dialog>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Project Name</TableHead>
-                      <TableHead>Barcode</TableHead>
-                      <TableHead className="w-24" />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {projectsLoading ? (
-                      Array.from({ length: 3 }).map((_, i) => (
-                        <TableRow key={i}>
-                          <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                          <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                          <TableCell><Skeleton className="h-8 w-16" /></TableCell>
-                        </TableRow>
-                      ))
-                    ) : projects?.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
-                          No projects yet
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      projects?.map((project) => (
-                        <TableRow key={project.project_id}>
-                          <TableCell className="font-medium">{project.project_name}</TableCell>
-                          <TableCell className="font-mono text-muted-foreground">
-                            {project.project_barcode}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8"
-                                onClick={() => {
-                                  setEditingProject(project);
-                                  setProjectDialogOpen(true);
-                                }}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-destructive"
-                                onClick={() =>
-                                  setDeleteConfirm({
-                                    type: "project",
-                                    id: project.project_id,
-                                    name: project.project_name,
-                                  })
-                                }
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-
-      {/* Restock Dialog */}
-      <Dialog open={restockDialogOpen} onOpenChange={setRestockDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Restock Item</DialogTitle>
-          </DialogHeader>
-          {restockingItem && (
-            <RestockForm
-              item={restockingItem}
-              onSubmit={handleRestock}
-              onClose={() => setRestockDialogOpen(false)}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation */}
-      <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete "{deleteConfirm?.name}". This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+    </TooltipProvider>
   );
 }
