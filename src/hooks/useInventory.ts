@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Item, Personnel, Project, TransactionLog, Settings, ABCThresholds } from "@/types/inventory";
+import { Item, Personnel, Project, TransactionLog, Settings, ABCThresholds, Category } from "@/types/inventory";
 import { toast } from "sonner";
 
 // Items
@@ -22,25 +22,79 @@ export function useCreateItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (item: Omit<Item, "created_at" | "updated_at">) => {
-      const { data, error } = await supabase.from("items").insert(item).select().single();
+      // Trim text fields
+      const trimmedItem = {
+        ...item,
+        item_code: item.item_code.trim(),
+        external_item_code: item.external_item_code?.trim() || null,
+        description: item.description.trim(),
+        // Set amount = initial_quantity for new items
+        amount: item.initial_quantity,
+      };
+      
+      const { data, error } = await supabase.from("items").insert(trimmedItem).select().single();
       if (error) throw error;
+      
+      // Create input log for new item
+      const systemPersonnel = await getSystemPersonnel();
+      const restockProject = await getRestockProject();
+      
+      if (systemPersonnel && restockProject) {
+        await supabase.from("transaction_logs").insert({
+          person_id: systemPersonnel.person_id,
+          project_id: restockProject.project_id,
+          item_code: trimmedItem.item_code,
+          quantity: trimmedItem.initial_quantity,
+          transaction_type: "restock",
+        });
+      }
+      
       return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
+      queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
       toast.success("Item created successfully");
     },
     onError: (error) => toast.error(`Failed to create item: ${error.message}`),
   });
 }
 
+// Helper functions to get system personnel and restock project
+async function getSystemPersonnel(): Promise<Personnel | null> {
+  const { data } = await supabase
+    .from("personnel")
+    .select("*")
+    .eq("person_barcode", "SYSTEM")
+    .maybeSingle();
+  return data as Personnel | null;
+}
+
+async function getRestockProject(): Promise<Project | null> {
+  const { data } = await supabase
+    .from("projects")
+    .select("*")
+    .eq("project_barcode", "RESTOCK")
+    .maybeSingle();
+  return data as Project | null;
+}
+
 export function useUpdateItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ item_code, ...updates }: Partial<Item> & { item_code: string }) => {
+      // Trim text fields if present
+      const trimmedUpdates = {
+        ...updates,
+        ...(updates.external_item_code !== undefined && { 
+          external_item_code: updates.external_item_code?.trim() || null 
+        }),
+        ...(updates.description && { description: updates.description.trim() }),
+      };
+      
       const { data, error } = await supabase
         .from("items")
-        .update(updates)
+        .update(trimmedUpdates)
         .eq("item_code", item_code)
         .select()
         .single();
@@ -70,46 +124,50 @@ export function useDeleteItem() {
   });
 }
 
-// Restock Item
+// Restock Item - Fixed: increments both amount AND restock_level, always creates log
 export function useRestockItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({
       item_code,
       quantity,
-      person_id,
-      project_id,
     }: {
       item_code: string;
       quantity: number;
-      person_id?: string;
-      project_id?: string;
     }) => {
       // First get current item
       const { data: item, error: itemError } = await supabase
         .from("items")
-        .select("amount")
+        .select("amount, restock_level")
         .eq("item_code", item_code)
         .single();
       
       if (itemError) throw itemError;
 
-      // Update stock
+      // Update stock: increment both amount AND restock_level
       const newAmount = item.amount + quantity;
+      const newRestockLevel = (item.restock_level || 0) + quantity;
+      
       const { error: updateError } = await supabase
         .from("items")
-        .update({ amount: newAmount })
+        .update({ 
+          amount: newAmount,
+          restock_level: newRestockLevel,
+        })
         .eq("item_code", item_code);
       
       if (updateError) throw updateError;
 
-      // Create transaction log if person/project provided
-      if (person_id && project_id) {
+      // Always create transaction log for restock
+      const systemPersonnel = await getSystemPersonnel();
+      const restockProject = await getRestockProject();
+      
+      if (systemPersonnel && restockProject) {
         const { error: logError } = await supabase
           .from("transaction_logs")
           .insert({
-            person_id,
-            project_id,
+            person_id: systemPersonnel.person_id,
+            project_id: restockProject.project_id,
             item_code,
             quantity,
             transaction_type: "restock",
@@ -118,7 +176,7 @@ export function useRestockItem() {
         if (logError) throw logError;
       }
 
-      return { newAmount };
+      return { newAmount, newRestockLevel };
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
@@ -263,7 +321,7 @@ export function useDeleteProject() {
   });
 }
 
-// Transaction Logs with filters
+// Transaction Logs with filters - Fixed: "all" values are treated as no filter
 export function useTransactionLogs(filters?: {
   type?: 'checkout' | 'restock';
   category?: string;
@@ -288,7 +346,8 @@ export function useTransactionLogs(filters?: {
         query = query.eq("transaction_type", filters.type);
       }
       
-      if (filters?.projectId) {
+      // Only filter by projectId if it's set and not empty
+      if (filters?.projectId && filters.projectId !== "" && filters.projectId !== "all") {
         query = query.eq("project_id", filters.projectId);
       }
       
@@ -307,8 +366,9 @@ export function useTransactionLogs(filters?: {
       if (error) throw error;
       
       // Filter by category client-side (since it's on the joined items table)
+      // Only filter if category is set and not empty or "all"
       let result = data as TransactionLog[];
-      if (filters?.category) {
+      if (filters?.category && filters.category !== "" && filters.category !== "all") {
         result = result.filter(log => log.items?.category === filters.category);
       }
       
@@ -397,8 +457,9 @@ export function useABCThresholds() {
         .from("settings")
         .select("*")
         .eq("key", "abc_thresholds")
-        .single();
+        .maybeSingle();
       if (error) throw error;
+      if (!data) return { A: 30, B: 20, C: 10 };
       return data.value as unknown as ABCThresholds;
     },
   });
@@ -425,18 +486,74 @@ export function useUpdateABCThresholds() {
   });
 }
 
-// Categories (derived from items)
+// Categories - Now from categories table
 export function useCategories() {
   return useQuery({
     queryKey: ["categories"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("items")
-        .select("category");
+        .from("categories")
+        .select("*")
+        .order("name");
       if (error) throw error;
-      const categories = [...new Set(data.map(item => item.category).filter(Boolean))];
-      return categories.sort();
+      return data as Category[];
     },
+  });
+}
+
+export function useCreateCategory() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const { data, error } = await supabase
+        .from("categories")
+        .insert({ name: name.trim() })
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["categories"] });
+      toast.success("Category created successfully");
+    },
+    onError: (error) => toast.error(`Failed to create category: ${error.message}`),
+  });
+}
+
+export function useUpdateCategory() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, name }: { id: string; name: string }) => {
+      const { data, error } = await supabase
+        .from("categories")
+        .update({ name: name.trim() })
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["categories"] });
+      toast.success("Category updated successfully");
+    },
+    onError: (error) => toast.error(`Failed to update category: ${error.message}`),
+  });
+}
+
+export function useDeleteCategory() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("categories").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["categories"] });
+      toast.success("Category deleted successfully");
+    },
+    onError: (error) => toast.error(`Failed to delete category: ${error.message}`),
   });
 }
 

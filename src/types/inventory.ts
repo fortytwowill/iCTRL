@@ -1,5 +1,12 @@
 export type ABCClassification = 'A' | 'B' | 'C';
 
+export interface Category {
+  id: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Item {
   item_code: string;
   external_item_code: string | null;

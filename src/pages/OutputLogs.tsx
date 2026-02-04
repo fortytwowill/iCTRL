@@ -43,19 +43,23 @@ export default function OutputLogs() {
   const [month, setMonth] = useState<string>("");
   const [year, setYear] = useState<string>("");
 
+  // Convert "all" or empty string to undefined for proper filtering
   const filters = useMemo(() => ({
     type: 'checkout' as const,
-    category: category || undefined,
-    projectId: projectId || undefined,
-    month: month ? parseInt(month) : undefined,
-    year: year ? parseInt(year) : undefined,
+    category: category && category !== "all" ? category : undefined,
+    projectId: projectId && projectId !== "all" ? projectId : undefined,
+    month: month && month !== "all" ? parseInt(month) : undefined,
+    year: year && year !== "all" ? parseInt(year) : undefined,
   }), [category, projectId, month, year]);
 
   const { data: logs, isLoading } = useTransactionLogs(filters);
   const { data: categories } = useCategories();
   const { data: projects } = useProjects();
 
-  const hasFilters = category || projectId || month || year;
+  const hasFilters = (category && category !== "all") || 
+                     (projectId && projectId !== "all") || 
+                     (month && month !== "all") || 
+                     (year && year !== "all");
 
   const clearFilters = () => {
     setCategory("");
@@ -68,6 +72,23 @@ export default function OutputLogs() {
     if (logs && logs.length > 0) {
       exportLogsToExcel(logs, 'output_logs');
     }
+  };
+
+  // Handle filter changes - reset to empty when "all" is selected
+  const handleCategoryChange = (value: string) => {
+    setCategory(value === "all" ? "" : value);
+  };
+
+  const handleProjectChange = (value: string) => {
+    setProjectId(value === "all" ? "" : value);
+  };
+
+  const handleMonthChange = (value: string) => {
+    setMonth(value === "all" ? "" : value);
+  };
+
+  const handleYearChange = (value: string) => {
+    setYear(value === "all" ? "" : value);
   };
 
   return (
@@ -98,19 +119,19 @@ export default function OutputLogs() {
             )}
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Select value={category} onValueChange={setCategory}>
+            <Select value={category || "all"} onValueChange={handleCategoryChange}>
               <SelectTrigger>
                 <SelectValue placeholder="All Categories" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Categories</SelectItem>
                 {categories?.map((cat) => (
-                  <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                  <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
 
-            <Select value={projectId} onValueChange={setProjectId}>
+            <Select value={projectId || "all"} onValueChange={handleProjectChange}>
               <SelectTrigger>
                 <SelectValue placeholder="All Projects" />
               </SelectTrigger>
@@ -124,7 +145,7 @@ export default function OutputLogs() {
               </SelectContent>
             </Select>
 
-            <Select value={month} onValueChange={setMonth}>
+            <Select value={month || "all"} onValueChange={handleMonthChange}>
               <SelectTrigger>
                 <SelectValue placeholder="All Months" />
               </SelectTrigger>
@@ -136,7 +157,7 @@ export default function OutputLogs() {
               </SelectContent>
             </Select>
 
-            <Select value={year} onValueChange={setYear}>
+            <Select value={year || "all"} onValueChange={handleYearChange}>
               <SelectTrigger>
                 <SelectValue placeholder="All Years" />
               </SelectTrigger>
