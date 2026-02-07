@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Search, Package, AlertTriangle, TrendingDown, Download, LayoutGrid, List } from "lucide-react";
+import { Search, Package, AlertTriangle, TrendingDown, Download, LayoutGrid, List, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,11 +29,13 @@ export default function Dashboard() {
 
   const filteredItems = useMemo(() => {
     return items?.filter((item) => {
-      // Search filter
-      const matchesSearch =
-        item.item_code.toLowerCase().includes(search.toLowerCase()) ||
-        item.description.toLowerCase().includes(search.toLowerCase()) ||
-        (item.external_item_code?.toLowerCase().includes(search.toLowerCase()) ?? false);
+      // Fuzzy search filter - all search words must be present (case-sensitive)
+      let matchesSearch = true;
+      if (search.trim()) {
+        const searchWords = search.trim().split(/\s+/);
+        const searchableText = `${item.item_code} ${item.description} ${item.external_item_code || ""}`;
+        matchesSearch = searchWords.every((word) => searchableText.includes(word));
+      }
 
       // Category filter
       const matchesCategory = !categoryFilter || categoryFilter === "all" || item.category === categoryFilter;
@@ -160,8 +162,17 @@ export default function Dashboard() {
             placeholder="Search by code, description, or external code..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10"
+            className="pl-10 pr-10"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         <div className="flex gap-2 flex-wrap">
@@ -239,15 +250,15 @@ export default function Dashboard() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Code</TableHead>
-                    <TableHead className="hidden sm:table-cell">External Code</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead className="hidden md:table-cell">Category</TableHead>
-                    <TableHead className="text-center">ABC</TableHead>
-                    <TableHead className="text-right">Qty</TableHead>
-                    <TableHead className="text-right hidden lg:table-cell">Optimal</TableHead>
-                    <TableHead className="text-right hidden lg:table-cell">TT Value</TableHead>
-                    <TableHead className="text-right">Status</TableHead>
+                    <TableHead className="w-[100px]">Code</TableHead>
+                    <TableHead className="hidden sm:table-cell w-[100px]">External Code</TableHead>
+                    <TableHead className="w-auto">Description</TableHead>
+                    <TableHead className="hidden md:table-cell w-[100px]">Category</TableHead>
+                    <TableHead className="text-center w-[50px]">ABC</TableHead>
+                    <TableHead className="text-right w-[80px]">Qty</TableHead>
+                    <TableHead className="text-right hidden lg:table-cell w-[80px]">Optimal</TableHead>
+                    <TableHead className="text-right hidden lg:table-cell w-[100px]">TT Value</TableHead>
+                    <TableHead className="text-right w-[110px]">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -300,7 +311,9 @@ export default function Dashboard() {
                           <TableCell className="hidden sm:table-cell font-mono text-muted-foreground text-xs">
                             {item.external_item_code || "-"}
                           </TableCell>
-                          <TableCell className="max-w-[200px] truncate">{item.description}</TableCell>
+                          <TableCell className="max-w-xs" title={item.description}>
+                            <span className="line-clamp-2">{item.description}</span>
+                          </TableCell>
                           <TableCell className="hidden md:table-cell">
                             <Badge variant="secondary" className="font-normal">
                               {item.category}
