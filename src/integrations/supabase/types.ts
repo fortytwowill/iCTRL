@@ -155,28 +155,31 @@ export type Database = {
       transaction_logs: {
         Row: {
           created_at: string
+          entry_type: Database["public"]["Enums"]["entry_type"] | null
           id: string
           item_code: string
           person_id: string
-          project_id: string
+          project_id: string | null
           quantity: number
           transaction_type: string
         }
         Insert: {
           created_at?: string
+          entry_type?: Database["public"]["Enums"]["entry_type"] | null
           id?: string
           item_code: string
           person_id: string
-          project_id: string
+          project_id?: string | null
           quantity?: number
           transaction_type?: string
         }
         Update: {
           created_at?: string
+          entry_type?: Database["public"]["Enums"]["entry_type"] | null
           id?: string
           item_code?: string
           person_id?: string
-          project_id?: string
+          project_id?: string | null
           quantity?: number
           transaction_type?: string
         }
@@ -213,6 +216,7 @@ export type Database = {
     }
     Enums: {
       abc_classification: "A" | "B" | "C"
+      entry_type: "added_item" | "restock" | "checkout"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -341,6 +345,7 @@ export const Constants = {
   public: {
     Enums: {
       abc_classification: ["A", "B", "C"],
+      entry_type: ["added_item", "restock", "checkout"],
     },
   },
 } as const

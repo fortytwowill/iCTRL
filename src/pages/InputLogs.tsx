@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
-import { Download, ArrowUpRight, Package, User, FolderKanban, Filter, X } from "lucide-react";
+import { Download, ArrowUpRight, Package, User, FolderKanban, Filter, X, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,7 @@ import {
 import { useTransactionLogs } from "@/hooks/useInventory";
 import { exportLogsToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
+import { EntryType } from "@/types/inventory";
 
 const MONTHS = [
   { value: "1", label: "January" },
@@ -37,24 +38,43 @@ const YEARS = Array.from({ length: 5 }, (_, i) => ({
   label: String(currentYear - i),
 }));
 
+const ENTRY_TYPES = [
+  { value: "all", label: "All Types" },
+  { value: "added_item", label: "Added Item" },
+  { value: "restock", label: "Restock" },
+];
+
+// Helper to format entry type for display
+function formatEntryType(entryType: EntryType | null): string {
+  if (!entryType) return "Input";
+  switch (entryType) {
+    case "added_item": return "Added Item";
+    case "restock": return "Restock";
+    default: return "Input";
+  }
+}
+
 export default function InputLogs() {
   const [month, setMonth] = useState<string>("");
   const [year, setYear] = useState<string>("");
+  const [entryType, setEntryType] = useState<string>("all");
 
   // Convert "all" or empty string to undefined for proper filtering
   const filters = useMemo(() => ({
     type: 'restock' as const,
+    entryType: entryType !== "all" ? entryType : undefined,
     month: month && month !== "all" ? parseInt(month) : undefined,
     year: year && year !== "all" ? parseInt(year) : undefined,
-  }), [month, year]);
+  }), [month, year, entryType]);
 
   const { data: logs, isLoading } = useTransactionLogs(filters);
 
-  const hasFilters = (month && month !== "all") || (year && year !== "all");
+  const hasFilters = (month && month !== "all") || (year && year !== "all") || (entryType !== "all");
 
   const clearFilters = () => {
     setMonth("");
     setYear("");
+    setEntryType("all");
   };
 
   const handleExport = () => {
@@ -100,6 +120,17 @@ export default function InputLogs() {
             )}
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Select value={entryType} onValueChange={setEntryType}>
+              <SelectTrigger>
+                <SelectValue placeholder="All Types" />
+              </SelectTrigger>
+              <SelectContent>
+                {ENTRY_TYPES.map((t) => (
+                  <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
             <Select value={month || "all"} onValueChange={handleMonthChange}>
               <SelectTrigger>
                 <SelectValue placeholder="All Months" />
@@ -130,7 +161,7 @@ export default function InputLogs() {
       {/* Results count */}
       {!isLoading && logs && (
         <p className="text-sm text-muted-foreground">
-          Showing {logs.length} restock{logs.length !== 1 ? 's' : ''}
+          Showing {logs.length} entr{logs.length !== 1 ? 'ies' : 'y'}
         </p>
       )}
 
@@ -168,8 +199,19 @@ export default function InputLogs() {
                         <span className="font-medium truncate">
                           {log.items?.description || log.item_code}
                         </span>
-                        <Badge variant="secondary" className="shrink-0 bg-green-500/20 text-green-500">
+                        <Badge variant="secondary" className="shrink-0 bg-primary/20 text-primary">
                           +{log.quantity}
+                        </Badge>
+                        <Badge 
+                          variant="outline" 
+                          className={cn(
+                            "shrink-0",
+                            log.entry_type === 'added_item' && "border-blue-500 text-blue-500",
+                            log.entry_type === 'restock' && "border-primary text-primary"
+                          )}
+                        >
+                          <Tag className="h-3 w-3 mr-1" />
+                          {formatEntryType(log.entry_type)}
                         </Badge>
                         {log.items?.abc_curve && (
                           <Badge
@@ -195,10 +237,12 @@ export default function InputLogs() {
                         <User className="h-3 w-3" />
                         {log.personnel?.name || "System"}
                       </span>
-                      <span className="flex items-center gap-1">
-                        <FolderKanban className="h-3 w-3" />
-                        {log.projects?.project_name || "Restock"}
-                      </span>
+                      {log.projects && (
+                        <span className="flex items-center gap-1">
+                          <FolderKanban className="h-3 w-3" />
+                          {log.projects.project_name}
+                        </span>
+                      )}
                       {log.items?.category && (
                         <span className="text-xs bg-muted px-2 py-0.5 rounded">
                           {log.items.category}
