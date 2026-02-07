@@ -12,26 +12,33 @@ interface BarcodeScannerProps {
   className?: string;
 }
 
-// Isolated scanner container that manages its own DOM
-function ScannerContainer({ 
-  onScan, 
-  onError 
-}: { 
-  onScan: (code: string) => void; 
+function makeScannerId() {
+  const uuid = globalThis.crypto?.randomUUID?.();
+  if (uuid) return `scanner-${uuid}`;
+  return `scanner-${Math.random().toString(36).slice(2)}-${Date.now()}`;
+}
+
+/**
+ * IMPORTANT: `html5-qrcode` mutates the DOM inside the target element (it can clear/replace children).
+ * To avoid React DOM reconciliation errors, React must NOT render any children inside that target element.
+ */
+function ScannerContainer({
+  onScan,
+  onError,
+}: {
+  onScan: (code: string) => void;
   onError: (error: string) => void;
 }) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
-  const containerIdRef = useRef(`scanner-${Date.now()}`);
+  const targetIdRef = useRef(makeScannerId());
   const [isScanning, setIsScanning] = useState(false);
 
   useEffect(() => {
-    const containerId = containerIdRef.current;
-    let scanner: Html5Qrcode | null = null;
-    let mounted = true;
+    let alive = true;
 
-    const startScanner = async () => {
+    const start = async () => {
       try {
-        scanner = new Html5Qrcode(containerId, {
+        const scanner = new Html5Qrcode(targetIdRef.current, {
           formatsToSupport: [
             Html5QrcodeSupportedFormats.QR_CODE,
             Html5QrcodeSupportedFormats.CODE_128,
@@ -54,61 +61,68 @@ function ScannerContainer({
             aspectRatio: 1,
           },
           (decodedText) => {
-            if (mounted) onScan(decodedText);
+            if (!alive) return;
+            onScan(decodedText);
           },
-          () => {} // Ignore failed scans
+          () => {}
         );
 
-        if (mounted) setIsScanning(true);
+        if (alive) setIsScanning(true);
       } catch (error) {
         console.error("Scanner error:", error);
-        if (mounted) onError("Camera access denied or unavailable");
+        if (alive) onError("Camera access denied or unavailable");
       }
     };
 
-    // Small delay to ensure container is in DOM
-    const timer = setTimeout(startScanner, 50);
+    // Delay a tick so the target div is surely in the DOM
+    const t = window.setTimeout(() => {
+      start();
+    }, 0);
 
     return () => {
-      mounted = false;
-      clearTimeout(timer);
-      
-      // Synchronous cleanup before React removes the DOM
-      if (scannerRef.current) {
-        const s = scannerRef.current;
-        scannerRef.current = null;
-        
-        // Use synchronous approach to avoid race condition
+      alive = false;
+      window.clearTimeout(t);
+
+      const scanner = scannerRef.current;
+      scannerRef.current = null;
+      setIsScanning(false);
+
+      if (!scanner) return;
+
+      // Best-effort cleanup. Never directly remove DOM children here (React may still be unmounting).
+      void (async () => {
         try {
-          if (s.isScanning) {
-            s.stop().then(() => s.clear()).catch(() => {});
-          } else {
-            s.clear();
+          // stop() is required before clear() when scanning.
+          // It may throw if already stopped/unmounted; swallow errors.
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const anyScanner = scanner as any;
+          if (anyScanner?.isScanning) {
+            await scanner.stop();
           }
         } catch {
-          // Ignore - container may already be gone
+          // ignore
         }
-      }
-      
-      // Clear container contents before React tries to reconcile
-      const container = document.getElementById(containerId);
-      if (container) {
-        while (container.firstChild) {
-          container.removeChild(container.firstChild);
+
+        try {
+          scanner.clear();
+        } catch {
+          // ignore
         }
-      }
+      })();
     };
   }, [onScan, onError]);
 
   return (
     <div
-      id={containerIdRef.current}
       className={cn(
         "relative overflow-hidden rounded-xl border-2 border-dashed",
         isScanning ? "border-primary scanner-pulse" : "border-border"
       )}
       style={{ minHeight: 280 }}
     >
+      {/* The ONLY element html5-qrcode is allowed to mutate */}
+      <div id={targetIdRef.current} className="absolute inset-0" />
+
       {!isScanning && (
         <div className="absolute inset-0 flex items-center justify-center bg-secondary/50">
           <div className="text-center">
@@ -116,6 +130,10 @@ function ScannerContainer({
             <p className="text-sm text-muted-foreground">Starting camera...</p>
           </div>
         </div>
+      )}
+
+      {isScanning && (
+        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent scan-line" />
       )}
     </div>
   );
@@ -137,13 +155,16 @@ export function BarcodeScanner({
     setUseCamera(false);
   }, []);
 
-  const toggleMode = () => {
+  const activateCamera = () => {
     setScannerError(null);
-    setUseCamera(!useCamera);
-    // Force new scanner instance when switching back to camera
-    if (!useCamera) {
-      setScannerKey(k => k + 1);
-    }
+    setUseCamera(true);
+    // Force fresh instance when enabling camera.
+    setScannerKey((k) => k + 1);
+  };
+
+  const activateManual = () => {
+    setScannerError(null);
+    setUseCamera(false);
   };
 
   const handleManualSubmit = (e: React.FormEvent) => {
@@ -161,9 +182,7 @@ export function BarcodeScanner({
         <Button
           variant={useCamera ? "default" : "outline"}
           size="sm"
-          onClick={() => {
-            if (!useCamera) toggleMode();
-          }}
+          onClick={activateCamera}
           className="flex-1"
         >
           <Camera className="h-4 w-4 mr-2" />
@@ -172,9 +191,7 @@ export function BarcodeScanner({
         <Button
           variant={!useCamera ? "default" : "outline"}
           size="sm"
-          onClick={() => {
-            if (useCamera) toggleMode();
-          }}
+          onClick={activateManual}
           className="flex-1"
         >
           <Keyboard className="h-4 w-4 mr-2" />
@@ -184,18 +201,15 @@ export function BarcodeScanner({
 
       {/* Scanner View */}
       {useCamera && isActive && !scannerError ? (
-        <div className="relative">
-          <ScannerContainer 
-            key={scannerKey}
-            onScan={onScan} 
-            onError={handleScannerError} 
-          />
-        </div>
+        <ScannerContainer key={scannerKey} onScan={onScan} onError={handleScannerError} />
       ) : null}
 
       {/* Scanner Error */}
       {scannerError && useCamera && (
-        <div className="relative overflow-hidden rounded-xl border-2 border-dashed border-border" style={{ minHeight: 280 }}>
+        <div
+          className="relative overflow-hidden rounded-xl border-2 border-dashed border-border"
+          style={{ minHeight: 280 }}
+        >
           <div className="absolute inset-0 flex items-center justify-center bg-secondary/50">
             <div className="text-center p-4">
               <CameraOff className="h-12 w-12 mx-auto mb-2 text-destructive" />
@@ -203,7 +217,7 @@ export function BarcodeScanner({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={toggleMode}
+                onClick={activateManual}
                 className="mt-4"
               >
                 Use Manual Entry
