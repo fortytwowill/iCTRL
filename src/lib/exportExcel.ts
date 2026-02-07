@@ -10,6 +10,7 @@ export interface ExportLogRow {
   Description: string;
   Category: string;
   Quantity: number;
+  'Unit Value': number;
   'ABC Curve': string;
   Person: string;
   Project: string;
@@ -42,6 +43,7 @@ export function exportLogsToExcel(
     Description: log.items?.description || '',
     Category: log.items?.category || '',
     Quantity: log.quantity,
+    'Unit Value': log.items?.unit_value || 0,
     'ABC Curve': log.items?.abc_curve || '',
     Person: log.personnel?.name || 'Unknown',
     Project: log.projects?.project_name || 'Unknown',
