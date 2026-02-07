@@ -258,7 +258,7 @@ export default function Dashboard() {
                     <TableHead className="w-[80px] text-center font-bold text-foreground">Initial</TableHead>
                     <TableHead className="w-[80px] text-center font-bold text-foreground">Optimal</TableHead>
                     <TableHead className="w-[90px] text-center font-bold text-foreground">Value</TableHead>
-                    <TableHead className="w-[110px] text-center font-bold text-foreground">Status</TableHead>
+                    <TableHead className="w-[140px] text-center font-bold text-foreground">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
