@@ -11,6 +11,7 @@ export interface ExportLogRow {
   Category: string;
   Quantity: number;
   'Unit Value': number;
+  'Total Value': number;
   'ABC Curve': string;
   Person: string;
   Project: string;
@@ -28,6 +29,7 @@ export interface LowStockRow {
   'ABC Curve': string;
   'Low Stock Threshold': number;
   'Unit Value': number;
+  'Total Value': number;
   'Shortage Value': number;
 }
 
@@ -35,20 +37,25 @@ export function exportLogsToExcel(
   logs: TransactionLog[],
   filename: string = 'transaction_logs'
 ): void {
-  const rows: ExportLogRow[] = logs.map(log => ({
-    Date: format(new Date(log.created_at), 'yyyy-MM-dd'),
-    Time: format(new Date(log.created_at), 'HH:mm:ss'),
-    'Item Code': log.item_code,
-    'External Code': log.items?.external_item_code || '',
-    Description: log.items?.description || '',
-    Category: log.items?.category || '',
-    Quantity: log.quantity,
-    'Unit Value': log.items?.unit_value || 0,
-    'ABC Curve': log.items?.abc_curve || '',
-    Person: log.personnel?.name || 'Unknown',
-    Project: log.projects?.project_name || 'Unknown',
-    Type: log.transaction_type === 'checkout' ? 'Output' : 'Input',
-  }));
+  const rows: ExportLogRow[] = logs.map(log => {
+    const unitValue = log.items?.unit_value || 0;
+    const totalValue = log.quantity * unitValue;
+    return {
+      Date: format(new Date(log.created_at), 'yyyy-MM-dd'),
+      Time: format(new Date(log.created_at), 'HH:mm:ss'),
+      'Item Code': log.item_code,
+      'External Code': log.items?.external_item_code || '',
+      Description: log.items?.description || '',
+      Category: log.items?.category || '',
+      Quantity: log.quantity,
+      'Unit Value': unitValue,
+      'Total Value': totalValue,
+      'ABC Curve': log.items?.abc_curve || '',
+      Person: log.personnel?.name || 'Unknown',
+      Project: log.projects?.project_name || 'Unknown',
+      Type: log.transaction_type === 'checkout' ? 'Output' : 'Input',
+    };
+  });
 
   const worksheet = XLSX.utils.json_to_sheet(rows);
   const workbook = XLSX.utils.book_new();
@@ -79,6 +86,7 @@ export function exportLowStockToExcel(
     const threshold = thresholds[item.abc_curve] || 10;
     const lowStockThreshold = Math.ceil((item.optimal_inventory * threshold) / 100);
     const shortage = Math.max(0, item.optimal_inventory - item.amount);
+    const totalValue = item.amount * item.unit_value;
     
     return {
       'Item Code': item.item_code,
@@ -91,6 +99,7 @@ export function exportLowStockToExcel(
       'ABC Curve': item.abc_curve,
       'Low Stock Threshold': lowStockThreshold,
       'Unit Value': item.unit_value,
+      'Total Value': totalValue,
       'Shortage Value': shortage * item.unit_value,
     };
   });
