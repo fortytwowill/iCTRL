@@ -4,21 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useItems, useABCThresholds, useCategories } from "@/hooks/useInventory";
 import { isLowStock, getLowStockThreshold, ABCThresholds } from "@/types/inventory";
@@ -73,11 +60,11 @@ export default function Dashboard() {
     const lowStock = items?.filter((item) => isLowStock(item, activeThresholds) && item.amount > 0).length ?? 0;
     const outOfStock = items?.filter((item) => item.amount === 0).length ?? 0;
     const totalValue = items?.reduce((sum, item) => sum + item.amount * item.unit_value, 0) ?? 0;
-    
+
     return { total, lowStock, outOfStock, totalValue };
   }, [items, activeThresholds]);
 
-  const getStockStatus = (item: typeof filteredItems[number]) => {
+  const getStockStatus = (item: (typeof filteredItems)[number]) => {
     if (item.amount === 0) return { label: "Out of Stock", variant: "destructive" as const };
     if (isLowStock(item, activeThresholds)) {
       const threshold = getLowStockThreshold(item, activeThresholds);
@@ -88,7 +75,7 @@ export default function Dashboard() {
 
   const handleExportLowStock = () => {
     if (items) {
-      exportLowStockToExcel(items, activeThresholds, 'low_stock_report');
+      exportLowStockToExcel(items, activeThresholds, "low_stock_report");
     }
   };
 
@@ -99,7 +86,7 @@ export default function Dashboard() {
         "font-bold",
         curve === "A" && "border-destructive text-destructive bg-destructive/10",
         curve === "B" && "border-warning text-warning bg-warning/10",
-        curve === "C" && "border-muted-foreground"
+        curve === "C" && "border-muted-foreground",
       )}
     >
       {curve}
@@ -176,7 +163,7 @@ export default function Dashboard() {
             className="pl-10"
           />
         </div>
-        
+
         <div className="flex gap-2 flex-wrap">
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
             <SelectTrigger className="w-[140px]">
@@ -185,7 +172,9 @@ export default function Dashboard() {
             <SelectContent>
               <SelectItem value="all">All Categories</SelectItem>
               {categories?.map((cat) => (
-                <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
+                <SelectItem key={cat.id} value={cat.name}>
+                  {cat.name}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -257,7 +246,7 @@ export default function Dashboard() {
                     <TableHead className="text-center">ABC</TableHead>
                     <TableHead className="text-right">Qty</TableHead>
                     <TableHead className="text-right hidden lg:table-cell">Optimal</TableHead>
-                    <TableHead className="text-right hidden lg:table-cell">Value</TableHead>
+                    <TableHead className="text-right hidden lg:table-cell">TT Value</TableHead>
                     <TableHead className="text-right">Status</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -265,15 +254,33 @@ export default function Dashboard() {
                   {isLoading ? (
                     Array.from({ length: 5 }).map((_, i) => (
                       <TableRow key={i}>
-                        <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                        <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-20" /></TableCell>
-                        <TableCell><Skeleton className="h-4 w-48" /></TableCell>
-                        <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-20" /></TableCell>
-                        <TableCell><Skeleton className="h-6 w-8 mx-auto" /></TableCell>
-                        <TableCell><Skeleton className="h-4 w-12 ml-auto" /></TableCell>
-                        <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-12 ml-auto" /></TableCell>
-                        <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-16 ml-auto" /></TableCell>
-                        <TableCell><Skeleton className="h-6 w-20 ml-auto" /></TableCell>
+                        <TableCell>
+                          <Skeleton className="h-4 w-24" />
+                        </TableCell>
+                        <TableCell className="hidden sm:table-cell">
+                          <Skeleton className="h-4 w-20" />
+                        </TableCell>
+                        <TableCell>
+                          <Skeleton className="h-4 w-48" />
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell">
+                          <Skeleton className="h-4 w-20" />
+                        </TableCell>
+                        <TableCell>
+                          <Skeleton className="h-6 w-8 mx-auto" />
+                        </TableCell>
+                        <TableCell>
+                          <Skeleton className="h-4 w-12 ml-auto" />
+                        </TableCell>
+                        <TableCell className="hidden lg:table-cell">
+                          <Skeleton className="h-4 w-12 ml-auto" />
+                        </TableCell>
+                        <TableCell className="hidden lg:table-cell">
+                          <Skeleton className="h-4 w-16 ml-auto" />
+                        </TableCell>
+                        <TableCell>
+                          <Skeleton className="h-6 w-20 ml-auto" />
+                        </TableCell>
                       </TableRow>
                     ))
                   ) : filteredItems?.length === 0 ? (
@@ -295,7 +302,9 @@ export default function Dashboard() {
                           </TableCell>
                           <TableCell className="max-w-[200px] truncate">{item.description}</TableCell>
                           <TableCell className="hidden md:table-cell">
-                            <Badge variant="secondary" className="font-normal">{item.category}</Badge>
+                            <Badge variant="secondary" className="font-normal">
+                              {item.category}
+                            </Badge>
                           </TableCell>
                           <TableCell className="text-center">
                             <ABCBadge curve={item.abc_curve} />
@@ -304,7 +313,7 @@ export default function Dashboard() {
                             className={cn(
                               "text-right font-bold",
                               item.amount === 0 && "text-destructive",
-                              isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning"
+                              isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning",
                             )}
                           >
                             {item.amount}
@@ -319,7 +328,7 @@ export default function Dashboard() {
                             <Badge
                               variant={status.variant === "warning" ? "outline" : status.variant}
                               className={cn(
-                                status.variant === "warning" && "border-warning text-warning bg-warning/10"
+                                status.variant === "warning" && "border-warning text-warning bg-warning/10",
                               )}
                             >
                               {status.label}
@@ -365,14 +374,16 @@ export default function Dashboard() {
                       </div>
                       <ABCBadge curve={item.abc_curve} />
                     </div>
-                    
+
                     <div className="flex items-center justify-between">
-                      <Badge variant="secondary" className="text-xs">{item.category}</Badge>
+                      <Badge variant="secondary" className="text-xs">
+                        {item.category}
+                      </Badge>
                       <span
                         className={cn(
                           "text-2xl font-bold",
                           item.amount === 0 && "text-destructive",
-                          isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning"
+                          isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning",
                         )}
                       >
                         {item.amount}
@@ -388,7 +399,7 @@ export default function Dashboard() {
                       variant={status.variant === "warning" ? "outline" : status.variant}
                       className={cn(
                         "w-full justify-center",
-                        status.variant === "warning" && "border-warning text-warning bg-warning/10"
+                        status.variant === "warning" && "border-warning text-warning bg-warning/10",
                       )}
                     >
                       {status.label}
