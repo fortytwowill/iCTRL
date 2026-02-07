@@ -247,18 +247,18 @@ export default function Dashboard() {
         <Card className="glass-card">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[100px]">Code</TableHead>
-                    <TableHead className="hidden sm:table-cell w-[100px]">External Code</TableHead>
-                    <TableHead className="w-auto">Description</TableHead>
-                    <TableHead className="hidden md:table-cell w-[100px]">Category</TableHead>
-                    <TableHead className="text-center w-[50px]">ABC</TableHead>
-                    <TableHead className="text-right w-[80px]">Qty</TableHead>
-                    <TableHead className="text-right hidden lg:table-cell w-[80px]">Optimal</TableHead>
-                    <TableHead className="text-right hidden lg:table-cell w-[100px]">TT Value</TableHead>
-                    <TableHead className="text-right w-[110px]">Status</TableHead>
+              <Table className="min-w-[900px]">
+                <TableHeader className="bg-muted/60">
+                  <TableRow className="border-b-2 border-border">
+                    <TableHead className="w-[120px] font-bold text-foreground">Code</TableHead>
+                    <TableHead className="w-[120px] font-bold text-foreground">External Code</TableHead>
+                    <TableHead className="w-[40%] min-w-[250px] font-bold text-foreground">Description</TableHead>
+                    <TableHead className="w-[80px] text-center font-bold text-foreground">ABC</TableHead>
+                    <TableHead className="w-[80px] text-center font-bold text-foreground">Qty</TableHead>
+                    <TableHead className="w-[80px] text-center font-bold text-foreground">Initial</TableHead>
+                    <TableHead className="w-[80px] text-center font-bold text-foreground">Optimal</TableHead>
+                    <TableHead className="w-[90px] text-center font-bold text-foreground">Value</TableHead>
+                    <TableHead className="w-[110px] text-center font-bold text-foreground">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -266,31 +266,31 @@ export default function Dashboard() {
                     Array.from({ length: 5 }).map((_, i) => (
                       <TableRow key={i}>
                         <TableCell>
-                          <Skeleton className="h-4 w-24" />
+                          <Skeleton className="h-4 w-20" />
                         </TableCell>
-                        <TableCell className="hidden sm:table-cell">
+                        <TableCell>
                           <Skeleton className="h-4 w-20" />
                         </TableCell>
                         <TableCell>
                           <Skeleton className="h-4 w-48" />
                         </TableCell>
-                        <TableCell className="hidden md:table-cell">
-                          <Skeleton className="h-4 w-20" />
-                        </TableCell>
-                        <TableCell>
+                        <TableCell className="text-center">
                           <Skeleton className="h-6 w-8 mx-auto" />
                         </TableCell>
-                        <TableCell>
-                          <Skeleton className="h-4 w-12 ml-auto" />
+                        <TableCell className="text-center">
+                          <Skeleton className="h-4 w-10 mx-auto" />
                         </TableCell>
-                        <TableCell className="hidden lg:table-cell">
-                          <Skeleton className="h-4 w-12 ml-auto" />
+                        <TableCell className="text-center">
+                          <Skeleton className="h-4 w-10 mx-auto" />
                         </TableCell>
-                        <TableCell className="hidden lg:table-cell">
-                          <Skeleton className="h-4 w-16 ml-auto" />
+                        <TableCell className="text-center">
+                          <Skeleton className="h-4 w-10 mx-auto" />
                         </TableCell>
-                        <TableCell>
-                          <Skeleton className="h-6 w-20 ml-auto" />
+                        <TableCell className="text-center">
+                          <Skeleton className="h-4 w-14 mx-auto" />
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Skeleton className="h-6 w-20 mx-auto" />
                         </TableCell>
                       </TableRow>
                     ))
@@ -307,40 +307,42 @@ export default function Dashboard() {
                       const status = getStockStatus(item);
                       return (
                         <TableRow key={item.item_code}>
-                          <TableCell className="font-mono font-medium">{item.item_code}</TableCell>
-                          <TableCell className="hidden sm:table-cell font-mono text-muted-foreground text-xs">
+                          <TableCell className="font-mono font-medium text-sm">{item.item_code}</TableCell>
+                          <TableCell className="font-mono text-muted-foreground text-xs">
                             {item.external_item_code || "-"}
                           </TableCell>
-                          <TableCell className="max-w-xs" title={item.description}>
-                            <span className="line-clamp-2">{item.description}</span>
-                          </TableCell>
-                          <TableCell className="hidden md:table-cell">
-                            <Badge variant="secondary" className="font-normal">
-                              {item.category}
-                            </Badge>
+                          <TableCell 
+                            className="min-w-[250px] truncate max-w-0" 
+                            title={item.description}
+                          >
+                            <span className="block truncate">{item.description}</span>
                           </TableCell>
                           <TableCell className="text-center">
                             <ABCBadge curve={item.abc_curve} />
                           </TableCell>
                           <TableCell
                             className={cn(
-                              "text-right font-bold",
+                              "text-center font-bold tabular-nums",
                               item.amount === 0 && "text-destructive",
                               isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning",
                             )}
                           >
                             {item.amount}
                           </TableCell>
-                          <TableCell className="text-right hidden lg:table-cell text-muted-foreground">
+                          <TableCell className="text-center text-muted-foreground tabular-nums">
+                            {item.initial_quantity ?? 0}
+                          </TableCell>
+                          <TableCell className="text-center text-muted-foreground tabular-nums">
                             {item.optimal_inventory}
                           </TableCell>
-                          <TableCell className="text-right hidden lg:table-cell">
+                          <TableCell className="text-center tabular-nums">
                             ${(item.amount * item.unit_value).toFixed(2)}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-center">
                             <Badge
                               variant={status.variant === "warning" ? "outline" : status.variant}
                               className={cn(
+                                "text-xs",
                                 status.variant === "warning" && "border-warning text-warning bg-warning/10",
                               )}
                             >
