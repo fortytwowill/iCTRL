@@ -32,8 +32,8 @@ export default function Dashboard() {
       // Fuzzy search filter - all search words must be present (case-sensitive)
       let matchesSearch = true;
       if (search.trim()) {
-        const searchWords = search.trim().split(/\s+/);
-        const searchableText = `${item.item_code} ${item.description} ${item.external_item_code || ""}`;
+        const searchWords = search.trim().toLowerCase().split(/\s+/);
+        const searchableText = `${item.item_code} ${item.description} ${item.external_item_code || ""}`.toLowerCase();
         matchesSearch = searchWords.every((word) => searchableText.includes(word));
       }
 
