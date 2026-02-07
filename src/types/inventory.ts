@@ -38,16 +38,19 @@ export interface Project {
   updated_at: string;
 }
 
+export type EntryType = 'added_item' | 'restock' | 'checkout';
+
 export interface TransactionLog {
   id: string;
   person_id: string;
-  project_id: string;
+  project_id: string | null;
   item_code: string;
   quantity: number;
   transaction_type: 'checkout' | 'restock';
+  entry_type: EntryType | null;
   created_at: string;
   personnel?: Personnel;
-  projects?: Project;
+  projects?: Project | null;
   items?: Item;
 }
 

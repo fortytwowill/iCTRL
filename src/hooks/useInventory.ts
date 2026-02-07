@@ -35,17 +35,17 @@ export function useCreateItem() {
       const { data, error } = await supabase.from("items").insert(trimmedItem).select().single();
       if (error) throw error;
       
-      // Create input log for new item
+      // Create input log for new item with entry_type = "added_item"
       const systemPersonnel = await getSystemPersonnel();
-      const restockProject = await getRestockProject();
       
-      if (systemPersonnel && restockProject) {
+      if (systemPersonnel) {
         await supabase.from("transaction_logs").insert({
           person_id: systemPersonnel.person_id,
-          project_id: restockProject.project_id,
+          project_id: null, // No project for warehouse movements
           item_code: trimmedItem.item_code,
           quantity: trimmedItem.initial_quantity,
           transaction_type: "restock",
+          entry_type: "added_item",
         });
       }
       
@@ -60,7 +60,7 @@ export function useCreateItem() {
   });
 }
 
-// Helper functions to get system personnel and restock project
+// Helper function to get system personnel
 async function getSystemPersonnel(): Promise<Personnel | null> {
   const { data } = await supabase
     .from("personnel")
@@ -68,15 +68,6 @@ async function getSystemPersonnel(): Promise<Personnel | null> {
     .eq("person_barcode", "SYSTEM")
     .maybeSingle();
   return data as Personnel | null;
-}
-
-async function getRestockProject(): Promise<Project | null> {
-  const { data } = await supabase
-    .from("projects")
-    .select("*")
-    .eq("project_barcode", "RESTOCK")
-    .maybeSingle();
-  return data as Project | null;
 }
 
 export function useUpdateItem() {
@@ -124,7 +115,7 @@ export function useDeleteItem() {
   });
 }
 
-// Restock Item - Fixed: increments both amount AND restock_level, always creates log
+// Restock Item - increments both amount AND restock_level, creates log with entry_type = "restock"
 export function useRestockItem() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -158,19 +149,19 @@ export function useRestockItem() {
       
       if (updateError) throw updateError;
 
-      // Always create transaction log for restock
+      // Create transaction log with entry_type = "restock"
       const systemPersonnel = await getSystemPersonnel();
-      const restockProject = await getRestockProject();
       
-      if (systemPersonnel && restockProject) {
+      if (systemPersonnel) {
         const { error: logError } = await supabase
           .from("transaction_logs")
           .insert({
             person_id: systemPersonnel.person_id,
-            project_id: restockProject.project_id,
+            project_id: null, // No project for warehouse movements
             item_code,
             quantity,
             transaction_type: "restock",
+            entry_type: "restock",
           });
         
         if (logError) throw logError;
@@ -324,6 +315,7 @@ export function useDeleteProject() {
 // Transaction Logs with filters - Fixed: "all" values are treated as no filter
 export function useTransactionLogs(filters?: {
   type?: 'checkout' | 'restock';
+  entryType?: string;
   category?: string;
   projectId?: string;
   month?: number;
@@ -344,6 +336,11 @@ export function useTransactionLogs(filters?: {
       
       if (filters?.type) {
         query = query.eq("transaction_type", filters.type);
+      }
+      
+      // Filter by entry_type if set and not "all"
+      if (filters?.entryType && filters.entryType !== "all") {
+        query = query.eq("entry_type", filters.entryType as "added_item" | "restock" | "checkout");
       }
       
       // Only filter by projectId if it's set and not empty
@@ -411,7 +408,7 @@ export function useCheckoutItem() {
       
       if (updateError) throw updateError;
 
-      // Create transaction log
+      // Create transaction log with entry_type = "checkout"
       const { data, error: logError } = await supabase
         .from("transaction_logs")
         .insert({
@@ -420,6 +417,7 @@ export function useCheckoutItem() {
           item_code,
           quantity,
           transaction_type: "checkout",
+          entry_type: "checkout",
         })
         .select()
         .single();
