@@ -26,14 +26,26 @@ export function BarcodeScanner({
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!useCamera || !isActive) {
-      stopScanner();
-      return;
-    }
+    let mounted = true;
 
-    startScanner();
+    const initScanner = async () => {
+      if (!useCamera || !isActive) {
+        await stopScanner();
+        return;
+      }
+
+      // Small delay to ensure DOM is ready after any previous cleanup
+      await new Promise(resolve => setTimeout(resolve, 100));
+      
+      if (mounted && useCamera && isActive) {
+        startScanner();
+      }
+    };
+
+    initScanner();
 
     return () => {
+      mounted = false;
       stopScanner();
     };
   }, [useCamera, isActive]);
@@ -82,13 +94,23 @@ export function BarcodeScanner({
   const stopScanner = async () => {
     if (scannerRef.current) {
       try {
-        await scannerRef.current.stop();
-        scannerRef.current.clear();
+        const scanner = scannerRef.current;
+        scannerRef.current = null;
+        
+        if (scanner.isScanning) {
+          await scanner.stop();
+        }
+        scanner.clear();
       } catch (error) {
-        console.error("Error stopping scanner:", error);
+        // Ignore cleanup errors - DOM may already be cleared
       }
-      scannerRef.current = null;
       setIsScanning(false);
+    }
+    
+    // Manually clear the container to prevent React reconciliation issues
+    const container = document.getElementById("scanner-container");
+    if (container) {
+      container.innerHTML = "";
     }
   };
 
@@ -130,7 +152,7 @@ export function BarcodeScanner({
 
       {/* Scanner View */}
       {useCamera && isActive ? (
-        <div className="relative">
+        <div className="relative" key="scanner-view">
           <div
             id="scanner-container"
             ref={containerRef}
