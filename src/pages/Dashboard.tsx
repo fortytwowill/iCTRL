@@ -257,7 +257,7 @@ export default function Dashboard() {
                     <TableHead className="w-[80px] text-center font-bold text-foreground">Qty</TableHead>
                     <TableHead className="w-[80px] text-center font-bold text-foreground">Initial</TableHead>
                     <TableHead className="w-[80px] text-center font-bold text-foreground">Optimal</TableHead>
-                    <TableHead className="w-[90px] text-center font-bold text-foreground">Value</TableHead>
+                    <TableHead className="w-[90px] text-center font-bold text-foreground">TT Value</TableHead>
                     <TableHead className="w-[140px] text-center font-bold text-foreground">Status</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -311,10 +311,7 @@ export default function Dashboard() {
                           <TableCell className="font-mono text-muted-foreground text-xs">
                             {item.external_item_code || "-"}
                           </TableCell>
-                          <TableCell 
-                            className="min-w-[250px] truncate max-w-0" 
-                            title={item.description}
-                          >
+                          <TableCell className="min-w-[250px] truncate max-w-0" title={item.description}>
                             <span className="block truncate">{item.description}</span>
                           </TableCell>
                           <TableCell className="text-center">
