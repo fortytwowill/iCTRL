@@ -20,7 +20,9 @@ import {
   playErrorBeep,
 } from "@/lib/qrParser";
 
-const SCAN_COOLDOWN_MS = 1500;
+// Note: Primary cooldown is now handled in BarcodeScanner component (1s)
+// This is a secondary duplicate check for the same code
+const SAME_CODE_COOLDOWN_MS = 2000;
 
 export default function Scanner() {
   const [currentStep, setCurrentStep] = useState<ScanStep>("person");
@@ -39,12 +41,12 @@ export default function Scanner() {
 
   const handleScan = useCallback(
     async (code: string) => {
-      // Cooldown check for same code
+      // Secondary cooldown check for same code (backup for BarcodeScanner's lock)
       const now = Date.now();
       if (
         lastScanRef.current &&
         lastScanRef.current.code === code &&
-        now - lastScanRef.current.time < SCAN_COOLDOWN_MS
+        now - lastScanRef.current.time < SAME_CODE_COOLDOWN_MS
       ) {
         return;
       }
