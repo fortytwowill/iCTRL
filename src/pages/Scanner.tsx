@@ -1,11 +1,11 @@
-import { useState, useCallback, useRef, useEffect } from "react";
-import { User, FolderKanban, Package, RotateCcw, CheckCircle2 } from "lucide-react";
+import { useState, useCallback, useRef } from "react";
+import { User, FolderKanban, RotateCcw, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { BarcodeScanner } from "@/components/scanner/BarcodeScanner";
 import { ScannerStep } from "@/components/scanner/ScannerStep";
 import { ScannedItemsList } from "@/components/scanner/ScannedItemsList";
-import { ScanStep, ScanSession, Item } from "@/types/inventory";
+import { ScanStep, ScanSession } from "@/types/inventory";
 import {
   useLookupPersonByBarcode,
   useLookupProjectByBarcode,
@@ -13,6 +13,12 @@ import {
   useCheckoutItem,
 } from "@/hooks/useInventory";
 import { toast } from "sonner";
+import {
+  parseQRCode,
+  validateQRForStep,
+  playSuccessBeep,
+  playErrorBeep,
+} from "@/lib/qrParser";
 
 const SCAN_COOLDOWN_MS = 1500;
 
@@ -44,21 +50,37 @@ export default function Scanner() {
       }
       lastScanRef.current = { code, time: now };
 
+      // Parse the QR code to extract type and value
+      const parsed = parseQRCode(code);
+      
+      // Validate the QR matches the current step
+      const validation = validateQRForStep(parsed, currentStep);
+      if (!validation.valid) {
+        playErrorBeep();
+        toast.error(validation.error);
+        return;
+      }
+
+      // Use the extracted value (or raw code if no label found)
+      const lookupValue = parsed.value;
+
       setIsProcessing(true);
 
       try {
         if (currentStep === "person") {
-          const person = await lookupPerson.mutateAsync(code);
+          const person = await lookupPerson.mutateAsync(lookupValue);
           setSession((s) => ({ ...s, person }));
           setCurrentStep("project");
+          playSuccessBeep();
           toast.success(`Welcome, ${person.name}!`);
         } else if (currentStep === "project") {
-          const project = await lookupProject.mutateAsync(code);
+          const project = await lookupProject.mutateAsync(lookupValue);
           setSession((s) => ({ ...s, project }));
           setCurrentStep("items");
+          playSuccessBeep();
           toast.success(`Project: ${project.project_name}`);
         } else if (currentStep === "items") {
-          const item = await lookupItem.mutateAsync(code);
+          const item = await lookupItem.mutateAsync(lookupValue);
 
           // Check if item already scanned
           const existingIndex = session.scannedItems.findIndex(
@@ -75,8 +97,10 @@ export default function Scanner() {
                   i === existingIndex ? { ...si, quantity: si.quantity + 1 } : si
                 ),
               }));
+              playSuccessBeep();
               toast.success(`${item.description} qty: ${existing.quantity + 1}`);
             } else {
+              playErrorBeep();
               toast.warning("Maximum available quantity reached");
             }
           } else {
@@ -86,13 +110,16 @@ export default function Scanner() {
                 ...s,
                 scannedItems: [...s.scannedItems, { item, quantity: 1 }],
               }));
+              playSuccessBeep();
               toast.success(`Added: ${item.description}`);
             } else {
+              playErrorBeep();
               toast.error("Item out of stock!");
             }
           }
         }
       } catch (error) {
+        playErrorBeep();
         toast.error(
           currentStep === "person"
             ? "Person not found"

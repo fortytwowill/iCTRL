@@ -1,0 +1,148 @@
+/**
+ * QR Code Parser for formatted text strings
+ * Supports formats like "Personne: P123", "Project: PRJ001", "Item code: ITEM123"
+ */
+
+export type QRType = 'person' | 'project' | 'item' | 'unknown';
+
+export interface ParsedQR {
+  type: QRType;
+  value: string;
+  raw: string;
+}
+
+// Label mappings for each step type
+const LABEL_PATTERNS: Record<QRType, RegExp[]> = {
+  person: [
+    /^Personne\s*:\s*(.+)$/i,
+    /^Person\s*:\s*(.+)$/i,
+    /^Personnel\s*:\s*(.+)$/i,
+  ],
+  project: [
+    /^Project\s*:\s*(.+)$/i,
+    /^Projet\s*:\s*(.+)$/i,
+  ],
+  item: [
+    /^Item\s*code\s*:\s*(.+)$/i,
+    /^Item\s*:\s*(.+)$/i,
+    /^Code\s*:\s*(.+)$/i,
+  ],
+  unknown: [],
+};
+
+/**
+ * Parse a QR code string to extract the type and value
+ */
+export function parseQRCode(raw: string): ParsedQR {
+  const trimmed = raw.trim();
+  
+  // Try to match against known patterns
+  for (const [type, patterns] of Object.entries(LABEL_PATTERNS) as [QRType, RegExp[]][]) {
+    if (type === 'unknown') continue;
+    
+    for (const pattern of patterns) {
+      const match = trimmed.match(pattern);
+      if (match && match[1]) {
+        return {
+          type,
+          value: match[1].trim(),
+          raw: trimmed,
+        };
+      }
+    }
+  }
+  
+  // If no pattern matches, return as unknown with the raw value
+  // This allows backward compatibility with plain barcodes
+  return {
+    type: 'unknown',
+    value: trimmed,
+    raw: trimmed,
+  };
+}
+
+/**
+ * Validate that a parsed QR matches the expected step
+ */
+export function validateQRForStep(
+  parsed: ParsedQR,
+  expectedStep: 'person' | 'project' | 'items'
+): { valid: boolean; error?: string } {
+  const stepToType: Record<string, QRType> = {
+    person: 'person',
+    project: 'project',
+    items: 'item',
+  };
+  
+  const expectedType = stepToType[expectedStep];
+  
+  // If QR has a recognized type, it must match the expected step
+  if (parsed.type !== 'unknown') {
+    if (parsed.type === expectedType) {
+      return { valid: true };
+    }
+    
+    // Wrong type for current step
+    const errorMessages: Record<string, string> = {
+      person: "Invalid QR format. Please ensure the QR contains 'Personne'.",
+      project: "Invalid QR format. Please ensure the QR contains 'Project'.",
+      items: "Invalid QR format. Please ensure the QR contains 'Item code'.",
+    };
+    
+    return { valid: false, error: errorMessages[expectedStep] };
+  }
+  
+  // Unknown type (plain barcode) - allow for backward compatibility
+  return { valid: true };
+}
+
+/**
+ * Play a beep sound for successful scan feedback
+ */
+export function playSuccessBeep(): void {
+  try {
+    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    oscillator.frequency.value = 1200; // Higher frequency for success
+    oscillator.type = 'sine';
+    
+    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
+    
+    oscillator.start(audioContext.currentTime);
+    oscillator.stop(audioContext.currentTime + 0.15);
+  } catch (e) {
+    // Audio not supported or blocked
+    console.warn('Could not play beep sound:', e);
+  }
+}
+
+/**
+ * Play an error beep sound
+ */
+export function playErrorBeep(): void {
+  try {
+    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    oscillator.frequency.value = 300; // Lower frequency for error
+    oscillator.type = 'sine';
+    
+    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+    
+    oscillator.start(audioContext.currentTime);
+    oscillator.stop(audioContext.currentTime + 0.3);
+  } catch (e) {
+    console.warn('Could not play beep sound:', e);
+  }
+}
