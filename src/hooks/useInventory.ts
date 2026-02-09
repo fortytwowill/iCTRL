@@ -562,7 +562,7 @@ export function useLookupPersonByBarcode() {
       const { data, error } = await supabase
         .from("personnel")
         .select("*")
-        .eq("person_barcode", barcode)
+        .ilike("person_barcode", barcode)
         .single();
       if (error) throw error;
       return data as Personnel;
@@ -576,7 +576,7 @@ export function useLookupProjectByBarcode() {
       const { data, error } = await supabase
         .from("projects")
         .select("*")
-        .eq("project_barcode", barcode)
+        .ilike("project_barcode", barcode)
         .single();
       if (error) throw error;
       return data as Project;
@@ -590,7 +590,7 @@ export function useLookupItemByCode() {
       const { data, error } = await supabase
         .from("items")
         .select("*")
-        .eq("item_code", code)
+        .ilike("item_code", code)
         .single();
       if (error) throw error;
       return data as Item;
