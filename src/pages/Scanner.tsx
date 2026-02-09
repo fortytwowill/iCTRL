@@ -72,13 +72,13 @@ export default function Scanner() {
           setSession((s) => ({ ...s, person }));
           setCurrentStep("project");
           playSuccessBeep();
-          toast.success(`Welcome, ${person.name}!`);
+          toast.success(`Person recognized: ${lookupValue} — Welcome, ${person.name}!`);
         } else if (currentStep === "project") {
           const project = await lookupProject.mutateAsync(lookupValue);
           setSession((s) => ({ ...s, project }));
           setCurrentStep("items");
           playSuccessBeep();
-          toast.success(`Project: ${project.project_name}`);
+          toast.success(`Project recognized: ${lookupValue} — ${project.project_name}`);
         } else if (currentStep === "items") {
           const item = await lookupItem.mutateAsync(lookupValue);
 
@@ -120,12 +120,13 @@ export default function Scanner() {
         }
       } catch (error) {
         playErrorBeep();
+        const entityType = currentStep === "person" 
+          ? "Person" 
+          : currentStep === "project" 
+          ? "Project" 
+          : "Item";
         toast.error(
-          currentStep === "person"
-            ? "Person not found"
-            : currentStep === "project"
-            ? "Project not found"
-            : "Item not found"
+          `Code ${lookupValue} not found in the registry. Please check if the ${entityType.toLowerCase()} is registered.`
         );
       } finally {
         setIsProcessing(false);

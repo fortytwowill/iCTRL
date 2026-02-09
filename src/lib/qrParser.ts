@@ -33,6 +33,17 @@ const LABEL_PATTERNS: Record<QRType, RegExp[]> = {
 /**
  * Parse a QR code string to extract the type and value
  */
+/**
+ * Normalize a scanned value: trim whitespace and convert to uppercase
+ */
+export function normalizeValue(value: string): string {
+  return value.trim().toUpperCase();
+}
+
+/**
+ * Parse a QR code string to extract the type and value
+ * All values are normalized to uppercase for consistent database matching
+ */
 export function parseQRCode(raw: string): ParsedQR {
   const trimmed = raw.trim();
   
@@ -45,7 +56,7 @@ export function parseQRCode(raw: string): ParsedQR {
       if (match && match[1]) {
         return {
           type,
-          value: match[1].trim(),
+          value: normalizeValue(match[1]),
           raw: trimmed,
         };
       }
@@ -54,9 +65,10 @@ export function parseQRCode(raw: string): ParsedQR {
   
   // If no pattern matches, return as unknown with the raw value
   // This allows backward compatibility with plain barcodes
+  // Still normalize the value to uppercase
   return {
     type: 'unknown',
-    value: trimmed,
+    value: normalizeValue(trimmed),
     raw: trimmed,
   };
 }
