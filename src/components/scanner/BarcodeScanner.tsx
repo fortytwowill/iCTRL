@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import { Camera, CameraOff, Keyboard, Clock } from "lucide-react";
+import { Camera, CameraOff, Keyboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-
-const SCAN_COOLDOWN_MS = 1000;
 
 interface BarcodeScannerProps {
   onScan: (code: string) => void;
@@ -27,11 +25,9 @@ function makeScannerId() {
 function ScannerContainer({
   onScan,
   onError,
-  isLocked,
 }: {
   onScan: (code: string) => void;
   onError: (error: string) => void;
-  isLocked: boolean;
 }) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const targetIdRef = useRef(makeScannerId());
@@ -119,12 +115,8 @@ function ScannerContainer({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-xl border-2 border-dashed transition-colors duration-300",
-        isLocked 
-          ? "border-warning bg-warning/10" 
-          : isScanning 
-            ? "border-primary scanner-pulse" 
-            : "border-border"
+        "relative overflow-hidden rounded-xl border-2 border-dashed",
+        isScanning ? "border-primary scanner-pulse" : "border-border"
       )}
       style={{ minHeight: 280 }}
     >
@@ -140,17 +132,7 @@ function ScannerContainer({
         </div>
       )}
 
-      {/* Cooldown overlay */}
-      {isLocked && (
-        <div className="absolute inset-0 flex items-center justify-center bg-warning/20 z-10 pointer-events-none">
-          <div className="text-center bg-background/90 px-4 py-2 rounded-lg shadow-lg">
-            <Clock className="h-6 w-6 mx-auto mb-1 text-warning animate-spin" />
-            <p className="text-sm font-medium text-warning">Wait...</p>
-          </div>
-        </div>
-      )}
-
-      {isScanning && !isLocked && (
+      {isScanning && (
         <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent scan-line" />
       )}
     </div>
@@ -167,35 +149,11 @@ export function BarcodeScanner({
   const [manualCode, setManualCode] = useState("");
   const [scannerError, setScannerError] = useState<string | null>(null);
   const [scannerKey, setScannerKey] = useState(0);
-  const [isLocked, setIsLocked] = useState(false);
-  const lastScanRef = useRef<string | null>(null);
 
   const handleScannerError = useCallback((error: string) => {
     setScannerError(error);
     setUseCamera(false);
   }, []);
-
-  // Wrapped onScan with cooldown logic
-  const handleScan = useCallback((code: string) => {
-    // Ignore scans during cooldown
-    if (isLocked) return;
-    
-    // Ignore duplicate consecutive scans
-    if (lastScanRef.current === code) return;
-    
-    // Lock scanner and trigger callback
-    setIsLocked(true);
-    lastScanRef.current = code;
-    
-    // Call parent onScan immediately (feedback happens right away)
-    onScan(code);
-    
-    // Unlock after cooldown
-    setTimeout(() => {
-      setIsLocked(false);
-      lastScanRef.current = null;
-    }, SCAN_COOLDOWN_MS);
-  }, [isLocked, onScan]);
 
   const activateCamera = () => {
     setScannerError(null);
@@ -211,8 +169,8 @@ export function BarcodeScanner({
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (manualCode.trim() && !isLocked) {
-      handleScan(manualCode.trim());
+    if (manualCode.trim()) {
+      onScan(manualCode.trim());
       setManualCode("");
     }
   };
@@ -243,12 +201,7 @@ export function BarcodeScanner({
 
       {/* Scanner View */}
       {useCamera && isActive && !scannerError ? (
-        <ScannerContainer 
-          key={scannerKey} 
-          onScan={handleScan} 
-          onError={handleScannerError}
-          isLocked={isLocked}
-        />
+        <ScannerContainer key={scannerKey} onScan={onScan} onError={handleScannerError} />
       ) : null}
 
       {/* Scanner Error */}
@@ -284,10 +237,9 @@ export function BarcodeScanner({
             placeholder={placeholder}
             className="flex-1"
             autoFocus
-            disabled={isLocked}
           />
-          <Button type="submit" disabled={!manualCode.trim() || isLocked}>
-            {isLocked ? "Wait..." : "Enter"}
+          <Button type="submit" disabled={!manualCode.trim()}>
+            Enter
           </Button>
         </form>
       )}
