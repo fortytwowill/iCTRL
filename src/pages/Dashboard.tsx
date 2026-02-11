@@ -247,17 +247,18 @@ export default function Dashboard() {
         <Card className="glass-card">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <Table className="min-w-[900px]">
+              <Table className="min-w-[1000px]">
                 <TableHeader className="bg-muted/60">
                   <TableRow className="border-b-2 border-border">
-                    <TableHead className="w-[120px] font-bold text-foreground">Code</TableHead>
-                    <TableHead className="w-[120px] font-bold text-foreground">External Code</TableHead>
-                    <TableHead className="w-[40%] min-w-[250px] font-bold text-foreground">Description</TableHead>
-                    <TableHead className="w-[80px] text-center font-bold text-foreground">ABC</TableHead>
-                    <TableHead className="w-[80px] text-center font-bold text-foreground">Qty</TableHead>
-                    <TableHead className="w-[80px] text-center font-bold text-foreground">Initial</TableHead>
-                    <TableHead className="w-[80px] text-center font-bold text-foreground">Optimal</TableHead>
-                    <TableHead className="w-[90px] text-center font-bold text-foreground">TT Value</TableHead>
+                    <TableHead className="w-[110px] font-bold text-foreground">Code</TableHead>
+                    <TableHead className="w-[80px] font-bold text-foreground">Ext. Code</TableHead>
+                    <TableHead className="font-bold text-foreground">Description</TableHead>
+                    <TableHead className="w-[100px] font-bold text-foreground">Category</TableHead>
+                    <TableHead className="w-[50px] text-center font-bold text-foreground">ABC</TableHead>
+                    <TableHead className="w-[55px] text-center font-bold text-foreground">Qty</TableHead>
+                    <TableHead className="w-[55px] text-center font-bold text-foreground">Initial</TableHead>
+                    <TableHead className="w-[60px] text-center font-bold text-foreground">Optimal</TableHead>
+                    <TableHead className="w-[75px] text-center font-bold text-foreground">TT Value</TableHead>
                     <TableHead className="w-[140px] text-center font-bold text-foreground">Status</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -273,6 +274,9 @@ export default function Dashboard() {
                         </TableCell>
                         <TableCell>
                           <Skeleton className="h-4 w-48" />
+                        </TableCell>
+                        <TableCell>
+                          <Skeleton className="h-4 w-16" />
                         </TableCell>
                         <TableCell className="text-center">
                           <Skeleton className="h-6 w-8 mx-auto" />
@@ -296,7 +300,7 @@ export default function Dashboard() {
                     ))
                   ) : filteredItems?.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
                         {search || categoryFilter || abcFilter || stockFilter
                           ? "No items match your filters"
                           : "No items in inventory"}
@@ -308,11 +312,14 @@ export default function Dashboard() {
                       return (
                         <TableRow key={item.item_code}>
                           <TableCell className="font-mono font-medium text-sm">{item.item_code}</TableCell>
-                          <TableCell className="font-mono text-muted-foreground text-xs">
+                          <TableCell className="font-mono text-muted-foreground text-xs truncate max-w-[80px]" title={item.external_item_code || "-"}>
                             {item.external_item_code || "-"}
                           </TableCell>
-                          <TableCell className="min-w-[250px] truncate max-w-0" title={item.description}>
+                          <TableCell className="truncate max-w-0" title={item.description}>
                             <span className="block truncate">{item.description}</span>
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground truncate max-w-[100px]" title={item.category || "-"}>
+                            {item.category || "-"}
                           </TableCell>
                           <TableCell className="text-center">
                             <ABCBadge curve={item.abc_curve} />
