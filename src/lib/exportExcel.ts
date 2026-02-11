@@ -67,7 +67,7 @@ export function exportLogsToExcel(
   }));
   worksheet['!cols'] = colWidths;
 
-  const dateStr = format(new Date(), 'yyyy-MM-dd');
+  const dateStr = format(new Date(), 'yyyy-MM-dd_HH-mm');
   XLSX.writeFile(workbook, `${filename}_${dateStr}.xlsx`);
 }
 
@@ -124,6 +124,6 @@ export function exportLowStockToExcel(
   const summarySheet = XLSX.utils.json_to_sheet(summaryData);
   XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
 
-  const dateStr = format(new Date(), 'yyyy-MM-dd');
+  const dateStr = format(new Date(), 'yyyy-MM-dd_HH-mm');
   XLSX.writeFile(workbook, `${filename}_${dateStr}.xlsx`);
 }
