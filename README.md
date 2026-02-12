@@ -60,6 +60,16 @@ This project is built with:
 - shadcn-ui
 - Tailwind CSS
 
+  Here's a summary of your project's tech stack:
+  Runtime & Build: Vite + TypeScript
+  Frontend: React 18, React Router DOM, Tailwind CSS with tailwindcss-animate
+  UI Components: shadcn/ui (Radix UI primitives + class-variance-authority + cmdk)
+  State & Data: TanStack React Query, React Hook Form + Zod validation
+  Backend: Lovable Cloud (Supabase under the hood) — database, auth, edge functions, realtime
+  Charts: Recharts
+  Utilities: date-fns, lucide-react (icons), xlsx (Excel export), html5-qrcode (barcode scanning), sonner (toasts), embla-carousel, next-themes (dark mode), vaul (drawer), react-resizable-panels
+  Testing: Vitest + jsdom
+
 ## How can I deploy this project?
 
 Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
