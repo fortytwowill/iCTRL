@@ -27,6 +27,12 @@ function ScannerContainer({ onScan, onError }: { onScan: (code: string) => void;
   const targetIdRef = useRef(makeScannerId());
   const [isScanning, setIsScanning] = useState(false);
 
+  // Use refs for callbacks so the effect doesn't re-run when they change
+  const onScanRef = useRef(onScan);
+  const onErrorRef = useRef(onError);
+  useEffect(() => { onScanRef.current = onScan; }, [onScan]);
+  useEffect(() => { onErrorRef.current = onError; }, [onError]);
+
   useEffect(() => {
     let alive = true;
 
@@ -57,8 +63,8 @@ function ScannerContainer({ onScan, onError }: { onScan: (code: string) => void;
           (decodedText) => {
             if (!alive) return;
             globalThis.setTimeout(() => {
-              onScan(decodedText);
-            }, 1000); // Add a 1-second delay
+              onScanRef.current(decodedText);
+            }, 1000);
           },
           () => {},
         );
@@ -66,11 +72,10 @@ function ScannerContainer({ onScan, onError }: { onScan: (code: string) => void;
         if (alive) setIsScanning(true);
       } catch (error) {
         console.error("Scanner error:", error);
-        if (alive) onError("Camera access denied or unavailable");
+        if (alive) onErrorRef.current("Camera access denied or unavailable");
       }
     };
 
-    // Delay a tick so the target div is surely in the DOM
     const t = window.setTimeout(() => {
       start();
     }, 0);
@@ -85,11 +90,8 @@ function ScannerContainer({ onScan, onError }: { onScan: (code: string) => void;
 
       if (!scanner) return;
 
-      // Best-effort cleanup. Never directly remove DOM children here (React may still be unmounting).
       void (async () => {
         try {
-          // stop() is required before clear() when scanning.
-          // It may throw if already stopped/unmounted; swallow errors.
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const anyScanner = scanner as any;
           if (anyScanner?.isScanning) {
@@ -106,7 +108,9 @@ function ScannerContainer({ onScan, onError }: { onScan: (code: string) => void;
         }
       })();
     };
-  }, [onScan, onError]);
+    // Stable effect — callbacks accessed via refs so scanner is not torn down on re-renders
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div
@@ -154,7 +158,6 @@ export function BarcodeScanner({
   const activateCamera = () => {
     setScannerError(null);
     setUseCamera(true);
-    // Force fresh instance when enabling camera.
     setScannerKey((k) => k + 1);
   };
 
