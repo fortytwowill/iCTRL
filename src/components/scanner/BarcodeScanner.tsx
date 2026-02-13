@@ -22,13 +22,7 @@ function makeScannerId() {
  * IMPORTANT: `html5-qrcode` mutates the DOM inside the target element (it can clear/replace children).
  * To avoid React DOM reconciliation errors, React must NOT render any children inside that target element.
  */
-function ScannerContainer({
-  onScan,
-  onError,
-}: {
-  onScan: (code: string) => void;
-  onError: (error: string) => void;
-}) {
+function ScannerContainer({ onScan, onError }: { onScan: (code: string) => void; onError: (error: string) => void }) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const targetIdRef = useRef(makeScannerId());
   const [isScanning, setIsScanning] = useState(false);
@@ -62,9 +56,11 @@ function ScannerContainer({
           },
           (decodedText) => {
             if (!alive) return;
-            onScan(decodedText);
+            globalThis.setTimeout(() => {
+              onScan(decodedText);
+            }, 1000); // Add a 1-second delay
           },
-          () => {}
+          () => {},
         );
 
         if (alive) setIsScanning(true);
@@ -116,7 +112,7 @@ function ScannerContainer({
     <div
       className={cn(
         "relative overflow-hidden rounded-xl border-2 border-dashed",
-        isScanning ? "border-primary scanner-pulse" : "border-border"
+        isScanning ? "border-primary scanner-pulse" : "border-border",
       )}
       style={{ minHeight: 280 }}
     >
@@ -179,21 +175,11 @@ export function BarcodeScanner({
     <div className={cn("space-y-4", className)}>
       {/* Mode Toggle */}
       <div className="flex gap-2">
-        <Button
-          variant={useCamera ? "default" : "outline"}
-          size="sm"
-          onClick={activateCamera}
-          className="flex-1"
-        >
+        <Button variant={useCamera ? "default" : "outline"} size="sm" onClick={activateCamera} className="flex-1">
           <Camera className="h-4 w-4 mr-2" />
           Camera
         </Button>
-        <Button
-          variant={!useCamera ? "default" : "outline"}
-          size="sm"
-          onClick={activateManual}
-          className="flex-1"
-        >
+        <Button variant={!useCamera ? "default" : "outline"} size="sm" onClick={activateManual} className="flex-1">
           <Keyboard className="h-4 w-4 mr-2" />
           Manual
         </Button>
@@ -214,12 +200,7 @@ export function BarcodeScanner({
             <div className="text-center p-4">
               <CameraOff className="h-12 w-12 mx-auto mb-2 text-destructive" />
               <p className="text-sm text-destructive">{scannerError}</p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={activateManual}
-                className="mt-4"
-              >
+              <Button variant="outline" size="sm" onClick={activateManual} className="mt-4">
                 Use Manual Entry
               </Button>
             </div>
