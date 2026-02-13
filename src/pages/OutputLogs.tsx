@@ -94,12 +94,12 @@ export default function OutputLogs() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold gradient-text">Output Logs</h1>
-          <p className="text-muted-foreground">Item withdrawals and checkouts</p>
+          <p className="text-muted-foreground text-sm">Item withdrawals and checkouts</p>
         </div>
-        <Button onClick={handleExport} disabled={!logs?.length}>
+        <Button onClick={handleExport} disabled={!logs?.length} className="shrink-0 self-start sm:self-auto">
           <Download className="h-4 w-4 mr-2" />
           Export Excel
         </Button>
@@ -199,18 +199,18 @@ export default function OutputLogs() {
           logs?.map((log) => (
             <Card key={log.id} className="glass-card hover:border-primary/30 transition-colors">
               <CardContent className="p-4">
-                <div className="flex items-start gap-4">
+                <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-4">
                   {/* Icon */}
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-destructive/10">
                     <ArrowDownLeft className="h-5 w-5 text-destructive" />
                   </div>
 
                   {/* Details */}
-                  <div className="flex-1 min-w-0 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Package className="h-4 w-4 text-muted-foreground" />
-                        <span className="font-medium truncate">
+                  <div className="flex-1 min-w-0 w-full space-y-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
+                      <div className="flex items-center gap-2 flex-wrap min-w-0">
+                        <Package className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="font-medium break-words min-w-0">
                           {log.items?.description || log.item_code}
                         </span>
                         <Badge variant="secondary" className="shrink-0">
@@ -236,12 +236,12 @@ export default function OutputLogs() {
                     </div>
 
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <User className="h-3 w-3" />
+                      <span className="flex items-center gap-1 break-words min-w-0">
+                        <User className="h-3 w-3 shrink-0" />
                         {log.personnel?.name || "Unknown"}
                       </span>
-                      <span className="flex items-center gap-1">
-                        <FolderKanban className="h-3 w-3" />
+                      <span className="flex items-center gap-1 break-words min-w-0">
+                        <FolderKanban className="h-3 w-3 shrink-0" />
                         {log.projects?.project_name || "Unknown"}
                       </span>
                       {log.items?.category && (
