@@ -178,7 +178,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       </header>
 
       {/* Main Content */}
-      <main className="container px-4 py-6 pb-24 md:pb-6">{children}</main>
+      <main className="container px-4 sm:px-6 py-6 pb-24 md:pb-6 overflow-x-hidden">{children}</main>
 
       {/* Mobile Bottom Nav */}
       <nav className="fixed bottom-0 left-0 right-0 z-50 glass-card border-t md:hidden">
