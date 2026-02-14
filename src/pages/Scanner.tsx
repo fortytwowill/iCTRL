@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { User, FolderKanban, RotateCcw, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,6 +21,7 @@ import {
 } from "@/lib/qrParser";
 
 const SCAN_COOLDOWN_MS = 1500;
+const INACTIVITY_TIMEOUT_MS = 60_000;
 
 export default function Scanner() {
   const [currentStep, setCurrentStep] = useState<ScanStep>("person");
@@ -31,6 +32,33 @@ export default function Scanner() {
   });
   const [isProcessing, setIsProcessing] = useState(false);
   const lastScanRef = useRef<{ code: string; time: number } | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sessionRef = useRef(session);
+  useEffect(() => { sessionRef.current = session; }, [session]);
+
+  const handleReset = useCallback(() => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    setCurrentStep("person");
+    setSession({ person: null, project: null, scannedItems: [] });
+    lastScanRef.current = null;
+  }, []);
+
+  const resetTimeout = useCallback(() => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => {
+      if (sessionRef.current.person) {
+        toast.info("Session timed out due to inactivity. Resetting...");
+        handleReset();
+      }
+    }, INACTIVITY_TIMEOUT_MS);
+  }, [handleReset]);
+
+  // Clear timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
 
   const lookupPerson = useLookupPersonByBarcode();
   const lookupProject = useLookupProjectByBarcode();
@@ -64,6 +92,7 @@ export default function Scanner() {
       // Use the extracted value (or raw code if no label found)
       const lookupValue = parsed.value;
 
+      resetTimeout();
       setIsProcessing(true);
 
       try {
@@ -132,7 +161,7 @@ export default function Scanner() {
         setIsProcessing(false);
       }
     },
-    [currentStep, session.scannedItems, lookupPerson, lookupProject, lookupItem]
+    [currentStep, session.scannedItems, lookupPerson, lookupProject, lookupItem, resetTimeout]
   );
 
   const handleUpdateQuantity = (itemCode: string, delta: number) => {
@@ -175,11 +204,6 @@ export default function Scanner() {
     }
   };
 
-  const handleReset = () => {
-    setCurrentStep("person");
-    setSession({ person: null, project: null, scannedItems: [] });
-    lastScanRef.current = null;
-  };
 
   return (
     <div className="space-y-6 max-w-lg mx-auto">
