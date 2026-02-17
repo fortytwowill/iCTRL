@@ -88,3 +88,8 @@ export function getLowStockThreshold(item: Item, thresholds: ABCThresholds): num
   const threshold = thresholds[item.abc_curve] || 10;
   return Math.ceil((item.optimal_inventory * threshold) / 100);
 }
+
+// Helper function to check if item is overstocked (Qty > Optimal)
+export function isOverstock(item: Item): boolean {
+  return item.amount > item.optimal_inventory;
+}

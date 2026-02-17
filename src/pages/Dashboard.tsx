@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useItems, useABCThresholds, useCategories } from "@/hooks/useInventory";
-import { isLowStock, getLowStockThreshold, ABCThresholds } from "@/types/inventory";
+import { isLowStock, getLowStockThreshold, isOverstock, ABCThresholds } from "@/types/inventory";
 import { exportLowStockToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
 
@@ -49,8 +49,10 @@ export default function Dashboard() {
         matchesStock = isLowStock(item, activeThresholds);
       } else if (stockFilter === "out") {
         matchesStock = item.amount === 0;
+      } else if (stockFilter === "overstock") {
+        matchesStock = isOverstock(item);
       } else if (stockFilter === "ok") {
-        matchesStock = item.amount > 0 && !isLowStock(item, activeThresholds);
+        matchesStock = item.amount > 0 && !isLowStock(item, activeThresholds) && !isOverstock(item);
       }
 
       return matchesSearch && matchesCategory && matchesABC && matchesStock;
@@ -61,9 +63,10 @@ export default function Dashboard() {
     const total = items?.length ?? 0;
     const lowStock = items?.filter((item) => isLowStock(item, activeThresholds) && item.amount > 0).length ?? 0;
     const outOfStock = items?.filter((item) => item.amount === 0).length ?? 0;
+    const overstock = items?.filter((item) => isOverstock(item)).length ?? 0;
     const totalValue = items?.reduce((sum, item) => sum + item.amount * item.unit_value, 0) ?? 0;
 
-    return { total, lowStock, outOfStock, totalValue };
+    return { total, lowStock, outOfStock, overstock, totalValue };
   }, [items, activeThresholds]);
 
   const getStockStatus = (item: (typeof filteredItems)[number]) => {
@@ -72,6 +75,7 @@ export default function Dashboard() {
       const threshold = getLowStockThreshold(item, activeThresholds);
       return { label: `Low Stock (≤${threshold})`, variant: "warning" as const };
     }
+    if (isOverstock(item)) return { label: "Overstock", variant: "destructive" as const };
     return { label: "In Stock", variant: "default" as const };
   };
 
@@ -110,7 +114,7 @@ export default function Dashboard() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-5">
         <Card className="glass-card">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">Total Items</CardTitle>
@@ -143,11 +147,21 @@ export default function Dashboard() {
 
         <Card className="glass-card">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Value</CardTitle>
-            <Package className="h-4 w-4 text-green-500" />
+            <CardTitle className="text-sm font-medium text-muted-foreground">Overstock</CardTitle>
+            <AlertTriangle className="h-4 w-4 text-destructive" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-500">
+            <div className="text-2xl font-bold text-destructive">{stats.overstock}</div>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-card">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Total Value</CardTitle>
+            <Package className="h-4 w-4 text-success" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-success">
               ${stats.totalValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           </CardContent>
@@ -211,6 +225,7 @@ export default function Dashboard() {
               <SelectItem value="ok">In Stock</SelectItem>
               <SelectItem value="low">Low Stock</SelectItem>
               <SelectItem value="out">Out of Stock</SelectItem>
+              <SelectItem value="overstock">Overstock</SelectItem>
             </SelectContent>
           </Select>
 
@@ -329,6 +344,7 @@ export default function Dashboard() {
                               "text-center font-bold tabular-nums",
                               item.amount === 0 && "text-destructive",
                               isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning",
+                              isOverstock(item) && "text-destructive",
                             )}
                           >
                             {item.amount}
@@ -403,6 +419,7 @@ export default function Dashboard() {
                           "text-2xl font-bold",
                           item.amount === 0 && "text-destructive",
                           isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning",
+                          isOverstock(item) && "text-destructive",
                         )}
                       >
                         {item.amount}
