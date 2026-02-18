@@ -27,8 +27,10 @@ export interface AuthContextType {
   role: UserRole;
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null }>;
+  signUp: (email: string, password: string, fullName: string, organizationName: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
+  resetPassword: (email: string) => Promise<{ error: Error | null }>;
+  updatePassword: (newPassword: string) => Promise<{ error: Error | null }>;
   isAdmin: boolean;
   isMasterAdmin: boolean;
   updateUserRole: (userId: string, newRole: UserRole) => Promise<{ error: Error | null }>;
@@ -101,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signUp = async (email: string, password: string, fullName: string) => {
+  const signUp = async (email: string, password: string, fullName: string, organizationName: string) => {
     try {
       const { error } = await supabase.auth.signUp({
         email,
@@ -109,6 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         options: {
           data: {
             full_name: fullName,
+            organization_name: organizationName,
           },
         },
       });
@@ -124,20 +127,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
+  const resetPassword = async (email: string) => {
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/login`,
+      });
+      return { error };
+    } catch (error) {
+      return { error: error as Error };
+    }
+  };
+
+  const updatePassword = async (newPassword: string) => {
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      return { error };
+    } catch (error) {
+      return { error: error as Error };
+    }
+  };
+
   const updateUserRole = async (userId: string, newRole: UserRole) => {
     try {
       const { error } = await supabase.rpc("update_user_role", {
         target_user_id: userId,
         new_role: newRole,
       });
-      
+
       if (error) throw error;
-      
+
       // Refresh current user's profile to get updated role
       if (user) {
         await fetchProfile(user.id);
       }
-      
+
       return { error: null };
     } catch (error) {
       return { error: error as Error };
@@ -147,9 +170,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const fetchOrganizationUsers = async (): Promise<OrganizationUser[]> => {
     try {
       const { data, error } = await supabase.rpc("get_organization_users");
-      
+
       if (error) throw error;
-      
+
       return data as OrganizationUser[];
     } catch (error) {
       console.error("Error fetching organization users:", error);
@@ -169,6 +192,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signIn,
     signUp,
     signOut,
+    resetPassword,
+    updatePassword,
     isAdmin,
     isMasterAdmin,
     updateUserRole,

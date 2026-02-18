@@ -1,12 +1,18 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
-import { Package, ScanLine, ClipboardList, Settings, ArrowDownLeft, ArrowUpRight, ChevronDown, Menu, LogOut } from "lucide-react";
+import {
+  Package, ScanLine, ClipboardList, Settings,
+  ArrowDownLeft, ArrowUpRight, ChevronDown, Menu, LogOut,
+  CreditCard, Zap, Clock,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
@@ -31,13 +37,90 @@ const settingsSubItems = [
   { path: "/settings", label: "ABC Settings", icon: Settings },
 ];
 
+// ─── Trial / plan banner hook ────────────────────────────────────────────────
+function usePlanStatus() {
+  const [plan, setPlan]               = useState<string | null>(null);
+  const [trialEndsAt, setTrialEndsAt] = useState<Date | null>(null);
+
+  useEffect(() => {
+    supabase.rpc("get_effective_plan").then(({ data }) => {
+      if (data) setPlan(data as string);
+    });
+    supabase.rpc("get_trial_ends_at").then(({ data }) => {
+      if (data) setTrialEndsAt(new Date(data as string));
+    });
+  }, []);
+
+  const daysLeft = trialEndsAt
+    ? Math.max(0, Math.ceil((trialEndsAt.getTime() - Date.now()) / 86_400_000))
+    : null;
+
+  return { plan, daysLeft };
+}
+
+// ─── Plan Banner (handles trial, expired, pending states) ─────────────────────
+function PlanBanner({ plan, daysLeft }: { plan: string; daysLeft: number | null }) {
+  // Active trial with days remaining
+  if (plan === "trial" && daysLeft !== null) {
+    const urgent = daysLeft <= 3;
+    return (
+      <div className={cn(
+        "flex items-center justify-between px-4 py-2 text-sm",
+        urgent
+          ? "bg-destructive/10 border-b border-destructive/20 text-destructive"
+          : "bg-amber-500/10 border-b border-amber-500/20 text-amber-700 dark:text-amber-400"
+      )}>
+        <div className="flex items-center gap-2">
+          <Clock className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            {`Free trial — ${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining.`}
+          </span>
+        </div>
+        <Link
+          to="/subscribe"
+          className={cn(
+            "flex items-center gap-1 font-semibold ml-4 shrink-0 hover:underline",
+            urgent ? "text-destructive" : "text-amber-700 dark:text-amber-400"
+          )}
+        >
+          <Zap className="h-3 w-3" /> Upgrade now
+        </Link>
+      </div>
+    );
+  }
+
+  // Trial expired — read-only mode
+  if (plan === "expired") {
+    return (
+      <div className="flex items-center justify-between px-4 py-2 text-sm bg-destructive/10 border-b border-destructive/20 text-destructive">
+        <div className="flex items-center gap-2">
+          <Zap className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            <strong>Trial expired.</strong> Your data is safe — subscribe to restore full access and editing.
+          </span>
+        </div>
+        <Link
+          to="/subscribe"
+          className="flex items-center gap-1 font-semibold ml-4 shrink-0 hover:underline text-destructive"
+        >
+          Subscribe now →
+        </Link>
+      </div>
+    );
+  }
+
+  return null;
+}
+
 export function AppLayout() {
   const location = useLocation();
   const { signOut, user, isAdmin } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { plan, daysLeft } = usePlanStatus();
 
   const isLogsActive = location.pathname.startsWith("/logs");
   const isSettingsActive = location.pathname === "/manage" || location.pathname === "/settings";
+  const showPlanBanner = plan !== null && ["trial", "expired"].includes(plan);
 
   const NavLink = ({ path, label, icon: Icon, onClick }: { path: string; label: string; icon: React.ElementType; onClick?: () => void }) => {
     const isActive = location.pathname === path;
@@ -61,7 +144,8 @@ export function AppLayout() {
   return (
     <div className="min-h-screen bg-background industrial-grid">
       {/* Header */}
-      <header className="sticky top-0 z-50 glass-card border-b">
+      <header className="sticky top-0 z-50 glass-card border-b" style={{ top: 0 }}>
+        {showPlanBanner && plan && <PlanBanner plan={plan} daysLeft={daysLeft} />}
         <div className="container flex h-14 items-center justify-between px-4">
           <Link to="/" className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
@@ -157,6 +241,17 @@ export function AppLayout() {
                 <div className="px-2 py-1.5 text-sm text-muted-foreground">
                   {user?.email}
                 </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/subscribe" className="flex items-center gap-2">
+                    <CreditCard className="h-4 w-4" />
+                    Billing & Plan
+                    {plan === "trial" && (
+                      <span className="ml-auto text-xs text-amber-500 font-medium">Trial</span>
+                    )}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-destructive" onClick={() => signOut()}>
                   <LogOut className="mr-2 h-4 w-4" />
                   Sign Out

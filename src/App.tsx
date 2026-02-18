@@ -7,6 +7,8 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import Login from "./pages/Login";
+import Subscribe from "./pages/Subscribe";
+import SetupWizard from "./pages/SetupWizard";
 import Dashboard from "./pages/Dashboard";
 import Scanner from "./pages/Scanner";
 import OutputLogs from "./pages/OutputLogs";
@@ -25,8 +27,28 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <Routes>
-            {/* Public routes */}
-            <Route path="/login" element={<Login />} />
+          {/* Public routes */}
+          <Route path="/login" element={<Login />} />
+
+          {/* Subscription page — auth required, but NOT subscription-gated */}
+          <Route
+            path="/subscribe"
+            element={
+              <ProtectedRoute>
+                <Subscribe />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Setup wizard — auth + subscription required */}
+          <Route
+            path="/setup"
+            element={
+              <ProtectedRoute>
+                <SetupWizard />
+              </ProtectedRoute>
+            }
+          />
             
             {/* Protected routes */}
             <Route

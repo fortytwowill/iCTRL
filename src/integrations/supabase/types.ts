@@ -85,21 +85,116 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          subscription_status: string
+          trial_ends_at: string | null
           updated_at: string
         }
         Insert: {
           created_at?: string
           id?: string
           name: string
+          subscription_status?: string
+          trial_ends_at?: string | null
           updated_at?: string
         }
         Update: {
           created_at?: string
           id?: string
           name?: string
+          subscription_status?: string
+          trial_ends_at?: string | null
           updated_at?: string
         }
         Relationships: []
+      }
+      plan_limits: {
+        Row: {
+          plan: string
+          max_users: number | null
+          max_items: number | null
+          max_locations: number | null
+          user_roles: boolean
+          api_access: boolean
+        }
+        Insert: {
+          plan: string
+          max_users?: number | null
+          max_items?: number | null
+          max_locations?: number | null
+          user_roles?: boolean
+          api_access?: boolean
+        }
+        Update: {
+          plan?: string
+          max_users?: number | null
+          max_items?: number | null
+          max_locations?: number | null
+          user_roles?: boolean
+          api_access?: boolean
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          id: string
+          organization_id: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          plan: string
+          status: string
+          trial_ends_at: string | null
+          current_period_start: string | null
+          current_period_end: string | null
+          cancel_at_period_end: boolean
+          migration_addon_status: string | null
+          migration_addon_tier: string | null
+          migration_addon_items: number | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          plan?: string
+          status?: string
+          trial_ends_at?: string | null
+          current_period_start?: string | null
+          current_period_end?: string | null
+          cancel_at_period_end?: boolean
+          migration_addon_status?: string | null
+          migration_addon_tier?: string | null
+          migration_addon_items?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          plan?: string
+          status?: string
+          trial_ends_at?: string | null
+          current_period_start?: string | null
+          current_period_end?: string | null
+          cancel_at_period_end?: boolean
+          migration_addon_status?: string | null
+          migration_addon_tier?: string | null
+          migration_addon_items?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       personnel: {
         Row: {
@@ -300,6 +395,38 @@ export type Database = {
           created_at: string
           updated_at: string
         }[]
+      }
+      get_subscription_status: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_trial_ends_at: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_effective_plan: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_org_subscription: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          plan: string
+          status: string
+          trial_ends_at: string | null
+          current_period_end: string | null
+          cancel_at_period_end: boolean
+          migration_addon_status: string | null
+          migration_addon_tier: string | null
+        }[]
+      }
+      start_trial: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      can_write: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
     }
     Enums: {
