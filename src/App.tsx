@@ -3,7 +3,10 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
+import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Scanner from "./pages/Scanner";
 import OutputLogs from "./pages/OutputLogs";
@@ -20,18 +23,32 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <AppLayout>
+        <AuthProvider>
           <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/scanner" element={<Scanner />} />
-            <Route path="/logs" element={<Navigate to="/logs/output" replace />} />
-            <Route path="/logs/output" element={<OutputLogs />} />
-            <Route path="/logs/input" element={<InputLogs />} />
-            <Route path="/manage" element={<Manage />} />
-            <Route path="/settings" element={<Settings />} />
+            {/* Public routes */}
+            <Route path="/login" element={<Login />} />
+            
+            {/* Protected routes */}
+            <Route
+              element={
+                <ProtectedRoute>
+                  <AppLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/scanner" element={<Scanner />} />
+              <Route path="/logs" element={<Navigate to="/logs/output" replace />} />
+              <Route path="/logs/output" element={<OutputLogs />} />
+              <Route path="/logs/input" element={<InputLogs />} />
+              <Route path="/manage" element={<Manage />} />
+              <Route path="/settings" element={<Settings />} />
+            </Route>
+            
+            {/* 404 */}
             <Route path="*" element={<NotFound />} />
           </Routes>
-        </AppLayout>
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

@@ -1,7 +1,8 @@
-import { ReactNode, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { Package, ScanLine, ClipboardList, Settings, ArrowDownLeft, ArrowUpRight, ChevronDown, Menu } from "lucide-react";
+import { useState } from "react";
+import { Link, useLocation, Outlet } from "react-router-dom";
+import { Package, ScanLine, ClipboardList, Settings, ArrowDownLeft, ArrowUpRight, ChevronDown, Menu, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,10 +15,6 @@ import {
   SheetContent,
   SheetTrigger,
 } from "@/components/ui/sheet";
-
-interface AppLayoutProps {
-  children: ReactNode;
-}
 
 const mainNavItems = [
   { path: "/", label: "Inventory", icon: Package },
@@ -34,8 +31,9 @@ const settingsSubItems = [
   { path: "/settings", label: "ABC Settings", icon: Settings },
 ];
 
-export function AppLayout({ children }: AppLayoutProps) {
+export function AppLayout() {
   const location = useLocation();
+  const { signOut, user, isAdmin } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isLogsActive = location.pathname.startsWith("/logs");
@@ -110,35 +108,59 @@ export function AppLayout({ children }: AppLayoutProps) {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* Settings Dropdown */}
+            {/* Settings Dropdown - Only visible to admins */}
+            {isAdmin && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "flex items-center gap-2 px-4 py-2 h-auto text-sm font-medium",
+                      isSettingsActive
+                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                        : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                    )}
+                  >
+                    <Settings className="h-4 w-4" />
+                    Settings
+                    <ChevronDown className="h-3 w-3" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {settingsSubItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <DropdownMenuItem key={item.path} asChild>
+                        <Link to={item.path} className="flex items-center gap-2">
+                          <Icon className="h-4 w-4" />
+                          {item.label}
+                        </Link>
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+
+            {/* User Menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className={cn(
-                    "flex items-center gap-2 px-4 py-2 h-auto text-sm font-medium",
-                    isSettingsActive
-                      ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                      : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                  )}
-                >
-                  <Settings className="h-4 w-4" />
-                  Settings
+                <Button variant="ghost" className="flex items-center gap-2 px-4 py-2 h-auto text-sm font-medium">
+                  <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center text-xs font-medium">
+                    {user?.email?.charAt(0).toUpperCase() || "U"}
+                  </div>
+                  <span className="hidden lg:inline">{user?.email?.split('@')[0] || "User"}</span>
                   <ChevronDown className="h-3 w-3" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {settingsSubItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <DropdownMenuItem key={item.path} asChild>
-                      <Link to={item.path} className="flex items-center gap-2">
-                        <Icon className="h-4 w-4" />
-                        {item.label}
-                      </Link>
-                    </DropdownMenuItem>
-                  );
-                })}
+              <DropdownMenuContent align="end" className="w-56">
+                <div className="px-2 py-1.5 text-sm text-muted-foreground">
+                  {user?.email}
+                </div>
+                <DropdownMenuItem className="text-destructive" onClick={() => signOut()}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Sign Out
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </nav>
@@ -164,13 +186,29 @@ export function AppLayout({ children }: AppLayoutProps) {
                   <NavLink key={item.path} {...item} onClick={() => setMobileMenuOpen(false)} />
                 ))}
                 
+                {isAdmin && (
+                  <>
+                    <div className="border-t my-2" />
+                    <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Settings
+                    </span>
+                    {settingsSubItems.map((item) => (
+                      <NavLink key={item.path} {...item} onClick={() => setMobileMenuOpen(false)} />
+                    ))}
+                  </>
+                )}
+                
                 <div className="border-t my-2" />
-                <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Settings
-                </span>
-                {settingsSubItems.map((item) => (
-                  <NavLink key={item.path} {...item} onClick={() => setMobileMenuOpen(false)} />
-                ))}
+                <button
+                  onClick={() => {
+                    signOut();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-destructive hover:bg-destructive/10"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign Out
+                </button>
               </nav>
             </SheetContent>
           </Sheet>
@@ -178,7 +216,9 @@ export function AppLayout({ children }: AppLayoutProps) {
       </header>
 
       {/* Main Content */}
-      <main className="container px-4 sm:px-6 py-6 pb-24 md:pb-6 overflow-x-hidden">{children}</main>
+      <main className="container px-4 sm:px-6 py-6 pb-24 md:pb-6 overflow-x-hidden">
+        <Outlet />
+      </main>
 
       {/* Mobile Bottom Nav */}
       <nav className="fixed bottom-0 left-0 right-0 z-50 glass-card border-t md:hidden">
@@ -187,7 +227,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             { path: "/", label: "Inventory", icon: Package },
             { path: "/scanner", label: "Scanner", icon: ScanLine },
             { path: "/logs/output", label: "Logs", icon: ClipboardList },
-            { path: "/manage", label: "Manage", icon: Settings },
+            ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: Settings }] : []),
           ].map((item) => {
             const Icon = item.icon;
             const isActive = item.path === "/logs/output" 

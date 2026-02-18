@@ -597,3 +597,41 @@ export function useLookupItemByCode() {
     },
   });
 }
+
+// Project Label (customizable: "Projects" or "Departments")
+export function useProjectLabel() {
+  return useQuery({
+    queryKey: ["settings", "project_label"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("settings")
+        .select("*")
+        .eq("key", "project_label")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return "Projects";
+      return data.value as string;
+    },
+  });
+}
+
+export function useUpdateProjectLabel() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (label: string) => {
+      const { data, error } = await supabase
+        .from("settings")
+        .update({ value: label })
+        .eq("key", "project_label")
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings"] });
+      toast.success("Project label updated successfully");
+    },
+    onError: (error) => toast.error(`Failed to update label: ${error.message}`),
+  });
+}

@@ -1,83 +1,92 @@
-# Welcome to your Lovable project
+# InventoryCtrl - Inventory Management System
 
-## Project info
+A modern, commercial-ready inventory management system built with React, TypeScript, Supabase, and shadcn/ui.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+## Features
 
-## How can I edit this code?
+- 📦 **Inventory Management** - Track items, quantities, and categories
+- 📱 **Barcode Scanning** - Quick item lookup and checkout via barcode scanner
+- 📊 **ABC Analysis** - Smart inventory classification for optimal stock levels
+- 🔄 **Transaction Logging** - Complete audit trail of all inventory movements
+- 👥 **Multi-user Support** - Role-based access control (Admin/User)
+- 🏢 **Multi-tenancy** - Separate data per organization/company
+- ⚙️ **Customizable Labels** - Rename "Projects" to "Departments", "Teams", etc.
 
-There are several ways of editing your application.
+## Tech Stack
 
-**Use Lovable**
+- **Frontend**: React 18 + TypeScript + Vite
+- **UI**: shadcn/ui + Tailwind CSS
+- **Backend**: Supabase (PostgreSQL + Auth + RLS)
+- **State**: TanStack React Query
+- **Forms**: React Hook Form + Zod
+- **Charts**: Recharts
+- **Barcode**: html5-qrcode
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+## Getting Started
 
-Changes made via Lovable will be committed automatically to this repo.
+### Prerequisites
 
-**Use your preferred IDE**
+- Node.js 18+
+- npm or bun
+- Supabase account
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+### Installation
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+```bash
+# Install dependencies
+npm install
 
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+# Start development server
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+### Environment Variables
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+Create a `.env` file with your Supabase credentials:
 
-**Use GitHub Codespaces**
+```env
+VITE_SUPABASE_URL=your_supabase_url
+VITE_SUPABASE_PUBLISHABLE_KEY=your_anon_key
+```
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+## Database Setup
 
-## What technologies are used for this project?
+Run the Supabase migrations in order:
 
-This project is built with:
+1. `supabase/migrations/20260216000000_auth_roles.sql` - Auth, roles, organizations
+2. `supabase/migrations/20260216010000_project_label_setting.sql` - Project label setting
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+### Database Schema
 
-  Here's a summary of your project's tech stack:
-  Runtime & Build: Vite + TypeScript
-  Frontend: React 18, React Router DOM, Tailwind CSS with tailwindcss-animate
-  UI Components: shadcn/ui (Radix UI primitives + class-variance-authority + cmdk)
-  State & Data: TanStack React Query, React Hook Form + Zod validation
-  Backend: Lovable Cloud (Supabase under the hood) — database, auth, edge functions, realtime
-  Charts: Recharts
-  Utilities: date-fns, lucide-react (icons), xlsx (Excel export), html5-qrcode (barcode scanning), sonner (toasts), embla-carousel, next-themes (dark mode), vaul (drawer), react-resizable-panels
-  Testing: Vitest + jsdom
+- **items** - Inventory items with ABC classification
+- **categories** - Item categories
+- **personnel** - Staff members
+- **projects** - Projects/departments for checkout tracking
+- **transaction_logs** - Complete audit trail
+- **settings** - System configuration
+- **profiles** - User profiles with roles
+- **organizations** - Multi-tenant organizations
 
-## How can I deploy this project?
+## Authentication & Roles
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+The app uses Supabase Auth with email/password. Users are assigned one of two roles:
 
-## Can I connect a custom domain to my Lovable project?
+- **admin** - Full access to all features including Settings
+- **user** - Read access to inventory, can create transactions but cannot access Settings
 
-Yes, you can!
+### Row Level Security (RLS)
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+All tables have RLS policies enabled:
+- Users can only see data in their organization
+- Only admins can insert/update/delete items, categories, personnel, projects, and settings
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+## API Resources
+
+- [Supabase JS v2 Documentation](https://supabase.com/docs/reference/javascript)
+- [Supabase Auth](https://supabase.com/docs/guides/auth)
+- [Row Level Security](https://supabase.com/docs/guides/auth/row-level-security)
+- [Supabase Database](https://supabase.com/docs/guides/database)
+
+## License
+
+MIT

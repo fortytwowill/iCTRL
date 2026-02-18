@@ -1,32 +1,47 @@
 import { useState, useEffect } from "react";
-import { Settings as SettingsIcon, Save } from "lucide-react";
+import { Settings as SettingsIcon, Save, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useABCThresholds, useUpdateABCThresholds } from "@/hooks/useInventory";
+import { useABCThresholds, useUpdateABCThresholds, useProjectLabel, useUpdateProjectLabel } from "@/hooks/useInventory";
 import { ABCThresholds } from "@/types/inventory";
 import { cn } from "@/lib/utils";
+import UserManagement from "@/components/UserManagement";
 
 export default function Settings() {
-  const { data: thresholds, isLoading } = useABCThresholds();
+  const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
+  const { data: projectLabel, isLoading: labelLoading } = useProjectLabel();
   const updateThresholds = useUpdateABCThresholds();
+  const updateProjectLabel = useUpdateProjectLabel();
   
   const [formData, setFormData] = useState<ABCThresholds>({
     A: 30,
     B: 20,
     C: 10,
   });
+  
+  const [labelValue, setLabelValue] = useState("Projects");
 
   useEffect(() => {
     if (thresholds) {
       setFormData(thresholds);
     }
   }, [thresholds]);
+  
+  useEffect(() => {
+    if (projectLabel) {
+      setLabelValue(projectLabel);
+    }
+  }, [projectLabel]);
 
-  const handleSave = () => {
+  const handleSaveThresholds = () => {
     updateThresholds.mutate(formData);
+  };
+  
+  const handleSaveLabel = () => {
+    updateProjectLabel.mutate(labelValue);
   };
 
   const abcInfo = [
@@ -53,13 +68,60 @@ export default function Settings() {
     },
   ];
 
+  const isLoading = thresholdsLoading || labelLoading;
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold gradient-text">Settings</h1>
-        <p className="text-muted-foreground">Configure ABC curve thresholds and system parameters</p>
+        <p className="text-muted-foreground">Configure system parameters and organization settings</p>
       </div>
+
+      {/* Organization Settings */}
+      <Card className="glass-card">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Building2 className="h-5 w-5 text-primary" />
+            <CardTitle>Organization Settings</CardTitle>
+          </div>
+          <CardDescription>
+            Customize how your organization uses IMStool
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {isLoading ? (
+            <Skeleton className="h-20 w-full" />
+          ) : (
+            <>
+              <div className="flex items-center gap-4">
+                <div className="flex-1">
+                  <Label htmlFor="projectLabel">Project Label</Label>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    Rename "Projects" to better fit your workflow (e.g., "Departments", "Teams", "Locations")
+                  </p>
+                  <div className="flex gap-2">
+                    <Input
+                      id="projectLabel"
+                      value={labelValue}
+                      onChange={(e) => setLabelValue(e.target.value)}
+                      placeholder="Projects"
+                      className="max-w-xs"
+                    />
+                    <Button 
+                      onClick={handleSaveLabel} 
+                      disabled={updateProjectLabel.isPending || labelValue === projectLabel}
+                    >
+                      <Save className="h-4 w-4 mr-2" />
+                      {updateProjectLabel.isPending ? "Saving..." : "Save"}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       {/* ABC Thresholds */}
       <Card className="glass-card">
@@ -122,7 +184,7 @@ export default function Settings() {
               ))}
 
               <div className="flex justify-end pt-4">
-                <Button onClick={handleSave} disabled={updateThresholds.isPending}>
+                <Button onClick={handleSaveThresholds} disabled={updateThresholds.isPending}>
                   <Save className="h-4 w-4 mr-2" />
                   {updateThresholds.isPending ? "Saving..." : "Save Thresholds"}
                 </Button>
@@ -154,6 +216,9 @@ export default function Settings() {
           </ul>
         </CardContent>
       </Card>
+
+      {/* User Management */}
+      <UserManagement />
     </div>
   );
 }
