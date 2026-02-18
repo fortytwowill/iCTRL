@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Package, Users, FolderKanban, Plus, Pencil, Trash2, RefreshCw, Tag } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { Package, Users, FolderKanban, Plus, Pencil, Trash2, RefreshCw, Tag, QrCode } from "lucide-react";
+import { QRCodeCanvas } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -108,7 +109,7 @@ function ItemForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="item_code">Item Code *</Label>
@@ -442,6 +443,141 @@ function ProjectForm({
   );
 }
 
+// QR Code Dialog Component - Generic for Item, Personnel, and Project
+function QRCodeDialog({
+  open,
+  onOpenChange,
+  qrValue,
+  title,
+  subtitle,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  qrValue?: string;
+  title?: string;
+  subtitle?: string;
+}) {
+  const qrRef = useRef<HTMLCanvasElement>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
+
+  // Extract QR code data URL after render
+  useEffect(() => {
+    if (qrValue && open) {
+      // Small delay to ensure canvas is rendered
+      const timer = setTimeout(() => {
+        const canvas = qrRef.current;
+        if (canvas) {
+          const dataUrl = canvas.toDataURL("image/png");
+          setQrDataUrl(dataUrl);
+        }
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [qrValue, open]);
+
+  const handlePrint = () => {
+    if (!qrDataUrl || !qrValue || !title) return;
+    
+    const printWindow = window.open("", "_blank", "width=400,height=500");
+    if (printWindow) {
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <title>Print QR Code - ${title}</title>
+            <style>
+              body {
+                font-family: Arial, sans-serif;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                min-height: 100vh;
+                margin: 0;
+                padding: 20px;
+              }
+              .qr-container {
+                text-align: center;
+              }
+              .qr-code {
+                margin-bottom: 20px;
+              }
+              .qr-code img {
+                width: 200px;
+                height: 200px;
+              }
+              .item-code {
+                font-size: 24px;
+                font-weight: bold;
+                font-family: monospace;
+                margin-bottom: 8px;
+              }
+              .item-desc {
+                font-size: 14px;
+                color: #666;
+              }
+              @media print {
+                body { margin: 0; }
+              }
+            </style>
+          </head>
+          <body>
+            <div class="qr-container">
+              <div class="qr-code">
+                <img src="${qrDataUrl}" alt="QR Code" />
+              </div>
+              <div class="item-code">${title}</div>
+              ${subtitle ? `<div class="item-desc">${subtitle}</div>` : ''}
+            </div>
+            <script>
+              window.onload = function() {
+                window.print();
+                window.close();
+              }
+            </script>
+          </body>
+        </html>
+      `);
+      printWindow.document.close();
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>QR Code</DialogTitle>
+        </DialogHeader>
+        {qrValue && (
+          <div className="flex flex-col items-center space-y-4">
+            <div className="bg-white p-4 rounded-lg border">
+              <QRCodeCanvas
+                ref={qrRef}
+                value={qrValue}
+                size={200}
+                level="M"
+                includeMargin={false}
+              />
+            </div>
+            <div className="text-center">
+              <p className="font-mono font-bold text-lg">{title}</p>
+              {subtitle && <p className="text-muted-foreground text-sm">{subtitle}</p>}
+            </div>
+            <Button 
+              onClick={handlePrint} 
+              className="w-full"
+              disabled={!qrDataUrl}
+            >
+              <QrCode className="h-4 w-4 mr-2" />
+              Print QR Code
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function Manage() {
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
   const [restockDialogOpen, setRestockDialogOpen] = useState(false);
@@ -458,6 +594,12 @@ export default function Manage() {
     id: string;
     name: string;
   } | null>(null);
+  const [qrDialogOpen, setQrDialogOpen] = useState(false);
+  const [qrItem, setQrItem] = useState<Item | undefined>();
+  const [qrPersonDialogOpen, setQrPersonDialogOpen] = useState(false);
+  const [qrPerson, setQrPerson] = useState<Personnel | undefined>();
+  const [qrProjectDialogOpen, setQrProjectDialogOpen] = useState(false);
+  const [qrProject, setQrProject] = useState<Project | undefined>();
 
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: personnel, isLoading: personnelLoading } = usePersonnel();
@@ -565,22 +707,24 @@ export default function Manage() {
                       Add Item
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="max-w-2xl">
+                  <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden">
                     <DialogHeader>
                       <DialogTitle>{editingItem ? "Edit Item" : "Add New Item"}</DialogTitle>
                     </DialogHeader>
-                    <ItemForm
-                      item={editingItem}
-                      categories={categories}
-                      onSubmit={(data) => {
-                        if (editingItem) {
-                          updateItem.mutate({ ...data, item_code: editingItem.item_code });
-                        } else {
-                          createItem.mutate(data);
-                        }
-                      }}
-                      onClose={() => setItemDialogOpen(false)}
-                    />
+                    <div className="overflow-y-auto max-h-[calc(90vh-80px)] pr-2 w-full">
+                      <ItemForm
+                        item={editingItem}
+                        categories={categories}
+                        onSubmit={(data) => {
+                          if (editingItem) {
+                            updateItem.mutate({ ...data, item_code: editingItem.item_code });
+                          } else {
+                            createItem.mutate(data);
+                          }
+                        }}
+                        onClose={() => setItemDialogOpen(false)}
+                      />
+                    </div>
                   </DialogContent>
                 </Dialog>
               </CardHeader>
@@ -591,9 +735,9 @@ export default function Manage() {
                       <TableRow>
                         <TableHead className="w-[120px]">Code</TableHead>
                         <TableHead className="min-w-[250px] w-[40%]">Description</TableHead>
-                        <TableHead className="hidden md:table-cell w-[120px]">Category</TableHead>
-                        <TableHead className="text-center w-[60px]">ABC</TableHead>
-                        <TableHead className="text-right w-[80px]">Qty</TableHead>
+                        <TableHead className="hidden md:table-cell w-[180px]">Category</TableHead>
+                        <TableHead className="text-center w-[50px]">ABC</TableHead>
+                        <TableHead className="text-right w-[60px]">Qty</TableHead>
                         <TableHead className="text-right hidden lg:table-cell w-[100px]">Value</TableHead>
                         <TableHead className="w-[120px]" />
                       </TableRow>
@@ -653,6 +797,18 @@ export default function Manage() {
                             </TableCell>
                             <TableCell>
                               <div className="flex gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-500/10"
+                                  onClick={() => {
+                                    setQrItem(item);
+                                    setQrDialogOpen(true);
+                                  }}
+                                  title="Generate QR Code"
+                                >
+                                  <QrCode className="h-4 w-4" />
+                                </Button>
                                 <Button
                                   variant="ghost"
                                   size="icon"
@@ -877,6 +1033,18 @@ export default function Manage() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
+                                  className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-500/10"
+                                  onClick={() => {
+                                    setQrPerson(person);
+                                    setQrPersonDialogOpen(true);
+                                  }}
+                                  title="Generate QR Code"
+                                >
+                                  <QrCode className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
                                   className="h-8 w-8"
                                   onClick={() => {
                                     setEditingPerson(person);
@@ -986,6 +1154,18 @@ export default function Manage() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
+                                  className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-500/10"
+                                  onClick={() => {
+                                    setQrProject(project);
+                                    setQrProjectDialogOpen(true);
+                                  }}
+                                  title="Generate QR Code"
+                                >
+                                  <QrCode className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
                                   className="h-8 w-8"
                                   onClick={() => {
                                     setEditingProject(project);
@@ -1057,6 +1237,33 @@ export default function Manage() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        {/* Item QR Code Dialog */}
+        <QRCodeDialog
+          open={qrDialogOpen}
+          onOpenChange={setQrDialogOpen}
+          qrValue={qrItem ? `Item code: ${qrItem.item_code}` : undefined}
+          title={qrItem?.item_code}
+          subtitle={qrItem?.description}
+        />
+
+        {/* Personnel QR Code Dialog */}
+        <QRCodeDialog
+          open={qrPersonDialogOpen}
+          onOpenChange={setQrPersonDialogOpen}
+          qrValue={qrPerson ? `Person: ${qrPerson.person_barcode}` : undefined}
+          title={qrPerson?.name}
+          subtitle={qrPerson?.person_barcode}
+        />
+
+        {/* Project QR Code Dialog */}
+        <QRCodeDialog
+          open={qrProjectDialogOpen}
+          onOpenChange={setQrProjectDialogOpen}
+          qrValue={qrProject ? `Project: ${qrProject.project_barcode}` : undefined}
+          title={qrProject?.project_name}
+          subtitle={qrProject?.project_barcode}
+        />
       </div>
     </TooltipProvider>
   );

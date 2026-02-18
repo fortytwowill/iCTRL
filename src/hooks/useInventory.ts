@@ -35,7 +35,7 @@ export function useCreateItem() {
       const { data, error } = await supabase.from("items").insert(trimmedItem).select().single();
       if (error) throw error;
       
-      // Create input log for new item with entry_type = "added_item"
+      // Get system personnel for logging (no project needed for warehouse movements)
       const systemPersonnel = await getSystemPersonnel();
       
       if (systemPersonnel) {
@@ -60,14 +60,30 @@ export function useCreateItem() {
   });
 }
 
-// Helper function to get system personnel
+// Helper function to get system personnel - creates if not exists
 async function getSystemPersonnel(): Promise<Personnel | null> {
-  const { data } = await supabase
+  // First try to find existing system personnel
+  const { data: existing } = await supabase
     .from("personnel")
     .select("*")
     .eq("person_barcode", "SYSTEM")
     .maybeSingle();
-  return data as Personnel | null;
+  
+  if (existing) return existing as Personnel;
+  
+  // If not found, create the system personnel
+  const { data: newPersonnel, error } = await supabase
+    .from("personnel")
+    .insert({ name: "System", person_barcode: "SYSTEM" })
+    .select()
+    .single();
+  
+  if (error) {
+    console.error("Failed to create system personnel:", error);
+    return null;
+  }
+  
+  return newPersonnel as Personnel;
 }
 
 export function useUpdateItem() {
@@ -149,7 +165,7 @@ export function useRestockItem() {
       
       if (updateError) throw updateError;
 
-      // Create transaction log with entry_type = "restock"
+      // Get system personnel for logging (no project needed for warehouse movements)
       const systemPersonnel = await getSystemPersonnel();
       
       if (systemPersonnel) {
