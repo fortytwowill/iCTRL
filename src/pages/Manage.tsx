@@ -707,7 +707,7 @@ export default function Manage() {
                       Add Item
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden">
+                  <DialogContent className="max-w-2xl max-h-[90vh] overflow-visible p-6">
                     <DialogHeader>
                       <DialogTitle>{editingItem ? "Edit Item" : "Add New Item"}</DialogTitle>
                     </DialogHeader>
