@@ -453,11 +453,26 @@ export function useABCThresholds() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("settings")
-        .select("*")
+        .select("value")
         .eq("key", "abc_thresholds")
         .maybeSingle();
+      
       if (error) throw error;
-      if (!data) return { A: 30, B: 20, C: 10 };
+      
+      // If no data exists, return default thresholds
+      if (!data || !data.value) {
+        // Try to insert default values
+        try {
+          await supabase.from("settings").insert({
+            key: "abc_thresholds",
+            value: { A: 30, B: 20, C: 10 }
+          });
+        } catch (e) {
+          // Ignore insert error (might already exist)
+        }
+        return { A: 30, B: 20, C: 10 };
+      }
+      
       return data.value as unknown as ABCThresholds;
     },
   });
