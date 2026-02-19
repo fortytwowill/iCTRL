@@ -34,7 +34,7 @@ const logSubItems = [
 
 const settingsSubItems = [
   { path: "/manage", label: "Manage Items", icon: Package },
-  { path: "/settings", label: "ABC Settings", icon: Settings },
+  { path: "/configurations", label: "Configurations", icon: Settings },
 ];
 
 // ─── Trial / plan banner hook ────────────────────────────────────────────────
@@ -119,7 +119,7 @@ export function AppLayout() {
   const { plan, daysLeft } = usePlanStatus();
 
   const isLogsActive = location.pathname.startsWith("/logs");
-  const isSettingsActive = location.pathname === "/manage" || location.pathname === "/settings";
+  const isSettingsActive = location.pathname === "/manage" || location.pathname === "/configurations";
   const showPlanBanner = plan !== null && ["trial", "expired"].includes(plan);
 
   const NavLink = ({ path, label, icon: Icon, onClick }: { path: string; label: string; icon: React.ElementType; onClick?: () => void }) => {
@@ -328,7 +328,7 @@ export function AppLayout() {
             const isActive = item.path === "/logs/output" 
               ? location.pathname.startsWith("/logs")
               : item.path === "/manage"
-              ? location.pathname === "/manage" || location.pathname === "/settings"
+              ? location.pathname === "/manage" || location.pathname === "/configurations"
               : location.pathname === item.path;
             return (
               <Link

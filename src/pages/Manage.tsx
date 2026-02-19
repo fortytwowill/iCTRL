@@ -465,27 +465,43 @@ function QRCodeDialog({
     if (qrValue && open) {
       // Small delay to ensure canvas is rendered
       const timer = setTimeout(() => {
-        const canvas = qrRef.current;
-        if (canvas) {
-          const dataUrl = canvas.toDataURL("image/png");
+        if (qrRef.current) {
+          const dataUrl = qrRef.current.toDataURL("image/png");
           setQrDataUrl(dataUrl);
         }
-      }, 100);
+      }, 200);
       return () => clearTimeout(timer);
     }
   }, [qrValue, open]);
 
   const handlePrint = () => {
-    if (!qrDataUrl || !qrValue || !title) return;
+    if (!qrValue || !title || !qrRef.current) return;
     
-    const printWindow = window.open("", "_blank", "width=400,height=500");
-    if (printWindow) {
-      printWindow.document.write(`
+    try {
+      const dataUrl = qrRef.current.toDataURL("image/png");
+      
+      // Create hidden iframe for printing
+      const iframe = document.createElement('iframe');
+      iframe.style.display = 'none';
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      document.body.appendChild(iframe);
+      
+      const iframeDoc = iframe.contentWindow?.document;
+      if (!iframeDoc) {
+        document.body.removeChild(iframe);
+        return;
+      }
+      
+      iframeDoc.open();
+      iframeDoc.write(`
         <!DOCTYPE html>
         <html>
           <head>
             <title>Print QR Code - ${title}</title>
             <style>
+              * { margin: 0; padding: 0; box-sizing: border-box; }
               body {
                 font-family: Arial, sans-serif;
                 display: flex;
@@ -493,52 +509,44 @@ function QRCodeDialog({
                 align-items: center;
                 justify-content: center;
                 min-height: 100vh;
-                margin: 0;
                 padding: 20px;
               }
-              .qr-container {
-                text-align: center;
-              }
-              .qr-code {
-                margin-bottom: 20px;
-              }
-              .qr-code img {
-                width: 200px;
-                height: 200px;
-              }
-              .item-code {
-                font-size: 24px;
-                font-weight: bold;
-                font-family: monospace;
-                margin-bottom: 8px;
-              }
-              .item-desc {
-                font-size: 14px;
-                color: #666;
-              }
+              .qr-container { text-align: center; }
+              .qr-code { margin-bottom: 20px; }
+              .qr-code img { width: 200px; height: 200px; }
+              .item-code { font-size: 24px; font-weight: bold; font-family: monospace; margin-bottom: 8px; }
+              .item-desc { font-size: 14px; color: #666; }
               @media print {
-                body { margin: 0; }
+                body { margin: 0; padding: 0; }
+                @page { margin: 0; }
               }
             </style>
           </head>
           <body>
             <div class="qr-container">
-              <div class="qr-code">
-                <img src="${qrDataUrl}" alt="QR Code" />
-              </div>
+              <div class="qr-code"><img src="${dataUrl}" alt="QR Code" /></div>
               <div class="item-code">${title}</div>
               ${subtitle ? `<div class="item-desc">${subtitle}</div>` : ''}
             </div>
             <script>
               window.onload = function() {
                 window.print();
-                window.close();
+                setTimeout(function() { window.close(); }, 100);
               }
             </script>
           </body>
         </html>
       `);
-      printWindow.document.close();
+      iframeDoc.close();
+      
+      // Clean up iframe after printing
+      iframe.onload = () => {
+        setTimeout(() => {
+          document.body.removeChild(iframe);
+        }, 1000);
+      };
+    } catch (error) {
+      console.error("Print error:", error);
     }
   };
 

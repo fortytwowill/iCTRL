@@ -1,23 +1,34 @@
 // Supabase Edge Function: create-checkout-session
 // Creates a Stripe Checkout Session for subscription + optional migration add-on
 // Called from the frontend Subscribe page
+//
+// ─── Dependency upgrades (2025) ──────────────────────────────────────────────
+//  • stripe: 14.21.0 → 17.7.0  (via npm: specifier — no more esm.sh CDN)
+//  • @supabase/supabase-js: unpinned @2 → 2.93.3 (via npm: specifier)
+//  • serve: removed deno.land/std@0.177.0 — now using native Deno.serve()
+//  • Stripe apiVersion: 2023-10-16 → 2024-11-20.acacia
+//  • httpClient: removed — npm:stripe uses native fetch automatically
+//  • CORS: restricted via ALLOWED_ORIGIN secret (falls back to "*" in dev)
 
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import Stripe from "npm:stripe@17.7.0";
+import { createClient } from "npm:@supabase/supabase-js@2.93.3";
 
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
-  apiVersion: "2023-10-16",
-  httpClient: Stripe.createFetchHttpClient(),
+  // @ts-ignore — apiVersion is validated by Stripe at runtime; type is SDK-version-locked
+  apiVersion: "2024-11-20.acacia",
 });
 
+// ─── CORS ──────────────────────────────────────────────────────────────────────
+// Set the ALLOWED_ORIGIN secret in your Supabase project settings for production
+// (e.g. https://yourdomain.com). Defaults to "*" if the secret is absent (dev).
+const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
+
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": allowedOrigin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
 // ─── Stripe Price IDs (set these after creating products in Stripe Dashboard) ──
-// You will populate these with your actual Stripe Price IDs
 const PRICE_IDS: Record<string, string> = {
   starter:    Deno.env.get("STRIPE_PRICE_STARTER")    ?? "",
   business:   Deno.env.get("STRIPE_PRICE_BUSINESS")   ?? "",
@@ -31,7 +42,7 @@ const MIGRATION_PRICE_IDS: Record<string, string> = {
   tier3: Deno.env.get("STRIPE_PRICE_MIGRATION_TIER3") ?? "", // 1001-2000   → $399
 };
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });

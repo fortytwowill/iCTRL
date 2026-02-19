@@ -428,11 +428,52 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      checkout_item: {
+        Args: {
+          p_item_code: string
+          p_quantity: number
+          p_person_id: string
+          p_project_id: string
+        }
+        Returns: Json
+      }
+      get_or_create_system_personnel: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      check_organization_name_exists: {
+        Args: { org_name: string }
+        Returns: { exists: boolean }[]
+      }
+      invite_user: {
+        Args: {
+          p_email: string
+          p_organization_id: string
+          p_role?: string
+        }
+        Returns: { invitation_id: string; token: string }[]
+      }
+      get_organization_invitations: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          email: string
+          role: string
+          status: string
+          expires_at: string
+          created_at: string
+          invited_by_name: string | null
+        }[]
+      }
+      delete_invitation: {
+        Args: { p_invitation_id: string }
+        Returns: void
+      }
     }
     Enums: {
       abc_classification: "A" | "B" | "C"
       entry_type: "added_item" | "restock" | "checkout"
-      user_role: "admin" | "user" | "master_admin"
+      user_role: "admin" | "user" | "master_admin" | "read_only"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -562,7 +603,18 @@ export const Constants = {
     Enums: {
       abc_classification: ["A", "B", "C"],
       entry_type: ["added_item", "restock", "checkout"],
-      user_role: ["admin", "user", "master_admin"],
+      user_role: ["admin", "user", "master_admin", "read_only"],
     },
   },
 } as const
+
+// Invitation types
+export interface OrganizationInvitation {
+  id: string
+  email: string
+  role: string
+  status: "pending" | "accepted" | "expired"
+  expires_at: string
+  created_at: string
+  invited_by_name: string | null
+}

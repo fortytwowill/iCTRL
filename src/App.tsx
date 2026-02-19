@@ -15,9 +15,19 @@ import OutputLogs from "./pages/OutputLogs";
 import InputLogs from "./pages/InputLogs";
 import Manage from "./pages/Manage";
 import Settings from "./pages/Settings";
+import Configurations from "./pages/Configurations";
 import NotFound from "./pages/NotFound";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 2,     // 2 minutes — avoids redundant re-fetches on focus
+      gcTime: 1000 * 60 * 10,        // 10 minutes — cache persisted before garbage collection
+      retry: 1,                       // one retry on failure (default 3 is too aggressive)
+      refetchOnWindowFocus: false,    // prevents unnecessary fetches when switching tabs
+    },
+  },
+});
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -64,7 +74,7 @@ const App = () => (
               <Route path="/logs/output" element={<OutputLogs />} />
               <Route path="/logs/input" element={<InputLogs />} />
               <Route path="/manage" element={<Manage />} />
-              <Route path="/settings" element={<Settings />} />
+              <Route path="/configurations" element={<Configurations />} />
             </Route>
             
             {/* 404 */}

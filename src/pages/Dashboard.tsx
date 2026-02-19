@@ -1,5 +1,6 @@
-import { useState, useMemo } from "react";
-import { Search, Package, AlertTriangle, TrendingDown, Download, LayoutGrid, List, X } from "lucide-react";
+import { useState, useMemo, useRef, useEffect } from "react";
+import { Search, Package, AlertTriangle, TrendingDown, Download, LayoutGrid, List, X, QrCode } from "lucide-react";
+import { QRCodeCanvas } from "qrcode.react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,8 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useItems, useABCThresholds, useCategories } from "@/hooks/useInventory";
-import { isLowStock, getLowStockThreshold, isOverstock, ABCThresholds } from "@/types/inventory";
+import { isLowStock, getLowStockThreshold, isOverstock, ABCThresholds, Item } from "@/types/inventory";
 import { exportLowStockToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +25,8 @@ export default function Dashboard() {
   const [abcFilter, setAbcFilter] = useState<string>("");
   const [stockFilter, setStockFilter] = useState<string>("");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
+  const [qrDialogOpen, setQrDialogOpen] = useState(false);
+  const [qrItem, setQrItem] = useState<Item | undefined>();
 
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
@@ -79,9 +88,9 @@ export default function Dashboard() {
     return { label: "In Stock", variant: "default" as const };
   };
 
-  const handleExportLowStock = () => {
+  const handleExportLowStock = async () => {
     if (items) {
-      exportLowStockToExcel(items, activeThresholds, "low_stock_report");
+      await exportLowStockToExcel(items, activeThresholds, "low_stock_report");
     }
   };
 
@@ -98,6 +107,144 @@ export default function Dashboard() {
       {curve}
     </Badge>
   );
+
+  // QR Code Dialog Component
+  const QRCodeDialog = ({
+    open,
+    onOpenChange,
+    qrValue,
+    title,
+    subtitle,
+  }: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    qrValue?: string;
+    title?: string;
+    subtitle?: string;
+  }) => {
+    const qrRef = useRef<HTMLCanvasElement>(null);
+    const [qrDataUrl, setQrDataUrl] = useState<string>("");
+
+    useEffect(() => {
+      if (qrValue && open && qrRef.current) {
+        // Small delay to ensure the QRCodeCanvas is rendered
+        const timer = setTimeout(() => {
+          if (qrRef.current) {
+            const dataUrl = qrRef.current.toDataURL("image/png");
+            setQrDataUrl(dataUrl);
+          }
+        }, 200);
+        return () => clearTimeout(timer);
+      }
+    }, [qrValue, open]);
+
+    const handlePrint = () => {
+      if (!qrValue || !title || !qrRef.current) return;
+      
+      try {
+        const dataUrl = qrRef.current.toDataURL("image/png");
+        
+        // Create hidden iframe for printing
+        const iframe = document.createElement('iframe');
+        iframe.style.display = 'none';
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        document.body.appendChild(iframe);
+        
+        const iframeDoc = iframe.contentWindow?.document;
+        if (!iframeDoc) {
+          document.body.removeChild(iframe);
+          return;
+        }
+        
+        iframeDoc.open();
+        iframeDoc.write(`
+          <!DOCTYPE html>
+          <html>
+            <head>
+              <title>Print QR Code - ${title}</title>
+              <style>
+                * { margin: 0; padding: 0; box-sizing: border-box; }
+                body {
+                  font-family: Arial, sans-serif;
+                  display: flex;
+                  flex-direction: column;
+                  align-items: center;
+                  justify-content: center;
+                  min-height: 100vh;
+                  padding: 20px;
+                }
+                .qr-container { text-align: center; }
+                .qr-code { margin-bottom: 20px; }
+                .qr-code img { width: 200px; height: 200px; }
+                .item-code { font-size: 24px; font-weight: bold; font-family: monospace; margin-bottom: 8px; }
+                .item-desc { font-size: 14px; color: #666; }
+                @media print {
+                  body { margin: 0; padding: 0; }
+                  @page { margin: 0; }
+                }
+              </style>
+            </head>
+            <body>
+              <div class="qr-container">
+                <div class="qr-code"><img src="${dataUrl}" alt="QR Code" /></div>
+                <div class="item-code">${title}</div>
+                ${subtitle ? `<div class="item-desc">${subtitle}</div>` : ''}
+              </div>
+              <script>
+                window.onload = function() {
+                  window.print();
+                  setTimeout(function() { window.close(); }, 100);
+                }
+              </script>
+            </body>
+          </html>
+        `);
+        iframeDoc.close();
+        
+        // Clean up iframe after printing
+        iframe.onload = () => {
+          setTimeout(() => {
+            document.body.removeChild(iframe);
+          }, 1000);
+        };
+      } catch (error) {
+        console.error("Print error:", error);
+      }
+    };
+
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>QR Code</DialogTitle>
+          </DialogHeader>
+          {qrValue && (
+            <div className="flex flex-col items-center space-y-4">
+              <div className="bg-white p-4 rounded-lg border">
+                <QRCodeCanvas
+                  ref={qrRef}
+                  value={qrValue}
+                  size={200}
+                  level="M"
+                  includeMargin={false}
+                />
+              </div>
+              <div className="text-center">
+                <p className="font-mono font-bold text-lg">{title}</p>
+                {subtitle && <p className="text-muted-foreground text-sm">{subtitle}</p>}
+              </div>
+              <Button onClick={handlePrint} className="w-full">
+                <QrCode className="h-4 w-4 mr-2" />
+                Print QR Code
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -265,14 +412,14 @@ export default function Dashboard() {
               <Table className="min-w-[1000px]">
                 <TableHeader className="bg-muted/60">
                   <TableRow className="border-b-2 border-border">
-                    <TableHead className="w-[110px] font-bold text-foreground">Code</TableHead>
+                    <TableHead className="w-[140px] font-bold text-foreground">Code</TableHead>
                     <TableHead className="w-[80px] font-bold text-foreground">Ext. Code</TableHead>
                     <TableHead className="font-bold text-foreground">Description</TableHead>
-                    <TableHead className="w-[100px] font-bold text-foreground">Category</TableHead>
-                    <TableHead className="w-[50px] text-center font-bold text-foreground">ABC</TableHead>
-                    <TableHead className="w-[55px] text-center font-bold text-foreground">Qty</TableHead>
-                    <TableHead className="w-[55px] text-center font-bold text-foreground">Initial</TableHead>
-                    <TableHead className="w-[60px] text-center font-bold text-foreground">Optimal</TableHead>
+                    <TableHead className="w-[120px] font-bold text-foreground">Category</TableHead>
+                    <TableHead className="w-[40px] text-center font-bold text-foreground">ABC</TableHead>
+                    <TableHead className="w-[50px] text-center font-bold text-foreground">Qty</TableHead>
+                    <TableHead className="w-[50px] text-center font-bold text-foreground">Initial</TableHead>
+                    <TableHead className="w-[55px] text-center font-bold text-foreground">Optimal</TableHead>
                     <TableHead className="w-[75px] text-center font-bold text-foreground">TT Value</TableHead>
                     <TableHead className="w-[160px] text-center font-bold text-foreground">Status</TableHead>
                   </TableRow>
@@ -282,7 +429,10 @@ export default function Dashboard() {
                     Array.from({ length: 5 }).map((_, i) => (
                       <TableRow key={i}>
                         <TableCell>
-                          <Skeleton className="h-4 w-20" />
+                          <div className="flex items-center gap-2">
+                            <Skeleton className="h-8 w-8" />
+                            <Skeleton className="h-4 w-20" />
+                          </div>
                         </TableCell>
                         <TableCell>
                           <Skeleton className="h-4 w-20" />
@@ -315,7 +465,7 @@ export default function Dashboard() {
                     ))
                   ) : filteredItems?.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
                         {search || categoryFilter || abcFilter || stockFilter
                           ? "No items match your filters"
                           : "No items in inventory"}
@@ -326,7 +476,23 @@ export default function Dashboard() {
                       const status = getStockStatus(item);
                       return (
                         <TableRow key={item.item_code}>
-                          <TableCell className="font-mono font-medium text-sm">{item.item_code}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 shrink-0"
+                                onClick={() => {
+                                  setQrItem(item);
+                                  setQrDialogOpen(true);
+                                }}
+                                title="Generate QR Code"
+                              >
+                                <QrCode className="h-4 w-4" />
+                              </Button>
+                              <span className="font-mono font-medium text-sm truncate">{item.item_code}</span>
+                            </div>
+                          </TableCell>
                           <TableCell className="font-mono text-muted-foreground text-xs truncate max-w-[80px]" title={item.external_item_code || "-"}>
                             {item.external_item_code || "-"}
                           </TableCell>
@@ -407,7 +573,21 @@ export default function Dashboard() {
                         <p className="font-mono text-xs text-muted-foreground">{item.item_code}</p>
                         <p className="font-medium line-clamp-2">{item.description}</p>
                       </div>
-                      <ABCBadge curve={item.abc_curve} />
+                      <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-500/10"
+                          onClick={() => {
+                            setQrItem(item);
+                            setQrDialogOpen(true);
+                          }}
+                          title="Generate QR Code"
+                        >
+                          <QrCode className="h-4 w-4" />
+                        </Button>
+                        <ABCBadge curve={item.abc_curve} />
+                      </div>
                     </div>
 
                     <div className="flex items-center justify-between">
@@ -447,6 +627,18 @@ export default function Dashboard() {
           )}
         </div>
       )}
+
+      {/* QR Code Dialog */}
+      <QRCodeDialog
+        open={qrDialogOpen}
+        onOpenChange={(open) => {
+          setQrDialogOpen(open);
+          if (!open) setQrItem(undefined);
+        }}
+        qrValue={qrItem ? `Item code: ${qrItem.item_code}` : ""}
+        title={qrItem?.item_code}
+        subtitle={qrItem?.description}
+      />
     </div>
   );
 }

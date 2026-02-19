@@ -35,13 +35,12 @@ export function useCreateItem() {
       const { data, error } = await supabase.from("items").insert(trimmedItem).select().single();
       if (error) throw error;
       
-      // Get system personnel for logging (no project needed for warehouse movements)
-      const systemPersonnel = await getSystemPersonnel();
-      
-      if (systemPersonnel) {
+      // Log the initial stock entry via the system personnel (atomic upsert — no race condition)
+      const systemPersonnelId = await getSystemPersonnelId();
+      if (systemPersonnelId) {
         await supabase.from("transaction_logs").insert({
-          person_id: systemPersonnel.person_id,
-          project_id: null, // No project for warehouse movements
+          person_id: systemPersonnelId,
+          project_id: null,
           item_code: trimmedItem.item_code,
           quantity: trimmedItem.initial_quantity,
           transaction_type: "restock",
@@ -60,30 +59,17 @@ export function useCreateItem() {
   });
 }
 
-// Helper function to get system personnel - creates if not exists
-async function getSystemPersonnel(): Promise<Personnel | null> {
-  // First try to find existing system personnel
-  const { data: existing } = await supabase
-    .from("personnel")
-    .select("*")
-    .eq("person_barcode", "SYSTEM")
-    .maybeSingle();
-  
-  if (existing) return existing as Personnel;
-  
-  // If not found, create the system personnel
-  const { data: newPersonnel, error } = await supabase
-    .from("personnel")
-    .insert({ name: "System", person_barcode: "SYSTEM" })
-    .select()
-    .single();
-  
+// Helper: atomically get-or-create the SYSTEM personnel row for the current org.
+// Uses a SECURITY DEFINER Postgres function (get_or_create_system_personnel) to:
+//   - Bypass the admin-only INSERT policy on personnel (SYSTEM is a special internal entry)
+//   - Use INSERT … ON CONFLICT DO NOTHING for true atomicity (no TOCTOU race)
+async function getSystemPersonnelId(): Promise<string | null> {
+  const { data, error } = await supabase.rpc("get_or_create_system_personnel");
   if (error) {
-    console.error("Failed to create system personnel:", error);
+    console.error("Failed to get/create system personnel:", error);
     return null;
   }
-  
-  return newPersonnel as Personnel;
+  return data as string; // returns the person_id UUID
 }
 
 export function useUpdateItem() {
@@ -165,21 +151,19 @@ export function useRestockItem() {
       
       if (updateError) throw updateError;
 
-      // Get system personnel for logging (no project needed for warehouse movements)
-      const systemPersonnel = await getSystemPersonnel();
-      
-      if (systemPersonnel) {
+      // Log the restock via system personnel (atomic upsert — no race condition)
+      const systemPersonnelId = await getSystemPersonnelId();
+      if (systemPersonnelId) {
         const { error: logError } = await supabase
           .from("transaction_logs")
           .insert({
-            person_id: systemPersonnel.person_id,
-            project_id: null, // No project for warehouse movements
+            person_id: systemPersonnelId,
+            project_id: null,
             item_code,
             quantity,
             transaction_type: "restock",
             entry_type: "restock",
           });
-        
         if (logError) throw logError;
       }
 
@@ -404,42 +388,18 @@ export function useCheckoutItem() {
       item_code: string;
       quantity?: number;
     }) => {
-      // First check current stock
-      const { data: item, error: itemError } = await supabase
-        .from("items")
-        .select("amount")
-        .eq("item_code", item_code)
-        .single();
-      
-      if (itemError) throw itemError;
-      if (item.amount < quantity) {
-        throw new Error(`Insufficient stock. Available: ${item.amount}`);
-      }
+      // Single atomic RPC: locks the stock row (SELECT FOR UPDATE), validates stock,
+      // decrements, and writes the transaction_log — all in one Postgres transaction.
+      // This eliminates the TOCTOU race condition in the previous read→write pattern.
+      const { data, error } = await supabase.rpc("checkout_item", {
+        p_item_code:  item_code,
+        p_quantity:   quantity,
+        p_person_id:  person_id,
+        p_project_id: project_id,
+      });
 
-      // Decrement stock
-      const { error: updateError } = await supabase
-        .from("items")
-        .update({ amount: item.amount - quantity })
-        .eq("item_code", item_code);
-      
-      if (updateError) throw updateError;
-
-      // Create transaction log with entry_type = "checkout"
-      const { data, error: logError } = await supabase
-        .from("transaction_logs")
-        .insert({
-          person_id,
-          project_id,
-          item_code,
-          quantity,
-          transaction_type: "checkout",
-          entry_type: "checkout",
-        })
-        .select()
-        .single();
-      
-      if (logError) throw logError;
-      return data;
+      if (error) throw new Error(error.message);
+      return data as { success: boolean; new_amount: number; log_id: string };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["items"] });

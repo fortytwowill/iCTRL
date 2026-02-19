@@ -1,6 +1,12 @@
-import * as XLSX from 'xlsx';
+// ─── Excel Export Utilities ───────────────────────────────────────────────────
+// Uses ExcelJS (actively maintained, no known CVEs) instead of the abandoned
+// xlsx/SheetJS package which has unpatched HIGH + MEDIUM vulnerabilities.
+
+import ExcelJS from 'exceljs';
 import { TransactionLog, Item } from '@/types/inventory';
 import { format } from 'date-fns';
+
+// ─── Public row-shape interfaces (unchanged — callers are unaffected) ─────────
 
 export interface ExportLogRow {
   Date: string;
@@ -33,97 +39,185 @@ export interface LowStockRow {
   'Shortage Value': number;
 }
 
-export function exportLogsToExcel(
-  logs: TransactionLog[],
-  filename: string = 'transaction_logs'
-): void {
-  const rows: ExportLogRow[] = logs.map(log => {
-    const unitValue = log.items?.unit_value || 0;
-    const totalValue = log.quantity * unitValue;
-    return {
-      Date: format(new Date(log.created_at), 'yyyy-MM-dd'),
-      Time: format(new Date(log.created_at), 'HH:mm:ss'),
-      'Item Code': log.item_code,
-      'External Code': log.items?.external_item_code || '',
-      Description: log.items?.description || '',
-      Category: log.items?.category || '',
-      Quantity: log.quantity,
-      'Unit Value': unitValue,
-      'Total Value': totalValue,
-      'ABC Curve': log.items?.abc_curve || '',
-      Person: log.personnel?.name || 'Unknown',
-      Project: log.projects?.project_name || 'Unknown',
-      Type: log.transaction_type === 'checkout' ? 'Output' : 'Input',
-    };
+// ─── Internal helpers ─────────────────────────────────────────────────────────
+
+/** Triggers a browser download for an ExcelJS workbook. */
+async function triggerDownload(workbook: ExcelJS.Workbook, filename: string): Promise<void> {
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
-
-  const worksheet = XLSX.utils.json_to_sheet(rows);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Transactions');
-
-  // Auto-size columns
-  const colWidths = Object.keys(rows[0] || {}).map(key => ({
-    wch: Math.max(key.length, ...rows.map(row => String(row[key as keyof ExportLogRow] || '').length)) + 2
-  }));
-  worksheet['!cols'] = colWidths;
-
-  const dateStr = format(new Date(), 'yyyy-MM-dd_HH-mm');
-  XLSX.writeFile(workbook, `${filename}_${dateStr}.xlsx`);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  URL.revokeObjectURL(url);
 }
 
-export function exportLowStockToExcel(
+/** Applies bold + light-grey fill to the header row of a worksheet. */
+function styleHeaderRow(worksheet: ExcelJS.Worksheet): void {
+  const headerRow = worksheet.getRow(1);
+  headerRow.font = { bold: true };
+  headerRow.fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'FFE0E0E0' },
+  };
+  headerRow.commit();
+}
+
+// ─── Public export functions ──────────────────────────────────────────────────
+
+/**
+ * Exports transaction logs to an `.xlsx` file and triggers a browser download.
+ * Now async — callers should `await` or `.catch()` this call.
+ */
+export async function exportLogsToExcel(
+  logs: TransactionLog[],
+  filename: string = 'transaction_logs'
+): Promise<void> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'IMStool';
+  workbook.created = new Date();
+
+  const worksheet = workbook.addWorksheet('Transactions');
+
+  worksheet.columns = [
+    { header: 'Date',          key: 'Date',         width: 14 },
+    { header: 'Time',          key: 'Time',         width: 12 },
+    { header: 'Item Code',     key: 'ItemCode',     width: 18 },
+    { header: 'External Code', key: 'ExternalCode', width: 18 },
+    { header: 'Description',   key: 'Description',  width: 32 },
+    { header: 'Category',      key: 'Category',     width: 16 },
+    { header: 'Quantity',      key: 'Quantity',     width: 12 },
+    { header: 'Unit Value',    key: 'UnitValue',    width: 14 },
+    { header: 'Total Value',   key: 'TotalValue',   width: 14 },
+    { header: 'ABC Curve',     key: 'ABCCurve',     width: 12 },
+    { header: 'Person',        key: 'Person',       width: 22 },
+    { header: 'Project',       key: 'Project',      width: 22 },
+    { header: 'Type',          key: 'Type',         width: 10 },
+  ];
+
+  styleHeaderRow(worksheet);
+
+  for (const log of logs) {
+    const unitValue = log.items?.unit_value ?? 0;
+    worksheet.addRow({
+      Date:         format(new Date(log.created_at), 'yyyy-MM-dd'),
+      Time:         format(new Date(log.created_at), 'HH:mm:ss'),
+      ItemCode:     log.item_code,
+      ExternalCode: log.items?.external_item_code ?? '',
+      Description:  log.items?.description ?? '',
+      Category:     log.items?.category ?? '',
+      Quantity:     log.quantity,
+      UnitValue:    unitValue,
+      TotalValue:   log.quantity * unitValue,
+      ABCCurve:     log.items?.abc_curve ?? '',
+      Person:       log.personnel?.name ?? 'Unknown',
+      Project:      log.projects?.project_name ?? 'Unknown',
+      Type:         log.transaction_type === 'checkout' ? 'Output' : 'Input',
+    });
+  }
+
+  // Right-align numeric columns
+  ['Quantity', 'UnitValue', 'TotalValue'].forEach((key) => {
+    worksheet.getColumn(key).alignment = { horizontal: 'right' };
+  });
+
+  const dateStr = format(new Date(), 'yyyy-MM-dd_HH-mm');
+  await triggerDownload(workbook, `${filename}_${dateStr}.xlsx`);
+}
+
+/**
+ * Exports low-stock items report to an `.xlsx` file and triggers a browser download.
+ * Now async — callers should `await` or `.catch()` this call.
+ */
+export async function exportLowStockToExcel(
   items: Item[],
   thresholds: { A: number; B: number; C: number },
   filename: string = 'low_stock_report'
-): void {
-  const lowStockItems = items.filter(item => {
-    const threshold = thresholds[item.abc_curve] || 10;
+): Promise<void> {
+  const lowStockItems = items.filter((item) => {
+    const threshold = thresholds[item.abc_curve as keyof typeof thresholds] ?? 10;
     const lowStockLevel = (item.optimal_inventory * threshold) / 100;
     return item.amount <= lowStockLevel;
   });
 
-  const rows: LowStockRow[] = lowStockItems.map(item => {
-    const threshold = thresholds[item.abc_curve] || 10;
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'IMStool';
+  workbook.created = new Date();
+
+  // ── Main sheet ──────────────────────────────────────────────────────────────
+  const worksheet = workbook.addWorksheet('Low Stock');
+
+  worksheet.columns = [
+    { header: 'Item Code',           key: 'ItemCode',          width: 18 },
+    { header: 'External Code',       key: 'ExternalCode',      width: 18 },
+    { header: 'Description',         key: 'Description',       width: 32 },
+    { header: 'Category',            key: 'Category',          width: 16 },
+    { header: 'Current Stock',       key: 'CurrentStock',      width: 16 },
+    { header: 'Optimal Stock',       key: 'OptimalStock',      width: 16 },
+    { header: 'Restock Level',       key: 'RestockLevel',      width: 16 },
+    { header: 'ABC Curve',           key: 'ABCCurve',          width: 12 },
+    { header: 'Low Stock Threshold', key: 'LowStockThreshold', width: 22 },
+    { header: 'Unit Value',          key: 'UnitValue',         width: 14 },
+    { header: 'Total Value',         key: 'TotalValue',        width: 14 },
+    { header: 'Shortage Value',      key: 'ShortageValue',     width: 16 },
+  ];
+
+  styleHeaderRow(worksheet);
+
+  let totalShortageValue = 0;
+
+  for (const item of lowStockItems) {
+    const threshold = thresholds[item.abc_curve as keyof typeof thresholds] ?? 10;
     const lowStockThreshold = Math.ceil((item.optimal_inventory * threshold) / 100);
     const shortage = Math.max(0, item.optimal_inventory - item.amount);
-    const totalValue = item.amount * item.unit_value;
-    
-    return {
-      'Item Code': item.item_code,
-      'External Code': item.external_item_code || '',
-      Description: item.description,
-      Category: item.category,
-      'Current Stock': item.amount,
-      'Optimal Stock': item.optimal_inventory,
-      'Restock Level': item.restock_level,
-      'ABC Curve': item.abc_curve,
-      'Low Stock Threshold': lowStockThreshold,
-      'Unit Value': item.unit_value,
-      'Total Value': totalValue,
-      'Shortage Value': shortage * item.unit_value,
-    };
-  });
+    const shortageValue = shortage * item.unit_value;
+    totalShortageValue += shortageValue;
 
-  const worksheet = XLSX.utils.json_to_sheet(rows);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Low Stock');
-
-  // Auto-size columns
-  if (rows.length > 0) {
-    const colWidths = Object.keys(rows[0]).map(key => ({
-      wch: Math.max(key.length, ...rows.map(row => String(row[key as keyof LowStockRow] || '').length)) + 2
-    }));
-    worksheet['!cols'] = colWidths;
+    worksheet.addRow({
+      ItemCode:          item.item_code,
+      ExternalCode:      item.external_item_code ?? '',
+      Description:       item.description,
+      Category:          item.category,
+      CurrentStock:      item.amount,
+      OptimalStock:      item.optimal_inventory,
+      RestockLevel:      item.restock_level,
+      ABCCurve:          item.abc_curve,
+      LowStockThreshold: lowStockThreshold,
+      UnitValue:         item.unit_value,
+      TotalValue:        item.amount * item.unit_value,
+      ShortageValue:     shortageValue,
+    });
   }
 
-  // Add summary row
-  const summaryData = [
-    { Metric: 'Total Low Stock Items', Value: rows.length },
-    { Metric: 'Total Shortage Value', Value: rows.reduce((sum, r) => sum + r['Shortage Value'], 0).toFixed(2) },
+  // Right-align numeric columns
+  ['CurrentStock', 'OptimalStock', 'RestockLevel', 'LowStockThreshold',
+   'UnitValue', 'TotalValue', 'ShortageValue'].forEach((key) => {
+    worksheet.getColumn(key).alignment = { horizontal: 'right' };
+  });
+
+  // ── Summary sheet ───────────────────────────────────────────────────────────
+  const summarySheet = workbook.addWorksheet('Summary');
+
+  summarySheet.columns = [
+    { header: 'Metric', key: 'Metric', width: 28 },
+    { header: 'Value',  key: 'Value',  width: 18 },
   ];
-  const summarySheet = XLSX.utils.json_to_sheet(summaryData);
-  XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+
+  styleHeaderRow(summarySheet);
+
+  summarySheet.addRows([
+    { Metric: 'Total Low Stock Items', Value: lowStockItems.length },
+    { Metric: 'Total Shortage Value',  Value: parseFloat(totalShortageValue.toFixed(2)) },
+  ]);
+
+  summarySheet.getColumn('Value').alignment = { horizontal: 'right' };
 
   const dateStr = format(new Date(), 'yyyy-MM-dd_HH-mm');
-  XLSX.writeFile(workbook, `${filename}_${dateStr}.xlsx`);
+  await triggerDownload(workbook, `${filename}_${dateStr}.xlsx`);
 }

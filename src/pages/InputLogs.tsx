@@ -77,9 +77,9 @@ export default function InputLogs() {
     setEntryType("all");
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (logs && logs.length > 0) {
-      exportLogsToExcel(logs, 'input_logs');
+      await exportLogsToExcel(logs, 'input_logs');
     }
   };
 

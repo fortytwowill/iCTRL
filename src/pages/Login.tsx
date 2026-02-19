@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
-import { Package, Loader2, ArrowLeft, ShieldAlert, Timer, KeyRound } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Package, Loader2, ArrowLeft, ShieldAlert, Timer, KeyRound, Mail } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -32,10 +32,12 @@ type View = "signIn" | "signUp" | "forgotPassword" | "resetSent" | "setNewPasswo
 
 export default function Login() {
   const navigate = useNavigate();
-  const { signIn, signUp, resetPassword, updatePassword } = useAuth();
+  const [searchParams] = useSearchParams();
+  const { signIn, signUp, resetPassword, updatePassword, checkOrganizationNameExists, inviteUser } = useAuth();
 
-  // ── View state
-  const [view, setView] = useState<View>("signIn");
+  // ── View state - extended for invitation
+  type FullView = View | "acceptInvitation";
+  const [view, setView] = useState<FullView>("signIn");
 
   // ── Form fields
   const [email, setEmail] = useState("");
@@ -44,6 +46,15 @@ export default function Login() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [organizationName, setOrganizationName] = useState("");
+
+  // ── Organization name validation
+  const [orgNameChecking, setOrgNameChecking] = useState(false);
+  const [orgNameError, setOrgNameError] = useState<string | null>(null);
+
+  // ── Invitation state
+  const [invitationToken, setInvitationToken] = useState<string | null>(null);
+  const [invitationEmail, setInvitationEmail] = useState<string | null>(null);
+  const [invitationOrgName, setInvitationOrgName] = useState<string | null>(null);
 
   // ── UI state
   const [isLoading, setIsLoading] = useState(false);
@@ -143,6 +154,18 @@ export default function Login() {
       setError("Please enter your organization name.");
       return;
     }
+    
+    // Check if organization name already exists
+    setOrgNameChecking(true);
+    const orgExists = await checkOrganizationNameExists(organizationName.trim());
+    setOrgNameChecking(false);
+    
+    if (orgExists) {
+      setOrgNameError("This organization name is already taken. Please choose a different name.");
+      return;
+    }
+    setOrgNameError(null);
+    
     if (password.length < 6) {
       setError("Password must be at least 6 characters.");
       return;
@@ -318,13 +341,28 @@ export default function Login() {
                       type="text"
                       placeholder="Acme Corp"
                       value={organizationName}
-                      onChange={(e) => setOrganizationName(e.target.value)}
+                      onChange={(e) => {
+                        setOrganizationName(e.target.value);
+                        setOrgNameError(null);
+                      }}
                       required
-                      disabled={isLoading}
+                      disabled={isLoading || orgNameChecking}
                     />
-                    <p className="text-xs text-muted-foreground">
-                      This will be your company's workspace name.
-                    </p>
+                    {orgNameChecking && (
+                      <p className="text-xs text-muted-foreground">
+                        Checking if organization name is available...
+                      </p>
+                    )}
+                    {orgNameError && (
+                      <p className="text-xs text-destructive">
+                        {orgNameError}
+                      </p>
+                    )}
+                    {!orgNameError && !orgNameChecking && (
+                      <p className="text-xs text-muted-foreground">
+                        This will be your company's workspace name.
+                      </p>
+                    )}
                   </div>
                 </>
               )}

@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import {
   Upload, FileSpreadsheet, ArrowRight, ArrowLeft,
   CheckCircle2, XCircle, AlertTriangle, Loader2,
@@ -57,6 +57,43 @@ const DB_COLUMNS = [
 type DbColumnKey = typeof DB_COLUMNS[number]["key"];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Parses a CSV string into rows, correctly handling quoted fields with commas. */
+function parseCSVText(text: string): RawRow[] {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length === 0) return [];
+
+  const parseRow = (line: string): string[] => {
+    const result: string[] = [];
+    let inQuote = false;
+    let cell = "";
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuote && line[i + 1] === '"') { cell += '"'; i++; }
+        else inQuote = !inQuote;
+      } else if (ch === "," && !inQuote) {
+        result.push(cell);
+        cell = "";
+      } else {
+        cell += ch;
+      }
+    }
+    result.push(cell);
+    return result;
+  };
+
+  const headers = parseRow(lines[0]);
+  return lines.slice(1)
+    .filter((l) => l.trim())
+    .map((line) => {
+      const values = parseRow(line);
+      const obj: RawRow = {};
+      headers.forEach((h, i) => { obj[h.trim()] = values[i]?.trim() ?? null; });
+      return obj;
+    });
+}
+
 function autoDetectMapping(headers: string[]): Record<DbColumnKey, string> {
   const normalized = (s: string) => s.toLowerCase().replace(/[\s_\-]/g, "");
   const mapping: Record<string, string> = {};
@@ -178,26 +215,63 @@ export default function SetupWizard() {
     }
 
     const reader = new FileReader();
-    reader.onload = (e) => {
+
+    reader.onload = async (e) => {
       try {
         const data = e.target?.result;
-        let wb: XLSX.WorkBook;
+        let json: RawRow[];
+        let hdrs: string[];
 
         if (ext === "csv") {
-          wb = XLSX.read(data, { type: "string" });
+          // ── CSV: use inline parser ──────────────────────────────────────
+          const rows = parseCSVText(data as string);
+          if (rows.length === 0) { setUploadError("The file appears to be empty."); return; }
+          hdrs = Object.keys(rows[0]);
+          json = rows;
         } else {
-          wb = XLSX.read(data, { type: "array" });
+          // ── XLSX/XLS: use ExcelJS ──────────────────────────────────────
+          const workbook = new ExcelJS.Workbook();
+          await workbook.xlsx.load(data as ArrayBuffer);
+
+          const worksheet = workbook.worksheets[0];
+          if (!worksheet) { setUploadError("The file appears to be empty."); return; }
+
+          // Extract headers from row 1
+          hdrs = [];
+          worksheet.getRow(1).eachCell({ includeEmpty: false }, (cell, colIndex) => {
+            hdrs[colIndex - 1] = String(cell.value ?? "");
+          });
+          hdrs = hdrs.filter(Boolean);
+
+          // Extract data rows
+          json = [];
+          worksheet.eachRow((row, rowNumber) => {
+            if (rowNumber === 1) return;
+            const obj: RawRow = {};
+            row.eachCell({ includeEmpty: true }, (cell, colIndex) => {
+              const header = hdrs[colIndex - 1];
+              if (!header) return;
+              const val = cell.value;
+              if (val === null || val === undefined) {
+                obj[header] = null;
+              } else if (typeof val === "object" && "result" in val) {
+                // Formula cell — use its computed result
+                obj[header] = (val as ExcelJS.CellFormulaValue).result as string | number;
+              } else if (typeof val === "object" && "richText" in val) {
+                // Rich text cell
+                obj[header] = (val as ExcelJS.CellRichTextValue).richText?.map((r) => r.text).join("") ?? null;
+              } else if (val instanceof Date) {
+                obj[header] = val.toISOString();
+              } else {
+                obj[header] = val as string | number;
+              }
+            });
+            if (Object.values(obj).some((v) => v !== null)) json.push(obj);
+          });
         }
 
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const json = XLSX.utils.sheet_to_json<RawRow>(ws, { defval: null });
+        if (json.length === 0) { setUploadError("The file appears to be empty."); return; }
 
-        if (json.length === 0) {
-          setUploadError("The file appears to be empty.");
-          return;
-        }
-
-        const hdrs = Object.keys(json[0]);
         setHeaders(hdrs);
         setRawRows(json);
         setFileName(file.name);
@@ -312,15 +386,30 @@ export default function SetupWizard() {
   };
 
   // ── Download template ─────────────────────────────────────────────────────
-  const downloadTemplate = () => {
-    const headers = DB_COLUMNS.map((c) => c.label);
-    const example = [
-      "Widget A", 50, "Electronics", 50, 100, 20, 12.99, "OLD-001", "A",
-    ];
-    const ws = XLSX.utils.aoa_to_sheet([headers, example]);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Template");
-    XLSX.writeFile(wb, "inventory_import_template.xlsx");
+  const downloadTemplate = async () => {
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "IMStool";
+    const sheet = workbook.addWorksheet("Template");
+
+    const colLabels = DB_COLUMNS.map((c) => c.label);
+    const headerRow = sheet.addRow(colLabels);
+    headerRow.font = { bold: true };
+    headerRow.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE0E0E0" } };
+    headerRow.commit();
+
+    sheet.addRow(["Widget A", 50, "Electronics", 50, 100, 20, 12.99, "OLD-001", "A"]);
+    colLabels.forEach((label, i) => { sheet.getColumn(i + 1).width = Math.max(label.length + 4, 16); });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "inventory_import_template.xlsx";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -351,7 +440,7 @@ export default function SetupWizard() {
               <CardDescription>
                 Accepts CSV (.csv) or Excel (.xlsx, .xls) files.
                 Not sure about the format?{" "}
-                <button onClick={downloadTemplate} className="text-primary underline">
+                <button onClick={() => downloadTemplate().catch(console.error)} className="text-primary underline">
                   Download the template
                 </button>.
               </CardDescription>

@@ -11,14 +11,20 @@
 //   - customer.subscription.updated
 //   - customer.subscription.deleted
 //   - invoice.payment_failed
+//
+// ─── Dependency upgrades (2025) ──────────────────────────────────────────────
+//  • stripe: 14.21.0 → 17.7.0  (via npm: specifier — no more esm.sh CDN)
+//  • @supabase/supabase-js: unpinned @2 → 2.93.3 (via npm: specifier)
+//  • serve: removed deno.land/std@0.177.0 — now using native Deno.serve()
+//  • Stripe apiVersion: 2023-10-16 → 2024-11-20.acacia
+//  • httpClient: removed — npm:stripe uses native fetch automatically
 
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import Stripe from "npm:stripe@17.7.0";
+import { createClient } from "npm:@supabase/supabase-js@2.93.3";
 
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
-  apiVersion: "2023-10-16",
-  httpClient: Stripe.createFetchHttpClient(),
+  // @ts-ignore — apiVersion is validated by Stripe at runtime; type is SDK-version-locked
+  apiVersion: "2024-11-20.acacia",
 });
 
 const webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET")!;
@@ -29,7 +35,7 @@ const supabaseAdmin = createClient(
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
 );
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   const body = await req.text();
   const signature = req.headers.get("stripe-signature");
 
@@ -210,9 +216,7 @@ async function upsertSubscription(params: {
 
 // ─── Helper: Update subscription status from a Stripe Subscription object ────
 async function updateSubscriptionStatus(sub: Stripe.Subscription, organizationId: string) {
-  // Figure out plan from items (or fall back to metadata)
-  const planMetadata = sub.metadata?.plan;
-  let plan = planMetadata ?? "starter";
+  const plan = sub.metadata?.plan ?? "starter";
 
   const { error } = await supabaseAdmin
     .from("subscriptions")
@@ -230,9 +234,9 @@ async function updateSubscriptionStatus(sub: Stripe.Subscription, organizationId
   if (error) console.error("Error updating subscription status:", error);
 
   // Sync org-level status
-  const orgStatus = sub.status === "active" ? "active"
-    : sub.status === "past_due" ? "past_due"
-    : sub.status === "canceled" ? "canceled"
+  const orgStatus = sub.status === "active"   ? "active"
+    : sub.status === "past_due"               ? "past_due"
+    : sub.status === "canceled"               ? "canceled"
     : "trialing";
 
   await supabaseAdmin
@@ -243,7 +247,6 @@ async function updateSubscriptionStatus(sub: Stripe.Subscription, organizationId
 
 // ─── Helper: Promote the founding user of an org to master_admin ──────────────
 async function promoteOrgMasterAdmin(organizationId: string) {
-  // Find the earliest-created profile in this org (the owner who signed up)
   const { data: profiles } = await supabaseAdmin
     .from("profiles")
     .select("id, role")

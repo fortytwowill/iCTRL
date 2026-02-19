@@ -68,9 +68,9 @@ export default function OutputLogs() {
     setYear("");
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (logs && logs.length > 0) {
-      exportLogsToExcel(logs, 'output_logs');
+      await exportLogsToExcel(logs, 'output_logs');
     }
   };
 

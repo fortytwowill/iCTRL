@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Users, Crown, Shield, User, Loader2, AlertCircle } from "lucide-react";
+import { Users, Crown, Shield, User, Loader2, AlertCircle, Mail, X, Clock } from "lucide-react";
 import { useAuth, OrganizationUser, UserRole } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,22 +7,50 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/use-toast";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color: string }> = {
   master_admin: { label: "Master Admin", icon: <Crown className="h-3 w-3" />, color: "bg-amber-500" },
   admin: { label: "Admin", icon: <Shield className="h-3 w-3" />, color: "bg-blue-500" },
   user: { label: "User", icon: <User className="h-3 w-3" />, color: "bg-green-500" },
+  read_only: { label: "Read Only", icon: <Clock className="h-3 w-3" />, color: "bg-gray-500" },
 };
 
+interface Invitation {
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+  expires_at: string;
+  created_at: string;
+  invited_by_name: string | null;
+}
+
 export default function UserManagement() {
-  const { fetchOrganizationUsers, updateUserRole, user, isMasterAdmin } = useAuth();
+  const { fetchOrganizationUsers, updateUserRole, user, isMasterAdmin, inviteUser, fetchOrganizationInvitations, deleteInvitation } = useAuth();
   const { toast } = useToast();
   const [users, setUsers] = useState<OrganizationUser[]>([]);
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  
+  // Invitation dialog state
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<UserRole>("read_only");
+  const [isInviting, setIsInviting] = useState(false);
 
   useEffect(() => {
     loadUsers();
+    loadInvitations();
   }, []);
 
   const loadUsers = async () => {
@@ -30,6 +58,62 @@ export default function UserManagement() {
     const data = await fetchOrganizationUsers();
     setUsers(data);
     setIsLoading(false);
+  };
+
+  const loadInvitations = async () => {
+    const data = await fetchOrganizationInvitations();
+    setInvitations(data);
+  };
+
+  const handleInvite = async () => {
+    if (!inviteEmail.trim()) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Please enter an email address",
+      });
+      return;
+    }
+    
+    setIsInviting(true);
+    const { error, token } = await inviteUser(inviteEmail, inviteRole);
+    
+    if (error) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message,
+      });
+    } else {
+      toast({
+        title: "Success",
+        description: `Invitation sent to ${inviteEmail}. They will receive an email to create their account.`,
+      });
+      setInviteEmail("");
+      setInviteRole("read_only");
+      setInviteDialogOpen(false);
+      await loadInvitations();
+    }
+    
+    setIsInviting(false);
+  };
+
+  const handleCancelInvitation = async (invitationId: string) => {
+    const { error } = await deleteInvitation(invitationId);
+    
+    if (error) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message,
+      });
+    } else {
+      toast({
+        title: "Success",
+        description: "Invitation cancelled successfully",
+      });
+      await loadInvitations();
+    }
   };
 
   const handleRoleChange = async (userId: string, newRole: UserRole) => {
@@ -88,107 +172,231 @@ export default function UserManagement() {
   return (
     <Card className="glass-card">
       <CardHeader>
-        <div className="flex items-center gap-2">
-          <Users className="h-5 w-5 text-primary" />
-          <CardTitle>User Management</CardTitle>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-primary" />
+            <CardTitle>User Management</CardTitle>
+          </div>
+          <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm">
+                <Mail className="h-4 w-4 mr-2" />
+                Invite User
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Invite New User</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="inviteEmail">Email Address</Label>
+                  <Input
+                    id="inviteEmail"
+                    type="email"
+                    placeholder="user@example.com"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    disabled={isInviting}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="inviteRole">Initial Role</Label>
+                  <Select
+                    value={inviteRole}
+                    onValueChange={(value) => setInviteRole(value as UserRole)}
+                    disabled={isInviting}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="read_only">
+                        <div className="flex items-center gap-2">
+                          <Clock className="h-3 w-3" />
+                          Read Only (can view only)
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="user">
+                        <div className="flex items-center gap-2">
+                          <User className="h-3 w-3" />
+                          User (can checkout items)
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="admin">
+                        <div className="flex items-center gap-2">
+                          <Shield className="h-3 w-3" />
+                          Admin
+                        </div>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    The user will be invited with read_only role. You can change their role after they create their account.
+                  </p>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => setInviteDialogOpen(false)}
+                    disabled={isInviting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button onClick={handleInvite} disabled={isInviting}>
+                    {isInviting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                    Send Invitation
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
         <CardDescription>
           Manage users in your organization. Only Master Admins can change user roles.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        {isLoading ? (
+      <CardContent className="space-y-6">
+        {/* Pending Invitations Section */}
+        {invitations.length > 0 && (
           <div className="space-y-3">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-20 w-full" />
-            ))}
-          </div>
-        ) : users.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            No users found in your organization.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {users.map((orgUser) => {
-              const isCurrentUser = orgUser.id === user?.id;
-              const roleInfo = roleLabels[orgUser.role];
-              
-              return (
-                <div
-                  key={orgUser.id}
-                  className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-accent/50 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                      {roleInfo.icon}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="font-medium">
-                          {orgUser.full_name || "Unknown"}
-                        </p>
-                        {isCurrentUser && (
-                          <Badge variant="outline" className="text-xs">
-                            You
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {orgUser.email}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Joined {formatDate(orgUser.created_at)}
-                      </p>
-                    </div>
+            <h3 className="text-sm font-medium text-muted-foreground">
+              Pending Invitations
+            </h3>
+            {invitations.map((invitation) => (
+              <div
+                key={invitation.id}
+                className="flex items-center justify-between p-3 border rounded-lg bg-muted/50"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-yellow-500/10">
+                    <Mail className="h-4 w-4 text-yellow-500" />
                   </div>
-                  
-                  <div className="flex items-center gap-2">
-                    <Badge className={`${roleInfo.color} text-white`}>
-                      {roleInfo.icon}
-                      <span className="ml-1">{roleInfo.label}</span>
-                    </Badge>
-                    
-                    {!isCurrentUser && (
-                      <Select
-                        value={orgUser.role}
-                        onValueChange={(value) => handleRoleChange(orgUser.id, value as UserRole)}
-                        disabled={updatingId === orgUser.id}
-                      >
-                        <SelectTrigger className="w-32">
-                          {updatingId === orgUser.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <SelectValue />
-                          )}
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="master_admin">
-                            <div className="flex items-center gap-2">
-                              <Crown className="h-3 w-3" />
-                              Master Admin
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="admin">
-                            <div className="flex items-center gap-2">
-                              <Shield className="h-3 w-3" />
-                              Admin
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="user">
-                            <div className="flex items-center gap-2">
-                              <User className="h-3 w-3" />
-                              User
-                            </div>
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
+                  <div>
+                    <p className="font-medium text-sm">{invitation.email}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Role: {roleLabels[invitation.role as UserRole]?.label || invitation.role} • 
+                      Expires: {formatDate(invitation.expires_at)}
+                    </p>
                   </div>
                 </div>
-              );
-            })}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => handleCancelInvitation(invitation.id)}
+                  title="Cancel invitation"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
           </div>
         )}
+        
+        {/* Users List Section */}
+        <div className="space-y-3">
+          <h3 className="text-sm font-medium text-muted-foreground">
+            Organization Users
+          </h3>
+          {isLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-20 w-full" />
+              ))}
+            </div>
+          ) : users.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              No users found in your organization.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {users.map((orgUser) => {
+                const isCurrentUser = orgUser.id === user?.id;
+                const roleInfo = roleLabels[orgUser.role];
+                
+                return (
+                  <div
+                    key={orgUser.id}
+                    className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-accent/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+                        {roleInfo.icon}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <p className="font-medium">
+                            {orgUser.full_name || "Unknown"}
+                          </p>
+                          {isCurrentUser && (
+                            <Badge variant="outline" className="text-xs">
+                              You
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          {orgUser.email}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Joined {formatDate(orgUser.created_at)}
+                        </p>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-2">
+                      <Badge className={`${roleInfo.color} text-white`}>
+                        {roleInfo.icon}
+                        <span className="ml-1">{roleInfo.label}</span>
+                      </Badge>
+                      
+                      {!isCurrentUser && (
+                        <Select
+                          value={orgUser.role}
+                          onValueChange={(value) => handleRoleChange(orgUser.id, value as UserRole)}
+                          disabled={updatingId === orgUser.id}
+                        >
+                          <SelectTrigger className="w-32">
+                            {updatingId === orgUser.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <SelectValue />
+                            )}
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="master_admin">
+                              <div className="flex items-center gap-2">
+                                <Crown className="h-3 w-3" />
+                                Master Admin
+                              </div>
+                            </SelectItem>
+                            <SelectItem value="admin">
+                              <div className="flex items-center gap-2">
+                                <Shield className="h-3 w-3" />
+                                Admin
+                              </div>
+                            </SelectItem>
+                            <SelectItem value="user">
+                              <div className="flex items-center gap-2">
+                                <User className="h-3 w-3" />
+                                User
+                              </div>
+                            </SelectItem>
+                            <SelectItem value="read_only">
+                              <div className="flex items-center gap-2">
+                                <Clock className="h-3 w-3" />
+                                Read Only
+                              </div>
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </CardContent>
     </Card>
   );
