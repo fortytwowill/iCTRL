@@ -19,6 +19,12 @@ import {
   playSuccessBeep,
   playErrorBeep,
 } from "@/lib/qrParser";
+import {
+  trackScanStarted,
+  trackScanSuccess,
+  trackScanFailed,
+  trackSessionCompleted,
+} from "@/lib/analytics";
 
 const SCAN_COOLDOWN_MS = 1500;
 const INACTIVITY_TIMEOUT_MS = 60_000;
@@ -33,8 +39,14 @@ export default function Scanner() {
   const [isProcessing, setIsProcessing] = useState(false);
   const lastScanRef = useRef<{ code: string; time: number } | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sessionStartTimeRef = useRef<number>(Date.now());
   const sessionRef = useRef(session);
   useEffect(() => { sessionRef.current = session; }, [session]);
+
+  // Track when scanner is opened
+  useEffect(() => {
+    trackScanStarted();
+  }, []);
 
   const handleReset = useCallback(() => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -95,6 +107,7 @@ export default function Scanner() {
       resetTimeout();
       setIsProcessing(true);
 
+      const scanStartTime = Date.now();
       try {
         if (currentStep === "person") {
           const person = await lookupPerson.mutateAsync(lookupValue);
@@ -102,12 +115,16 @@ export default function Scanner() {
           setCurrentStep("project");
           playSuccessBeep();
           toast.success(`Person recognized: ${lookupValue} — Welcome, ${person.name}!`);
+          // Track successful person scan
+          trackScanSuccess({ scanType: 'input', itemCount: 1, scanDurationMs: Date.now() - scanStartTime });
         } else if (currentStep === "project") {
           const project = await lookupProject.mutateAsync(lookupValue);
           setSession((s) => ({ ...s, project }));
           setCurrentStep("items");
           playSuccessBeep();
           toast.success(`Project recognized: ${lookupValue} — ${project.project_name}`);
+          // Track successful project scan
+          trackScanSuccess({ scanType: 'input', itemCount: 1, scanDurationMs: Date.now() - scanStartTime });
         } else if (currentStep === "items") {
           const item = await lookupItem.mutateAsync(lookupValue);
 
@@ -141,9 +158,12 @@ export default function Scanner() {
               }));
               playSuccessBeep();
               toast.success(`Added: ${item.description}`);
+              // Track successful item scan
+              trackScanSuccess({ scanType: 'input', itemCount: 1, scanDurationMs: Date.now() - scanStartTime });
             } else {
               playErrorBeep();
               toast.error("Item out of stock!");
+              trackScanFailed({ errorType: 'out_of_stock', scanType: 'input' });
             }
           }
         }
@@ -157,6 +177,8 @@ export default function Scanner() {
         toast.error(
           `Code ${lookupValue} not found in the registry. Please check if the ${entityType.toLowerCase()} is registered.`
         );
+        // Track scan failure
+        trackScanFailed({ errorType: 'not_found', scanType: currentStep === 'items' ? 'input' : undefined });
       } finally {
         setIsProcessing(false);
       }
@@ -185,6 +207,9 @@ export default function Scanner() {
   const handleCheckout = async () => {
     if (!session.person || !session.project || session.scannedItems.length === 0) return;
 
+    const sessionDuration = Date.now() - sessionStartTimeRef.current;
+    const totalItems = session.scannedItems.reduce((sum, item) => sum + item.quantity, 0);
+
     setIsProcessing(true);
     try {
       for (const { item, quantity } of session.scannedItems) {
@@ -196,6 +221,14 @@ export default function Scanner() {
         });
       }
       toast.success("Checkout complete!");
+      // Track session completed
+      trackSessionCompleted({
+        totalItems,
+        sessionDurationMs: sessionDuration,
+        scanType: 'output',
+      });
+      // Reset session timer
+      sessionStartTimeRef.current = Date.now();
       handleReset();
     } catch (error) {
       // Error handled by mutation

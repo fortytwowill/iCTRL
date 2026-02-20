@@ -17,6 +17,7 @@ import Manage from "./pages/Manage";
 import Settings from "./pages/Settings";
 import Configurations from "./pages/Configurations";
 import NotFound from "./pages/NotFound";
+import { initPostHog } from "./lib/analytics";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,6 +29,9 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// Initialize PostHog analytics
+initPostHog();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>

@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import ExcelJS from "exceljs";
 import {
@@ -17,6 +17,12 @@ import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import {
+  trackWizardStepStarted,
+  trackWizardStepCompleted,
+  trackWizardCompleted,
+  trackItemCreated,
+} from "@/lib/analytics";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type WizardStep = "upload" | "map" | "configure" | "preview" | "import";
@@ -179,6 +185,7 @@ function StepIndicator({ current }: { current: WizardStep }) {
 export default function SetupWizard() {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const wizardStartTimeRef = useRef<number>(Date.now());
 
   // Step
   const [step, setStep] = useState<WizardStep>("upload");
@@ -204,6 +211,37 @@ export default function SetupWizard() {
   const [importProgress, setImportProgress] = useState(0);
   const [importResult, setImportResult] = useState<{ success: number; failed: number } | null>(null);
   const [importErrors, setImportErrors] = useState<string[]>([]);
+
+  // Track wizard opened
+  useEffect(() => {
+    trackWizardStepStarted(1, 'upload');
+  }, []);
+
+  // Track step changes
+  useEffect(() => {
+    const stepIndex = STEPS.findIndex(s => s.key === step);
+    if (stepIndex > 0) {
+      trackWizardStepCompleted(stepIndex, STEPS[stepIndex - 1].key);
+    }
+  }, [step]);
+
+  // Track when import completes - use effect on importResult
+  useEffect(() => {
+    if (importResult) {
+      const totalTime = Date.now() - wizardStartTimeRef.current;
+      if (importResult.success > 0) {
+        trackWizardCompleted({
+          totalSteps: STEPS.length,
+          totalTimeSpentMs: totalTime,
+        });
+        // Track items created
+        trackItemCreated({
+          itemCount: importResult.success,
+          hasImage: false,
+        });
+      }
+    }
+  }, [importResult]);
 
   // ── File parsing ──────────────────────────────────────────────────────────
   const parseFile = useCallback((file: File) => {

@@ -13,6 +13,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
+import {
+  trackSubscriptionViewed,
+  trackPlanSelected,
+  trackCheckoutStarted,
+  trackCheckoutCompleted,
+  trackTrialStarted,
+  trackTrialConverted,
+} from "@/lib/analytics";
+import type { SubscriptionTier } from "@/lib/analytics";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type PlanKey = "starter" | "business" | "enterprise";
@@ -166,7 +175,7 @@ export default function Subscribe() {
   const isSuccessRedirect = searchParams.get("success") === "true";
   const isCancelRedirect = searchParams.get("canceled") === "true";
 
-  // Fetch current plan + trial info
+  // Fetch current plan + trial info and track page view
   useEffect(() => {
     if (!user) return;
     supabase.rpc("get_effective_plan").then(({ data }) => {
@@ -175,6 +184,8 @@ export default function Subscribe() {
     supabase.rpc("get_trial_ends_at").then(({ data }) => {
       if (data) setTrialEndsAt(data);
     });
+    // Track subscription page viewed
+    trackSubscriptionViewed();
   }, [user]);
 
   // Handle Stripe redirect back
@@ -197,6 +208,8 @@ export default function Subscribe() {
       if (error) throw error;
       const result = (data as unknown) as { success: boolean; error?: string };
       if (!result.success) throw new Error(result.error || "Failed to start trial");
+      // Track trial started
+      trackTrialStarted();
       // Reload to refresh auth context (profile role changed)
       window.location.href = "/";
     } catch (err) {
@@ -217,6 +230,12 @@ export default function Subscribe() {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error("Not authenticated");
+
+      // Track checkout started
+      trackCheckoutStarted({
+        plan: selectedPlan as SubscriptionTier,
+        billingPeriod: 'monthly',
+      });
 
       const successUrl = `${window.location.origin}/subscribe?success=true`;
       const cancelUrl = `${window.location.origin}/subscribe?canceled=true`;
