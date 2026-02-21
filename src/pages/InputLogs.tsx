@@ -80,7 +80,7 @@ export default function InputLogs() {
 
   const handleExport = async () => {
     if (logs && logs.length > 0) {
-      await exportLogsToExcel(logs, 'input_logs');
+      await exportLogsToExcel(logs, 'input_logs', projectLabel || undefined);
     }
   };
 

@@ -71,7 +71,7 @@ export default function OutputLogs() {
 
   const handleExport = async () => {
     if (logs && logs.length > 0) {
-      await exportLogsToExcel(logs, 'output_logs');
+      await exportLogsToExcel(logs, 'output_logs', projectLabel || undefined);
     }
   };
 
