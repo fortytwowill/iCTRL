@@ -11,6 +11,7 @@ import {
   useLookupProjectByBarcode,
   useLookupItemByCode,
   useCheckoutItem,
+  useProjectLabel,
 } from "@/hooks/useInventory";
 import { toast } from "sonner";
 import {
@@ -76,6 +77,7 @@ export default function Scanner() {
   const lookupProject = useLookupProjectByBarcode();
   const lookupItem = useLookupItemByCode();
   const checkoutItem = useCheckoutItem();
+  const { data: projectLabel } = useProjectLabel();
 
   const handleScan = useCallback(
     async (code: string) => {
@@ -280,8 +282,8 @@ export default function Scanner() {
         {/* Step 2: Project */}
         <ScannerStep
           step={2}
-          title="Scan Project Code"
-          description="Which project are these items for?"
+          title={`Scan ${projectLabel || "Project"} Code`}
+          description={`Which ${projectLabel || "project"} are these items for?`}
           isActive={currentStep === "project"}
           isCompleted={!!session.project}
           completedValue={
@@ -296,7 +298,7 @@ export default function Scanner() {
           <BarcodeScanner
             onScan={handleScan}
             isActive={currentStep === "project"}
-            placeholder="Scan project code or enter ID..."
+            placeholder={`Scan ${projectLabel || "project"} code or enter ID...`}
           />
         </ScannerStep>
 

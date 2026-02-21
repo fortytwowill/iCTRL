@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useTransactionLogs, useCategories, useProjects } from "@/hooks/useInventory";
+import { useTransactionLogs, useCategories, useProjects, useProjectLabel } from "@/hooks/useInventory";
 import { exportLogsToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +55,7 @@ export default function OutputLogs() {
   const { data: logs, isLoading } = useTransactionLogs(filters);
   const { data: categories } = useCategories();
   const { data: projects } = useProjects();
+  const { data: projectLabel } = useProjectLabel();
 
   const hasFilters = (category && category !== "all") || 
                      (projectId && projectId !== "all") || 
@@ -133,10 +134,10 @@ export default function OutputLogs() {
 
             <Select value={projectId || "all"} onValueChange={handleProjectChange}>
               <SelectTrigger>
-                <SelectValue placeholder="All Projects" />
+                <SelectValue placeholder={`All ${projectLabel || "Projects"}`} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Projects</SelectItem>
+                <SelectItem value="all">All {projectLabel || "Projects"}</SelectItem>
                 {projects?.map((proj) => (
                   <SelectItem key={proj.project_id} value={proj.project_id}>
                     {proj.project_name}

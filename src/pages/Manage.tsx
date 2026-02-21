@@ -55,6 +55,7 @@ import {
   useUpdateCategory,
   useDeleteCategory,
   useABCThresholds,
+  useProjectLabel,
 } from "@/hooks/useInventory";
 import { Item, Personnel, Project, ABCClassification, Category, isLowStock } from "@/types/inventory";
 import {
@@ -397,11 +398,14 @@ function ProjectForm({
   project,
   onSubmit,
   onClose,
+  projectLabel,
 }: {
   project?: Project;
   onSubmit: (data: Omit<Project, "project_id" | "created_at" | "updated_at">) => void;
   onClose: () => void;
+  projectLabel?: string;
 }) {
+  const label = projectLabel || "Project";
   const [formData, setFormData] = useState({
     project_name: project?.project_name || "",
     project_barcode: project?.project_barcode || "",
@@ -416,7 +420,7 @@ function ProjectForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <Label htmlFor="project_name">Project Name</Label>
+        <Label htmlFor="project_name">{label} Name</Label>
         <Input
           id="project_name"
           value={formData.project_name}
@@ -425,7 +429,7 @@ function ProjectForm({
         />
       </div>
       <div>
-        <Label htmlFor="project_barcode">Project Barcode</Label>
+        <Label htmlFor="project_barcode">{label} Barcode</Label>
         <Input
           id="project_barcode"
           value={formData.project_barcode}
@@ -614,6 +618,7 @@ export default function Manage() {
   const { data: projects, isLoading: projectsLoading } = useProjects();
   const { data: categories, isLoading: categoriesLoading } = useCategories();
   const { data: thresholds } = useABCThresholds();
+  const { data: projectLabel } = useProjectLabel();
 
   const createItem = useCreateItem();
   const updateItem = useUpdateItem();
@@ -693,7 +698,7 @@ export default function Manage() {
             </TabsTrigger>
             <TabsTrigger value="projects" className="flex items-center gap-2">
               <FolderKanban className="h-4 w-4" />
-              <span className="hidden sm:inline">Projects</span>
+              <span className="hidden sm:inline">{projectLabel || "Projects"}</span>
             </TabsTrigger>
           </TabsList>
 
@@ -1091,7 +1096,7 @@ export default function Manage() {
           <TabsContent value="projects">
             <Card className="glass-card">
               <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Projects</CardTitle>
+                <CardTitle>{projectLabel || "Projects"}</CardTitle>
                 <Dialog open={projectDialogOpen} onOpenChange={setProjectDialogOpen}>
                   <DialogTrigger asChild>
                     <Button
@@ -1102,17 +1107,18 @@ export default function Manage() {
                       }}
                     >
                       <Plus className="h-4 w-4 mr-2" />
-                      Add Project
+                      Add {projectLabel || "Project"}
                     </Button>
                   </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
                       <DialogTitle>
-                        {editingProject ? "Edit Project" : "Add New Project"}
+                        {editingProject ? `Edit ${projectLabel || "Project"}` : `Add New ${projectLabel || "Project"}`}
                       </DialogTitle>
                     </DialogHeader>
                     <ProjectForm
                       project={editingProject}
+                      projectLabel={projectLabel}
                       onSubmit={(data) => {
                         if (editingProject) {
                           updateProject.mutate({ ...data, project_id: editingProject.project_id });
@@ -1130,7 +1136,7 @@ export default function Manage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Project Name</TableHead>
+                        <TableHead>{projectLabel || "Project"} Name</TableHead>
                         <TableHead>Barcode</TableHead>
                         <TableHead className="w-24" />
                       </TableRow>
@@ -1147,7 +1153,7 @@ export default function Manage() {
                       ) : projects?.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
-                            No projects yet
+                            No {projectLabel || "projects"} yet
                           </TableCell>
                         </TableRow>
                       ) : (

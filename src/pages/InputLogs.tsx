@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useTransactionLogs } from "@/hooks/useInventory";
+import { useTransactionLogs, useProjectLabel } from "@/hooks/useInventory";
 import { exportLogsToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
 import { EntryType } from "@/types/inventory";
@@ -68,6 +68,7 @@ export default function InputLogs() {
   }), [month, year, entryType]);
 
   const { data: logs, isLoading } = useTransactionLogs(filters);
+  const { data: projectLabel } = useProjectLabel();
 
   const hasFilters = (month && month !== "all") || (year && year !== "all") || (entryType !== "all");
 

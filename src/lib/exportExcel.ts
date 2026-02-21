@@ -77,7 +77,8 @@ function styleHeaderRow(worksheet: ExcelJS.Worksheet): void {
  */
 export async function exportLogsToExcel(
   logs: TransactionLog[],
-  filename: string = 'transaction_logs'
+  filename: string = 'transaction_logs',
+  projectLabel?: string
 ): Promise<void> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'IMStool';
@@ -85,6 +86,7 @@ export async function exportLogsToExcel(
 
   const worksheet = workbook.addWorksheet('Transactions');
 
+  const projectHeader = projectLabel || 'Project';
   worksheet.columns = [
     { header: 'Date',          key: 'Date',         width: 14 },
     { header: 'Time',          key: 'Time',         width: 12 },
@@ -93,12 +95,12 @@ export async function exportLogsToExcel(
     { header: 'Description',   key: 'Description',  width: 32 },
     { header: 'Category',      key: 'Category',     width: 16 },
     { header: 'Quantity',      key: 'Quantity',     width: 12 },
-    { header: 'Unit Value',    key: 'UnitValue',    width: 14 },
-    { header: 'Total Value',   key: 'TotalValue',   width: 14 },
-    { header: 'ABC Curve',     key: 'ABCCurve',     width: 12 },
+    { header: 'Unit Value',    key: 'UnitValue',   width: 14 },
+    { header: 'Total Value',   key: 'TotalValue',  width: 14 },
+    { header: 'ABC Curve',     key: 'ABCCurve',    width: 12 },
     { header: 'Person',        key: 'Person',       width: 22 },
-    { header: 'Project',       key: 'Project',      width: 22 },
-    { header: 'Type',          key: 'Type',         width: 10 },
+    { header: projectHeader,   key: 'Project',      width: 22 },
+    { header: 'Type',          key: 'Type',        width: 10 },
   ];
 
   styleHeaderRow(worksheet);

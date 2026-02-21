@@ -11,8 +11,8 @@ export interface ParsedQR {
   raw: string;
 }
 
-// Label mappings for each step type
-const LABEL_PATTERNS: Record<QRType, RegExp[]> = {
+// Default label mappings for each step type
+const DEFAULT_LABEL_PATTERNS: Record<QRType, RegExp[]> = {
   person: [
     /^Personne\s*:\s*(.+)$/i,
     /^Person\s*:\s*(.+)$/i,
@@ -29,6 +29,31 @@ const LABEL_PATTERNS: Record<QRType, RegExp[]> = {
   ],
   unknown: [],
 };
+
+// Mutable label patterns (can be customized with projectLabel)
+let LABEL_PATTERNS: Record<QRType, RegExp[]> = { ...DEFAULT_LABEL_PATTERNS };
+
+/**
+ * Update the project label patterns to support custom organization names
+ * e.g., "Job", "Work Order", "Asset", etc.
+ */
+export function setProjectLabelPatterns(customLabel: string): void {
+  const escapedLabel = customLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  LABEL_PATTERNS = {
+    ...DEFAULT_LABEL_PATTERNS,
+    project: [
+      new RegExp(`^${escapedLabel}\\s*:\\s*(.+)$`, 'i'),
+      ...DEFAULT_LABEL_PATTERNS.project,
+    ],
+  };
+}
+
+/**
+ * Reset label patterns to defaults
+ */
+export function resetLabelPatterns(): void {
+  LABEL_PATTERNS = { ...DEFAULT_LABEL_PATTERNS };
+}
 
 /**
  * Parse a QR code string to extract the type and value
