@@ -157,11 +157,7 @@ export async function exportLowStockToExcel(
 
   worksheet.columns = [
     { header: 'Item Code',           key: 'ItemCode',          width: 18 },
-<<<<<<< HEAD
-    { header: 'Vendor Code',         key: 'ExternalCode',      width: 18 },
-=======
     { header: 'Vendor Code',       key: 'ExternalCode',      width: 18 },
->>>>>>> 28583c2 (Fix invitation flow, role enforcement, branding updates, and item modal adjustments)
     { header: 'Description',         key: 'Description',       width: 32 },
     { header: 'Category',            key: 'Category',          width: 16 },
     { header: 'Current Stock',       key: 'CurrentStock',      width: 16 },
