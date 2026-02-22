@@ -2,26 +2,43 @@ import { createClient } from "npm:@supabase/supabase-js@2.93.3";
 
 type InviteRole = "read_only" | "user" | "admin";
 
-const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
-const corsHeaders = {
-  "Access-Control-Allow-Origin": allowedOrigin,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Max-Age": "86400",
-};
+const configuredOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
+const allowedOrigins = configuredOrigin
+  .split(",")
+  .map((value) => value.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
+function resolveAllowedOrigin(req: Request) {
+  if (allowedOrigins.includes("*")) return "*";
+  const origin = (req.headers.get("origin") ?? "").trim().replace(/\/+$/, "");
+  if (!origin) return "";
+  return allowedOrigins.includes(origin) ? origin : "";
+}
+
+function corsHeaders(req: Request) {
+  const allowOrigin = resolveAllowedOrigin(req);
+  return {
+    ...(allowOrigin ? { "Access-Control-Allow-Origin": allowOrigin } : {}),
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
 
 function jsonResponse(
   payload: Record<string, unknown>,
+  req: Request,
   status = 200,
 ) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(req), "Content-Type": "application/json" },
   });
 }
 
-function errorResponse(status: number, code: string, error: string) {
-  return jsonResponse({ success: false, code, error }, status);
+function errorResponse(req: Request, status: number, code: string, error: string) {
+  return jsonResponse({ success: false, code, error }, req, status);
 }
 
 function isValidRole(value: string): value is InviteRole {
@@ -30,11 +47,11 @@ function isValidRole(value: string): value is InviteRole {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: corsHeaders(req) });
   }
 
   if (req.method !== "POST") {
-    return errorResponse(405, "invalid_request", "Method not allowed");
+    return errorResponse(req, 405, "invalid_request", "Method not allowed");
   }
 
   try {
@@ -43,12 +60,12 @@ Deno.serve(async (req) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
     if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
-      return errorResponse(500, "internal_error", "Missing Supabase environment variables");
+      return errorResponse(req, 500, "internal_error", "Missing Supabase environment variables");
     }
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      return errorResponse(401, "unauthorized", "Missing authorization header");
+      return errorResponse(req, 401, "unauthorized", "Missing authorization header");
     }
 
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
@@ -60,7 +77,7 @@ Deno.serve(async (req) => {
     const user = userData.user;
 
     if (userError || !user) {
-      return errorResponse(401, "unauthorized", "Unauthorized - please log in again");
+      return errorResponse(req, 401, "unauthorized", "Unauthorized - please log in again");
     }
 
     const body = await req.json().catch(() => null) as { email?: string; role?: string } | null;
@@ -68,7 +85,7 @@ Deno.serve(async (req) => {
     const role = body?.role?.trim();
 
     if (!email || !role || !isValidRole(role)) {
-      return errorResponse(400, "invalid_request", "Email and role are required");
+      return errorResponse(req, 400, "invalid_request", "Email and role are required");
     }
 
     const { data: profile, error: profileError } = await supabase
@@ -78,11 +95,11 @@ Deno.serve(async (req) => {
       .single();
 
     if (profileError || !profile) {
-      return errorResponse(404, "invalid_request", "Profile not found");
+      return errorResponse(req, 404, "invalid_request", "Profile not found");
     }
 
     if (profile.role !== "master_admin") {
-      return errorResponse(403, "forbidden", "Only master admins can send invitations");
+      return errorResponse(req, 403, "forbidden", "Only master admins can send invitations");
     }
 
     const { data: org, error: orgError } = await supabase
@@ -92,7 +109,7 @@ Deno.serve(async (req) => {
       .single();
 
     if (orgError || !org) {
-      return errorResponse(404, "invalid_request", "Organization not found");
+      return errorResponse(req, 404, "invalid_request", "Organization not found");
     }
 
     const token = crypto.randomUUID();
@@ -116,9 +133,9 @@ Deno.serve(async (req) => {
     if (insertError || !insertedInvitation) {
       const isDuplicatePendingInvite = insertError?.code === "23505";
       if (isDuplicatePendingInvite) {
-        return errorResponse(409, "already_exists", "An active invitation already exists for this email");
+        return errorResponse(req, 409, "already_exists", "An active invitation already exists for this email");
       }
-      return errorResponse(500, "internal_error", "Failed to create invitation record");
+      return errorResponse(req, 500, "internal_error", "Failed to create invitation record");
     }
 
     const { error: inviteError } = await supabaseAdmin.auth.admin.inviteUserByEmail(
@@ -145,22 +162,23 @@ Deno.serve(async (req) => {
         inviteError.message.includes("already exists")
       ) {
         return errorResponse(
+          req,
           409,
           "already_exists",
           "A user with this email already exists. Please use a different email address.",
         );
       }
 
-      return errorResponse(500, "internal_error", inviteError.message);
+      return errorResponse(req, 500, "internal_error", inviteError.message);
     }
 
     return jsonResponse({
       success: true,
       message: `Invitation sent to ${email}`,
       invitationId: insertedInvitation.id,
-    });
+    }, req);
   } catch (error) {
     console.error("send-invitation error:", error);
-    return errorResponse(500, "internal_error", (error as Error).message);
+    return errorResponse(req, 500, "internal_error", (error as Error).message);
   }
 });

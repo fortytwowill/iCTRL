@@ -2,23 +2,39 @@ import { createClient } from "npm:@supabase/supabase-js@2.93.3";
 
 type InviteRole = "read_only" | "user" | "admin" | "master_admin";
 
-const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
-const corsHeaders = {
-  "Access-Control-Allow-Origin": allowedOrigin,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Max-Age": "86400",
-};
+const configuredOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
+const allowedOrigins = configuredOrigin
+  .split(",")
+  .map((value) => value.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
 
-function jsonResponse(payload: Record<string, unknown>, status = 200) {
+function resolveAllowedOrigin(req: Request) {
+  if (allowedOrigins.includes("*")) return "*";
+  const origin = (req.headers.get("origin") ?? "").trim().replace(/\/+$/, "");
+  if (!origin) return "";
+  return allowedOrigins.includes(origin) ? origin : "";
+}
+
+function corsHeaders(req: Request) {
+  const allowOrigin = resolveAllowedOrigin(req);
+  return {
+    ...(allowOrigin ? { "Access-Control-Allow-Origin": allowOrigin } : {}),
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+function jsonResponse(payload: Record<string, unknown>, req: Request, status = 200) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(req), "Content-Type": "application/json" },
   });
 }
 
-function errorResponse(status: number, code: string, error: string) {
-  return jsonResponse({ success: false, code, error }, status);
+function errorResponse(req: Request, status: number, code: string, error: string) {
+  return jsonResponse({ success: false, code, error }, req, status);
 }
 
 function isValidRole(role: string): role is InviteRole {
@@ -27,11 +43,11 @@ function isValidRole(role: string): role is InviteRole {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: corsHeaders(req) });
   }
 
   if (req.method !== "POST") {
-    return errorResponse(405, "invalid_request", "Method not allowed");
+    return errorResponse(req, 405, "invalid_request", "Method not allowed");
   }
 
   try {
@@ -40,12 +56,12 @@ Deno.serve(async (req) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
     if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
-      return errorResponse(500, "internal_error", "Missing Supabase environment variables");
+      return errorResponse(req, 500, "internal_error", "Missing Supabase environment variables");
     }
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      return errorResponse(401, "unauthorized", "Missing authorization header");
+      return errorResponse(req, 401, "unauthorized", "Missing authorization header");
     }
 
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
@@ -57,7 +73,7 @@ Deno.serve(async (req) => {
     const user = userData.user;
 
     if (userError || !user || !user.email) {
-      return errorResponse(401, "unauthorized", "Unauthorized - please log in again");
+      return errorResponse(req, 401, "unauthorized", "Unauthorized - please log in again");
     }
 
     const body = await req.json().catch(() => ({})) as { token?: string; fullName?: string };
@@ -65,7 +81,7 @@ Deno.serve(async (req) => {
     const fullName = body.fullName?.trim() || null;
 
     if (!token) {
-      return errorResponse(400, "invalid_request", "Invitation token is required");
+      return errorResponse(req, 400, "invalid_request", "Invitation token is required");
     }
 
     const { data: invitation, error: invitationError } = await supabaseAdmin
@@ -75,20 +91,20 @@ Deno.serve(async (req) => {
       .single();
 
     if (invitationError || !invitation) {
-      return errorResponse(404, "not_found", "Invitation not found");
+      return errorResponse(req, 404, "not_found", "Invitation not found");
     }
 
     const invitationEmail = invitation.email.toLowerCase();
     if (invitationEmail !== user.email.toLowerCase()) {
-      return errorResponse(403, "forbidden", "This invitation does not match your account email");
+      return errorResponse(req, 403, "forbidden", "This invitation does not match your account email");
     }
 
     if (invitation.status === "expired") {
-      return errorResponse(410, "expired", "This invitation has expired");
+      return errorResponse(req, 410, "expired", "This invitation has expired");
     }
 
     if (invitation.status === "pending" && new Date(invitation.expires_at) < new Date()) {
-      return errorResponse(410, "expired", "This invitation has expired");
+      return errorResponse(req, 410, "expired", "This invitation has expired");
     }
 
     const invitationRole = isValidRole(invitation.role) ? invitation.role : "read_only";
@@ -110,7 +126,7 @@ Deno.serve(async (req) => {
         });
 
       if (insertProfileError) {
-        return errorResponse(500, "internal_error", "Failed to create profile");
+        return errorResponse(req, 500, "internal_error", "Failed to create profile");
       }
     } else {
       const { error: updateProfileError } = await supabaseAdmin
@@ -123,7 +139,7 @@ Deno.serve(async (req) => {
         .eq("id", user.id);
 
       if (updateProfileError) {
-        return errorResponse(500, "internal_error", "Failed to update profile");
+        return errorResponse(req, 500, "internal_error", "Failed to update profile");
       }
     }
 
@@ -137,7 +153,7 @@ Deno.serve(async (req) => {
         .eq("id", invitation.id);
 
       if (updateInvitationError) {
-        return errorResponse(500, "internal_error", "Failed to mark invitation as accepted");
+        return errorResponse(req, 500, "internal_error", "Failed to mark invitation as accepted");
       }
     }
 
@@ -151,9 +167,9 @@ Deno.serve(async (req) => {
         role: invitationRole,
         organizationName,
       },
-    });
+    }, req);
   } catch (error) {
     console.error("accept-invitation error:", error);
-    return errorResponse(500, "internal_error", (error as Error).message);
+    return errorResponse(req, 500, "internal_error", (error as Error).message);
   }
 });

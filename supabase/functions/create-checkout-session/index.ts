@@ -21,14 +21,29 @@ const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
 // ─── CORS ──────────────────────────────────────────────────────────────────────
 // Set the ALLOWED_ORIGIN secret in your Supabase project settings for production
 // (e.g. https://yourdomain.com). Defaults to "*" if the secret is absent (dev).
-const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
+const configuredOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
+const allowedOrigins = configuredOrigin
+  .split(",")
+  .map((value) => value.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": allowedOrigin,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Max-Age": "86400",
-};
+function resolveAllowedOrigin(req: Request) {
+  if (allowedOrigins.includes("*")) return "*";
+  const origin = (req.headers.get("origin") ?? "").trim().replace(/\/+$/, "");
+  if (!origin) return "";
+  return allowedOrigins.includes(origin) ? origin : "";
+}
+
+function corsHeaders(req: Request) {
+  const allowOrigin = resolveAllowedOrigin(req);
+  return {
+    ...(allowOrigin ? { "Access-Control-Allow-Origin": allowOrigin } : {}),
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
 
 // ─── Stripe Price IDs (set these after creating products in Stripe Dashboard) ──
 const PRICE_IDS: Record<string, string> = {
@@ -47,7 +62,7 @@ const MIGRATION_PRICE_IDS: Record<string, string> = {
 Deno.serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: corsHeaders(req) });
   }
 
   try {
@@ -56,7 +71,7 @@ Deno.serve(async (req) => {
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Missing authorization header" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -70,7 +85,7 @@ Deno.serve(async (req) => {
     if (authError || !user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -86,7 +101,7 @@ Deno.serve(async (req) => {
     if (!PRICE_IDS[plan]) {
       return new Response(JSON.stringify({ error: `Unknown plan: ${plan}` }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -161,14 +176,14 @@ Deno.serve(async (req) => {
     });
 
     return new Response(JSON.stringify({ url: session.url, sessionId: session.id }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
 
   } catch (error) {
     console.error("create-checkout-session error:", error);
     return new Response(JSON.stringify({ error: (error as Error).message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 });
