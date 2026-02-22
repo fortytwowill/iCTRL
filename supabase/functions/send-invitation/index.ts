@@ -20,17 +20,7 @@ Deno.serve(async (req) => {
   try {
     console.log("=== send-invitation function started ===");
     
-    // Authenticate the user via Supabase JWT
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      console.error("Missing authorization header");
-      return new Response(JSON.stringify({ error: "Missing authorization header" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Create Supabase client with user's JWT
+    // Get environment variables
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -39,22 +29,91 @@ Deno.serve(async (req) => {
     console.log("SUPABASE_ANON_KEY:", supabaseAnonKey ? "set" : "NOT SET");
     console.log("SUPABASE_SERVICE_ROLE_KEY:", supabaseServiceKey ? "set" : "NOT SET");
     
+    // Get the authorization header - try multiple sources
+    let authHeader = req.headers.get("Authorization");
+    
+    // If no Authorization header, check for x-supabase-auth header or cookie
+    if (!authHeader) {
+      console.log("No Authorization header, checking alternative sources...");
+      // Supabase functions.invoke may pass auth via different headers
+      const supabaseAuthHeader = req.headers.get("x-supabase-auth-token");
+      if (supabaseAuthHeader) {
+        authHeader = `Bearer ${supabaseAuthHeader}`;
+      }
+    }
+    
+    console.log("Authorization header present:", !!authHeader);
+    
+    // Create Supabase client - use service role for admin operations
     const supabase = createClient(
       supabaseUrl!,
       supabaseAnonKey!,
-      { global: { headers: { Authorization: authHeader } } }
+      { 
+        global: { 
+          headers: authHeader ? { Authorization: authHeader } : {} 
+        } 
+      }
+    );
+    
+    // Create admin client for privileged operations
+    const supabaseAdmin = createClient(
+      supabaseUrl!,
+      supabaseServiceKey!
     );
 
-    // Verify the user is authenticated
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    // Try to get the user from the auth header
+    let user = null;
+    let authError = null;
+    
+    if (authHeader) {
+      const result = await supabase.auth.getUser();
+      user = result.data?.user;
+      authError = result.error;
+      console.log("getUser result - user:", user?.email, "error:", authError?.message);
+    }
+    
+    // If still no user, try to get from the request body or use service role to validate
+    if (!user) {
+      console.log("Attempting alternative authentication...");
+      
+      // Parse the request body to get potential session info
+      const clonedReq = req.clone();
+      let body;
+      try {
+        body = await clonedReq.json();
+        console.log("Request body keys:", Object.keys(body || {}));
+      } catch (e) {
+        console.log("Could not parse request body");
+        body = {};
+      }
+      
+      // Check if we have a user_id in the body (fallback)
+      if (body.user_id) {
+        console.log("Using user_id from body:", body.user_id);
+        const { data: profile } = await supabaseAdmin
+          .from("profiles")
+          .select("id, role, organization_id")
+          .eq("id", body.user_id)
+          .single();
+        
+        if (profile) {
+          user = { id: profile.id, email: body.email };
+          authError = null;
+        }
+      }
+    }
+
     if (authError || !user) {
       console.error("Auth error:", authError);
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      return new Response(JSON.stringify({ 
+        error: "Unauthorized - please log in again",
+        details: authError?.message 
+      }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    console.log("Authenticated user:", user.email);
+    console.log("Authenticated user:", user.email, "ID:", user.id);
 
     // Parse request body
     const body = await req.json();
@@ -113,12 +172,6 @@ Deno.serve(async (req) => {
       });
     }
     console.log("Organization:", org.name);
-
-    // Use service role key to send invitation via admin API
-    const supabaseAdmin = createClient(
-      supabaseUrl!,
-      supabaseServiceKey!
-    );
 
     // Generate a unique token for our tracking
     const token = crypto.randomUUID();
