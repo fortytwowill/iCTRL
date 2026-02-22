@@ -96,7 +96,7 @@ export default function Settings() {
             <>
               <div className="flex items-center gap-4">
                 <div className="flex-1">
-                  <Label htmlFor="projectLabel">Project Label</Label>
+                  <Label htmlFor="projectLabel">Label</Label>
                   <p className="text-sm text-muted-foreground mb-2">
                     Rename "Projects" to better fit your workflow (e.g., "Departments", "Teams", "Locations")
                   </p>

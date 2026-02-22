@@ -158,7 +158,7 @@ export default function Scanner() {
         /* Scan Screen */
         <Card className="glass-card">
           <CardHeader>
-            <CardTitle className="text-base">Scan Item Barcode</CardTitle>
+            <CardTitle className="text-base">Scan QR Code</CardTitle>
           </CardHeader>
           <CardContent>
             <BarcodeScanner

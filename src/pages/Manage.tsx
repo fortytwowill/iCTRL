@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { Package, FolderKanban, Plus, Pencil, Trash2, RefreshCw, Tag, QrCode, Search, X } from "lucide-react";
+import { Package, FolderKanban, Plus, Pencil, Trash2, RefreshCw, Tag, QrCode, Search, X, Download } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,6 +65,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { exportProjectItemsToExcel } from "@/lib/exportExcel";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 // Item Form - Full edit support for all item fields
 function ItemForm({
@@ -601,6 +604,45 @@ export default function Manage() {
     }
   };
 
+  const handleExportProjectItems = async (project: Project) => {
+    const { data, error } = await supabase
+      .from("transaction_logs")
+      .select(`
+        item_code,
+        quantity,
+        items (*)
+      `)
+      .eq("project_id", project.project_id)
+      .eq("transaction_type", "checkout");
+
+    if (error) {
+      toast.error(`Failed to export ${project.project_name}: ${error.message}`);
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      toast.error(`No items found for ${project.project_name}`);
+      return;
+    }
+
+    await exportProjectItemsToExcel(
+      data as Array<{
+        item_code: string;
+        quantity: number;
+        items?: {
+          vendor_code: string | null;
+          external_item_code?: string | null;
+          description: string;
+          category: string;
+          abc_curve: string;
+          unit_value: number | null;
+        } | null;
+      }>,
+      project.project_name,
+      `${(projectLabel || "project").toLowerCase()}_${project.project_name.toLowerCase().replace(/\s+/g, "_")}_items`
+    );
+  };
+
   const ABCBadge = ({ curve }: { curve: string }) => (
     <Badge
       variant="outline"
@@ -1016,6 +1058,15 @@ export default function Manage() {
                                   }}
                                 >
                                   <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-500/10"
+                                  onClick={() => handleExportProjectItems(project)}
+                                  title={`Export ${project.project_name} items`}
+                                >
+                                  <Download className="h-4 w-4" />
                                 </Button>
                                 <Button
                                   variant="ghost"

@@ -39,6 +39,34 @@ export interface LowStockRow {
   'Shortage Value': number;
 }
 
+export interface DashboardInventoryRow {
+  Code: string;
+  'Vendor Code': string;
+  Description: string;
+  Category: string;
+  ABC: string;
+  Qty: number;
+  Initial: number;
+  Optimal: number;
+  'TT Value': number;
+  Status: string;
+}
+
+export interface CustomLabelRow {
+  Name: string;
+}
+
+export interface ProjectItemsRow {
+  Code: string;
+  'Vendor Code': string;
+  Description: string;
+  Category: string;
+  ABC: string;
+  'Qty Used': number;
+  'Unit Value': number;
+  'Total Value': number;
+}
+
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
 /** Triggers a browser download for an ExcelJS workbook. */
@@ -219,6 +247,190 @@ export async function exportLowStockToExcel(
   ]);
 
   summarySheet.getColumn('Value').alignment = { horizontal: 'right' };
+
+  const dateStr = format(new Date(), 'yyyy-MM-dd_HH-mm');
+  await triggerDownload(workbook, `${filename}_${dateStr}.xlsx`);
+}
+
+/**
+ * Exports inventory items shown on the dashboard table view.
+ * Output columns intentionally match the dashboard UI headers.
+ */
+export async function exportDashboardInventoryToExcel(
+  items: Item[],
+  thresholds: { A: number; B: number; C: number },
+  filename: string = 'inventory_dashboard'
+): Promise<void> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'IMStool';
+  workbook.created = new Date();
+
+  const worksheet = workbook.addWorksheet('Inventory');
+  worksheet.columns = [
+    { header: 'Code',        key: 'Code',       width: 18 },
+    { header: 'Vendor Code', key: 'VendorCode', width: 18 },
+    { header: 'Description', key: 'Description', width: 32 },
+    { header: 'Category',    key: 'Category',   width: 18 },
+    { header: 'ABC',         key: 'ABC',        width: 10 },
+    { header: 'Qty',         key: 'Qty',        width: 10 },
+    { header: 'Initial',     key: 'Initial',    width: 10 },
+    { header: 'Optimal',     key: 'Optimal',    width: 10 },
+    { header: 'TT Value',    key: 'TTValue',    width: 14 },
+    { header: 'Status',      key: 'Status',     width: 22 },
+  ];
+
+  styleHeaderRow(worksheet);
+
+  for (const item of items) {
+    const thresholdPercent = thresholds[item.abc_curve as keyof typeof thresholds] ?? 10;
+    const thresholdValue = Math.ceil((item.optimal_inventory * thresholdPercent) / 100);
+    let status = 'In Stock';
+
+    if (item.amount === 0) {
+      status = 'Out of Stock';
+    } else if (item.amount <= thresholdValue) {
+      status = `Low Stock (≤${thresholdValue})`;
+    } else if (item.amount > item.optimal_inventory) {
+      status = 'Overstock';
+    }
+
+    worksheet.addRow({
+      Code: item.item_code,
+      VendorCode: item.vendor_code ?? '-',
+      Description: item.description,
+      Category: item.category || '-',
+      ABC: item.abc_curve,
+      Qty: item.amount,
+      Initial: item.initial_quantity ?? 0,
+      Optimal: item.optimal_inventory,
+      TTValue: item.amount * item.unit_value,
+      Status: status,
+    });
+  }
+
+  ['Qty', 'Initial', 'Optimal', 'TTValue'].forEach((key) => {
+    worksheet.getColumn(key).alignment = { horizontal: 'right' };
+  });
+
+  const dateStr = format(new Date(), 'yyyy-MM-dd_HH-mm');
+  await triggerDownload(workbook, `${filename}_${dateStr}.xlsx`);
+}
+
+/**
+ * Exports custom-label entries from the Management page list.
+ * Output columns intentionally match the table UI headers.
+ */
+export async function exportCustomLabelItemsToExcel(
+  names: string[],
+  columnHeader: string,
+  filename: string = 'custom_label_items'
+): Promise<void> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'IMStool';
+  workbook.created = new Date();
+
+  const worksheet = workbook.addWorksheet('Items');
+  worksheet.columns = [
+    { header: columnHeader, key: 'Name', width: 40 },
+  ];
+
+  styleHeaderRow(worksheet);
+
+  for (const name of names) {
+    worksheet.addRow({ Name: name });
+  }
+
+  const dateStr = format(new Date(), 'yyyy-MM-dd_HH-mm');
+  await triggerDownload(workbook, `${filename}_${dateStr}.xlsx`);
+}
+
+/**
+ * Exports all items associated to a specific project with summarized quantities.
+ */
+export async function exportProjectItemsToExcel(
+  rows: Array<{
+    item_code: string;
+    quantity: number;
+    items?: {
+      vendor_code: string | null;
+      external_item_code?: string | null;
+      description: string;
+      category: string;
+      abc_curve: string;
+      unit_value: number | null;
+    } | null;
+  }>,
+  projectName: string,
+  filename: string = 'project_items'
+): Promise<void> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'IMStool';
+  workbook.created = new Date();
+
+  const worksheet = workbook.addWorksheet('Project Items');
+
+  worksheet.columns = [
+    { header: 'Code',        key: 'Code',       width: 18 },
+    { header: 'Vendor Code', key: 'VendorCode', width: 18 },
+    { header: 'Description', key: 'Description', width: 32 },
+    { header: 'Category',    key: 'Category',   width: 18 },
+    { header: 'ABC',         key: 'ABC',        width: 10 },
+    { header: 'Qty Used',    key: 'TotalQty',   width: 12 },
+    { header: 'Unit Value',  key: 'UnitValue',  width: 14 },
+    { header: 'Total Value', key: 'TotalValue', width: 14 },
+  ];
+
+  styleHeaderRow(worksheet);
+
+  const byItem = new Map<string, {
+    code: string;
+    vendorCode: string;
+    description: string;
+    category: string;
+    abc: string;
+    totalQty: number;
+    unitValue: number;
+  }>();
+
+  for (const row of rows) {
+    const existing = byItem.get(row.item_code);
+    const qty = Number(row.quantity) || 0;
+    const unitValue = row.items?.unit_value ?? existing?.unitValue ?? 0;
+
+    if (existing) {
+      existing.totalQty += qty;
+      continue;
+    }
+
+    byItem.set(row.item_code, {
+      code: row.item_code,
+      vendorCode: row.items?.vendor_code ?? row.items?.external_item_code ?? '-',
+      description: row.items?.description ?? '-',
+      category: row.items?.category ?? '-',
+      abc: row.items?.abc_curve ?? '-',
+      totalQty: qty,
+      unitValue,
+    });
+  }
+
+  for (const entry of byItem.values()) {
+    worksheet.addRow({
+      Code: entry.code,
+      VendorCode: entry.vendorCode,
+      Description: entry.description,
+      Category: entry.category,
+      ABC: entry.abc,
+      TotalQty: entry.totalQty,
+      UnitValue: entry.unitValue,
+      TotalValue: entry.totalQty * entry.unitValue,
+    });
+  }
+
+  ['TotalQty', 'UnitValue', 'TotalValue'].forEach((key) => {
+    worksheet.getColumn(key).alignment = { horizontal: 'right' };
+  });
+
+  worksheet.getCell('A1').note = `Project: ${projectName}`;
 
   const dateStr = format(new Date(), 'yyyy-MM-dd_HH-mm');
   await triggerDownload(workbook, `${filename}_${dateStr}.xlsx`);

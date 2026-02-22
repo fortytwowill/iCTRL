@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { useItems, useABCThresholds, useCategories } from "@/hooks/useInventory";
 import { isLowStock, getLowStockThreshold, isOverstock, ABCThresholds, Item } from "@/types/inventory";
-import { exportLowStockToExcel } from "@/lib/exportExcel";
+import { exportDashboardInventoryToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
 
 export default function Dashboard() {
@@ -106,9 +106,9 @@ export default function Dashboard() {
     return { label: "In Stock", variant: "default" as const };
   };
 
-  const handleExportLowStock = async () => {
-    if (items) {
-      await exportLowStockToExcel(items, activeThresholds, "low_stock_report");
+  const handleExport = async () => {
+    if (filteredItems) {
+      await exportDashboardInventoryToExcel(filteredItems, activeThresholds, "inventory_dashboard");
     }
   };
 
@@ -272,9 +272,9 @@ export default function Dashboard() {
           <h1 className="text-2xl font-bold gradient-text">Inventory Dashboard</h1>
           <p className="text-muted-foreground text-sm">Track and manage your stock levels with ABC analysis</p>
         </div>
-        <Button onClick={handleExportLowStock} variant="outline" className="shrink-0 self-start sm:self-auto">
+        <Button onClick={handleExport} variant="outline" className="shrink-0 self-start sm:self-auto">
           <Download className="h-4 w-4 mr-2" />
-          Low Stock Report
+          Export
         </Button>
       </div>
 
