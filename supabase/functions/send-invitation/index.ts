@@ -57,29 +57,37 @@ Deno.serve(async (req) => {
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
-    if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
+    if (!supabaseUrl || !supabaseServiceKey) {
       return errorResponse(req, 500, "internal_error", "Missing Supabase environment variables");
     }
 
     const authHeader = req.headers.get("Authorization");
+    console.log("auth_header_present", !!authHeader);
     if (!authHeader) {
+      console.log("auth_failed_reason", "missing_authorization_header");
       return errorResponse(req, 401, "unauthorized", "Missing authorization header");
     }
 
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
+    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    const accessToken = bearerMatch?.[1]?.trim();
+    console.log("bearer_format_valid", !!accessToken);
+    if (!accessToken) {
+      console.log("auth_failed_reason", "invalid_bearer_format");
+      return errorResponse(req, 401, "invalid_token_format", "Invalid authorization token format");
+    }
+
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
-    const { data: userData, error: userError } = await supabase.auth.getUser();
+    const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(accessToken);
     const user = userData.user;
 
     if (userError || !user) {
+      console.log("auth_failed_reason", userError?.message ?? "user_not_found");
       return errorResponse(req, 401, "unauthorized", "Unauthorized - please log in again");
     }
+    console.log("auth_user_id", user.id);
 
     const body = await req.json().catch(() => null) as { email?: string; role?: string } | null;
     const email = body?.email?.trim().toLowerCase();
@@ -89,7 +97,7 @@ Deno.serve(async (req) => {
       return errorResponse(req, 400, "invalid_request", "Email and role are required");
     }
 
-    const { data: profile, error: profileError } = await supabase
+    const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
       .select("organization_id, role")
       .eq("id", user.id)
@@ -103,7 +111,7 @@ Deno.serve(async (req) => {
       return errorResponse(req, 403, "forbidden", "Only master admins can send invitations");
     }
 
-    const { data: org, error: orgError } = await supabase
+    const { data: org, error: orgError } = await supabaseAdmin
       .from("organizations")
       .select("id, name")
       .eq("id", profile.organization_id)
