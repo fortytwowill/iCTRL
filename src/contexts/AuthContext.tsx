@@ -189,21 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: new Error("No organization found") };
       }
 
-      const { data: sessionData } = await supabase.auth.getSession();
-      const accessToken = sessionData.session?.access_token;
-      if (!accessToken) {
-        return {
-          error: new Error("Your session expired. Please sign in again."),
-          code: "unauthorized",
-          status: 401,
-          message: "Missing access token",
-        };
-      }
-
       const { data, error } = await supabase.functions.invoke("send-invitation", {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
         body: { email, role },
       });
 
@@ -235,6 +221,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           error: new Error(userMessage),
           code,
           message: data?.message || data?.error,
+          invitationId: data?.invitationId,
+        };
+      }
+
+      // email_failed: invitation was saved but email delivery failed (transient).
+      // Treat as a soft warning — the invitation IS in the pending list.
+      if (data?.code === "email_failed") {
+        return {
+          error: null,
+          code: "email_failed",
+          message: data?.message,
           invitationId: data?.invitationId,
         };
       }

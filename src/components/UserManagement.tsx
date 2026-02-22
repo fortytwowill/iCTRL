@@ -85,6 +85,15 @@ export default function UserManagement() {
       });
       setInviteDialogOpen(false);
       await loadInvitations();
+    } else if (code === "email_failed") {
+      toast({
+        title: "Invitation Saved — Email Delivery Failed",
+        description: `The invitation for ${inviteEmail} was saved but the email could not be sent. It will appear in Pending Invitations.`,
+      });
+      setInviteEmail("");
+      setInviteRole("read_only");
+      setInviteDialogOpen(false);
+      await loadInvitations();
     } else if (error) {
       toast({
         variant: "destructive",

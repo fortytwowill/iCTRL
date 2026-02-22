@@ -46,15 +46,6 @@ function isValidRole(value: string): value is InviteRole {
   return value === "read_only" || value === "user" || value === "admin";
 }
 
-function normalizeTokenValue(token: string) {
-  return token.trim().replace(/^['"]+|['"]+$/g, "");
-}
-
-function isJwtShape(token: string) {
-  const parts = token.split(".");
-  return parts.length === 3 && parts.every((part) => part.length > 0);
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders(req) });
@@ -66,64 +57,26 @@ Deno.serve(async (req) => {
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
-    if (!supabaseUrl || !supabaseServiceKey) {
+    if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
       return errorResponse(req, 500, "internal_error", "Missing Supabase environment variables");
     }
 
     const authHeader = req.headers.get("Authorization");
-    const fallbackAuth = req.headers.get("x-supabase-auth");
-    const fallbackAuthToken = req.headers.get("x-supabase-auth-token");
-
-    console.log("auth_header_present", !!authHeader);
-    if (!authHeader && !fallbackAuth && !fallbackAuthToken) {
-      console.log("auth_failed_reason", "missing_authorization_header");
+    if (!authHeader) {
       return errorResponse(req, 401, "unauthorized", "Missing authorization header");
     }
 
-    let accessToken = "";
-    let authSource = "";
-    let bearerFormatValid = false;
+    // Use the same auth pattern as accept-invitation: anon client with the
+    // caller's Authorization header. This is the recommended Supabase edge
+    // function pattern and avoids "Invalid JWT" errors from admin.getUser().
+    const supabaseUser = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
 
-    if (authHeader) {
-      const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
-      if (bearerMatch?.[1]) {
-        accessToken = normalizeTokenValue(bearerMatch[1]);
-        authSource = "authorization";
-        bearerFormatValid = true;
-      }
-    }
-
-    if (!accessToken && fallbackAuth) {
-      accessToken = normalizeTokenValue(fallbackAuth.replace(/^Bearer\s+/i, ""));
-      authSource = "x-supabase-auth";
-      bearerFormatValid = true;
-    }
-
-    if (!accessToken && fallbackAuthToken) {
-      accessToken = normalizeTokenValue(fallbackAuthToken);
-      authSource = "x-supabase-auth-token";
-      bearerFormatValid = true;
-    }
-
-    console.log("auth_source", authSource || "none");
-    console.log("bearer_format_valid", bearerFormatValid);
-    if (!accessToken || !bearerFormatValid) {
-      console.log("auth_failed_reason", "invalid_bearer_format_or_empty_token");
-      return errorResponse(req, 401, "invalid_token_format", "Invalid authorization token format");
-    }
-
-    const tokenShapeValid = isJwtShape(accessToken);
-    console.log("token_shape_valid", tokenShapeValid);
-    if (!tokenShapeValid) {
-      console.log("auth_failed_reason", "invalid_jwt_shape");
-      return errorResponse(req, 401, "invalid_token_format", "Invalid authorization token format");
-    }
-
-    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
-
-    const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(accessToken);
+    const { data: userData, error: userError } = await supabaseUser.auth.getUser();
     const user = userData.user;
 
     if (userError || !user) {
@@ -131,6 +84,9 @@ Deno.serve(async (req) => {
       return errorResponse(req, 401, "unauthorized", "Unauthorized - please log in again");
     }
     console.log("auth_user_id", user.id);
+
+    // Admin client for privileged DB operations and inviteUserByEmail
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
     const body = await req.json().catch(() => null) as { email?: string; role?: string } | null;
     const email = body?.email?.trim().toLowerCase();
@@ -218,15 +174,18 @@ Deno.serve(async (req) => {
     );
 
     if (inviteError) {
-      await supabaseAdmin
-        .from("organization_invitations")
-        .delete()
-        .eq("id", insertedInvitation.id);
-
-      if (
+      const isAlreadyRegistered =
         inviteError.message.includes("already been registered") ||
-        inviteError.message.includes("already exists")
-      ) {
+        inviteError.message.includes("already exists");
+
+      if (isAlreadyRegistered) {
+        // Delete the invitation only when the user is truly already registered
+        // (they would need a different flow to join the org).
+        await supabaseAdmin
+          .from("organization_invitations")
+          .delete()
+          .eq("id", insertedInvitation.id);
+
         return errorResponse(
           req,
           409,
@@ -235,7 +194,15 @@ Deno.serve(async (req) => {
         );
       }
 
-      return errorResponse(req, 500, "internal_error", inviteError.message);
+      // For transient errors (SMTP, rate limit, etc.) keep the invitation
+      // record so it still appears in the pending list and can be re-sent.
+      console.log("send-invitation email_send_failed:", inviteError.message);
+      return jsonResponse({
+        success: true,
+        code: "email_failed",
+        message: `Invitation saved but email delivery failed: ${inviteError.message}. The invitation is visible in Pending Invitations.`,
+        invitationId: insertedInvitation.id,
+      }, req);
     }
 
     return jsonResponse({
