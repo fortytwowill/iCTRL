@@ -320,7 +320,7 @@ export default function Dashboard() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search by code, description, or external code..."
+            placeholder="Search by code, description, or vendor code..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-10 pr-10"
@@ -413,7 +413,7 @@ export default function Dashboard() {
                 <TableHeader className="bg-muted/60">
                   <TableRow className="border-b-2 border-border">
                     <TableHead className="w-[140px] font-bold text-foreground">Code</TableHead>
-                    <TableHead className="w-[80px] font-bold text-foreground">Ext. Code</TableHead>
+                    <TableHead className="w-[80px] font-bold text-foreground">Vendor Code</TableHead>
                     <TableHead className="font-bold text-foreground">Description</TableHead>
                     <TableHead className="w-[120px] font-bold text-foreground">Category</TableHead>
                     <TableHead className="w-[40px] text-center font-bold text-foreground">ABC</TableHead>

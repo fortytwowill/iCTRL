@@ -56,7 +56,7 @@ const DB_COLUMNS = [
   { key: "optimal_inventory", label: "Optimal Inventory",   required: false, type: "number"  },
   { key: "restock_level",     label: "Restock Level",       required: false, type: "number"  },
   { key: "unit_value",        label: "Unit Value ($)",       required: false, type: "number"  },
-  { key: "external_item_code",label: "External/Old Code",   required: false, type: "string"  },
+  { key: "external_item_code",label: "Vendor Code",   required: false, type: "string"  },
   { key: "abc_curve",         label: "ABC Classification",  required: false, type: "abc"     },
 ] as const;
 
@@ -686,7 +686,7 @@ export default function SetupWizard() {
                         <th className="px-3 py-2 text-left">Unit Value</th>
                         <th className="px-3 py-2 text-left">ABC</th>
                         <th className="px-3 py-2 text-left">Category</th>
-                        <th className="px-3 py-2 text-left">Ext. Code</th>
+                        <th className="px-3 py-2 text-left">Vendor Code</th>
                         <th className="px-3 py-2 text-left">Status</th>
                       </tr>
                     </thead>

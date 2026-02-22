@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from "react";
-import { Package, FolderKanban, Plus, Pencil, Trash2, RefreshCw, Tag, QrCode } from "lucide-react";
+import { useState, useRef, useEffect, useMemo } from "react";
+import { Package, FolderKanban, Plus, Pencil, Trash2, RefreshCw, Tag, QrCode, Search, X } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -118,7 +118,7 @@ function ItemForm({
           />
         </div>
         <div>
-          <Label htmlFor="external_item_code">External Code</Label>
+          <Label htmlFor="external_item_code">Vendor Code</Label>
           <Input
             id="external_item_code"
             value={formData.external_item_code}
@@ -560,6 +560,7 @@ export default function Manage() {
   } | null>(null);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrItem, setQrItem] = useState<Item | undefined>();
+  const [search, setSearch] = useState("");
 
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: projects, isLoading: projectsLoading } = useProjects();
@@ -579,6 +580,16 @@ export default function Manage() {
   const deleteCategory = useDeleteCategory();
 
   const activeThresholds = thresholds || { A: 30, B: 20, C: 10 };
+
+  // Filter items by search
+  const filteredItems = useMemo(() => {
+    if (!search.trim()) return items;
+    const searchWords = search.trim().toLowerCase().split(/\s+/);
+    return items?.filter((item) => {
+      const searchableText = `${item.item_code} ${item.description} ${item.external_item_code || ""}`.toLowerCase();
+      return searchWords.every((word) => searchableText.includes(word));
+    });
+  }, [items, search]);
 
   const handleDeleteConfirm = () => {
     if (!deleteConfirm) return;
@@ -680,6 +691,33 @@ export default function Manage() {
                 </Dialog>
               </CardHeader>
               <CardContent>
+                {/* Search bar */}
+                <div className="relative mb-4">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    placeholder="Search by code, description, or vendor code..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="pl-10 pr-10"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch("")}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Results count */}
+                {!itemsLoading && filteredItems && (
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Showing {filteredItems.length} of {items?.length ?? 0} items
+                  </p>
+                )}
+
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
@@ -706,14 +744,14 @@ export default function Manage() {
                             <TableCell><Skeleton className="h-8 w-24" /></TableCell>
                           </TableRow>
                         ))
-                      ) : items?.length === 0 ? (
+                      ) : filteredItems?.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                            No items yet
+                            {search ? "No items match your search" : "No items yet"}
                           </TableCell>
                         </TableRow>
                       ) : (
-                        items?.map((item) => (
+                        filteredItems?.map((item) => (
                           <TableRow key={item.item_code}>
                             <TableCell className="font-mono text-sm">{item.item_code}</TableCell>
                             <TableCell className="max-w-[250px]">

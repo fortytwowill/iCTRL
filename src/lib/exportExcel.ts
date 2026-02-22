@@ -12,7 +12,7 @@ export interface ExportLogRow {
   Date: string;
   Time: string;
   'Item Code': string;
-  'External Code': string;
+  'Vendor Code': string;
   Description: string;
   Category: string;
   Quantity: number;
@@ -26,7 +26,7 @@ export interface ExportLogRow {
 
 export interface LowStockRow {
   'Item Code': string;
-  'External Code': string;
+  'Vendor Code': string;
   Description: string;
   Category: string;
   'Current Stock': number;
@@ -91,7 +91,7 @@ export async function exportLogsToExcel(
     { header: 'Date',          key: 'Date',         width: 14 },
     { header: 'Time',          key: 'Time',         width: 12 },
     { header: 'Item Code',     key: 'ItemCode',     width: 18 },
-    { header: 'External Code', key: 'ExternalCode', width: 18 },
+    { header: 'Vendor Code', key: 'ExternalCode', width: 18 },
     { header: 'Description',   key: 'Description',  width: 32 },
     { header: 'Category',      key: 'Category',     width: 16 },
     { header: 'Quantity',      key: 'Quantity',     width: 12 },
@@ -157,7 +157,7 @@ export async function exportLowStockToExcel(
 
   worksheet.columns = [
     { header: 'Item Code',           key: 'ItemCode',          width: 18 },
-    { header: 'External Code',       key: 'ExternalCode',      width: 18 },
+    { header: 'Vendor Code',         key: 'ExternalCode',      width: 18 },
     { header: 'Description',         key: 'Description',       width: 32 },
     { header: 'Category',            key: 'Category',          width: 16 },
     { header: 'Current Stock',       key: 'CurrentStock',      width: 16 },

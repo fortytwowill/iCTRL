@@ -17,6 +17,7 @@ import {
   useLookupItemByCode,
   useCheckoutItem,
   useProjects,
+  useProjectLabel,
 } from "@/hooks/useInventory";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -37,10 +38,11 @@ export default function Scanner() {
   const [isProcessing, setIsProcessing] = useState(false);
   const lastScanRef = useRef<{ code: string; time: number } | null>(null);
 
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const lookupItem = useLookupItemByCode();
   const checkoutItem = useCheckoutItem();
   const { data: projects } = useProjects();
+  const { data: projectLabel } = useProjectLabel();
 
   const handleReset = useCallback(() => {
     setScannedItem(null);
@@ -148,7 +150,7 @@ export default function Scanner() {
       {profile && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <User className="h-4 w-4" />
-          <span>Checking out as: <strong>{profile.full_name || profile.email || "You"}</strong></span>
+          <span>Checking out as: <strong>{profile.full_name || user?.email || "You"}</strong></span>
         </div>
       )}
 
@@ -187,13 +189,13 @@ export default function Scanner() {
 
             {/* Project dropdown */}
             <div className="space-y-1.5">
-              <Label htmlFor="project-select">Project *</Label>
+              <Label htmlFor="project-select">{projectLabel || "Project"} *</Label>
               <Select
                 value={selectedProjectId}
                 onValueChange={setSelectedProjectId}
               >
                 <SelectTrigger id="project-select">
-                  <SelectValue placeholder="Select a project..." />
+                  <SelectValue placeholder={`Select a ${(projectLabel || "project").toLowerCase()}...`} />
                 </SelectTrigger>
                 <SelectContent>
                   {projects?.map((project) => (
