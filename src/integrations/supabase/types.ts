@@ -196,30 +196,6 @@ export type Database = {
           }
         ]
       }
-      personnel: {
-        Row: {
-          created_at: string
-          name: string
-          person_barcode: string
-          person_id: string
-          updated_at: string
-        }
-        Insert: {
-          created_at?: string
-          name: string
-          person_barcode: string
-          person_id?: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          name?: string
-          person_barcode?: string
-          person_id?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       profiles: {
         Row: {
           created_at: string
@@ -265,21 +241,18 @@ export type Database = {
       projects: {
         Row: {
           created_at: string
-          project_barcode: string
           project_id: string
           project_name: string
           updated_at: string
         }
         Insert: {
           created_at?: string
-          project_barcode: string
           project_id?: string
           project_name: string
           updated_at?: string
         }
         Update: {
           created_at?: string
-          project_barcode?: string
           project_id?: string
           project_name?: string
           updated_at?: string
@@ -316,7 +289,7 @@ export type Database = {
           entry_type: Database["public"]["Enums"]["entry_type"] | null
           id: string
           item_code: string
-          person_id: string
+          user_id: string | null
           project_id: string | null
           quantity: number
           transaction_type: string
@@ -326,7 +299,7 @@ export type Database = {
           entry_type?: Database["public"]["Enums"]["entry_type"] | null
           id?: string
           item_code: string
-          person_id: string
+          user_id?: string | null
           project_id?: string | null
           quantity?: number
           transaction_type?: string
@@ -336,7 +309,7 @@ export type Database = {
           entry_type?: Database["public"]["Enums"]["entry_type"] | null
           id?: string
           item_code?: string
-          person_id?: string
+          user_id?: string | null
           project_id?: string | null
           quantity?: number
           transaction_type?: string
@@ -350,11 +323,11 @@ export type Database = {
             referencedColumns: ["item_code"]
           },
           {
-            foreignKeyName: "transaction_logs_person_id_fkey"
-            columns: ["person_id"]
+            foreignKeyName: "transaction_logs_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "personnel"
-            referencedColumns: ["person_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "transaction_logs_project_id_fkey"
@@ -432,14 +405,9 @@ export type Database = {
         Args: {
           p_item_code: string
           p_quantity: number
-          p_person_id: string
           p_project_id: string
         }
         Returns: Json
-      }
-      get_or_create_system_personnel: {
-        Args: Record<PropertyKey, never>
-        Returns: string
       }
       check_organization_name_exists: {
         Args: { org_name: string }

@@ -152,7 +152,8 @@ export function BarcodeScanner({
 
   const handleScannerError = useCallback((error: string) => {
     setScannerError(error);
-    setUseCamera(false);
+    // Keep useCamera=true so the error panel renders (it requires useCamera to be true).
+    // The user can explicitly switch to manual via the "Use Manual Entry" button inside the error panel.
   }, []);
 
   const activateCamera = () => {

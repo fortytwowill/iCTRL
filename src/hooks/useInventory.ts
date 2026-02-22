@@ -1,7 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Item, Personnel, Project, TransactionLog, Settings, ABCThresholds, Category } from "@/types/inventory";
+import { Item, Project, TransactionLog, Settings, ABCThresholds, Category } from "@/types/inventory";
 import { toast } from "sonner";
+
+async function getCurrentOrganizationId() {
+  const { data, error } = await supabase.rpc("get_current_organization_id");
+  if (error) throw error;
+  if (!data) throw new Error("No organization found");
+  return data as string;
+}
 
 // Items
 export function useItems() {
@@ -31,23 +38,21 @@ export function useCreateItem() {
         // Set amount = initial_quantity for new items
         amount: item.initial_quantity,
       };
-      
+
       const { data, error } = await supabase.from("items").insert(trimmedItem).select().single();
       if (error) throw error;
-      
-      // Log the initial stock entry via the system personnel (atomic upsert — no race condition)
-      const systemPersonnelId = await getSystemPersonnelId();
-      if (systemPersonnelId) {
-        await supabase.from("transaction_logs").insert({
-          person_id: systemPersonnelId,
-          project_id: null,
-          item_code: trimmedItem.item_code,
-          quantity: trimmedItem.initial_quantity,
-          transaction_type: "restock",
-          entry_type: "added_item",
-        });
-      }
-      
+
+      // Log the initial stock entry with the current user's id
+      const { data: { user } } = await supabase.auth.getUser();
+      await supabase.from("transaction_logs").insert({
+        user_id: user?.id ?? null,
+        project_id: null,
+        item_code: trimmedItem.item_code,
+        quantity: trimmedItem.initial_quantity,
+        transaction_type: "restock",
+        entry_type: "added_item",
+      });
+
       return data;
     },
     onSuccess: () => {
@@ -59,36 +64,27 @@ export function useCreateItem() {
   });
 }
 
-// Helper: atomically get-or-create the SYSTEM personnel row for the current org.
-// Uses a SECURITY DEFINER Postgres function (get_or_create_system_personnel) to:
-//   - Bypass the admin-only INSERT policy on personnel (SYSTEM is a special internal entry)
-//   - Use INSERT … ON CONFLICT DO NOTHING for true atomicity (no TOCTOU race)
-async function getSystemPersonnelId(): Promise<string | null> {
-  const { data, error } = await supabase.rpc("get_or_create_system_personnel");
-  if (error) {
-    console.error("Failed to get/create system personnel:", error);
-    return null;
-  }
-  return data as string; // returns the person_id UUID
-}
-
 export function useUpdateItem() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ item_code, ...updates }: Partial<Item> & { item_code: string }) => {
+    mutationFn: async ({
+      original_item_code,
+      ...updates
+    }: Partial<Item> & { original_item_code: string }) => {
       // Trim text fields if present
       const trimmedUpdates = {
         ...updates,
-        ...(updates.external_item_code !== undefined && { 
-          external_item_code: updates.external_item_code?.trim() || null 
+        ...(updates.item_code && { item_code: updates.item_code.trim() }),
+        ...(updates.external_item_code !== undefined && {
+          external_item_code: updates.external_item_code?.trim() || null
         }),
         ...(updates.description && { description: updates.description.trim() }),
       };
-      
+
       const { data, error } = await supabase
         .from("items")
         .update(trimmedUpdates)
-        .eq("item_code", item_code)
+        .eq("item_code", original_item_code)
         .select()
         .single();
       if (error) throw error;
@@ -134,38 +130,36 @@ export function useRestockItem() {
         .select("amount, restock_level")
         .eq("item_code", item_code)
         .single();
-      
+
       if (itemError) throw itemError;
 
       // Update stock: increment both amount AND restock_level
       const newAmount = item.amount + quantity;
       const newRestockLevel = (item.restock_level || 0) + quantity;
-      
+
       const { error: updateError } = await supabase
         .from("items")
-        .update({ 
+        .update({
           amount: newAmount,
           restock_level: newRestockLevel,
         })
         .eq("item_code", item_code);
-      
+
       if (updateError) throw updateError;
 
-      // Log the restock via system personnel (atomic upsert — no race condition)
-      const systemPersonnelId = await getSystemPersonnelId();
-      if (systemPersonnelId) {
-        const { error: logError } = await supabase
-          .from("transaction_logs")
-          .insert({
-            person_id: systemPersonnelId,
-            project_id: null,
-            item_code,
-            quantity,
-            transaction_type: "restock",
-            entry_type: "restock",
-          });
-        if (logError) throw logError;
-      }
+      // Log the restock with the current user's id
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error: logError } = await supabase
+        .from("transaction_logs")
+        .insert({
+          user_id: user?.id ?? null,
+          project_id: null,
+          item_code,
+          quantity,
+          transaction_type: "restock",
+          entry_type: "restock",
+        });
+      if (logError) throw logError;
 
       return { newAmount, newRestockLevel };
     },
@@ -175,73 +169,6 @@ export function useRestockItem() {
       toast.success(`Stock updated to ${data.newAmount} units`);
     },
     onError: (error) => toast.error(`Restock failed: ${error.message}`),
-  });
-}
-
-// Personnel
-export function usePersonnel() {
-  return useQuery({
-    queryKey: ["personnel"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("personnel")
-        .select("*")
-        .order("name");
-      if (error) throw error;
-      return data as Personnel[];
-    },
-  });
-}
-
-export function useCreatePersonnel() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (person: Omit<Personnel, "person_id" | "created_at" | "updated_at">) => {
-      const { data, error } = await supabase.from("personnel").insert(person).select().single();
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["personnel"] });
-      toast.success("Personnel created successfully");
-    },
-    onError: (error) => toast.error(`Failed to create personnel: ${error.message}`),
-  });
-}
-
-export function useUpdatePersonnel() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ person_id, ...updates }: Partial<Personnel> & { person_id: string }) => {
-      const { data, error } = await supabase
-        .from("personnel")
-        .update(updates)
-        .eq("person_id", person_id)
-        .select()
-        .single();
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["personnel"] });
-      toast.success("Personnel updated successfully");
-    },
-    onError: (error) => toast.error(`Failed to update personnel: ${error.message}`),
-  });
-}
-
-export function useDeletePersonnel() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (person_id: string) => {
-      const { error } = await supabase.from("personnel").delete().eq("person_id", person_id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["personnel"] });
-      toast.success("Personnel deleted successfully");
-    },
-    onError: (error) => toast.error(`Failed to delete personnel: ${error.message}`),
   });
 }
 
@@ -328,47 +255,47 @@ export function useTransactionLogs(filters?: {
         .from("transaction_logs")
         .select(`
           *,
-          personnel(*),
+          profile:profiles!transaction_logs_user_id_fkey(id, full_name),
           projects(*),
           items(*)
         `)
         .order("created_at", { ascending: false });
-      
+
       if (filters?.type) {
         query = query.eq("transaction_type", filters.type);
       }
-      
+
       // Filter by entry_type if set and not "all"
       if (filters?.entryType && filters.entryType !== "all") {
         query = query.eq("entry_type", filters.entryType as "added_item" | "restock" | "checkout");
       }
-      
+
       // Only filter by projectId if it's set and not empty
       if (filters?.projectId && filters.projectId !== "" && filters.projectId !== "all") {
         query = query.eq("project_id", filters.projectId);
       }
-      
+
       if (filters?.year) {
         const startDate = new Date(filters.year, filters.month ? filters.month - 1 : 0, 1);
         const endDate = filters.month
           ? new Date(filters.year, filters.month, 0, 23, 59, 59)
           : new Date(filters.year, 11, 31, 23, 59, 59);
-        
+
         query = query
           .gte("created_at", startDate.toISOString())
           .lte("created_at", endDate.toISOString());
       }
-      
+
       const { data, error } = await query.limit(500);
       if (error) throw error;
-      
+
       // Filter by category client-side (since it's on the joined items table)
       // Only filter if category is set and not empty or "all"
-      let result = data as TransactionLog[];
+      let result = data as unknown as TransactionLog[];
       if (filters?.category && filters.category !== "" && filters.category !== "all") {
         result = result.filter(log => log.items?.category === filters.category);
       }
-      
+
       return result;
     },
   });
@@ -378,23 +305,20 @@ export function useCheckoutItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({
-      person_id,
       project_id,
       item_code,
       quantity = 1,
     }: {
-      person_id: string;
       project_id: string;
       item_code: string;
       quantity?: number;
     }) => {
       // Single atomic RPC: locks the stock row (SELECT FOR UPDATE), validates stock,
       // decrements, and writes the transaction_log — all in one Postgres transaction.
-      // This eliminates the TOCTOU race condition in the previous read→write pattern.
+      // auth.uid() is captured server-side for user_id.
       const { data, error } = await supabase.rpc("checkout_item", {
         p_item_code:  item_code,
         p_quantity:   quantity,
-        p_person_id:  person_id,
         p_project_id: project_id,
       });
 
@@ -427,28 +351,33 @@ export function useABCThresholds() {
   return useQuery({
     queryKey: ["settings", "abc_thresholds"],
     queryFn: async () => {
+      const organizationId = await getCurrentOrganizationId();
       const { data, error } = await supabase
         .from("settings")
         .select("value")
         .eq("key", "abc_thresholds")
+        .eq("organization_id", organizationId)
+        .order("updated_at", { ascending: false })
+        .limit(1)
         .maybeSingle();
-      
+
       if (error) throw error;
-      
+
       // If no data exists, return default thresholds
       if (!data || !data.value) {
         // Try to insert default values
         try {
           await supabase.from("settings").insert({
             key: "abc_thresholds",
-            value: { A: 30, B: 20, C: 10 }
+            value: { A: 30, B: 20, C: 10 },
+            organization_id: organizationId,
           });
         } catch (e) {
           // Ignore insert error (might already exist)
         }
         return { A: 30, B: 20, C: 10 };
       }
-      
+
       return data.value as unknown as ABCThresholds;
     },
   });
@@ -458,14 +387,25 @@ export function useUpdateABCThresholds() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (thresholds: ABCThresholds) => {
-      const { data, error } = await supabase
+      const organizationId = await getCurrentOrganizationId();
+      const { error, count } = await supabase
         .from("settings")
-        .update({ value: { A: thresholds.A, B: thresholds.B, C: thresholds.C } })
+        .update(
+          { value: { A: thresholds.A, B: thresholds.B, C: thresholds.C } },
+          { count: "exact" }
+        )
         .eq("key", "abc_thresholds")
-        .select()
-        .single();
+        .eq("organization_id", organizationId);
       if (error) throw error;
-      return data;
+
+      if (!count) {
+        const { error: insertError } = await supabase.from("settings").insert({
+          key: "abc_thresholds",
+          value: { A: thresholds.A, B: thresholds.B, C: thresholds.C },
+          organization_id: organizationId,
+        });
+        if (insertError) throw insertError;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings"] });
@@ -546,35 +486,6 @@ export function useDeleteCategory() {
   });
 }
 
-// Lookup functions for scanner
-export function useLookupPersonByBarcode() {
-  return useMutation({
-    mutationFn: async (barcode: string) => {
-      const { data, error } = await supabase
-        .from("personnel")
-        .select("*")
-        .ilike("person_barcode", barcode)
-        .single();
-      if (error) throw error;
-      return data as Personnel;
-    },
-  });
-}
-
-export function useLookupProjectByBarcode() {
-  return useMutation({
-    mutationFn: async (barcode: string) => {
-      const { data, error } = await supabase
-        .from("projects")
-        .select("*")
-        .ilike("project_barcode", barcode)
-        .single();
-      if (error) throw error;
-      return data as Project;
-    },
-  });
-}
-
 export function useLookupItemByCode() {
   return useMutation({
     mutationFn: async (code: string) => {
@@ -594,13 +505,28 @@ export function useProjectLabel() {
   return useQuery({
     queryKey: ["settings", "project_label"],
     queryFn: async () => {
+      const organizationId = await getCurrentOrganizationId();
       const { data, error } = await supabase
         .from("settings")
         .select("*")
         .eq("key", "project_label")
+        .eq("organization_id", organizationId)
+        .order("updated_at", { ascending: false })
+        .limit(1)
         .maybeSingle();
       if (error) throw error;
-      if (!data) return "Projects";
+      if (!data) {
+        try {
+          await supabase.from("settings").insert({
+            key: "project_label",
+            value: "Projects",
+            organization_id: organizationId,
+          });
+        } catch (e) {
+          // Ignore insert error (might already exist)
+        }
+        return "Projects";
+      }
       return data.value as string;
     },
   });
@@ -610,14 +536,22 @@ export function useUpdateProjectLabel() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (label: string) => {
-      const { data, error } = await supabase
+      const organizationId = await getCurrentOrganizationId();
+      const { error, count } = await supabase
         .from("settings")
-        .update({ value: label })
+        .update({ value: label }, { count: "exact" })
         .eq("key", "project_label")
-        .select()
-        .single();
+        .eq("organization_id", organizationId);
       if (error) throw error;
-      return data;
+
+      if (!count) {
+        const { error: insertError } = await supabase.from("settings").insert({
+          key: "project_label",
+          value: label,
+          organization_id: organizationId,
+        });
+        if (insertError) throw insertError;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings"] });

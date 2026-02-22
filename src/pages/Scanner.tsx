@@ -1,18 +1,24 @@
-import { useState, useCallback, useRef, useEffect } from "react";
-import { User, FolderKanban, RotateCcw, CheckCircle2 } from "lucide-react";
+import { useState, useCallback, useRef } from "react";
+import { RotateCcw, CheckCircle2, User, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { BarcodeScanner } from "@/components/scanner/BarcodeScanner";
-import { ScannerStep } from "@/components/scanner/ScannerStep";
-import { ScannedItemsList } from "@/components/scanner/ScannedItemsList";
-import { ScanStep, ScanSession } from "@/types/inventory";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  useLookupPersonByBarcode,
-  useLookupProjectByBarcode,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { BarcodeScanner } from "@/components/scanner/BarcodeScanner";
+import { Item } from "@/types/inventory";
+import {
   useLookupItemByCode,
   useCheckoutItem,
-  useProjectLabel,
+  useProjects,
 } from "@/hooks/useInventory";
+import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import {
   parseQRCode,
@@ -20,64 +26,28 @@ import {
   playSuccessBeep,
   playErrorBeep,
 } from "@/lib/qrParser";
-import {
-  trackScanStarted,
-  trackScanSuccess,
-  trackScanFailed,
-  trackSessionCompleted,
-} from "@/lib/analytics";
+import { trackScanSuccess, trackScanFailed } from "@/lib/analytics";
 
 const SCAN_COOLDOWN_MS = 1500;
-const INACTIVITY_TIMEOUT_MS = 60_000;
 
 export default function Scanner() {
-  const [currentStep, setCurrentStep] = useState<ScanStep>("person");
-  const [session, setSession] = useState<ScanSession>({
-    person: null,
-    project: null,
-    scannedItems: [],
-  });
+  const [scannedItem, setScannedItem] = useState<Item | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+  const [quantity, setQuantity] = useState<number>(1);
   const [isProcessing, setIsProcessing] = useState(false);
   const lastScanRef = useRef<{ code: string; time: number } | null>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const sessionStartTimeRef = useRef<number>(Date.now());
-  const sessionRef = useRef(session);
-  useEffect(() => { sessionRef.current = session; }, [session]);
 
-  // Track when scanner is opened
-  useEffect(() => {
-    trackScanStarted();
-  }, []);
-
-  const handleReset = useCallback(() => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    setCurrentStep("person");
-    setSession({ person: null, project: null, scannedItems: [] });
-    lastScanRef.current = null;
-  }, []);
-
-  const resetTimeout = useCallback(() => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => {
-      if (sessionRef.current.person) {
-        toast.info("Session timed out due to inactivity. Resetting...");
-        handleReset();
-      }
-    }, INACTIVITY_TIMEOUT_MS);
-  }, [handleReset]);
-
-  // Clear timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, []);
-
-  const lookupPerson = useLookupPersonByBarcode();
-  const lookupProject = useLookupProjectByBarcode();
+  const { profile } = useAuth();
   const lookupItem = useLookupItemByCode();
   const checkoutItem = useCheckoutItem();
-  const { data: projectLabel } = useProjectLabel();
+  const { data: projects } = useProjects();
+
+  const handleReset = useCallback(() => {
+    setScannedItem(null);
+    setSelectedProjectId("");
+    setQuantity(1);
+    lastScanRef.current = null;
+  }, []);
 
   const handleScan = useCallback(
     async (code: string) => {
@@ -94,143 +64,62 @@ export default function Scanner() {
 
       // Parse the QR code to extract type and value
       const parsed = parseQRCode(code);
-      
-      // Validate the QR matches the current step
-      const validation = validateQRForStep(parsed, currentStep);
+
+      // Validate the QR matches the items step
+      const validation = validateQRForStep(parsed, "items");
       if (!validation.valid) {
         playErrorBeep();
         toast.error(validation.error);
         return;
       }
 
-      // Use the extracted value (or raw code if no label found)
       const lookupValue = parsed.value;
-
-      resetTimeout();
       setIsProcessing(true);
 
       const scanStartTime = Date.now();
       try {
-        if (currentStep === "person") {
-          const person = await lookupPerson.mutateAsync(lookupValue);
-          setSession((s) => ({ ...s, person }));
-          setCurrentStep("project");
-          playSuccessBeep();
-          toast.success(`Person recognized: ${lookupValue} — Welcome, ${person.name}!`);
-          // Track successful person scan
-          trackScanSuccess({ scanType: 'input', itemCount: 1, scanDurationMs: Date.now() - scanStartTime });
-        } else if (currentStep === "project") {
-          const project = await lookupProject.mutateAsync(lookupValue);
-          setSession((s) => ({ ...s, project }));
-          setCurrentStep("items");
-          playSuccessBeep();
-          toast.success(`Project recognized: ${lookupValue} — ${project.project_name}`);
-          // Track successful project scan
-          trackScanSuccess({ scanType: 'input', itemCount: 1, scanDurationMs: Date.now() - scanStartTime });
-        } else if (currentStep === "items") {
-          const item = await lookupItem.mutateAsync(lookupValue);
+        const item = await lookupItem.mutateAsync(lookupValue);
 
-          // Check if item already scanned
-          const existingIndex = session.scannedItems.findIndex(
-            (s) => s.item.item_code === item.item_code
-          );
-
-          if (existingIndex >= 0) {
-            // Increment quantity
-            const existing = session.scannedItems[existingIndex];
-            if (existing.quantity < item.amount) {
-              setSession((s) => ({
-                ...s,
-                scannedItems: s.scannedItems.map((si, i) =>
-                  i === existingIndex ? { ...si, quantity: si.quantity + 1 } : si
-                ),
-              }));
-              playSuccessBeep();
-              toast.success(`${item.description} qty: ${existing.quantity + 1}`);
-            } else {
-              playErrorBeep();
-              toast.warning("Maximum available quantity reached");
-            }
-          } else {
-            // Add new item
-            if (item.amount > 0) {
-              setSession((s) => ({
-                ...s,
-                scannedItems: [...s.scannedItems, { item, quantity: 1 }],
-              }));
-              playSuccessBeep();
-              toast.success(`Added: ${item.description}`);
-              // Track successful item scan
-              trackScanSuccess({ scanType: 'input', itemCount: 1, scanDurationMs: Date.now() - scanStartTime });
-            } else {
-              playErrorBeep();
-              toast.error("Item out of stock!");
-              trackScanFailed({ errorType: 'out_of_stock', scanType: 'input' });
-            }
-          }
+        if (item.amount <= 0) {
+          playErrorBeep();
+          toast.error("Item out of stock!");
+          trackScanFailed({ errorType: 'out_of_stock', scanType: 'input' });
+          return;
         }
+
+        setScannedItem(item);
+        // Default to first project if available
+        if (projects && projects.length > 0 && !selectedProjectId) {
+          setSelectedProjectId(projects[0].project_id);
+        }
+        setQuantity(1);
+        playSuccessBeep();
+        toast.success(`Item found: ${item.description}`);
+        trackScanSuccess({ scanType: 'input', itemCount: 1, scanDurationMs: Date.now() - scanStartTime });
       } catch (error) {
         playErrorBeep();
-        const entityType = currentStep === "person" 
-          ? "Person" 
-          : currentStep === "project" 
-          ? "Project" 
-          : "Item";
         toast.error(
-          `Code ${lookupValue} not found in the registry. Please check if the ${entityType.toLowerCase()} is registered.`
+          `Code ${lookupValue} not found in the registry. Please check if the item is registered.`
         );
-        // Track scan failure
-        trackScanFailed({ errorType: 'not_found', scanType: currentStep === 'items' ? 'input' : undefined });
+        trackScanFailed({ errorType: 'not_found', scanType: 'input' });
       } finally {
         setIsProcessing(false);
       }
     },
-    [currentStep, session.scannedItems, lookupPerson, lookupProject, lookupItem, resetTimeout]
+    [lookupItem, projects, selectedProjectId]
   );
 
-  const handleUpdateQuantity = (itemCode: string, delta: number) => {
-    setSession((s) => ({
-      ...s,
-      scannedItems: s.scannedItems.map((si) =>
-        si.item.item_code === itemCode
-          ? { ...si, quantity: Math.max(1, si.quantity + delta) }
-          : si
-      ),
-    }));
-  };
-
-  const handleRemoveItem = (itemCode: string) => {
-    setSession((s) => ({
-      ...s,
-      scannedItems: s.scannedItems.filter((si) => si.item.item_code !== itemCode),
-    }));
-  };
-
-  const handleCheckout = async () => {
-    if (!session.person || !session.project || session.scannedItems.length === 0) return;
-
-    const sessionDuration = Date.now() - sessionStartTimeRef.current;
-    const totalItems = session.scannedItems.reduce((sum, item) => sum + item.quantity, 0);
+  const handleConfirmCheckout = async () => {
+    if (!scannedItem || !selectedProjectId) return;
 
     setIsProcessing(true);
     try {
-      for (const { item, quantity } of session.scannedItems) {
-        await checkoutItem.mutateAsync({
-          person_id: session.person.person_id,
-          project_id: session.project.project_id,
-          item_code: item.item_code,
-          quantity,
-        });
-      }
-      toast.success("Checkout complete!");
-      // Track session completed
-      trackSessionCompleted({
-        totalItems,
-        sessionDurationMs: sessionDuration,
-        scanType: 'output',
+      await checkoutItem.mutateAsync({
+        project_id: selectedProjectId,
+        item_code: scannedItem.item_code,
+        quantity,
       });
-      // Reset session timer
-      sessionStartTimeRef.current = Date.now();
+      toast.success("Checkout complete!");
       handleReset();
     } catch (error) {
       // Error handled by mutation
@@ -238,7 +127,6 @@ export default function Scanner() {
       setIsProcessing(false);
     }
   };
-
 
   return (
     <div className="space-y-6 max-w-lg mx-auto">
@@ -248,99 +136,112 @@ export default function Scanner() {
           <h1 className="text-2xl font-bold gradient-text">Checkout Scanner</h1>
           <p className="text-muted-foreground">Scan to check out items</p>
         </div>
-        <Button variant="outline" size="sm" onClick={handleReset}>
-          <RotateCcw className="h-4 w-4 mr-2" />
-          Reset
-        </Button>
+        {scannedItem && (
+          <Button variant="outline" size="sm" onClick={handleReset}>
+            <RotateCcw className="h-4 w-4 mr-2" />
+            Cancel
+          </Button>
+        )}
       </div>
 
-      {/* Steps */}
-      <div className="space-y-4">
-        {/* Step 1: Person */}
-        <ScannerStep
-          step={1}
-          title="Scan Person Badge"
-          description="Identify who is checking out items"
-          isActive={currentStep === "person"}
-          isCompleted={!!session.person}
-          completedValue={
-            session.person && (
-              <span className="flex items-center gap-2">
-                <User className="h-4 w-4" />
-                {session.person.name}
-              </span>
-            )
-          }
-        >
-          <BarcodeScanner
-            onScan={handleScan}
-            isActive={currentStep === "person"}
-            placeholder="Scan person badge or enter ID..."
-          />
-        </ScannerStep>
+      {/* Logged-in user badge */}
+      {profile && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <User className="h-4 w-4" />
+          <span>Checking out as: <strong>{profile.full_name || profile.email || "You"}</strong></span>
+        </div>
+      )}
 
-        {/* Step 2: Project */}
-        <ScannerStep
-          step={2}
-          title={`Scan ${projectLabel || "Project"} Code`}
-          description={`Which ${projectLabel || "project"} are these items for?`}
-          isActive={currentStep === "project"}
-          isCompleted={!!session.project}
-          completedValue={
-            session.project && (
-              <span className="flex items-center gap-2">
-                <FolderKanban className="h-4 w-4" />
-                {session.project.project_name}
-              </span>
-            )
-          }
-        >
-          <BarcodeScanner
-            onScan={handleScan}
-            isActive={currentStep === "project"}
-            placeholder={`Scan ${projectLabel || "project"} code or enter ID...`}
-          />
-        </ScannerStep>
-
-        {/* Step 3: Items */}
-        <ScannerStep
-          step={3}
-          title="Scan Items"
-          description="Scan multiple items - same item increases quantity"
-          isActive={currentStep === "items"}
-          isCompleted={false}
-        >
-          <div className="space-y-4">
+      {!scannedItem ? (
+        /* Scan Screen */
+        <Card className="glass-card">
+          <CardHeader>
+            <CardTitle className="text-base">Scan Item Barcode</CardTitle>
+          </CardHeader>
+          <CardContent>
             <BarcodeScanner
               onScan={handleScan}
-              isActive={currentStep === "items"}
+              isActive={!isProcessing}
               placeholder="Scan item barcode or enter code..."
             />
+          </CardContent>
+        </Card>
+      ) : (
+        /* Checkout Details */
+        <Card className="glass-card">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Package className="h-5 w-5 text-primary" />
+              Checkout Details
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Item info */}
+            <div className="rounded-lg bg-secondary/30 p-3 space-y-1">
+              <p className="font-medium">{scannedItem.description}</p>
+              <p className="text-sm text-muted-foreground font-mono">{scannedItem.item_code}</p>
+              <p className="text-sm text-muted-foreground">
+                Available: <strong>{scannedItem.amount}</strong> units
+              </p>
+            </div>
 
-            <Card className="bg-secondary/30">
-              <CardContent className="pt-4">
-                <ScannedItemsList
-                  items={session.scannedItems}
-                  onUpdateQuantity={handleUpdateQuantity}
-                  onRemove={handleRemoveItem}
-                />
-              </CardContent>
-            </Card>
+            {/* Project dropdown */}
+            <div className="space-y-1.5">
+              <Label htmlFor="project-select">Project *</Label>
+              <Select
+                value={selectedProjectId}
+                onValueChange={setSelectedProjectId}
+              >
+                <SelectTrigger id="project-select">
+                  <SelectValue placeholder="Select a project..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {projects?.map((project) => (
+                    <SelectItem key={project.project_id} value={project.project_id}>
+                      {project.project_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-            {session.scannedItems.length > 0 && (
+            {/* Quantity input */}
+            <div className="space-y-1.5">
+              <Label htmlFor="quantity-input">Quantity</Label>
+              <Input
+                id="quantity-input"
+                type="number"
+                min={1}
+                max={scannedItem.amount}
+                value={quantity}
+                onChange={(e) =>
+                  setQuantity(Math.min(scannedItem.amount, Math.max(1, parseInt(e.target.value) || 1)))
+                }
+              />
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-2 pt-2">
               <Button
-                className="w-full"
-                size="lg"
-                onClick={handleCheckout}
+                variant="outline"
+                className="flex-1"
+                onClick={handleReset}
                 disabled={isProcessing}
               >
-                <CheckCircle2 className="h-5 w-5 mr-2" />
-                Complete Checkout ({session.scannedItems.reduce((s, i) => s + i.quantity, 0)} items)
+                Cancel
               </Button>
-            )}
-          </div>
-        </ScannerStep>
-      </div>
+              <Button
+                className="flex-1"
+                onClick={handleConfirmCheckout}
+                disabled={isProcessing || !selectedProjectId}
+              >
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+                Confirm Checkout
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

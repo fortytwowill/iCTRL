@@ -22,18 +22,9 @@ export interface Item {
   updated_at: string;
 }
 
-export interface Personnel {
-  person_id: string;
-  name: string;
-  person_barcode: string;
-  created_at: string;
-  updated_at: string;
-}
-
 export interface Project {
   project_id: string;
   project_name: string;
-  project_barcode: string;
   created_at: string;
   updated_at: string;
 }
@@ -42,22 +33,21 @@ export type EntryType = 'added_item' | 'restock' | 'checkout';
 
 export interface TransactionLog {
   id: string;
-  person_id: string;
+  user_id: string | null;
   project_id: string | null;
   item_code: string;
   quantity: number;
   transaction_type: 'checkout' | 'restock';
   entry_type: EntryType | null;
   created_at: string;
-  personnel?: Personnel;
+  profile?: { id: string; full_name: string | null } | null;
   projects?: Project | null;
   items?: Item;
 }
 
-export type ScanStep = 'person' | 'project' | 'items';
+export type ScanStep = 'items';
 
 export interface ScanSession {
-  person: Personnel | null;
   project: Project | null;
   scannedItems: { item: Item; quantity: number }[];
 }

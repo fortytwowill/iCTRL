@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Package, Users, FolderKanban, Plus, Pencil, Trash2, RefreshCw, Tag, QrCode } from "lucide-react";
+import { Package, FolderKanban, Plus, Pencil, Trash2, RefreshCw, Tag, QrCode } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,10 +42,6 @@ import {
   useUpdateItem,
   useDeleteItem,
   useRestockItem,
-  usePersonnel,
-  useCreatePersonnel,
-  useUpdatePersonnel,
-  useDeletePersonnel,
   useProjects,
   useCreateProject,
   useUpdateProject,
@@ -57,7 +53,7 @@ import {
   useABCThresholds,
   useProjectLabel,
 } from "@/hooks/useInventory";
-import { Item, Personnel, Project, ABCClassification, Category, isLowStock } from "@/types/inventory";
+import { Item, Project, ABCClassification, Category, isLowStock } from "@/types/inventory";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -70,7 +66,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 
-// Item Form - Removed Current Quantity, uses only Initial Quantity
+// Item Form - Full edit support for all item fields
 function ItemForm({
   item,
   categories,
@@ -119,7 +115,6 @@ function ItemForm({
             value={formData.item_code}
             onChange={(e) => setFormData((f) => ({ ...f, item_code: e.target.value }))}
             required
-            disabled={!!item}
           />
         </div>
         <div>
@@ -216,6 +211,29 @@ function ItemForm({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
+        {item ? (
+          <div>
+            <Label htmlFor="initial_quantity">Initial Quantity</Label>
+            <Input
+              id="initial_quantity"
+              type="number"
+              min="0"
+              value={formData.initial_quantity}
+              onChange={(e) => setFormData((f) => ({ ...f, initial_quantity: parseInt(e.target.value) || 0 }))}
+            />
+          </div>
+        ) : (
+          <div>
+            <Label htmlFor="restock_level">Total Restocked</Label>
+            <Input
+              id="restock_level"
+              type="number"
+              min="0"
+              value={formData.restock_level}
+              onChange={(e) => setFormData((f) => ({ ...f, restock_level: parseInt(e.target.value) || 0 }))}
+            />
+          </div>
+        )}
         <div>
           <Label htmlFor="unit_value">Unit Value ($)</Label>
           <Input
@@ -235,8 +253,7 @@ function ItemForm({
               type="number"
               min="0"
               value={formData.restock_level}
-              disabled
-              className="bg-muted"
+              onChange={(e) => setFormData((f) => ({ ...f, restock_level: parseInt(e.target.value) || 0 }))}
             />
           </div>
         )}
@@ -342,58 +359,7 @@ function CategoryForm({
   );
 }
 
-// Personnel Form
-function PersonnelForm({
-  person,
-  onSubmit,
-  onClose,
-}: {
-  person?: Personnel;
-  onSubmit: (data: Omit<Personnel, "person_id" | "created_at" | "updated_at">) => void;
-  onClose: () => void;
-}) {
-  const [formData, setFormData] = useState({
-    name: person?.name || "",
-    person_barcode: person?.person_barcode || "",
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit(formData);
-    onClose();
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <Label htmlFor="name">Name</Label>
-        <Input
-          id="name"
-          value={formData.name}
-          onChange={(e) => setFormData((f) => ({ ...f, name: e.target.value }))}
-          required
-        />
-      </div>
-      <div>
-        <Label htmlFor="person_barcode">Badge/Barcode ID</Label>
-        <Input
-          id="person_barcode"
-          value={formData.person_barcode}
-          onChange={(e) => setFormData((f) => ({ ...f, person_barcode: e.target.value }))}
-          required
-        />
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit">{person ? "Update" : "Create"}</Button>
-      </div>
-    </form>
-  );
-}
-
-// Project Form
+// Project Form — name only (no barcode)
 function ProjectForm({
   project,
   onSubmit,
@@ -406,14 +372,11 @@ function ProjectForm({
   projectLabel?: string;
 }) {
   const label = projectLabel || "Project";
-  const [formData, setFormData] = useState({
-    project_name: project?.project_name || "",
-    project_barcode: project?.project_barcode || "",
-  });
+  const [projectName, setProjectName] = useState(project?.project_name || "");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(formData);
+    onSubmit({ project_name: projectName.trim() });
     onClose();
   };
 
@@ -423,17 +386,8 @@ function ProjectForm({
         <Label htmlFor="project_name">{label} Name</Label>
         <Input
           id="project_name"
-          value={formData.project_name}
-          onChange={(e) => setFormData((f) => ({ ...f, project_name: e.target.value }))}
-          required
-        />
-      </div>
-      <div>
-        <Label htmlFor="project_barcode">{label} Barcode</Label>
-        <Input
-          id="project_barcode"
-          value={formData.project_barcode}
-          onChange={(e) => setFormData((f) => ({ ...f, project_barcode: e.target.value }))}
+          value={projectName}
+          onChange={(e) => setProjectName(e.target.value)}
           required
         />
       </div>
@@ -447,7 +401,7 @@ function ProjectForm({
   );
 }
 
-// QR Code Dialog Component - Generic for Item, Personnel, and Project
+// QR Code Dialog Component - for Item only
 function QRCodeDialog({
   open,
   onOpenChange,
@@ -480,10 +434,10 @@ function QRCodeDialog({
 
   const handlePrint = () => {
     if (!qrValue || !title || !qrRef.current) return;
-    
+
     try {
       const dataUrl = qrRef.current.toDataURL("image/png");
-      
+
       // Create hidden iframe for printing
       const iframe = document.createElement('iframe');
       iframe.style.display = 'none';
@@ -491,13 +445,13 @@ function QRCodeDialog({
       iframe.style.right = '0';
       iframe.style.bottom = '0';
       document.body.appendChild(iframe);
-      
+
       const iframeDoc = iframe.contentWindow?.document;
       if (!iframeDoc) {
         document.body.removeChild(iframe);
         return;
       }
-      
+
       iframeDoc.open();
       iframeDoc.write(`
         <!DOCTYPE html>
@@ -542,7 +496,7 @@ function QRCodeDialog({
         </html>
       `);
       iframeDoc.close();
-      
+
       // Clean up iframe after printing
       iframe.onload = () => {
         setTimeout(() => {
@@ -575,8 +529,8 @@ function QRCodeDialog({
               <p className="font-mono font-bold text-lg">{title}</p>
               {subtitle && <p className="text-muted-foreground text-sm">{subtitle}</p>}
             </div>
-            <Button 
-              onClick={handlePrint} 
+            <Button
+              onClick={handlePrint}
               className="w-full"
               disabled={!qrDataUrl}
             >
@@ -593,28 +547,21 @@ function QRCodeDialog({
 export default function Manage() {
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
   const [restockDialogOpen, setRestockDialogOpen] = useState(false);
-  const [personDialogOpen, setPersonDialogOpen] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Item | undefined>();
   const [restockingItem, setRestockingItem] = useState<Item | undefined>();
-  const [editingPerson, setEditingPerson] = useState<Personnel | undefined>();
   const [editingProject, setEditingProject] = useState<Project | undefined>();
   const [editingCategory, setEditingCategory] = useState<Category | undefined>();
   const [deleteConfirm, setDeleteConfirm] = useState<{
-    type: "item" | "person" | "project" | "category";
+    type: "item" | "project" | "category";
     id: string;
     name: string;
   } | null>(null);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrItem, setQrItem] = useState<Item | undefined>();
-  const [qrPersonDialogOpen, setQrPersonDialogOpen] = useState(false);
-  const [qrPerson, setQrPerson] = useState<Personnel | undefined>();
-  const [qrProjectDialogOpen, setQrProjectDialogOpen] = useState(false);
-  const [qrProject, setQrProject] = useState<Project | undefined>();
 
   const { data: items, isLoading: itemsLoading } = useItems();
-  const { data: personnel, isLoading: personnelLoading } = usePersonnel();
   const { data: projects, isLoading: projectsLoading } = useProjects();
   const { data: categories, isLoading: categoriesLoading } = useCategories();
   const { data: thresholds } = useABCThresholds();
@@ -624,9 +571,6 @@ export default function Manage() {
   const updateItem = useUpdateItem();
   const deleteItem = useDeleteItem();
   const restockItem = useRestockItem();
-  const createPersonnel = useCreatePersonnel();
-  const updatePersonnel = useUpdatePersonnel();
-  const deletePersonnel = useDeletePersonnel();
   const createProject = useCreateProject();
   const updateProject = useUpdateProject();
   const deleteProject = useDeleteProject();
@@ -640,8 +584,6 @@ export default function Manage() {
     if (!deleteConfirm) return;
     if (deleteConfirm.type === "item") {
       deleteItem.mutate(deleteConfirm.id);
-    } else if (deleteConfirm.type === "person") {
-      deletePersonnel.mutate(deleteConfirm.id);
     } else if (deleteConfirm.type === "project") {
       deleteProject.mutate(deleteConfirm.id);
     } else if (deleteConfirm.type === "category") {
@@ -683,7 +625,7 @@ export default function Manage() {
         </div>
 
         <Tabs defaultValue="items" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="items" className="flex items-center gap-2">
               <Package className="h-4 w-4" />
               <span className="hidden sm:inline">Items</span>
@@ -691,10 +633,6 @@ export default function Manage() {
             <TabsTrigger value="categories" className="flex items-center gap-2">
               <Tag className="h-4 w-4" />
               <span className="hidden sm:inline">Categories</span>
-            </TabsTrigger>
-            <TabsTrigger value="personnel" className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              <span className="hidden sm:inline">Personnel</span>
             </TabsTrigger>
             <TabsTrigger value="projects" className="flex items-center gap-2">
               <FolderKanban className="h-4 w-4" />
@@ -729,8 +667,8 @@ export default function Manage() {
                         item={editingItem}
                         categories={categories}
                         onSubmit={(data) => {
-                          if (editingItem) {
-                            updateItem.mutate({ ...data, item_code: editingItem.item_code });
+                        if (editingItem) {
+                          updateItem.mutate({ ...data, original_item_code: editingItem.item_code });
                           } else {
                             createItem.mutate(data);
                           }
@@ -796,7 +734,7 @@ export default function Manage() {
                             <TableCell className="text-center">
                               <ABCBadge curve={item.abc_curve} />
                             </TableCell>
-                            <TableCell 
+                            <TableCell
                               className={cn(
                                 "text-right font-bold",
                                 item.amount === 0 && "text-destructive",
@@ -973,125 +911,6 @@ export default function Manage() {
             </Card>
           </TabsContent>
 
-          {/* Personnel Tab */}
-          <TabsContent value="personnel">
-            <Card className="glass-card">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Personnel</CardTitle>
-                <Dialog open={personDialogOpen} onOpenChange={setPersonDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setEditingPerson(undefined);
-                        setPersonDialogOpen(true);
-                      }}
-                    >
-                      <Plus className="h-4 w-4 mr-2" />
-                      Add Person
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>{editingPerson ? "Edit Person" : "Add New Person"}</DialogTitle>
-                    </DialogHeader>
-                    <PersonnelForm
-                      person={editingPerson}
-                      onSubmit={(data) => {
-                        if (editingPerson) {
-                          updatePersonnel.mutate({ ...data, person_id: editingPerson.person_id });
-                        } else {
-                          createPersonnel.mutate(data);
-                        }
-                      }}
-                      onClose={() => setPersonDialogOpen(false)}
-                    />
-                  </DialogContent>
-                </Dialog>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Badge ID</TableHead>
-                        <TableHead className="w-24" />
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {personnelLoading ? (
-                        Array.from({ length: 3 }).map((_, i) => (
-                          <TableRow key={i}>
-                            <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                            <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                            <TableCell><Skeleton className="h-8 w-16" /></TableCell>
-                          </TableRow>
-                        ))
-                      ) : personnel?.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
-                            No personnel yet
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        personnel?.map((person) => (
-                          <TableRow key={person.person_id}>
-                            <TableCell className="font-medium">{person.name}</TableCell>
-                            <TableCell className="font-mono text-muted-foreground">
-                              {person.person_barcode}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-500/10"
-                                  onClick={() => {
-                                    setQrPerson(person);
-                                    setQrPersonDialogOpen(true);
-                                  }}
-                                  title="Generate QR Code"
-                                >
-                                  <QrCode className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => {
-                                    setEditingPerson(person);
-                                    setPersonDialogOpen(true);
-                                  }}
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-destructive"
-                                  onClick={() =>
-                                    setDeleteConfirm({
-                                      type: "person",
-                                      id: person.person_id,
-                                      name: person.name,
-                                    })
-                                  }
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
           {/* Projects Tab */}
           <TabsContent value="projects">
             <Card className="glass-card">
@@ -1137,7 +956,6 @@ export default function Manage() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>{projectLabel || "Project"} Name</TableHead>
-                        <TableHead>Barcode</TableHead>
                         <TableHead className="w-24" />
                       </TableRow>
                     </TableHeader>
@@ -1146,13 +964,12 @@ export default function Manage() {
                         Array.from({ length: 3 }).map((_, i) => (
                           <TableRow key={i}>
                             <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                            <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                             <TableCell><Skeleton className="h-8 w-16" /></TableCell>
                           </TableRow>
                         ))
                       ) : projects?.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                          <TableCell colSpan={2} className="text-center py-8 text-muted-foreground">
                             No {projectLabel || "projects"} yet
                           </TableCell>
                         </TableRow>
@@ -1160,23 +977,8 @@ export default function Manage() {
                         projects?.map((project) => (
                           <TableRow key={project.project_id}>
                             <TableCell className="font-medium">{project.project_name}</TableCell>
-                            <TableCell className="font-mono text-muted-foreground">
-                              {project.project_barcode}
-                            </TableCell>
                             <TableCell>
                               <div className="flex gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-500/10"
-                                  onClick={() => {
-                                    setQrProject(project);
-                                    setQrProjectDialogOpen(true);
-                                  }}
-                                  title="Generate QR Code"
-                                >
-                                  <QrCode className="h-4 w-4" />
-                                </Button>
                                 <Button
                                   variant="ghost"
                                   size="icon"
@@ -1259,24 +1061,6 @@ export default function Manage() {
           qrValue={qrItem ? `Item code: ${qrItem.item_code}` : undefined}
           title={qrItem?.item_code}
           subtitle={qrItem?.description}
-        />
-
-        {/* Personnel QR Code Dialog */}
-        <QRCodeDialog
-          open={qrPersonDialogOpen}
-          onOpenChange={setQrPersonDialogOpen}
-          qrValue={qrPerson ? `Person: ${qrPerson.person_barcode}` : undefined}
-          title={qrPerson?.name}
-          subtitle={qrPerson?.person_barcode}
-        />
-
-        {/* Project QR Code Dialog */}
-        <QRCodeDialog
-          open={qrProjectDialogOpen}
-          onOpenChange={setQrProjectDialogOpen}
-          qrValue={qrProject ? `Project: ${qrProject.project_barcode}` : undefined}
-          title={qrProject?.project_name}
-          subtitle={qrProject?.project_barcode}
         />
       </div>
     </TooltipProvider>

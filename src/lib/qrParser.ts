@@ -1,9 +1,9 @@
 /**
  * QR Code Parser for formatted text strings
- * Supports formats like "Personne: P123", "Project: PRJ001", "Item code: ITEM123"
+ * Supports formats like "Project: PRJ001", "Item code: ITEM123"
  */
 
-export type QRType = 'person' | 'project' | 'item' | 'unknown';
+export type QRType = 'project' | 'item' | 'unknown';
 
 export interface ParsedQR {
   type: QRType;
@@ -13,11 +13,6 @@ export interface ParsedQR {
 
 // Default label mappings for each step type
 const DEFAULT_LABEL_PATTERNS: Record<QRType, RegExp[]> = {
-  person: [
-    /^Personne\s*:\s*(.+)$/i,
-    /^Person\s*:\s*(.+)$/i,
-    /^Personnel\s*:\s*(.+)$/i,
-  ],
   project: [
     /^Project\s*:\s*(.+)$/i,
     /^Projet\s*:\s*(.+)$/i,
@@ -56,9 +51,6 @@ export function resetLabelPatterns(): void {
 }
 
 /**
- * Parse a QR code string to extract the type and value
- */
-/**
  * Normalize a scanned value: trim whitespace and convert to uppercase
  */
 export function normalizeValue(value: string): string {
@@ -71,11 +63,11 @@ export function normalizeValue(value: string): string {
  */
 export function parseQRCode(raw: string): ParsedQR {
   const trimmed = raw.trim();
-  
+
   // Try to match against known patterns
   for (const [type, patterns] of Object.entries(LABEL_PATTERNS) as [QRType, RegExp[]][]) {
     if (type === 'unknown') continue;
-    
+
     for (const pattern of patterns) {
       const match = trimmed.match(pattern);
       if (match && match[1]) {
@@ -87,7 +79,7 @@ export function parseQRCode(raw: string): ParsedQR {
       }
     }
   }
-  
+
   // If no pattern matches, return as unknown with the raw value
   // This allows backward compatibility with plain barcodes
   // Still normalize the value to uppercase
@@ -100,36 +92,29 @@ export function parseQRCode(raw: string): ParsedQR {
 
 /**
  * Validate that a parsed QR matches the expected step
+ * Only 'items' step is used in the new single-step flow.
  */
 export function validateQRForStep(
   parsed: ParsedQR,
-  expectedStep: 'person' | 'project' | 'items'
+  expectedStep: 'items'
 ): { valid: boolean; error?: string } {
   const stepToType: Record<string, QRType> = {
-    person: 'person',
-    project: 'project',
     items: 'item',
   };
-  
+
   const expectedType = stepToType[expectedStep];
-  
+
   // If QR has a recognized type, it must match the expected step
   if (parsed.type !== 'unknown') {
     if (parsed.type === expectedType) {
       return { valid: true };
     }
-    
+
     // Wrong type for current step
-    const errorMessages: Record<string, string> = {
-      person: "Invalid QR format. Please ensure the QR contains 'Personne'.",
-      project: "Invalid QR format. Please ensure the QR contains 'Project'.",
-      items: "Invalid QR format. Please ensure the QR contains 'Item code'.",
-    };
-    
-    return { valid: false, error: errorMessages[expectedStep] };
+    return { valid: false, error: "Invalid QR format. Please ensure the QR contains 'Item code'." };
   }
-  
-  // Unknown type (plain barcode) - allow for backward compatibility
+
+  // Unknown type (plain barcode) — allow for backward compatibility
   return { valid: true };
 }
 
@@ -141,16 +126,16 @@ export function playSuccessBeep(): void {
     const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
-    
+
     oscillator.connect(gainNode);
     gainNode.connect(audioContext.destination);
-    
+
     oscillator.frequency.value = 1200; // Higher frequency for success
     oscillator.type = 'sine';
-    
+
     gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
     gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
-    
+
     oscillator.start(audioContext.currentTime);
     oscillator.stop(audioContext.currentTime + 0.15);
   } catch (e) {
@@ -167,16 +152,16 @@ export function playErrorBeep(): void {
     const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
-    
+
     oscillator.connect(gainNode);
     gainNode.connect(audioContext.destination);
-    
+
     oscillator.frequency.value = 300; // Lower frequency for error
     oscillator.type = 'sine';
-    
+
     gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
     gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
-    
+
     oscillator.start(audioContext.currentTime);
     oscillator.stop(audioContext.currentTime + 0.3);
   } catch (e) {

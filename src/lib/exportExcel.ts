@@ -118,7 +118,7 @@ export async function exportLogsToExcel(
       UnitValue:    unitValue,
       TotalValue:   log.quantity * unitValue,
       ABCCurve:     log.items?.abc_curve ?? '',
-      Person:       log.personnel?.name ?? 'Unknown',
+      Person:       log.profile?.full_name ?? 'Unknown',
       Project:      log.projects?.project_name ?? 'Unknown',
       Type:         log.transaction_type === 'checkout' ? 'Output' : 'Input',
     });

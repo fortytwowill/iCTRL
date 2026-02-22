@@ -236,7 +236,7 @@ export default function InputLogs() {
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                       <span className="flex items-center gap-1 break-words min-w-0">
                         <User className="h-3 w-3 shrink-0" />
-                        {log.personnel?.name || "System"}
+                        {log.profile?.full_name || "System"}
                       </span>
                       {log.projects && (
                         <span className="flex items-center gap-1 break-words min-w-0">
