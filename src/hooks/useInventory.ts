@@ -33,7 +33,7 @@ export function useCreateItem() {
       const trimmedItem = {
         ...item,
         item_code: item.item_code.trim(),
-        external_item_code: item.external_item_code?.trim() || null,
+        vendor_code: item.vendor_code?.trim() || null,
         description: item.description.trim(),
         // Set amount = initial_quantity for new items
         amount: item.initial_quantity,
@@ -75,8 +75,8 @@ export function useUpdateItem() {
       const trimmedUpdates = {
         ...updates,
         ...(updates.item_code && { item_code: updates.item_code.trim() }),
-        ...(updates.external_item_code !== undefined && {
-          external_item_code: updates.external_item_code?.trim() || null
+        ...(updates.vendor_code !== undefined && {
+          vendor_code: updates.vendor_code?.trim() || null
         }),
         ...(updates.description && { description: updates.description.trim() }),
       };

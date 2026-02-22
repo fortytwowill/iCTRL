@@ -8,7 +8,7 @@ ALTER TABLE public.items ADD COLUMN IF NOT EXISTS initial_quantity INTEGER;
 ALTER TABLE public.items ADD COLUMN IF NOT EXISTS optimal_inventory INTEGER;
 ALTER TABLE public.items ADD COLUMN IF NOT EXISTS restock_level INTEGER;
 ALTER TABLE public.items ADD COLUMN IF NOT EXISTS unit_value NUMERIC;
-ALTER TABLE public.items ADD COLUMN IF NOT EXISTS external_item_code TEXT;
+ALTER TABLE public.items ADD COLUMN IF NOT EXISTS vendor_code TEXT;
 ALTER TABLE public.items ADD COLUMN IF NOT EXISTS organization_id UUID;
 
 -- Personnel table - add missing columns

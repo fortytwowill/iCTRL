@@ -4,7 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
-import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { ProtectedRoute, AdminRoute, WriteAccessRoute } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import Login from "./pages/Login";
 import AcceptInvitation from "./pages/AcceptInvitation";
@@ -61,7 +61,9 @@ const App = () => (
             path="/setup"
             element={
               <ProtectedRoute>
-                <SetupWizard />
+                <AdminRoute>
+                  <SetupWizard />
+                </AdminRoute>
               </ProtectedRoute>
             }
           />
@@ -75,12 +77,33 @@ const App = () => (
               }
             >
               <Route path="/" element={<Dashboard />} />
-              <Route path="/scanner" element={<Scanner />} />
+              <Route
+                path="/scanner"
+                element={
+                  <WriteAccessRoute>
+                    <Scanner />
+                  </WriteAccessRoute>
+                }
+              />
               <Route path="/logs" element={<Navigate to="/logs/output" replace />} />
               <Route path="/logs/output" element={<OutputLogs />} />
               <Route path="/logs/input" element={<InputLogs />} />
-              <Route path="/manage" element={<Manage />} />
-              <Route path="/configurations" element={<Configurations />} />
+              <Route
+                path="/manage"
+                element={
+                  <AdminRoute>
+                    <Manage />
+                  </AdminRoute>
+                }
+              />
+              <Route
+                path="/configurations"
+                element={
+                  <AdminRoute>
+                    <Configurations />
+                  </AdminRoute>
+                }
+              />
             </Route>
             
             {/* 404 */}

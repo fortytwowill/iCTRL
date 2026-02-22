@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS public.items (
   optimal_inventory INTEGER,
   restock_level INTEGER,
   unit_value NUMERIC,
-  external_item_code TEXT,
+  vendor_code TEXT,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );

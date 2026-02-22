@@ -111,7 +111,7 @@ export async function exportLogsToExcel(
       Date:         format(new Date(log.created_at), 'yyyy-MM-dd'),
       Time:         format(new Date(log.created_at), 'HH:mm:ss'),
       ItemCode:     log.item_code,
-      ExternalCode: log.items?.external_item_code ?? '',
+      ExternalCode: log.items?.vendor_code ?? '',
       Description:  log.items?.description ?? '',
       Category:     log.items?.category ?? '',
       Quantity:     log.quantity,
@@ -157,7 +157,7 @@ export async function exportLowStockToExcel(
 
   worksheet.columns = [
     { header: 'Item Code',           key: 'ItemCode',          width: 18 },
-    { header: 'Vendor Code',         key: 'ExternalCode',      width: 18 },
+    { header: 'Vendor Code',       key: 'ExternalCode',      width: 18 },
     { header: 'Description',         key: 'Description',       width: 32 },
     { header: 'Category',            key: 'Category',          width: 16 },
     { header: 'Current Stock',       key: 'CurrentStock',      width: 16 },
@@ -183,7 +183,7 @@ export async function exportLowStockToExcel(
 
     worksheet.addRow({
       ItemCode:          item.item_code,
-      ExternalCode:      item.external_item_code ?? '',
+      ExternalCode:      item.vendor_code ?? '',
       Description:       item.description,
       Category:          item.category,
       CurrentStock:      item.amount,

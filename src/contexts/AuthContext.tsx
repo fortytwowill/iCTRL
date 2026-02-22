@@ -127,6 +127,7 @@ export interface AuthContextType {
   isMasterAdmin: boolean;
   isReadOnly: boolean;
   updateUserRole: (userId: string, newRole: UserRole) => Promise<{ error: Error | null }>;
+  removeUser: (userId: string) => Promise<{ error: Error | null }>;
   fetchOrganizationUsers: () => Promise<OrganizationUser[]>;
   inviteUser: (email: string, role: UserRole) => Promise<{
     error: Error | null;
@@ -253,6 +254,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Refresh current user's profile to get updated role
       if (user) {
         await fetchProfile(user.id);
+      }
+
+      return { error: null };
+    } catch (error) {
+      return { error: error as Error };
+    }
+  };
+
+  const removeUser = async (userId: string) => {
+    try {
+      const { error } = await supabase.functions.invoke("delete-user", {
+        body: { targetUserId: userId },
+      });
+
+      if (error) {
+        let detail = "";
+        const ctx = (error as any).context;
+        if (ctx?.text) {
+          try {
+            const raw = await ctx.text();
+            try {
+              const parsed = JSON.parse(raw);
+              detail = parsed?.error || parsed?.message || raw;
+            } catch {
+              detail = raw;
+            }
+          } catch {
+            // Ignore body parse failures and keep fallback message
+          }
+        }
+        throw new Error(detail || error.message);
       }
 
       return { error: null };
@@ -399,6 +431,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isMasterAdmin,
     isReadOnly,
     updateUserRole,
+    removeUser,
     fetchOrganizationUsers,
     inviteUser,
     fetchOrganizationInvitations,

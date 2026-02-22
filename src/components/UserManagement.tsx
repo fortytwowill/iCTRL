@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Users, Crown, Shield, User, Loader2, AlertCircle, Mail, X, Clock } from "lucide-react";
+import { Users, Crown, Shield, User, Loader2, AlertCircle, Mail, X, Clock, Trash2 } from "lucide-react";
 import { useAuth, OrganizationUser, UserRole } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,12 +35,13 @@ interface Invitation {
 }
 
 export default function UserManagement() {
-  const { fetchOrganizationUsers, updateUserRole, user, isMasterAdmin, inviteUser, fetchOrganizationInvitations, deleteInvitation } = useAuth();
+  const { fetchOrganizationUsers, updateUserRole, removeUser, user, isMasterAdmin, inviteUser, fetchOrganizationInvitations, deleteInvitation } = useAuth();
   const { toast } = useToast();
   const [users, setUsers] = useState<OrganizationUser[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   
   // Invitation dialog state
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
@@ -153,6 +154,41 @@ export default function UserManagement() {
     setUpdatingId(null);
   };
 
+  const handleRemoveUser = async (orgUser: OrganizationUser) => {
+    if (orgUser.id === user?.id) {
+      toast({
+        variant: "destructive",
+        title: "Action blocked",
+        description: "You cannot remove your own account.",
+      });
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Remove ${orgUser.full_name || orgUser.email} from the organization?\n\nThis will permanently delete their access account.`
+    );
+    if (!confirmed) return;
+
+    setRemovingId(orgUser.id);
+    const { error } = await removeUser(orgUser.id);
+
+    if (error) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message,
+      });
+    } else {
+      toast({
+        title: "User removed",
+        description: `${orgUser.email} has been removed.`,
+      });
+      await loadUsers();
+    }
+
+    setRemovingId(null);
+  };
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-US", {
       year: "numeric",
@@ -248,7 +284,7 @@ export default function UserManagement() {
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-muted-foreground">
-                    The user will be invited with read_only role. You can change their role after they create their account.
+                    The selected role will be applied automatically when the invited user completes signup.
                   </p>
                 </div>
                 <div className="flex justify-end gap-2">
@@ -366,45 +402,60 @@ export default function UserManagement() {
                       </Badge>
                       
                       {!isCurrentUser && (
-                        <Select
-                          value={orgUser.role}
-                          onValueChange={(value) => handleRoleChange(orgUser.id, value as UserRole)}
-                          disabled={updatingId === orgUser.id}
-                        >
-                          <SelectTrigger className="w-32">
-                            {updatingId === orgUser.id ? (
+                        <>
+                          <Select
+                            value={orgUser.role}
+                            onValueChange={(value) => handleRoleChange(orgUser.id, value as UserRole)}
+                            disabled={updatingId === orgUser.id || removingId === orgUser.id}
+                          >
+                            <SelectTrigger className="w-32">
+                              {updatingId === orgUser.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <SelectValue />
+                              )}
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="master_admin">
+                                <div className="flex items-center gap-2">
+                                  <Crown className="h-3 w-3" />
+                                  Master Admin
+                                </div>
+                              </SelectItem>
+                              <SelectItem value="admin">
+                                <div className="flex items-center gap-2">
+                                  <Shield className="h-3 w-3" />
+                                  Admin
+                                </div>
+                              </SelectItem>
+                              <SelectItem value="user">
+                                <div className="flex items-center gap-2">
+                                  <User className="h-3 w-3" />
+                                  User
+                                </div>
+                              </SelectItem>
+                              <SelectItem value="read_only">
+                                <div className="flex items-center gap-2">
+                                  <Clock className="h-3 w-3" />
+                                  Read Only
+                                </div>
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => handleRemoveUser(orgUser)}
+                            disabled={removingId === orgUser.id || updatingId === orgUser.id}
+                          >
+                            {removingId === orgUser.id ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
                             ) : (
-                              <SelectValue />
+                              <Trash2 className="h-4 w-4" />
                             )}
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="master_admin">
-                              <div className="flex items-center gap-2">
-                                <Crown className="h-3 w-3" />
-                                Master Admin
-                              </div>
-                            </SelectItem>
-                            <SelectItem value="admin">
-                              <div className="flex items-center gap-2">
-                                <Shield className="h-3 w-3" />
-                                Admin
-                              </div>
-                            </SelectItem>
-                            <SelectItem value="user">
-                              <div className="flex items-center gap-2">
-                                <User className="h-3 w-3" />
-                                User
-                              </div>
-                            </SelectItem>
-                            <SelectItem value="read_only">
-                              <div className="flex items-center gap-2">
-                                <Clock className="h-3 w-3" />
-                                Read Only
-                              </div>
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
+                            Remove
+                          </Button>
+                        </>
                       )}
                     </div>
                   </div>

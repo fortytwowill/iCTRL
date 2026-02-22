@@ -114,9 +114,12 @@ function PlanBanner({ plan, daysLeft }: { plan: string; daysLeft: number | null 
 
 export function AppLayout() {
   const location = useLocation();
-  const { signOut, user, isAdmin } = useAuth();
+  const { signOut, user, isAdmin, isReadOnly } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { plan, daysLeft } = usePlanStatus();
+  const visibleMainNavItems = isReadOnly
+    ? mainNavItems.filter((item) => item.path !== "/scanner")
+    : mainNavItems;
 
   const isLogsActive = location.pathname.startsWith("/logs");
   const isSettingsActive = location.pathname === "/manage" || location.pathname === "/configurations";
@@ -151,12 +154,12 @@ export function AppLayout() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
               <Package className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="text-lg font-bold gradient-text">InventoryCtrl</span>
+            <span className="text-lg font-bold gradient-text">InventoryCTRL</span>
           </Link>
           
           {/* Desktop Nav */}
           <nav className="hidden md:flex items-center gap-1">
-            {mainNavItems.map((item) => (
+            {visibleMainNavItems.map((item) => (
               <NavLink key={item.path} {...item} />
             ))}
 
@@ -269,7 +272,7 @@ export function AppLayout() {
             </SheetTrigger>
             <SheetContent side="right" className="w-64">
               <nav className="flex flex-col gap-2 mt-6">
-                {mainNavItems.map((item) => (
+                {visibleMainNavItems.map((item) => (
                   <NavLink key={item.path} {...item} onClick={() => setMobileMenuOpen(false)} />
                 ))}
                 
@@ -320,7 +323,7 @@ export function AppLayout() {
         <div className="flex items-center justify-around py-2">
           {[
             { path: "/", label: "Inventory", icon: Package },
-            { path: "/scanner", label: "Scanner", icon: ScanLine },
+            ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: ScanLine }]),
             { path: "/logs/output", label: "Logs", icon: ClipboardList },
             ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: Settings }] : []),
           ].map((item) => {
