@@ -36,7 +36,7 @@ export interface AuthContextType {
   isReadOnly: boolean;
   updateUserRole: (userId: string, newRole: UserRole) => Promise<{ error: Error | null }>;
   fetchOrganizationUsers: () => Promise<OrganizationUser[]>;
-  inviteUser: (email: string, role: UserRole) => Promise<{ error: Error | null; token?: string }>;
+  inviteUser: (email: string, role: UserRole) => Promise<{ error: Error | null; invitationId?: string }>;
   fetchOrganizationInvitations: () => Promise<any[]>;
   deleteInvitation: (invitationId: string) => Promise<{ error: Error | null }>;
   checkOrganizationNameExists: (name: string) => Promise<boolean>;
@@ -191,11 +191,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: new Error(error.message || "Failed to send invitation") };
       }
 
-      if (data?.error) {
-        return { error: new Error(data.error) };
+      if (!data?.success) {
+        return { error: new Error(data?.error || "Failed to send invitation") };
       }
 
-      return { error: null, token: data?.token };
+      return { error: null, invitationId: data?.invitationId };
     } catch (error) {
       return { error: error as Error };
     }

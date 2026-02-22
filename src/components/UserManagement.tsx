@@ -76,7 +76,7 @@ export default function UserManagement() {
     }
     
     setIsInviting(true);
-    const { error, token } = await inviteUser(inviteEmail, inviteRole);
+    const { error } = await inviteUser(inviteEmail, inviteRole);
     
     if (error) {
       toast({

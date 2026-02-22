@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Package, Loader2, ArrowLeft, ShieldAlert, Timer, KeyRound, Mail } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,12 +32,8 @@ type View = "signIn" | "signUp" | "forgotPassword" | "resetSent" | "setNewPasswo
 
 export default function Login() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const { signIn, signUp, resetPassword, updatePassword, checkOrganizationNameExists, inviteUser } = useAuth();
-
-  // ── View state - extended for invitation
-  type FullView = View | "acceptInvitation";
-  const [view, setView] = useState<FullView>("signIn");
+  const { signIn, signUp, resetPassword, updatePassword, checkOrganizationNameExists } = useAuth();
+  const [view, setView] = useState<View>("signIn");
 
   // ── Form fields
   const [email, setEmail] = useState("");
@@ -50,11 +46,6 @@ export default function Login() {
   // ── Organization name validation
   const [orgNameChecking, setOrgNameChecking] = useState(false);
   const [orgNameError, setOrgNameError] = useState<string | null>(null);
-
-  // ── Invitation state
-  const [invitationToken, setInvitationToken] = useState<string | null>(null);
-  const [invitationEmail, setInvitationEmail] = useState<string | null>(null);
-  const [invitationOrgName, setInvitationOrgName] = useState<string | null>(null);
 
   // ── UI state
   const [isLoading, setIsLoading] = useState(false);

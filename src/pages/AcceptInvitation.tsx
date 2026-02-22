@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -26,106 +26,104 @@ export default function AcceptInvitation() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    verifyInvitation();
+  const callAcceptInvitation = useCallback(async (token?: string | null, fullNameValue?: string) => {
+    const { data, error } = await supabase.functions.invoke("accept-invitation", {
+      body: {
+        ...(token ? { token } : {}),
+        ...(fullNameValue ? { fullName: fullNameValue } : {}),
+      },
+    });
+
+    if (error) {
+      throw new Error(error.message || "Failed to accept invitation");
+    }
+
+    if (!data?.success) {
+      const code = data?.code;
+      const errorMessage =
+        code === "expired"
+          ? "This invitation has expired. Please request a new invitation."
+          : code === "forbidden"
+            ? "This invitation does not belong to your account email."
+            : code === "not_found"
+              ? "Invitation not found. Please use the latest invite email."
+              : data?.error || "Failed to accept invitation";
+      throw new Error(errorMessage);
+    }
+
+    return data;
   }, []);
 
-  const verifyInvitation = async () => {
+  const verifyInvitation = useCallback(async () => {
     try {
-      // Check if this is a Supabase auth callback (from invite email)
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-      
-      // If we have an access_token in the URL, this is an email callback
+      const token = searchParams.get("token");
+
+      // If we have access/refresh tokens in hash, this is a Supabase email callback.
       const hashParams = new URLSearchParams(window.location.hash.substring(1));
       const accessToken = hashParams.get("access_token");
       const refreshToken = hashParams.get("refresh_token");
-      
+      const callbackType = hashParams.get("type");
+
       if (accessToken && refreshToken) {
-        // Set the session from the URL tokens
         const { data, error } = await supabase.auth.setSession({
           access_token: accessToken,
           refresh_token: refreshToken,
         });
-        
+
         if (error) throw error;
-        
-        if (data.user) {
-          // User has successfully authenticated via the invite link
-          // Check if they need to complete their profile
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("full_name")
-            .eq("id", data.user.id)
-            .single();
-          
-          if (profile?.full_name) {
-            // Profile complete, redirect to dashboard
-            setStatus("success");
-            setTimeout(() => navigate("/"), 2000);
-          } else {
-            // Need to complete profile
-            const metadata = data.user.user_metadata;
-            setInvitationData({
-              email: data.user.email || "",
-              organizationName: metadata?.organization_name || "Unknown Organization",
-              role: metadata?.invited_role || "read_only",
-            });
-            setStatus("form");
-          }
+
+        if (!data.user) {
+          setStatus("error");
+          setErrorMessage("Session not found. Please click the link in your invitation email.");
+          return;
         }
-        return;
+
+        if (callbackType !== "invite" && callbackType !== "signup" && !token) {
+          setStatus("error");
+          setErrorMessage("Invalid invitation link. Please check your email for the correct link.");
+          return;
+        }
+
       }
-      
-      // Check for our custom token parameter
-      const token = searchParams.get("token");
-      const organizationId = searchParams.get("organization");
-      const role = searchParams.get("role");
-      
-      if (!token || !organizationId) {
+
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user) {
         setStatus("error");
-        setErrorMessage("Invalid invitation link. Please check your email for the correct link.");
+        setErrorMessage("Session not found. Please click the link in your invitation email.");
         return;
       }
-      
-      // Verify the invitation token
-      const { data, error } = await supabase
-        .from("organization_invitations")
-        .select("email, expires_at, status, organizations(name)")
-        .eq("token", token)
-        .eq("organization_id", organizationId)
-        .single();
-      
-      if (error || !data) {
-        setStatus("error");
-        setErrorMessage("Invitation not found or has expired.");
-        return;
-      }
-      
-      if (data.status === "accepted") {
-        setStatus("error");
-        setErrorMessage("This invitation has already been used.");
-        return;
-      }
-      
-      if (new Date(data.expires_at) < new Date()) {
-        setStatus("error");
-        setErrorMessage("This invitation has expired. Please request a new invitation.");
-        return;
-      }
-      
+
+      const acceptResult = await callAcceptInvitation(token);
+      const invitation = acceptResult?.invitation;
+
       setInvitationData({
-        email: data.email,
-        organizationName: (data.organizations as any)?.name || "Unknown Organization",
-        role: role || "read_only",
+        email: invitation?.email || session.user.email || "",
+        organizationName: invitation?.organizationName || session.user.user_metadata?.organization_name || "Unknown Organization",
+        role: invitation?.role || session.user.user_metadata?.invited_role || "read_only",
       });
-      setStatus("form");
-      
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", session.user.id)
+        .maybeSingle();
+
+      if (profile?.full_name) {
+        setStatus("success");
+        setTimeout(() => navigate("/"), 2000);
+      } else {
+        setStatus("form");
+      }
     } catch (error) {
       console.error("Error verifying invitation:", error);
       setStatus("error");
-      setErrorMessage("Failed to verify invitation. Please try again.");
+      setErrorMessage((error as Error).message || "Failed to verify invitation. Please try again.");
     }
-  };
+  }, [callAcceptInvitation, navigate, searchParams]);
+
+  useEffect(() => {
+    verifyInvitation();
+  }, [verifyInvitation]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,29 +160,32 @@ export default function AcceptInvitation() {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       
-      if (session?.user) {
-        // User already has a session from invite link, just update profile
-        const { error: updateError } = await supabase
-          .from("profiles")
-          .update({ full_name: fullName })
-          .eq("id", session.user.id);
-        
-        if (updateError) throw updateError;
-        
-        setStatus("success");
-        setTimeout(() => navigate("/"), 2000);
-      } else {
-        // Need to check if this is a Supabase invite flow
-        // The user should have clicked the email link which creates a session
+      if (!session?.user) {
         setStatus("error");
         setErrorMessage("Session not found. Please click the link in your invitation email.");
+        return;
       }
+
+      const { error: userUpdateError } = await supabase.auth.updateUser({
+        password,
+        data: {
+          ...session.user.user_metadata,
+          full_name: fullName,
+        },
+      });
+      if (userUpdateError) throw userUpdateError;
+
+      const token = searchParams.get("token");
+      await callAcceptInvitation(token, fullName);
+
+      setStatus("success");
+      setTimeout(() => navigate("/"), 2000);
     } catch (error) {
       console.error("Error completing registration:", error);
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to complete registration. Please try again.",
+        description: (error as Error).message || "Failed to complete registration. Please try again.",
       });
     } finally {
       setIsSubmitting(false);

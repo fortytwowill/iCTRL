@@ -124,6 +124,18 @@ VITE_SUPABASE_PROJECT_ID=your_project_id
 # VITE_STRIPE_PUBLISHABLE_KEY=pk_test_xxx (optional, for frontend)
 ```
 
+For invitation flow in production, also configure Supabase Edge Function secrets:
+
+```env
+ALLOWED_ORIGIN=https://your-frontend-domain.com
+SITE_URL=https://your-frontend-domain.com
+```
+
+And add your invite callback URL to Supabase Auth redirect allowlist:
+
+- `https://your-frontend-domain.com/accept-invitation`
+- `http://localhost:5173/accept-invitation` (development)
+
 ## 🗄️ Database Setup
 
 ### Option 1: Supabase CLI (Recommended)
