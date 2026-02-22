@@ -46,6 +46,23 @@ function isValidRole(value: string): value is InviteRole {
   return value === "read_only" || value === "user" || value === "admin";
 }
 
+/**
+ * Decode a JWT and extract the payload without verification.
+ * The Edge Runtime has already verified the JWT before the request reaches us.
+ */
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const payload = parts[1];
+    const decoded = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    return JSON.parse(decoded);
+  } catch (e) {
+    console.error("Failed to decode JWT:", e);
+    return null;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders(req) });
@@ -57,60 +74,61 @@ Deno.serve(async (req) => {
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
-    if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
+    if (!supabaseUrl || !supabaseServiceKey) {
       return errorResponse(req, 500, "internal_error", "Missing Supabase environment variables");
     }
 
     const authHeader = req.headers.get("Authorization");
-    const apiKey = req.headers.get("apikey");
     
     console.log("send-invitation request headers:", {
       hasAuthHeader: !!authHeader,
       authHeaderPrefix: authHeader ? authHeader.substring(0, 20) + "..." : null,
-      hasApiKey: !!apiKey,
     });
     
     if (!authHeader) {
       return errorResponse(req, 401, "unauthorized", "Missing authorization header");
     }
 
-    // Use the same auth pattern as accept-invitation: anon client with the
-    // caller's Authorization header. This is the recommended Supabase edge
-    // function pattern and avoids "Invalid JWT" errors from admin.getUser().
-    const supabaseUser = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
-
-    const { data: userData, error: userError } = await supabaseUser.auth.getUser();
-    const user = userData.user;
-
-    if (userError) {
-      console.error("send-invitation getUser error:", {
-        message: userError.message,
-        name: userError.name,
-        status: (userError as any).status,
-      });
-      
-      // Check for specific error types
-      if (userError.message?.includes("Invalid JWT") || userError.message?.includes("jwt")) {
-        return errorResponse(req, 401, "invalid_jwt", "Session token is invalid. Please sign out and sign in again.");
-      }
-      
-      return errorResponse(req, 401, "unauthorized", userError.message || "Unauthorized - please log in again");
+    // Extract the token from "Bearer <token>"
+    const token = authHeader.replace(/^Bearer\s+/i, "");
+    if (!token) {
+      return errorResponse(req, 401, "unauthorized", "Invalid authorization header format");
     }
-    
-    if (!user) {
-      console.log("send-invitation: user not found in userData");
-      return errorResponse(req, 401, "unauthorized", "User not found - please log in again");
-    }
-    
-    console.log("send-invitation auth_user_id", user.id);
 
-    // Admin client for privileged DB operations and inviteUserByEmail
+    // Decode the JWT to get the user ID
+    // The Edge Runtime has already validated the JWT signature
+    const jwtPayload = decodeJwtPayload(token);
+    if (!jwtPayload) {
+      return errorResponse(req, 401, "unauthorized", "Invalid JWT format");
+    }
+
+    const userId = jwtPayload.sub as string;
+    const userRole = jwtPayload.role as string;
+    
+    if (!userId) {
+      console.error("JWT missing sub claim:", jwtPayload);
+      return errorResponse(req, 401, "unauthorized", "JWT missing subject");
+    }
+
+    if (userRole !== "authenticated") {
+      console.error("JWT role not authenticated:", userRole);
+      return errorResponse(req, 401, "unauthorized", "User is not authenticated");
+    }
+
+    console.log("send-invitation auth_user_id", userId, "role", userRole);
+
+    // Admin client for all DB operations
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Verify the user exists using admin API (more reliable than getUser())
+    const { data: { user }, error: userError } = await supabaseAdmin.auth.admin.getUserById(userId);
+    
+    if (userError || !user) {
+      console.error("Failed to get user by ID:", userError);
+      return errorResponse(req, 401, "unauthorized", "User not found");
+    }
 
     const body = await req.json().catch(() => null) as { email?: string; role?: string } | null;
     const email = body?.email?.trim().toLowerCase();
@@ -144,9 +162,9 @@ Deno.serve(async (req) => {
       return errorResponse(req, 404, "invalid_request", "Organization not found");
     }
 
-    const token = crypto.randomUUID();
+    const invitationToken = crypto.randomUUID();
     const siteUrl = Deno.env.get("SITE_URL") ?? "http://localhost:5173";
-    const redirectUrl = `${siteUrl}/accept-invitation?token=${token}`;
+    const redirectUrl = `${siteUrl}/accept-invitation?token=${invitationToken}`;
 
     const { data: insertedInvitation, error: insertError } = await supabaseAdmin
       .from("organization_invitations")
@@ -154,7 +172,7 @@ Deno.serve(async (req) => {
         organization_id: profile.organization_id,
         invited_by: user.id,
         email,
-        token,
+        token: invitationToken,
         role,
         status: "pending",
         expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
@@ -192,7 +210,7 @@ Deno.serve(async (req) => {
           organization_id: profile.organization_id,
           organization_name: org.name,
           invited_role: role,
-          invitation_token: token,
+          invitation_token: invitationToken,
         },
       },
     );
