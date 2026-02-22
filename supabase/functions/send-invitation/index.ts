@@ -122,13 +122,8 @@ Deno.serve(async (req) => {
     // Admin client for all DB operations
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Verify the user exists using admin API (more reliable than getUser())
-    const { data: { user }, error: userError } = await supabaseAdmin.auth.admin.getUserById(userId);
-    
-    if (userError || !user) {
-      console.error("Failed to get user by ID:", userError);
-      return errorResponse(req, 401, "unauthorized", "User not found");
-    }
+    // Skip getUserById() - the Edge Runtime has already validated the JWT.
+    // The profile check below will verify the user exists in the organization.
 
     const body = await req.json().catch(() => null) as { email?: string; role?: string } | null;
     const email = body?.email?.trim().toLowerCase();
@@ -141,7 +136,7 @@ Deno.serve(async (req) => {
     const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
       .select("organization_id, role")
-      .eq("id", user.id)
+      .eq("id", userId)
       .single();
 
     if (profileError || !profile) {
@@ -170,7 +165,7 @@ Deno.serve(async (req) => {
       .from("organization_invitations")
       .insert({
         organization_id: profile.organization_id,
-        invited_by: user.id,
+        invited_by: userId,
         email,
         token: invitationToken,
         role,
