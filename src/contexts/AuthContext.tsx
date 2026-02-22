@@ -1,7 +1,75 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { User, Session } from "@supabase/supabase-js";
+import { User, Session, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
+
+/**
+ * Helper function to invoke edge functions with fresh session tokens.
+ * This prevents "Invalid JWT" errors caused by stale tokens.
+ */
+async function invokeEdgeFunction<T = any>(
+  functionName: string,
+  body: Record<string, unknown>
+): Promise<{ data: T | null; error: Error | null }> {
+  // First, ensure we have a valid session by getting the current session
+  const { data: sessionData } = await supabase.auth.getSession();
+  
+  if (!sessionData.session) {
+    return { 
+      data: null, 
+      error: new Error("No active session. Please sign in again.") 
+    };
+  }
+
+  // Check if token needs refresh (expires within 60 seconds)
+  const expiresAt = sessionData.session.expires_at;
+  const now = Math.floor(Date.now() / 1000);
+  const shouldRefresh = expiresAt && (expiresAt - now < 60);
+  
+  if (shouldRefresh) {
+    console.log(`Token expiring soon, refreshing before ${functionName} call...`);
+    await supabase.auth.refreshSession();
+  }
+
+  // Invoke the function
+  const result = await supabase.functions.invoke(functionName, { body });
+  
+  // Check for 401 Unauthorized - might indicate stale token
+  if (result.error) {
+    const isUnauthorized = 
+      (result.error instanceof FunctionsHttpError && result.error.context?.status === 401) ||
+      (result.error as any)?.context?.status === 401 ||
+      (result.error as any)?.message?.includes("Invalid JWT") ||
+      (result.error as any)?.message?.includes("401");
+    
+    if (isUnauthorized) {
+      console.log(`Received 401 from ${functionName}, refreshing session and retrying...`);
+      
+      // Force refresh and retry once
+      const { data: refreshData } = await supabase.auth.refreshSession();
+      
+      if (!refreshData.session) {
+        return { 
+          data: null, 
+          error: new Error("Session expired. Please sign in again.") 
+        };
+      }
+      
+      // Retry the function call
+      const retryResult = await supabase.functions.invoke(functionName, { body });
+      
+      if (retryResult.error) {
+        return { data: null, error: retryResult.error as Error };
+      }
+      
+      return { data: retryResult.data as T, error: null };
+    }
+    
+    return { data: null, error: result.error as Error };
+  }
+  
+  return { data: result.data as T, error: null };
+}
 
 export type UserRole = "admin" | "user" | "master_admin" | "read_only";
 
@@ -189,11 +257,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: new Error("No organization found") };
       }
 
-      const { data, error } = await supabase.functions.invoke("send-invitation", {
-        body: { email, role },
-      });
+      // Use invokeEdgeFunction to ensure fresh token before calling
+      const { data, error } = await invokeEdgeFunction<{
+        success: boolean;
+        code?: string;
+        message?: string;
+        error?: string;
+        invitationId?: string;
+      }>("send-invitation", { email, role });
 
       if (error) {
+        // Check if it's a FunctionsHttpError with context
         const parsed = await parseFunctionInvokeError(error);
         const userMessage =
           parsed.code === "already_exists"
