@@ -46,6 +46,15 @@ function isValidRole(value: string): value is InviteRole {
   return value === "read_only" || value === "user" || value === "admin";
 }
 
+function normalizeTokenValue(token: string) {
+  return token.trim().replace(/^['"]+|['"]+$/g, "");
+}
+
+function isJwtShape(token: string) {
+  const parts = token.split(".");
+  return parts.length === 3 && parts.every((part) => part.length > 0);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders(req) });
@@ -64,17 +73,51 @@ Deno.serve(async (req) => {
     }
 
     const authHeader = req.headers.get("Authorization");
+    const fallbackAuth = req.headers.get("x-supabase-auth");
+    const fallbackAuthToken = req.headers.get("x-supabase-auth-token");
+
     console.log("auth_header_present", !!authHeader);
-    if (!authHeader) {
+    if (!authHeader && !fallbackAuth && !fallbackAuthToken) {
       console.log("auth_failed_reason", "missing_authorization_header");
       return errorResponse(req, 401, "unauthorized", "Missing authorization header");
     }
 
-    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
-    const accessToken = bearerMatch?.[1]?.trim();
-    console.log("bearer_format_valid", !!accessToken);
-    if (!accessToken) {
-      console.log("auth_failed_reason", "invalid_bearer_format");
+    let accessToken = "";
+    let authSource = "";
+    let bearerFormatValid = false;
+
+    if (authHeader) {
+      const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+      if (bearerMatch?.[1]) {
+        accessToken = normalizeTokenValue(bearerMatch[1]);
+        authSource = "authorization";
+        bearerFormatValid = true;
+      }
+    }
+
+    if (!accessToken && fallbackAuth) {
+      accessToken = normalizeTokenValue(fallbackAuth.replace(/^Bearer\s+/i, ""));
+      authSource = "x-supabase-auth";
+      bearerFormatValid = true;
+    }
+
+    if (!accessToken && fallbackAuthToken) {
+      accessToken = normalizeTokenValue(fallbackAuthToken);
+      authSource = "x-supabase-auth-token";
+      bearerFormatValid = true;
+    }
+
+    console.log("auth_source", authSource || "none");
+    console.log("bearer_format_valid", bearerFormatValid);
+    if (!accessToken || !bearerFormatValid) {
+      console.log("auth_failed_reason", "invalid_bearer_format_or_empty_token");
+      return errorResponse(req, 401, "invalid_token_format", "Invalid authorization token format");
+    }
+
+    const tokenShapeValid = isJwtShape(accessToken);
+    console.log("token_shape_valid", tokenShapeValid);
+    if (!tokenShapeValid) {
+      console.log("auth_failed_reason", "invalid_jwt_shape");
       return errorResponse(req, 401, "invalid_token_format", "Invalid authorization token format");
     }
 

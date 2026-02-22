@@ -189,8 +189,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: new Error("No organization found") };
       }
 
-      // Use Supabase's functions.invoke() which automatically handles auth tokens
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) {
+        return {
+          error: new Error("Your session expired. Please sign in again."),
+          code: "unauthorized",
+          status: 401,
+          message: "Missing access token",
+        };
+      }
+
       const { data, error } = await supabase.functions.invoke("send-invitation", {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
         body: { email, role },
       });
 
