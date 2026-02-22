@@ -140,7 +140,8 @@ Deno.serve(async (req) => {
       .single();
 
     if (profileError || !profile) {
-      return errorResponse(req, 404, "invalid_request", "Profile not found");
+      console.error("Profile not found for user:", userId, "error:", profileError);
+      return errorResponse(req, 404, "profile_not_found", "Profile not found. Please complete your account setup first.");
     }
 
     if (profile.role !== "master_admin") {
