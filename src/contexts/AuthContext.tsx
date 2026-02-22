@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 
 export type UserRole = "admin" | "user" | "master_admin" | "read_only";
 
@@ -36,7 +37,13 @@ export interface AuthContextType {
   isReadOnly: boolean;
   updateUserRole: (userId: string, newRole: UserRole) => Promise<{ error: Error | null }>;
   fetchOrganizationUsers: () => Promise<OrganizationUser[]>;
-  inviteUser: (email: string, role: UserRole) => Promise<{ error: Error | null; invitationId?: string }>;
+  inviteUser: (email: string, role: UserRole) => Promise<{
+    error: Error | null;
+    code?: string;
+    status?: number;
+    message?: string;
+    invitationId?: string;
+  }>;
   fetchOrganizationInvitations: () => Promise<any[]>;
   deleteInvitation: (invitationId: string) => Promise<{ error: Error | null }>;
   checkOrganizationNameExists: (name: string) => Promise<boolean>;
@@ -188,14 +195,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (error) {
-        return { error: new Error(error.message || "Failed to send invitation") };
+        const parsed = await parseFunctionInvokeError(error);
+        const userMessage =
+          parsed.code === "already_exists"
+            ? "A user with this email already exists."
+            : parsed.code === "forbidden"
+              ? "Only master admins can send invitations."
+              : parsed.code === "unauthorized"
+                ? "Your session expired. Please sign in again."
+                : parsed.message || "Failed to send invitation";
+        return {
+          error: new Error(userMessage),
+          code: parsed.code,
+          status: parsed.status,
+          message: parsed.message,
+        };
       }
 
       if (!data?.success) {
-        return { error: new Error(data?.error || "Failed to send invitation") };
+        const code = data?.code as string | undefined;
+        const userMessage =
+          code === "already_pending"
+            ? "This email already has a pending invitation."
+            : data?.error || data?.message || "Failed to send invitation";
+        return {
+          error: new Error(userMessage),
+          code,
+          message: data?.message || data?.error,
+          invitationId: data?.invitationId,
+        };
       }
 
-      return { error: null, invitationId: data?.invitationId };
+      return {
+        error: null,
+        code: data?.code,
+        message: data?.message,
+        invitationId: data?.invitationId,
+      };
     } catch (error) {
       return { error: error as Error };
     }

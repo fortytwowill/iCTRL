@@ -38,6 +38,7 @@ function jsonResponse(
 }
 
 function errorResponse(req: Request, status: number, code: string, error: string) {
+  console.log("send-invitation outcome", code, "status", status);
   return jsonResponse({ success: false, code, error }, req, status);
 }
 
@@ -133,7 +134,21 @@ Deno.serve(async (req) => {
     if (insertError || !insertedInvitation) {
       const isDuplicatePendingInvite = insertError?.code === "23505";
       if (isDuplicatePendingInvite) {
-        return errorResponse(req, 409, "already_exists", "An active invitation already exists for this email");
+        const { data: existingInvite } = await supabaseAdmin
+          .from("organization_invitations")
+          .select("id")
+          .eq("organization_id", profile.organization_id)
+          .eq("email", email)
+          .eq("status", "pending")
+          .maybeSingle();
+
+        console.log("send-invitation outcome", "already_pending", "status", 200);
+        return jsonResponse({
+          success: true,
+          code: "already_pending",
+          message: "Invitation already pending for this email",
+          invitationId: existingInvite?.id,
+        }, req);
       }
       return errorResponse(req, 500, "internal_error", "Failed to create invitation record");
     }
@@ -174,6 +189,7 @@ Deno.serve(async (req) => {
 
     return jsonResponse({
       success: true,
+      code: "sent",
       message: `Invitation sent to ${email}`,
       invitationId: insertedInvitation.id,
     }, req);

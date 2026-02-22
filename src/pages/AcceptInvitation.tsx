@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -35,7 +36,16 @@ export default function AcceptInvitation() {
     });
 
     if (error) {
-      throw new Error(error.message || "Failed to accept invitation");
+      const parsed = await parseFunctionInvokeError(error);
+      const errorMessage =
+        parsed.code === "expired"
+          ? "This invitation has expired. Please request a new invitation."
+          : parsed.code === "forbidden"
+            ? "This invitation does not belong to your account email."
+            : parsed.code === "not_found"
+              ? "Invitation not found. Please use the latest invite email."
+              : parsed.message || "Failed to accept invitation";
+      throw new Error(errorMessage);
     }
 
     if (!data?.success) {

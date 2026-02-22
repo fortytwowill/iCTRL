@@ -76,9 +76,16 @@ export default function UserManagement() {
     }
     
     setIsInviting(true);
-    const { error } = await inviteUser(inviteEmail, inviteRole);
+    const { error, code } = await inviteUser(inviteEmail, inviteRole);
     
-    if (error) {
+    if (code === "already_pending") {
+      toast({
+        title: "Invitation Already Pending",
+        description: `An invitation is already pending for ${inviteEmail}.`,
+      });
+      setInviteDialogOpen(false);
+      await loadInvitations();
+    } else if (error) {
       toast({
         variant: "destructive",
         title: "Error",
