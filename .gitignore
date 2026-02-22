@@ -17,6 +17,9 @@ dist
 dist-ssr
 *.local
 
+# Lock files - using npm, not bun
+bun.lockb
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
