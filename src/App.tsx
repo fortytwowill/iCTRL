@@ -7,6 +7,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import Login from "./pages/Login";
+import AcceptInvitation from "./pages/AcceptInvitation";
 import Subscribe from "./pages/Subscribe";
 import SetupWizard from "./pages/SetupWizard";
 import Dashboard from "./pages/Dashboard";
@@ -43,6 +44,7 @@ const App = () => (
           <Routes>
           {/* Public routes */}
           <Route path="/login" element={<Login />} />
+          <Route path="/accept-invitation" element={<AcceptInvitation />} />
 
           {/* Subscription page — auth required, but NOT subscription-gated */}
           <Route

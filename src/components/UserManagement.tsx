@@ -86,8 +86,8 @@ export default function UserManagement() {
       });
     } else {
       toast({
-        title: "Success",
-        description: `Invitation sent to ${inviteEmail}. They will receive an email to create their account.`,
+        title: "Invitation Sent",
+        description: `Invitation email sent to ${inviteEmail}. In development mode, check Supabase Dashboard → Email → Inbucket to view the email.`,
       });
       setInviteEmail("");
       setInviteRole("read_only");

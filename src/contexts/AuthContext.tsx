@@ -182,15 +182,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: new Error("No organization found") };
       }
 
-      const { data, error } = await (supabase.rpc as any)("invite_user", {
-        p_email: email,
-        p_organization_id: profile.organization_id,
-        p_role: role,
-      });
+      // Call the Edge Function to send the invitation email
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session) {
+        return { error: new Error("No active session") };
+      }
 
-      if (error) throw error;
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-invitation`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ email, role }),
+        }
+      );
 
-      return { error: null, token: data?.[0]?.token };
+      const result = await response.json();
+
+      if (!response.ok) {
+        return { error: new Error(result.error || "Failed to send invitation") };
+      }
+
+      return { error: null, token: result.token };
     } catch (error) {
       return { error: error as Error };
     }
