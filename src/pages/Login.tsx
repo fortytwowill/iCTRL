@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Package, Loader2, ArrowLeft, ShieldAlert, Timer, KeyRound, Mail } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import type { User } from "@supabase/supabase-js";
+import { Package, Loader2, ArrowLeft, ShieldAlert, Timer, KeyRound, Mail, Building2, UserCircle2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -32,8 +33,7 @@ type View = "signIn" | "signUp" | "forgotPassword" | "resetSent" | "setNewPasswo
 
 export default function Login() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const { signIn, signUp, resetPassword, updatePassword, checkOrganizationNameExists, inviteUser } = useAuth();
+  const { signIn, signUp, resetPassword, updatePassword, checkOrganizationNameExists } = useAuth();
 
   // ── View state - extended for invitation
   type FullView = View | "acceptInvitation";
@@ -52,9 +52,11 @@ export default function Login() {
   const [orgNameError, setOrgNameError] = useState<string | null>(null);
 
   // ── Invitation state
-  const [invitationToken, setInvitationToken] = useState<string | null>(null);
   const [invitationEmail, setInvitationEmail] = useState<string | null>(null);
   const [invitationOrgName, setInvitationOrgName] = useState<string | null>(null);
+  const [invitedByName, setInvitedByName] = useState<string | null>(null);
+  const [invitedRole, setInvitedRole] = useState<string | null>(null);
+  const [isInviteContextLoading, setIsInviteContextLoading] = useState(false);
 
   // ── UI state
   const [isLoading, setIsLoading] = useState(false);
@@ -73,27 +75,90 @@ export default function Login() {
 
   const showCaptcha = failedAttempts >= MAX_ATTEMPTS_BEFORE_CAPTCHA && view === "signIn";
 
+  const clearAuthHash = useCallback(() => {
+    if (!window.location.hash) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }, []);
+
+  const hydrateInviteContext = useCallback(
+    async (userFromSession?: User | null) => {
+      setIsInviteContextLoading(true);
+
+      try {
+        const fallbackUser = userFromSession ?? (await supabase.auth.getUser()).data.user;
+        if (!fallbackUser) {
+          return;
+        }
+
+        const metadata = (fallbackUser.user_metadata ?? {}) as Record<string, unknown>;
+        const metadataFullName = typeof metadata.full_name === "string" ? metadata.full_name : "";
+        const metadataOrgName = typeof metadata.invited_org_name === "string" ? metadata.invited_org_name : null;
+        const metadataRole = typeof metadata.invited_role === "string" ? metadata.invited_role : null;
+        const inviterId = typeof metadata.invited_by_user_id === "string" ? metadata.invited_by_user_id : null;
+        const metadataInvitedBy =
+          typeof metadata.invited_by_name === "string" && metadata.invited_by_name.trim()
+            ? metadata.invited_by_name.trim()
+            : null;
+
+        let inviterName = metadataInvitedBy;
+        if (!inviterName && inviterId) {
+          const { data: inviterProfile } = await supabase
+            .from("profiles")
+            .select("full_name")
+            .eq("id", inviterId)
+            .maybeSingle();
+          inviterName = inviterProfile?.full_name || null;
+        }
+
+        setInvitationEmail(fallbackUser.email ?? null);
+        setInvitationOrgName(metadataOrgName);
+        setInvitedByName(inviterName);
+        setInvitedRole(metadataRole);
+        setEmail(fallbackUser.email ?? "");
+        if (metadataFullName) {
+          setFullName(metadataFullName);
+        }
+      } finally {
+        setIsInviteContextLoading(false);
+      }
+    },
+    []
+  );
+
   // ── Detect password recovery session on mount
   // Supabase appends #access_token=...&type=recovery to the redirect URL
   useEffect(() => {
     const hash = window.location.hash;
-    if (hash && hash.includes("type=recovery")) {
+    const hashParams = new URLSearchParams(hash.replace(/^#/, ""));
+    const hashType = hashParams.get("type");
+
+    if (hashType === "recovery") {
       setView("setNewPassword");
-      // Clean the hash from the URL without triggering a navigation
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      clearAuthHash();
       return;
     }
 
-    // Also listen via onAuthStateChange for PASSWORD_RECOVERY event
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+    const isInviteFlow = hashType === "invite";
+    if (isInviteFlow) {
+      setView("acceptInvitation");
+      void hydrateInviteContext();
+    }
+
+    // Also listen via onAuthStateChange for PASSWORD_RECOVERY and invite event
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") {
         setView("setNewPassword");
-        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        clearAuthHash();
+      }
+      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && isInviteFlow && session?.user) {
+        setView("acceptInvitation");
+        void hydrateInviteContext(session.user);
+        clearAuthHash();
       }
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [clearAuthHash, hydrateInviteContext]);
 
   // ── Lockout countdown
   useEffect(() => {
@@ -216,6 +281,57 @@ export default function Login() {
     }
   };
 
+  const handleAcceptInvitation = async () => {
+    if (!fullName.trim()) {
+      setError("Please enter your full name.");
+      return;
+    }
+
+    if (newPassword.length < 10) {
+      setError("Password must be at least 10 characters.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    const { data: userData } = await supabase.auth.getUser();
+    const currentUser = userData.user;
+    if (!currentUser) {
+      setError("Invitation session expired. Please open the invitation link again.");
+      return;
+    }
+
+    const { error: updateAuthError } = await supabase.auth.updateUser({
+      password: newPassword,
+      data: {
+        full_name: fullName.trim(),
+      },
+    });
+
+    if (updateAuthError) {
+      setError(updateAuthError.message);
+      return;
+    }
+
+    const { error: profileError } = await supabase
+      .from("profiles")
+      .update({ full_name: fullName.trim() })
+      .eq("id", currentUser.id);
+
+    if (profileError) {
+      setError(profileError.message);
+      return;
+    }
+
+    setSuccessMessage("Invitation confirmed. Redirecting to your dashboard...");
+    setNewPassword("");
+    setConfirmPassword("");
+    navigate("/");
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -226,6 +342,7 @@ export default function Login() {
       else if (view === "signUp") await handleSignUp();
       else if (view === "forgotPassword") await handleForgotPassword();
       else if (view === "setNewPassword") await handleSetNewPassword();
+      else if (view === "acceptInvitation") await handleAcceptInvitation();
     } catch {
       setError("An unexpected error occurred");
     } finally {
@@ -241,22 +358,24 @@ export default function Login() {
   };
 
   // ── Titles & descriptions per view
-  const titles: Record<View, string> = {
+  const titles: Record<FullView, string> = {
     signIn: "Sign In",
     signUp: "Create Account",
     forgotPassword: "Send Reset Link",
     resetSent: "Email Sent",
     setNewPassword: "Set New Password",
     passwordChanged: "Password Updated",
+    acceptInvitation: "Complete Invitation",
   };
 
-  const descriptions: Record<View, string> = {
+  const descriptions: Record<FullView, string> = {
     signIn: "Sign in to your inventory management system",
     signUp: "Create your account to get started",
     forgotPassword: "Enter your email and we'll send you a reset link",
     resetSent: "Check your inbox",
     setNewPassword: "Choose a strong new password for your account",
     passwordChanged: "Your password has been updated",
+    acceptInvitation: "Set your access details to join your organization workspace",
   };
 
   return (
@@ -270,7 +389,7 @@ export default function Login() {
           </div>
           <div>
             <CardTitle className="text-2xl font-bold gradient-text">
-              InventoryCtrl
+              InventoryCTRL
             </CardTitle>
             <CardDescription className="mt-2">
               {descriptions[view]}
@@ -367,8 +486,8 @@ export default function Login() {
                 </>
               )}
 
-              {/* Email – all views except setNewPassword */}
-              {view !== "setNewPassword" && (
+              {/* Email – all views except setNewPassword and invitation setup */}
+              {view !== "setNewPassword" && view !== "acceptInvitation" && (
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
                   <Input
@@ -476,6 +595,79 @@ export default function Login() {
                 </>
               )}
 
+              {/* Invitation setup fields */}
+              {view === "acceptInvitation" && (
+                <>
+                  <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3">
+                    <div className="flex items-center gap-2 text-sm font-medium">
+                      <Mail className="h-4 w-4 text-primary" />
+                      <span>{invitationEmail || email || "Invited account"}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Building2 className="h-4 w-4" />
+                      <span>Organization: {invitationOrgName || "Your Organization"}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <UserCircle2 className="h-4 w-4" />
+                      <span>Invited by: {invitedByName || "Organization Admin"}</span>
+                    </div>
+                    {invitedRole && (
+                      <p className="text-xs text-muted-foreground">
+                        Assigned role: <strong>{invitedRole.replace("_", " ")}</strong>
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="inviteFullName">Full Name</Label>
+                    <Input
+                      id="inviteFullName"
+                      type="text"
+                      placeholder="Your full name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      required
+                      disabled={isLoading || isInviteContextLoading}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="invitePassword">Create Password</Label>
+                    <Input
+                      id="invitePassword"
+                      type="password"
+                      placeholder="••••••••••"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      required
+                      disabled={isLoading || isInviteContextLoading}
+                      minLength={10}
+                    />
+                    <p className="text-xs text-muted-foreground">Minimum 10 characters.</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="inviteConfirmPassword">Confirm Password</Label>
+                    <Input
+                      id="inviteConfirmPassword"
+                      type="password"
+                      placeholder="••••••••••"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      required
+                      disabled={isLoading || isInviteContextLoading}
+                      minLength={10}
+                    />
+                    {confirmPassword && (
+                      <p className={`text-xs ${newPassword === confirmPassword ? "text-green-600 dark:text-green-400" : "text-destructive"}`}>
+                        {newPassword === confirmPassword ? "✓ Passwords match" : "✗ Passwords do not match"}
+                      </p>
+                    )}
+                  </div>
+                  {isInviteContextLoading && (
+                    <div className="text-xs text-muted-foreground">Loading invitation details...</div>
+                  )}
+                </>
+              )}
+
               {/* ── CAPTCHA (appears after 3 failed login attempts) */}
               {showCaptcha && !isLockedOut && (
                 <div className="space-y-2 rounded-md border border-border bg-muted/50 p-3">
@@ -538,7 +730,7 @@ export default function Login() {
               <Button
                 type="submit"
                 className="w-full"
-                disabled={isLoading || isLockedOut}
+                disabled={isLoading || isLockedOut || isInviteContextLoading}
               >
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {titles[view]}

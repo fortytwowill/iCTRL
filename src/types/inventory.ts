@@ -9,7 +9,7 @@ export interface Category {
 
 export interface Item {
   item_code: string;
-  external_item_code: string | null;
+  vendor_code: string | null;
   category: string;
   description: string;
   amount: number;

@@ -3,7 +3,7 @@ CREATE TYPE abc_classification AS ENUM ('A', 'B', 'C');
 
 -- Extend items table with new columns for enhanced IMS
 ALTER TABLE public.items
-ADD COLUMN external_item_code TEXT,
+ADD COLUMN vendor_code TEXT,
 ADD COLUMN category TEXT DEFAULT 'General',
 ADD COLUMN initial_quantity INTEGER DEFAULT 0,
 ADD COLUMN restock_level INTEGER DEFAULT 0,

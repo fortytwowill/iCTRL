@@ -1,1 +1,26 @@
 project_id = "katrzxlydbvuabyhuliq"
+
+[auth]
+site_url = "https://im-stool.vercel.app"
+additional_redirect_urls = [
+  "https://im-stool.vercel.app",
+  "https://im-stool.vercel.app/*",
+  "http://localhost:5173/*",
+  "http://localhost:8080/*",
+]
+minimum_password_length = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[auth.email]
+enable_confirmations = true
+max_frequency = "1m0s"
+otp_length = 8
+
+[functions.invite-user]
+verify_jwt = false
+
+[functions.delete-user]
+verify_jwt = false

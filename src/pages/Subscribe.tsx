@@ -329,7 +329,7 @@ export default function Subscribe() {
                   <h2 className="text-2xl font-bold">Start Your Free 14-Day Trial</h2>
                   <p className="text-muted-foreground max-w-lg">
                     Get full <strong>master_admin</strong> access — add items, manage your team, run transactions,
-                    and explore everything InventoryCtrl has to offer. No credit card required.
+                    and explore everything InventoryCTRL has to offer. No credit card required.
                   </p>
 
                   <div className="flex flex-wrap gap-3 pt-1">

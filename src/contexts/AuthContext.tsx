@@ -35,8 +35,12 @@ export interface AuthContextType {
   isMasterAdmin: boolean;
   isReadOnly: boolean;
   updateUserRole: (userId: string, newRole: UserRole) => Promise<{ error: Error | null }>;
+  removeUser: (userId: string) => Promise<{ error: Error | null }>;
   fetchOrganizationUsers: () => Promise<OrganizationUser[]>;
-  inviteUser: (email: string, role: UserRole) => Promise<{ error: Error | null; token?: string }>;
+  inviteUser: (
+    email: string,
+    role: UserRole
+  ) => Promise<{ error: Error | null; token?: string; userExists?: boolean; resent?: boolean; redirectTo?: string }>;
   fetchOrganizationInvitations: () => Promise<any[]>;
   deleteInvitation: (invitationId: string) => Promise<{ error: Error | null }>;
   checkOrganizationNameExists: (name: string) => Promise<boolean>;
@@ -163,6 +167,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const removeUser = async (userId: string) => {
+    try {
+      const { error } = await supabase.functions.invoke("delete-user", {
+        body: { targetUserId: userId },
+      });
+
+      if (error) {
+        let detail = "";
+        const ctx = (error as any).context;
+        if (ctx?.text) {
+          try {
+            const raw = await ctx.text();
+            try {
+              const parsed = JSON.parse(raw);
+              detail = parsed?.error || parsed?.message || raw;
+            } catch {
+              detail = raw;
+            }
+          } catch {
+            // Ignore body parse failures and keep fallback message
+          }
+        }
+        throw new Error(detail || error.message);
+      }
+
+      return { error: null };
+    } catch (error) {
+      return { error: error as Error };
+    }
+  };
+
   const fetchOrganizationUsers = async (): Promise<OrganizationUser[]> => {
     try {
       const { data, error } = await supabase.rpc("get_organization_users");
@@ -178,19 +213,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const inviteUser = async (email: string, role: UserRole = "read_only") => {
     try {
-      if (!profile?.organization_id) {
-        return { error: new Error("No organization found") };
-      }
-
-      const { data, error } = await (supabase.rpc as any)("invite_user", {
-        p_email: email,
-        p_organization_id: profile.organization_id,
-        p_role: role,
+      const { data, error } = await supabase.functions.invoke("invite-user", {
+        body: { email, role },
       });
 
-      if (error) throw error;
+      if (error) {
+        let detail = "";
+        const ctx = (error as any).context;
+        if (ctx?.text) {
+          try {
+            const raw = await ctx.text();
+            try {
+              const parsed = JSON.parse(raw);
+              detail = parsed?.error || parsed?.message || raw;
+            } catch {
+              detail = raw;
+            }
+          } catch {
+            // Ignore body parse failures and keep fallback message
+          }
+        }
+        throw new Error(detail || error.message);
+      }
 
-      return { error: null, token: data?.[0]?.token };
+      return {
+        error: null,
+        token: data?.token,
+        userExists: data?.userExists,
+        resent: data?.resent,
+        redirectTo: data?.redirectTo,
+      };
     } catch (error) {
       return { error: error as Error };
     }
@@ -251,6 +303,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isMasterAdmin,
     isReadOnly,
     updateUserRole,
+    removeUser,
     fetchOrganizationUsers,
     inviteUser,
     fetchOrganizationInvitations,

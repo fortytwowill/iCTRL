@@ -42,7 +42,7 @@ export type Database = {
           category: string | null
           created_at: string
           description: string
-          external_item_code: string | null
+          vendor_code: string | null
           initial_quantity: number | null
           item_code: string
           optimal_inventory: number | null
@@ -56,7 +56,7 @@ export type Database = {
           category?: string | null
           created_at?: string
           description: string
-          external_item_code?: string | null
+          vendor_code?: string | null
           initial_quantity?: number | null
           item_code: string
           optimal_inventory?: number | null
@@ -70,7 +70,7 @@ export type Database = {
           category?: string | null
           created_at?: string
           description?: string
-          external_item_code?: string | null
+          vendor_code?: string | null
           initial_quantity?: number | null
           item_code?: string
           optimal_inventory?: number | null

@@ -38,11 +38,29 @@ export default function Dashboard() {
 
   const filteredItems = useMemo(() => {
     return items?.filter((item) => {
-      // Fuzzy search filter - all search words must be present (case-sensitive)
+      // Real-time fuzzy search: all typed words must match at least one visible field
       let matchesSearch = true;
       if (search.trim()) {
         const searchWords = search.trim().toLowerCase().split(/\s+/);
-        const searchableText = `${item.item_code} ${item.description} ${item.external_item_code || ""}`.toLowerCase();
+        const statusText = item.amount === 0
+          ? "out of stock"
+          : isLowStock(item, activeThresholds)
+            ? "low stock"
+            : isOverstock(item)
+              ? "overstock"
+              : "in stock";
+        const searchableText = [
+          item.item_code,
+          item.vendor_code || "",
+          item.description,
+          item.category || "",
+          item.abc_curve,
+          statusText,
+          String(item.amount),
+          String(item.initial_quantity ?? ""),
+          String(item.optimal_inventory),
+          (item.amount * item.unit_value).toFixed(2),
+        ].join(" ").toLowerCase();
         matchesSearch = searchWords.every((word) => searchableText.includes(word));
       }
 
@@ -320,7 +338,7 @@ export default function Dashboard() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search by code, description, or vendor code..."
+            placeholder="Search by item code, vendor code, description, category, ABC, quantity..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-10 pr-10"
@@ -493,8 +511,8 @@ export default function Dashboard() {
                               <span className="font-mono font-medium text-sm truncate">{item.item_code}</span>
                             </div>
                           </TableCell>
-                          <TableCell className="font-mono text-muted-foreground text-xs truncate max-w-[80px]" title={item.external_item_code || "-"}>
-                            {item.external_item_code || "-"}
+                          <TableCell className="font-mono text-muted-foreground text-xs truncate max-w-[80px]" title={item.vendor_code || "-"}>
+                            {item.vendor_code || "-"}
                           </TableCell>
                           <TableCell className="truncate max-w-0" title={item.description}>
                             <span className="block truncate">{item.description}</span>

@@ -39,7 +39,7 @@ interface MappedItem {
   optimal_inventory: number | null;
   restock_level: number | null;
   unit_value: number | null;
-  external_item_code: string | null;
+  vendor_code: string | null;
   abc_curve: "A" | "B" | "C" | null;
   // Generated
   item_code: string;
@@ -56,7 +56,7 @@ const DB_COLUMNS = [
   { key: "optimal_inventory", label: "Optimal Inventory",   required: false, type: "number"  },
   { key: "restock_level",     label: "Restock Level",       required: false, type: "number"  },
   { key: "unit_value",        label: "Unit Value ($)",       required: false, type: "number"  },
-  { key: "external_item_code",label: "Vendor Code",   required: false, type: "string"  },
+  { key: "vendor_code",label: "Vendor Code",   required: false, type: "string"  },
   { key: "abc_curve",         label: "ABC Classification",  required: false, type: "abc"     },
 ] as const;
 
@@ -112,7 +112,7 @@ function autoDetectMapping(headers: string[]): Record<DbColumnKey, string> {
     optimal_inventory: ["optimalinventory", "optimal", "optqty", "targetstock"],
     restock_level:     ["restocklevel", "reorder", "reorderpoint", "minstock", "minimum"],
     unit_value:        ["unitvalue", "price", "cost", "unitcost", "unitprice", "value"],
-    external_item_code:["externalitemcode", "externalcode", "oldcode", "sku", "partno", "partnumber", "barcode"],
+    vendor_code:["vendorcode", "vendor", "suppliercode", "externalitemcode", "externalcode", "oldcode", "sku", "partno", "partnumber", "barcode"],
     abc_curve:         ["abccurve", "abc", "abcclass", "abcclassification", "curve"],
   };
 
@@ -357,7 +357,7 @@ export default function SetupWizard() {
       const initialQty = get("initial_quantity") !== null ? Number(get("initial_quantity")) : null;
       const optimalInv = get("optimal_inventory") !== null ? Number(get("optimal_inventory")) : null;
       const restockLvl = get("restock_level") !== null ? Number(get("restock_level")) : null;
-      const extCode = get("external_item_code") !== null ? String(get("external_item_code")) : null;
+      const vendorCode = get("vendor_code") !== null ? String(get("vendor_code")) : null;
       const cat = get("category") !== null ? String(get("category")) : null;
 
       let abcVal = get("abc_curve") !== null ? String(get("abc_curve")).toUpperCase() : null;
@@ -380,7 +380,7 @@ export default function SetupWizard() {
         optimal_inventory: optimalInv !== null && !isNaN(optimalInv) ? optimalInv : null,
         restock_level: restockLvl !== null && !isNaN(restockLvl) ? restockLvl : null,
         unit_value: unitValue !== null && !isNaN(unitValue) ? unitValue : null,
-        external_item_code: extCode,
+        vendor_code: vendorCode,
         abc_curve: abcVal as "A" | "B" | "C" | null,
         item_code: generateSku(skuPrefix, i, skuStart),
       };
@@ -720,7 +720,7 @@ export default function SetupWizard() {
                             )}
                           </td>
                           <td className="px-3 py-1.5 text-muted-foreground">{item.category ?? "—"}</td>
-                          <td className="px-3 py-1.5 text-muted-foreground font-mono text-xs">{item.external_item_code ?? "—"}</td>
+                          <td className="px-3 py-1.5 text-muted-foreground font-mono text-xs">{item.vendor_code ?? "—"}</td>
                           <td className="px-3 py-1.5">
                             {item._errors.length > 0 ? (
                               <div className="flex items-center gap-1 text-destructive">

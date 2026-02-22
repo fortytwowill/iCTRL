@@ -80,7 +80,7 @@ function ItemForm({
 }) {
   const [formData, setFormData] = useState({
     item_code: item?.item_code || "",
-    external_item_code: item?.external_item_code || "",
+    vendor_code: item?.vendor_code || "",
     category: item?.category || "General",
     description: item?.description || "",
     amount: item?.amount || 0,
@@ -97,7 +97,7 @@ function ItemForm({
       ...formData,
       // Trim text fields
       item_code: formData.item_code.trim(),
-      external_item_code: formData.external_item_code?.trim() || null,
+      vendor_code: formData.vendor_code?.trim() || null,
       description: formData.description.trim(),
       // For new items, amount = initial_quantity
       amount: item ? formData.amount : formData.initial_quantity,
@@ -118,11 +118,11 @@ function ItemForm({
           />
         </div>
         <div>
-          <Label htmlFor="external_item_code">Vendor Code</Label>
+          <Label htmlFor="vendor_code">Vendor Code</Label>
           <Input
-            id="external_item_code"
-            value={formData.external_item_code}
-            onChange={(e) => setFormData((f) => ({ ...f, external_item_code: e.target.value }))}
+            id="vendor_code"
+            value={formData.vendor_code}
+            onChange={(e) => setFormData((f) => ({ ...f, vendor_code: e.target.value }))}
           />
         </div>
       </div>
@@ -222,18 +222,7 @@ function ItemForm({
               onChange={(e) => setFormData((f) => ({ ...f, initial_quantity: parseInt(e.target.value) || 0 }))}
             />
           </div>
-        ) : (
-          <div>
-            <Label htmlFor="restock_level">Total Restocked</Label>
-            <Input
-              id="restock_level"
-              type="number"
-              min="0"
-              value={formData.restock_level}
-              onChange={(e) => setFormData((f) => ({ ...f, restock_level: parseInt(e.target.value) || 0 }))}
-            />
-          </div>
-        )}
+        ) : null}
         <div>
           <Label htmlFor="unit_value">Unit Value ($)</Label>
           <Input
@@ -669,11 +658,11 @@ export default function Manage() {
                       Add Item
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="max-w-2xl max-h-[90vh] overflow-visible p-6">
+                  <DialogContent className="w-[calc(100vw-2rem)] sm:w-full max-w-2xl max-h-[90vh] overflow-visible p-8">
                     <DialogHeader>
                       <DialogTitle>{editingItem ? "Edit Item" : "Add New Item"}</DialogTitle>
                     </DialogHeader>
-                    <div className="overflow-y-auto max-h-[calc(90vh-80px)] pr-2 w-full">
+                    <div className="max-h-[calc(90vh-80px)] overflow-y-auto overflow-x-visible px-4 py-3 w-full">
                       <ItemForm
                         item={editingItem}
                         categories={categories}
