@@ -3,9 +3,12 @@ import { User, Session, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 
+// Get the anon key for edge function calls
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
 /**
- * Helper function to invoke edge functions with fresh session tokens.
- * This prevents "Invalid JWT" errors caused by stale tokens.
+ * Helper function to invoke edge functions with proper headers.
+ * This ensures both the apikey and authorization headers are sent correctly.
  */
 async function invokeEdgeFunction<T = any>(
   functionName: string,
@@ -31,8 +34,19 @@ async function invokeEdgeFunction<T = any>(
     await supabase.auth.refreshSession();
   }
 
-  // Invoke the function
-  const result = await supabase.functions.invoke(functionName, { body });
+  // Get the fresh access token
+  const accessToken = sessionData.session.access_token;
+
+  // Invoke the function with explicit headers
+  const result = await supabase.functions.invoke(functionName, { 
+    body,
+    headers: {
+      // Explicitly set the apikey header - this is REQUIRED for edge functions
+      apikey: SUPABASE_ANON_KEY,
+      // Authorization header with the user's access token
+      Authorization: `Bearer ${accessToken}`,
+    }
+  });
   
   // Check for 401 Unauthorized - might indicate stale token
   if (result.error) {
@@ -55,8 +69,17 @@ async function invokeEdgeFunction<T = any>(
         };
       }
       
-      // Retry the function call
-      const retryResult = await supabase.functions.invoke(functionName, { body });
+      // Get fresh token after refresh
+      const freshAccessToken = refreshData.session.access_token;
+      
+      // Retry the function call with fresh token
+      const retryResult = await supabase.functions.invoke(functionName, { 
+        body,
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${freshAccessToken}`,
+        }
+      });
       
       if (retryResult.error) {
         return { data: null, error: retryResult.error as Error };
