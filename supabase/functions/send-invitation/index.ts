@@ -65,6 +65,14 @@ Deno.serve(async (req) => {
     }
 
     const authHeader = req.headers.get("Authorization");
+    const apiKey = req.headers.get("apikey");
+    
+    console.log("send-invitation request headers:", {
+      hasAuthHeader: !!authHeader,
+      authHeaderPrefix: authHeader ? authHeader.substring(0, 20) + "..." : null,
+      hasApiKey: !!apiKey,
+    });
+    
     if (!authHeader) {
       return errorResponse(req, 401, "unauthorized", "Missing authorization header");
     }
@@ -79,11 +87,27 @@ Deno.serve(async (req) => {
     const { data: userData, error: userError } = await supabaseUser.auth.getUser();
     const user = userData.user;
 
-    if (userError || !user) {
-      console.log("auth_failed_reason", userError?.message ?? "user_not_found");
-      return errorResponse(req, 401, "unauthorized", "Unauthorized - please log in again");
+    if (userError) {
+      console.error("send-invitation getUser error:", {
+        message: userError.message,
+        name: userError.name,
+        status: (userError as any).status,
+      });
+      
+      // Check for specific error types
+      if (userError.message?.includes("Invalid JWT") || userError.message?.includes("jwt")) {
+        return errorResponse(req, 401, "invalid_jwt", "Session token is invalid. Please sign out and sign in again.");
+      }
+      
+      return errorResponse(req, 401, "unauthorized", userError.message || "Unauthorized - please log in again");
     }
-    console.log("auth_user_id", user.id);
+    
+    if (!user) {
+      console.log("send-invitation: user not found in userData");
+      return errorResponse(req, 401, "unauthorized", "User not found - please log in again");
+    }
+    
+    console.log("send-invitation auth_user_id", user.id);
 
     // Admin client for privileged DB operations and inviteUserByEmail
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
