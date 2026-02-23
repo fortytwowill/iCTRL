@@ -3,7 +3,7 @@
 -- 1) Refresh plan limits for current commercial tiers.
 INSERT INTO public.plan_limits (plan, max_users, max_items, max_locations, user_roles, api_access)
 VALUES
-  ('trial',      2,    100,  NULL, TRUE,  FALSE),
+  ('trial',      5,    200,  NULL, TRUE,  FALSE),
   ('starter',    5,    200,  NULL, TRUE,  FALSE),
   ('business',   25,   700,  NULL, TRUE,  FALSE),
   ('enterprise', NULL, NULL, NULL, TRUE,  FALSE)
