@@ -83,18 +83,18 @@ export default function Configurations() {
       </div>
 
       <Tabs defaultValue="abc" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="abc" className="flex items-center gap-2">
+        <TabsList className="grid w-full grid-cols-3 gap-1 p-1">
+          <TabsTrigger value="abc" className="flex min-w-0 items-center justify-center gap-1 px-1 sm:gap-2 sm:px-2">
             <SettingsIcon className="h-4 w-4" />
-            ABC Analysis
+            <span className="truncate text-xs sm:text-sm">ABC Analysis</span>
           </TabsTrigger>
-          <TabsTrigger value="custom" className="flex items-center gap-2">
+          <TabsTrigger value="custom" className="flex min-w-0 items-center justify-center gap-1 px-1 sm:gap-2 sm:px-2">
             <Building2 className="h-4 w-4" />
-            Custom
+            <span className="truncate text-xs sm:text-sm">Custom</span>
           </TabsTrigger>
-          <TabsTrigger value="users" className="flex items-center gap-2">
+          <TabsTrigger value="users" className="flex min-w-0 items-center justify-center gap-1 px-1 sm:gap-2 sm:px-2">
             <Users className="h-4 w-4" />
-            Users & Roles
+            <span className="truncate text-xs sm:text-sm">Users & Roles</span>
           </TabsTrigger>
         </TabsList>
 
@@ -216,16 +216,17 @@ export default function Configurations() {
                     <p className="text-sm text-muted-foreground mb-2">
                       Rename "Projects" to better fit your workflow (e.g., "Departments", "Teams", "Locations")
                     </p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col gap-2 sm:flex-row">
                       <Input
                         id="projectLabel"
                         value={labelValue}
                         onChange={(e) => setLabelValue(e.target.value)}
                         placeholder="Projects"
-                        className="max-w-xs"
+                        className="w-full sm:max-w-xs"
                       />
                       <Button 
                         onClick={handleSaveLabel} 
+                        className="w-full sm:w-auto"
                         disabled={updateProjectLabel.isPending || labelValue === projectLabel}
                       >
                         <Save className="h-4 w-4 mr-2" />

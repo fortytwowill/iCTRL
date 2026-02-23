@@ -237,7 +237,7 @@ export default function Subscribe() {
 
   return (
     <div className="min-h-screen bg-background industrial-grid">
-      <div className="max-w-5xl mx-auto px-4 py-12 space-y-10">
+      <div className="max-w-5xl mx-auto px-3 py-10 sm:px-4 sm:py-12 space-y-8 sm:space-y-10">
 
         {/* ── Header ── */}
         <div className="text-center space-y-3">
@@ -246,7 +246,7 @@ export default function Subscribe() {
               <Package className="h-7 w-7 text-primary-foreground" />
             </div>
           </div>
-          <h1 className="text-4xl font-bold gradient-text">Choose Your Plan</h1>
+          <h1 className="text-3xl font-bold gradient-text sm:text-4xl">Choose Your Plan</h1>
           <p className="text-muted-foreground max-w-xl mx-auto">
             All plans include unlimited locations, full reporting, and no hidden fees.
             Cancel anytime.
@@ -284,9 +284,9 @@ export default function Subscribe() {
         {/* ── Free Trial Hero Card (only shown when status is 'pending') ── */}
         {currentPlan === "pending" && !isSuccess && (
           <div className="w-full max-w-5xl mx-auto">
-            <div className="relative rounded-2xl border-2 border-primary/40 bg-gradient-to-br from-primary/5 to-primary/10 p-8">
-              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                <span className="rounded-full bg-primary px-4 py-1 text-xs font-bold text-primary-foreground shadow">
+            <div className="relative rounded-2xl border-2 border-primary/40 bg-gradient-to-br from-primary/5 to-primary/10 p-4 sm:p-8">
+              <div className="mb-3 flex justify-center sm:absolute sm:-top-3.5 sm:left-1/2 sm:mb-0 sm:-translate-x-1/2">
+                <span className="inline-flex max-w-full rounded-full bg-primary px-3 py-1 text-center text-xs font-bold text-primary-foreground shadow sm:px-4">
                   ✨ Recommended — Start here
                 </span>
               </div>
@@ -387,7 +387,7 @@ export default function Subscribe() {
         {/* ── Order Summary + CTA ── */}
         <Card className="glass-card">
           <CardContent className="pt-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
               <div className="space-y-1">
                 <p className="text-sm text-muted-foreground">You selected:</p>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -401,9 +401,9 @@ export default function Subscribe() {
                 </p>
               </div>
 
-              <div className="flex flex-col items-end gap-2 w-full sm:w-auto">
+              <div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:items-end">
                 {error && (
-                  <p className="text-xs text-destructive max-w-xs text-right">{error}</p>
+                  <p className="max-w-xs text-xs text-destructive sm:text-right">{error}</p>
                 )}
                 <Button
                   size="lg"
@@ -419,7 +419,7 @@ export default function Subscribe() {
                   {isLoading ? "Redirecting to Stripe..." : `Subscribe — $${totalPrice.toFixed(2)}/mo`}
                   {!isLoading && <ArrowRight className="h-4 w-4" />}
                 </Button>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground sm:text-right">
                   You'll be redirected to Stripe's secure checkout
                 </p>
               </div>
@@ -455,7 +455,7 @@ function PlanCard({
       type="button"
       onClick={onSelect}
       className={cn(
-        "relative rounded-xl border p-6 text-left transition-all hover:border-primary/50 focus:outline-none",
+        "relative min-w-0 rounded-xl border p-4 text-left transition-all hover:border-primary/50 focus:outline-none sm:p-6",
         isSelected
           ? "border-primary bg-primary/5 ring-2 ring-primary shadow-lg shadow-primary/10"
           : "border-border bg-card hover:bg-accent/30",
@@ -464,8 +464,8 @@ function PlanCard({
     >
       {/* Badge */}
       {plan.badge && (
-        <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-          <Badge className="bg-primary text-primary-foreground text-xs px-3 py-0.5 shadow">
+        <div className="mb-3 inline-flex sm:absolute sm:-top-3 sm:left-1/2 sm:mb-0 sm:-translate-x-1/2">
+          <Badge className="max-w-full bg-primary px-3 py-0.5 text-xs text-primary-foreground shadow">
             <Star className="h-3 w-3 mr-1" />
             {plan.badge}
           </Badge>
@@ -490,8 +490,8 @@ function PlanCard({
           {plan.icon}
         </div>
         <div>
-          <h3 className="font-bold text-base">{plan.name}</h3>
-          <p className="text-xs text-muted-foreground">{plan.description}</p>
+          <h3 className="font-bold text-base break-words">{plan.name}</h3>
+          <p className="text-xs text-muted-foreground break-words">{plan.description}</p>
         </div>
       </div>
 

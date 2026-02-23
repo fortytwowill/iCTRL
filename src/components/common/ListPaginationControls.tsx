@@ -56,8 +56,8 @@ export function ListPaginationControls({
         </Select>
       </div>
 
-      <div className="flex items-center gap-3 sm:gap-4">
-        <p className="text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+        <p className="w-full text-sm text-muted-foreground sm:w-auto">
           Showing {start}-{end} of {totalItems} {itemLabel}
         </p>
         <div className="flex items-center gap-1">

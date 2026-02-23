@@ -214,16 +214,16 @@ export function BarcodeScanner({
 
       {/* Manual Entry */}
       {(!useCamera || !isActive) && (
-        <form onSubmit={handleManualSubmit} className="flex gap-2">
+        <form onSubmit={handleManualSubmit} className="flex flex-col gap-2 sm:flex-row">
           <Input
             type="text"
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
             placeholder={placeholder}
-            className="flex-1"
+            className="w-full sm:flex-1"
             autoFocus
           />
-          <Button type="submit" disabled={!manualCode.trim()}>
+          <Button type="submit" className="w-full sm:w-auto" disabled={!manualCode.trim()}>
             Enter
           </Button>
         </form>

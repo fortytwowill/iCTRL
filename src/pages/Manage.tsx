@@ -758,16 +758,16 @@ export default function Manage() {
         </div>
 
         <Tabs defaultValue="items" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="items" className="flex items-center gap-2">
+          <TabsList className="grid w-full grid-cols-3 gap-1 p-1">
+            <TabsTrigger value="items" className="flex min-w-0 items-center justify-center gap-2 px-2">
               <Package className="h-4 w-4" />
               <span className="hidden sm:inline">Items</span>
             </TabsTrigger>
-            <TabsTrigger value="categories" className="flex items-center gap-2">
+            <TabsTrigger value="categories" className="flex min-w-0 items-center justify-center gap-2 px-2">
               <Tag className="h-4 w-4" />
               <span className="hidden sm:inline">Categories</span>
             </TabsTrigger>
-            <TabsTrigger value="projects" className="flex items-center gap-2">
+            <TabsTrigger value="projects" className="flex min-w-0 items-center justify-center gap-2 px-2">
               <FolderKanban className="h-4 w-4" />
               <span className="hidden sm:inline">{projectLabel || "Projects"}</span>
             </TabsTrigger>
@@ -776,12 +776,13 @@ export default function Manage() {
           {/* Items Tab */}
           <TabsContent value="items">
             <Card className="glass-card">
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <CardTitle>Inventory Items</CardTitle>
                 <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
                   <DialogTrigger asChild>
                     <Button
                       size="sm"
+                      className="w-full sm:w-auto"
                       disabled={itemLimitReached}
                       onClick={() => {
                         if (itemLimitReached) {
@@ -796,11 +797,11 @@ export default function Manage() {
                       Add Item
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="w-[calc(100vw-2rem)] sm:w-full max-w-2xl max-h-[90vh] overflow-visible p-8">
+                  <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl max-h-[90vh] overflow-visible p-4 sm:w-full sm:p-6">
                     <DialogHeader>
                       <DialogTitle>{editingItem ? "Edit Item" : "Add New Item"}</DialogTitle>
                     </DialogHeader>
-                    <div className="max-h-[calc(90vh-80px)] overflow-y-auto overflow-x-visible px-4 py-3 w-full">
+                    <div className="max-h-[calc(90vh-80px)] overflow-y-auto overflow-x-visible px-1 py-2 sm:px-3 sm:py-3 w-full">
                       <ItemForm
                         item={editingItem}
                         categories={categories}
@@ -998,12 +999,13 @@ export default function Manage() {
           {/* Categories Tab */}
           <TabsContent value="categories">
             <Card className="glass-card">
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <CardTitle>Categories</CardTitle>
                 <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
                   <DialogTrigger asChild>
                     <Button
                       size="sm"
+                      className="w-full sm:w-auto"
                       onClick={() => {
                         setEditingCategory(undefined);
                         setCategoryDialogOpen(true);
@@ -1115,12 +1117,13 @@ export default function Manage() {
           {/* Projects Tab */}
           <TabsContent value="projects">
             <Card className="glass-card">
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <CardTitle>{projectLabel || "Projects"}</CardTitle>
-                <div className="flex items-center gap-2">
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                   <Button
                     variant={activeOnlyProjects ? "secondary" : "outline"}
                     size="sm"
+                    className="w-full sm:w-auto"
                     onClick={() => setActiveOnlyProjects((prev) => !prev)}
                     title={activeOnlyProjects ? "Showing only active entries" : "Showing all entries"}
                   >
@@ -1131,6 +1134,7 @@ export default function Manage() {
                     <DialogTrigger asChild>
                       <Button
                         size="sm"
+                        className="w-full sm:w-auto"
                         onClick={() => {
                           setEditingProject(undefined);
                           setProjectDialogOpen(true);
