@@ -25,6 +25,7 @@ export interface Item {
 export interface Project {
   project_id: string;
   project_name: string;
+  is_active: boolean;
   created_at: string;
   updated_at: string;
 }

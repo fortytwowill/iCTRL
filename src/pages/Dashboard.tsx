@@ -18,6 +18,7 @@ import { useItems, useABCThresholds, useCategories } from "@/hooks/useInventory"
 import { isLowStock, getLowStockThreshold, isOverstock, ABCThresholds, Item } from "@/types/inventory";
 import { exportDashboardInventoryToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
+import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
 
 export default function Dashboard() {
   const [search, setSearch] = useState("");
@@ -27,6 +28,8 @@ export default function Dashboard() {
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrItem, setQrItem] = useState<Item | undefined>();
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
@@ -95,6 +98,22 @@ export default function Dashboard() {
 
     return { total, lowStock, outOfStock, overstock, totalValue };
   }, [items, activeThresholds]);
+
+  const totalFilteredItems = filteredItems?.length ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalFilteredItems / pageSize));
+  const paginatedItems = useMemo(() => {
+    if (!filteredItems) return [];
+    const start = (currentPage - 1) * pageSize;
+    return filteredItems.slice(start, start + pageSize);
+  }, [filteredItems, currentPage, pageSize]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, categoryFilter, abcFilter, stockFilter]);
+
+  useEffect(() => {
+    setCurrentPage((prev) => Math.min(prev, totalPages));
+  }, [totalPages]);
 
   const getStockStatus = (item: (typeof filteredItems)[number]) => {
     if (item.amount === 0) return { label: "Out of Stock", variant: "destructive" as const };
@@ -481,7 +500,7 @@ export default function Dashboard() {
                         </TableCell>
                       </TableRow>
                     ))
-                  ) : filteredItems?.length === 0 ? (
+                  ) : totalFilteredItems === 0 ? (
                     <TableRow>
                       <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
                         {search || categoryFilter || abcFilter || stockFilter
@@ -490,7 +509,7 @@ export default function Dashboard() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredItems?.map((item) => {
+                    paginatedItems.map((item) => {
                       const status = getStockStatus(item);
                       return (
                         <TableRow key={item.item_code}>
@@ -572,7 +591,7 @@ export default function Dashboard() {
                 </CardContent>
               </Card>
             ))
-          ) : filteredItems?.length === 0 ? (
+          ) : totalFilteredItems === 0 ? (
             <Card className="glass-card col-span-full">
               <CardContent className="py-12 text-center text-muted-foreground">
                 {search || categoryFilter || abcFilter || stockFilter
@@ -581,7 +600,7 @@ export default function Dashboard() {
               </CardContent>
             </Card>
           ) : (
-            filteredItems?.map((item) => {
+            paginatedItems.map((item) => {
               const status = getStockStatus(item);
               return (
                 <Card key={item.item_code} className="glass-card hover:border-primary/30 transition-colors">
@@ -644,6 +663,20 @@ export default function Dashboard() {
             })
           )}
         </div>
+      )}
+
+      {!isLoading && filteredItems && (
+        <ListPaginationControls
+          totalItems={totalFilteredItems}
+          page={currentPage}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setCurrentPage(1);
+          }}
+          itemLabel="items"
+        />
       )}
 
       {/* QR Code Dialog */}

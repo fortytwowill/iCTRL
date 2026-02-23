@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { format } from "date-fns";
 import { Download, ArrowUpRight, Package, User, FolderKanban, Filter, X, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { useTransactionLogs, useProjectLabel } from "@/hooks/useInventory";
 import { exportLogsToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
 import { EntryType } from "@/types/inventory";
+import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
 
 const MONTHS = [
   { value: "1", label: "January" },
@@ -58,6 +59,8 @@ export default function InputLogs() {
   const [month, setMonth] = useState<string>("");
   const [year, setYear] = useState<string>("");
   const [entryType, setEntryType] = useState<string>("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   // Convert "all" or empty string to undefined for proper filtering
   const filters = useMemo(() => ({
@@ -69,6 +72,13 @@ export default function InputLogs() {
 
   const { data: logs, isLoading } = useTransactionLogs(filters);
   const { data: projectLabel } = useProjectLabel();
+  const totalLogs = logs?.length ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalLogs / pageSize));
+  const paginatedLogs = useMemo(() => {
+    if (!logs) return [];
+    const start = (currentPage - 1) * pageSize;
+    return logs.slice(start, start + pageSize);
+  }, [logs, currentPage, pageSize]);
 
   const hasFilters = (month && month !== "all") || (year && year !== "all") || (entryType !== "all");
 
@@ -77,6 +87,14 @@ export default function InputLogs() {
     setYear("");
     setEntryType("all");
   };
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [month, year, entryType]);
+
+  useEffect(() => {
+    setCurrentPage((prev) => Math.min(prev, totalPages));
+  }, [totalPages]);
 
   const handleExport = async () => {
     if (logs && logs.length > 0) {
@@ -176,14 +194,14 @@ export default function InputLogs() {
               </CardContent>
             </Card>
           ))
-        ) : logs?.length === 0 ? (
+        ) : totalLogs === 0 ? (
           <Card className="glass-card">
             <CardContent className="py-12 text-center text-muted-foreground">
               No input transactions found
             </CardContent>
           </Card>
         ) : (
-          logs?.map((log) => (
+          paginatedLogs.map((log) => (
             <Card key={log.id} className="glass-card hover:border-primary/30 transition-colors">
               <CardContent className="p-4">
                 <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-4">
@@ -257,6 +275,20 @@ export default function InputLogs() {
           ))
         )}
       </div>
+
+      {!isLoading && logs && (
+        <ListPaginationControls
+          totalItems={totalLogs}
+          page={currentPage}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setCurrentPage(1);
+          }}
+          itemLabel="entries"
+        />
+      )}
     </div>
   );
 }

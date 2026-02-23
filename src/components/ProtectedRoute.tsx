@@ -22,8 +22,10 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const [subStatus, setSubStatus] = useState<"checking" | "active" | "expired" | "pending">("checking");
 
   useEffect(() => {
+    let isActive = true;
+
     if (!user) {
-      setSubStatus("expired");
+      setSubStatus("checking");
       return;
     }
 
@@ -33,9 +35,15 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
       return;
     }
 
+    // Important: reset stale status (e.g. "expired" from pre-login render)
+    // before the async plan check resolves.
+    setSubStatus("checking");
+
     supabase
       .rpc("get_effective_plan")
       .then(({ data, error }) => {
+        if (!isActive) return;
+
         if (error) {
           console.error("Error checking subscription:", error);
           // On error, fall back to "active" so we don't lock users out on DB errors
@@ -52,6 +60,10 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
           setSubStatus("expired");
         }
       });
+
+    return () => {
+      isActive = false;
+    };
   }, [user, location.pathname]);
 
   // ── Loading: auth still resolving ─────────────────────────────────────────

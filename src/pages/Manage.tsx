@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { Package, FolderKanban, Plus, Pencil, Trash2, RefreshCw, Tag, QrCode, Search, X, Download } from "lucide-react";
+import { Package, FolderKanban, Plus, Pencil, Trash2, RefreshCw, Tag, QrCode, Search, X, Download, Filter } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -69,6 +70,7 @@ import { exportProjectItemsToExcel } from "@/lib/exportExcel";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getPlanLimitsSnapshot, isItemLimitReached } from "@/lib/planLimits";
+import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
 
 // Item Form - Full edit support for all item fields
 function ItemForm({
@@ -238,18 +240,6 @@ function ItemForm({
             onChange={(e) => setFormData((f) => ({ ...f, unit_value: parseFloat(e.target.value) || 0 }))}
           />
         </div>
-        {item && (
-          <div>
-            <Label htmlFor="restock_level">Total Restocked</Label>
-            <Input
-              id="restock_level"
-              type="number"
-              min="0"
-              value={formData.restock_level}
-              onChange={(e) => setFormData((f) => ({ ...f, restock_level: parseInt(e.target.value) || 0 }))}
-            />
-          </div>
-        )}
       </div>
 
       <div className="flex justify-end gap-2 pt-4">
@@ -366,10 +356,14 @@ function ProjectForm({
 }) {
   const label = projectLabel || "Project";
   const [projectName, setProjectName] = useState(project?.project_name || "");
+  const [projectIsActive, setProjectIsActive] = useState(project?.is_active ?? true);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit({ project_name: projectName.trim() });
+    onSubmit({
+      project_name: projectName.trim(),
+      is_active: projectIsActive,
+    });
     onClose();
   };
 
@@ -383,6 +377,21 @@ function ProjectForm({
           onChange={(e) => setProjectName(e.target.value)}
           required
         />
+      </div>
+      <div className="flex items-start gap-3 rounded-md border border-border/60 p-3">
+        <Checkbox
+          id="project_is_active"
+          checked={projectIsActive}
+          onCheckedChange={(checked) => setProjectIsActive(Boolean(checked))}
+        />
+        <div className="space-y-1">
+          <Label htmlFor="project_is_active" className="cursor-pointer">
+            Active
+          </Label>
+          <p className="text-xs text-muted-foreground">
+            Only active {label.toLowerCase()} entries appear in Scanner checkout selection.
+          </p>
+        </div>
       </div>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>
@@ -556,6 +565,13 @@ export default function Manage() {
   const [search, setSearch] = useState("");
   const [itemLimitReached, setItemLimitReached] = useState(false);
   const [itemLimitMessage, setItemLimitMessage] = useState<string | null>(null);
+  const [itemsPage, setItemsPage] = useState(1);
+  const [itemsPageSize, setItemsPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [categoriesPage, setCategoriesPage] = useState(1);
+  const [categoriesPageSize, setCategoriesPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [projectsPage, setProjectsPage] = useState(1);
+  const [projectsPageSize, setProjectsPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [activeOnlyProjects, setActiveOnlyProjects] = useState(true);
 
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: projects, isLoading: projectsLoading } = useProjects();
@@ -603,10 +619,60 @@ export default function Manage() {
     if (!search.trim()) return items;
     const searchWords = search.trim().toLowerCase().split(/\s+/);
     return items?.filter((item) => {
-      const searchableText = `${item.item_code} ${item.description} ${item.external_item_code || ""}`.toLowerCase();
+      const searchableText = `${item.item_code} ${item.description} ${item.vendor_code || ""}`.toLowerCase();
       return searchWords.every((word) => searchableText.includes(word));
     });
   }, [items, search]);
+
+  const totalFilteredItems = filteredItems?.length ?? 0;
+  const totalItemPages = Math.max(1, Math.ceil(totalFilteredItems / itemsPageSize));
+  const paginatedItems = useMemo(() => {
+    if (!filteredItems) return [];
+    const start = (itemsPage - 1) * itemsPageSize;
+    return filteredItems.slice(start, start + itemsPageSize);
+  }, [filteredItems, itemsPage, itemsPageSize]);
+
+  const totalCategories = categories?.length ?? 0;
+  const totalCategoryPages = Math.max(1, Math.ceil(totalCategories / categoriesPageSize));
+  const paginatedCategories = useMemo(() => {
+    if (!categories) return [];
+    const start = (categoriesPage - 1) * categoriesPageSize;
+    return categories.slice(start, start + categoriesPageSize);
+  }, [categories, categoriesPage, categoriesPageSize]);
+
+  const filteredProjects = useMemo(() => {
+    if (!projects) return [];
+    if (!activeOnlyProjects) return projects;
+    return projects.filter((project) => project.is_active !== false);
+  }, [projects, activeOnlyProjects]);
+
+  const totalProjects = filteredProjects.length;
+  const totalProjectPages = Math.max(1, Math.ceil(totalProjects / projectsPageSize));
+  const paginatedProjects = useMemo(() => {
+    if (!filteredProjects) return [];
+    const start = (projectsPage - 1) * projectsPageSize;
+    return filteredProjects.slice(start, start + projectsPageSize);
+  }, [filteredProjects, projectsPage, projectsPageSize]);
+
+  useEffect(() => {
+    setItemsPage(1);
+  }, [search]);
+
+  useEffect(() => {
+    setItemsPage((prev) => Math.min(prev, totalItemPages));
+  }, [totalItemPages]);
+
+  useEffect(() => {
+    setCategoriesPage((prev) => Math.min(prev, totalCategoryPages));
+  }, [totalCategoryPages]);
+
+  useEffect(() => {
+    setProjectsPage((prev) => Math.min(prev, totalProjectPages));
+  }, [totalProjectPages]);
+
+  useEffect(() => {
+    setProjectsPage(1);
+  }, [activeOnlyProjects]);
 
   const handleDeleteConfirm = () => {
     if (!deleteConfirm) return;
@@ -811,14 +877,14 @@ export default function Manage() {
                             <TableCell><Skeleton className="h-8 w-24" /></TableCell>
                           </TableRow>
                         ))
-                      ) : filteredItems?.length === 0 ? (
+                      ) : totalFilteredItems === 0 ? (
                         <TableRow>
                           <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                             {search ? "No items match your search" : "No items yet"}
                           </TableCell>
                         </TableRow>
                       ) : (
-                        filteredItems?.map((item) => (
+                        paginatedItems.map((item) => (
                           <TableRow key={item.item_code}>
                             <TableCell className="font-mono text-sm">{item.item_code}</TableCell>
                             <TableCell className="max-w-[250px]">
@@ -910,6 +976,21 @@ export default function Manage() {
                     </TableBody>
                   </Table>
                 </div>
+
+                {!itemsLoading && filteredItems && (
+                  <ListPaginationControls
+                    className="mt-4"
+                    totalItems={totalFilteredItems}
+                    page={itemsPage}
+                    pageSize={itemsPageSize}
+                    onPageChange={setItemsPage}
+                    onPageSizeChange={(size) => {
+                      setItemsPageSize(size);
+                      setItemsPage(1);
+                    }}
+                    itemLabel="items"
+                  />
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -967,14 +1048,14 @@ export default function Manage() {
                             <TableCell><Skeleton className="h-8 w-16" /></TableCell>
                           </TableRow>
                         ))
-                      ) : categories?.length === 0 ? (
+                      ) : totalCategories === 0 ? (
                         <TableRow>
                           <TableCell colSpan={2} className="text-center py-8 text-muted-foreground">
                             No categories yet
                           </TableCell>
                         </TableRow>
                       ) : (
-                        categories?.map((cat) => (
+                        paginatedCategories.map((cat) => (
                           <TableRow key={cat.id}>
                             <TableCell className="font-medium">{cat.name}</TableCell>
                             <TableCell>
@@ -1012,6 +1093,21 @@ export default function Manage() {
                     </TableBody>
                   </Table>
                 </div>
+
+                {!categoriesLoading && categories && (
+                  <ListPaginationControls
+                    className="mt-4"
+                    totalItems={totalCategories}
+                    page={categoriesPage}
+                    pageSize={categoriesPageSize}
+                    onPageChange={setCategoriesPage}
+                    onPageSizeChange={(size) => {
+                      setCategoriesPageSize(size);
+                      setCategoriesPage(1);
+                    }}
+                    itemLabel="categories"
+                  />
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -1021,39 +1117,50 @@ export default function Manage() {
             <Card className="glass-card">
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>{projectLabel || "Projects"}</CardTitle>
-                <Dialog open={projectDialogOpen} onOpenChange={setProjectDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setEditingProject(undefined);
-                        setProjectDialogOpen(true);
-                      }}
-                    >
-                      <Plus className="h-4 w-4 mr-2" />
-                      Add {projectLabel || "Project"}
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>
-                        {editingProject ? `Edit ${projectLabel || "Project"}` : `Add New ${projectLabel || "Project"}`}
-                      </DialogTitle>
-                    </DialogHeader>
-                    <ProjectForm
-                      project={editingProject}
-                      projectLabel={projectLabel}
-                      onSubmit={(data) => {
-                        if (editingProject) {
-                          updateProject.mutate({ ...data, project_id: editingProject.project_id });
-                        } else {
-                          createProject.mutate(data);
-                        }
-                      }}
-                      onClose={() => setProjectDialogOpen(false)}
-                    />
-                  </DialogContent>
-                </Dialog>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant={activeOnlyProjects ? "secondary" : "outline"}
+                    size="sm"
+                    onClick={() => setActiveOnlyProjects((prev) => !prev)}
+                    title={activeOnlyProjects ? "Showing only active entries" : "Showing all entries"}
+                  >
+                    <Filter className="h-4 w-4 mr-2" />
+                    Active Only: {activeOnlyProjects ? "On" : "Off"}
+                  </Button>
+                  <Dialog open={projectDialogOpen} onOpenChange={setProjectDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setEditingProject(undefined);
+                          setProjectDialogOpen(true);
+                        }}
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add {projectLabel || "Project"}
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>
+                          {editingProject ? `Edit ${projectLabel || "Project"}` : `Add New ${projectLabel || "Project"}`}
+                        </DialogTitle>
+                      </DialogHeader>
+                      <ProjectForm
+                        project={editingProject}
+                        projectLabel={projectLabel}
+                        onSubmit={(data) => {
+                          if (editingProject) {
+                            updateProject.mutate({ ...data, project_id: editingProject.project_id });
+                          } else {
+                            createProject.mutate(data);
+                          }
+                        }}
+                        onClose={() => setProjectDialogOpen(false)}
+                      />
+                    </DialogContent>
+                  </Dialog>
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto">
@@ -1061,6 +1168,7 @@ export default function Manage() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>{projectLabel || "Project"} Name</TableHead>
+                        <TableHead className="w-[140px]">Status</TableHead>
                         <TableHead className="w-24" />
                       </TableRow>
                     </TableHeader>
@@ -1069,19 +1177,35 @@ export default function Manage() {
                         Array.from({ length: 3 }).map((_, i) => (
                           <TableRow key={i}>
                             <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                            <TableCell><Skeleton className="h-6 w-20" /></TableCell>
                             <TableCell><Skeleton className="h-8 w-16" /></TableCell>
                           </TableRow>
                         ))
-                      ) : projects?.length === 0 ? (
+                      ) : totalProjects === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={2} className="text-center py-8 text-muted-foreground">
+                          <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
                             No {projectLabel || "projects"} yet
                           </TableCell>
                         </TableRow>
                       ) : (
-                        projects?.map((project) => (
+                        paginatedProjects.map((project) => {
+                          const isActive = project.is_active !== false;
+                          return (
                           <TableRow key={project.project_id}>
                             <TableCell className="font-medium">{project.project_name}</TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={isActive ? "outline" : "secondary"}
+                                className={cn(
+                                  "text-xs",
+                                  isActive
+                                    ? "border-green-500 text-green-500 bg-green-500/10"
+                                    : "text-muted-foreground"
+                                )}
+                              >
+                                {isActive ? "Active" : "Inactive"}
+                              </Badge>
+                            </TableCell>
                             <TableCell>
                               <div className="flex gap-1">
                                 <Button
@@ -1121,11 +1245,27 @@ export default function Manage() {
                               </div>
                             </TableCell>
                           </TableRow>
-                        ))
+                        );
+                        })
                       )}
                     </TableBody>
                   </Table>
                 </div>
+
+                {!projectsLoading && projects && (
+                  <ListPaginationControls
+                    className="mt-4"
+                    totalItems={totalProjects}
+                    page={projectsPage}
+                    pageSize={projectsPageSize}
+                    onPageChange={setProjectsPage}
+                    onPageSizeChange={(size) => {
+                      setProjectsPageSize(size);
+                      setProjectsPage(1);
+                    }}
+                    itemLabel={(projectLabel || "projects").toLowerCase()}
+                  />
+                )}
               </CardContent>
             </Card>
           </TabsContent>
