@@ -78,15 +78,15 @@ export default function Settings() {
         <p className="text-muted-foreground">Configure system parameters and organization settings</p>
       </div>
 
-      {/* Organization Settings */}
+      {/* Custom Settings */}
       <Card className="glass-card">
         <CardHeader>
           <div className="flex items-center gap-2">
             <Building2 className="h-5 w-5 text-primary" />
-            <CardTitle>Organization Settings</CardTitle>
+            <CardTitle>Custom Settings</CardTitle>
           </div>
           <CardDescription>
-            Customize how your organization uses IMStool
+            Customize labels and naming used across IMStool
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

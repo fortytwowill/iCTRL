@@ -319,19 +319,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         message?: string;
         error?: string;
         invitationId?: string;
-      }>("send-invitation", { email, role });
+      }>("invite-user", { email, role });
 
       if (error) {
         // Check if it's a FunctionsHttpError with context
         const parsed = await parseFunctionInvokeError(error);
+        const normalizedMessage = (parsed.message || "").toLowerCase();
         const userMessage =
           parsed.code === "already_exists"
+            || normalizedMessage.includes("already exists")
             ? "A user with this email already exists."
             : parsed.code === "plan_limit_reached"
+              || normalizedMessage.includes("plan user limit reached")
               ? "You have reached your user limit for this plan. Upgrade to invite more users."
             : parsed.code === "forbidden"
+              || normalizedMessage.includes("only master admins can invite users")
               ? "Only master admins can send invitations."
-              : parsed.code === "unauthorized"
+            : parsed.code === "unauthorized"
                 ? "Your session expired. Please sign in again."
                 : parsed.message || "Failed to send invitation";
         return {

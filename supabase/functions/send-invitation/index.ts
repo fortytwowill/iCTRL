@@ -8,11 +8,24 @@ const allowedOrigins = configuredOrigin
   .map((value) => value.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
+function isLocalOrigin(origin: string) {
+  try {
+    const url = new URL(origin);
+    const host = url.hostname.toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0";
+  } catch {
+    return false;
+  }
+}
+
 function resolveAllowedOrigin(req: Request) {
   if (allowedOrigins.includes("*")) return "*";
   const origin = (req.headers.get("origin") ?? "").trim().replace(/\/+$/, "");
   if (!origin) return "";
-  return allowedOrigins.includes(origin) ? origin : "";
+  if (allowedOrigins.includes(origin)) return origin;
+  // Local development convenience: allow localhost origins even if not listed.
+  if (isLocalOrigin(origin)) return origin;
+  return "";
 }
 
 function corsHeaders(req: Request) {

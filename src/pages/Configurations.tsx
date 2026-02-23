@@ -79,7 +79,7 @@ export default function Configurations() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold gradient-text">Configurations</h1>
-        <p className="text-muted-foreground">Manage system settings, organization, and users</p>
+        <p className="text-muted-foreground">Manage system settings, custom options, and users</p>
       </div>
 
       <Tabs defaultValue="abc" className="space-y-4">
@@ -88,9 +88,9 @@ export default function Configurations() {
             <SettingsIcon className="h-4 w-4" />
             ABC Analysis
           </TabsTrigger>
-          <TabsTrigger value="organization" className="flex items-center gap-2">
+          <TabsTrigger value="custom" className="flex items-center gap-2">
             <Building2 className="h-4 w-4" />
-            Organization
+            Custom
           </TabsTrigger>
           <TabsTrigger value="users" className="flex items-center gap-2">
             <Users className="h-4 w-4" />
@@ -194,16 +194,16 @@ export default function Configurations() {
           </Collapsible>
         </TabsContent>
 
-        {/* Organization Tab */}
-        <TabsContent value="organization">
+        {/* Custom Tab */}
+        <TabsContent value="custom">
           <Card className="glass-card">
             <CardHeader>
               <div className="flex items-center gap-2">
                 <Building2 className="h-5 w-5 text-primary" />
-                <CardTitle>Organization Settings</CardTitle>
+                <CardTitle>Custom Settings</CardTitle>
               </div>
               <CardDescription>
-                Customize how your organization uses IMStool
+                Customize labels and naming used across IMStool
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
