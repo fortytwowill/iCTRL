@@ -327,6 +327,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const userMessage =
           parsed.code === "already_exists"
             ? "A user with this email already exists."
+            : parsed.code === "plan_limit_reached"
+              ? "You have reached your user limit for this plan. Upgrade to invite more users."
             : parsed.code === "forbidden"
               ? "Only master admins can send invitations."
               : parsed.code === "unauthorized"

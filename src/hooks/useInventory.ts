@@ -60,7 +60,14 @@ export function useCreateItem() {
       queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
       toast.success("Item created successfully");
     },
-    onError: (error) => toast.error(`Failed to create item: ${error.message}`),
+    onError: (error) => {
+      const msg = error.message || "";
+      if (msg.toLowerCase().includes("plan item limit reached")) {
+        toast.error("Plan item limit reached. Upgrade your plan to add more items.");
+        return;
+      }
+      toast.error(`Failed to create item: ${msg}`);
+    },
   });
 }
 

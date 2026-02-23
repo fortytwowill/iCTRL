@@ -1,9 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Check, X, Zap, Building2, Rocket, Package,
+  Check, Zap, Building2, Rocket, Package,
   Loader2, ArrowRight, Star, Shield, Users,
-  ChevronDown, ChevronUp, Upload, Sparkles,
   AlertTriangle, CheckCircle2, Crown, Gift, Clock
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -17,15 +16,12 @@ import {
   trackSubscriptionViewed,
   trackPlanSelected,
   trackCheckoutStarted,
-  trackCheckoutCompleted,
   trackTrialStarted,
-  trackTrialConverted,
 } from "@/lib/analytics";
 import type { SubscriptionTier } from "@/lib/analytics";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type PlanKey = "starter" | "business" | "enterprise";
-type MigrationTier = "tier1" | "tier2" | "tier3" | null;
 
 interface Plan {
   key: PlanKey;
@@ -35,9 +31,8 @@ interface Plan {
   icon: React.ReactNode;
   badge?: string;
   users: string;
-  locations: string;
   items: string;
-  features: { label: string; included: boolean }[];
+  features: string[];
   highlight: boolean;
 }
 
@@ -46,77 +41,58 @@ const PLANS: Plan[] = [
   {
     key: "starter",
     name: "Starter",
-    price: 29,
-    description: "Perfect for small teams getting started with inventory management.",
+    price: 59.99,
+    description: "Built for small teams that need full inventory control.",
     icon: <Zap className="h-6 w-6" />,
     users: "Up to 5 users",
-    locations: "1 location",
     items: "Up to 200 items",
     highlight: false,
     features: [
-      { label: "Unlimited transactions", included: true },
-      { label: "Barcode scanning", included: true },
-      { label: "ABC classification", included: true },
-      { label: "Transaction logs", included: true },
-      { label: "Full reports & Excel export", included: true },
-      { label: "Email support", included: true },
-      { label: "User role management", included: false },
-      { label: "Multi-location support", included: false },
-      { label: "API access", included: false },
+      "Unlimited Transactions",
+      "QR Code scanning",
+      "Critical Items Classification (ABC)",
+      "Transaction logs",
+      "Reports Export (Spreadsheet)",
+      "User role management",
     ],
   },
   {
     key: "business",
     name: "Business",
-    price: 79,
-    description: "For growing operations that need team management and more capacity.",
+    price: 99.99,
+    description: "For growing operations that need more users and inventory capacity.",
     icon: <Building2 className="h-6 w-6" />,
     badge: "Most Popular",
     users: "Up to 25 users",
-    locations: "Up to 5 locations",
     items: "Up to 700 items",
     highlight: true,
     features: [
-      { label: "Unlimited transactions", included: true },
-      { label: "Barcode scanning", included: true },
-      { label: "ABC classification", included: true },
-      { label: "Transaction logs", included: true },
-      { label: "Full reports & Excel export", included: true },
-      { label: "Priority email support", included: true },
-      { label: "User role management", included: true },
-      { label: "Multi-location support", included: true },
-      { label: "API access", included: false },
+      "Unlimited Transactions",
+      "QR Code scanning",
+      "Critical Items Classification (ABC)",
+      "Transaction logs",
+      "Reports Export (Spreadsheet)",
+      "User role management",
     ],
   },
   {
     key: "enterprise",
     name: "Enterprise",
-    price: 179,
-    description: "Unlimited scale for established businesses with complex operations.",
+    price: 149.99,
+    description: "Unlimited scale for organizations with advanced inventory workflows.",
     icon: <Rocket className="h-6 w-6" />,
     users: "Unlimited users",
-    locations: "Unlimited locations",
     items: "Unlimited items",
     highlight: false,
     features: [
-      { label: "Unlimited transactions", included: true },
-      { label: "Barcode scanning", included: true },
-      { label: "ABC classification", included: true },
-      { label: "Transaction logs", included: true },
-      { label: "Full reports & Excel export", included: true },
-      { label: "Dedicated support + SLA", included: true },
-      { label: "User role management", included: true },
-      { label: "Multi-location support", included: true },
-      { label: "API access", included: true },
+      "Unlimited Transactions",
+      "QR Code scanning",
+      "Critical Items Classification (ABC)",
+      "Transaction logs",
+      "Reports Export (Spreadsheet)",
+      "User role management",
     ],
   },
-];
-
-// ─── Migration Tier Definitions ───────────────────────────────────────────────
-const MIGRATION_TIERS = [
-  { key: "tier1" as MigrationTier, label: "Up to 200 items", price: 99 },
-  { key: "tier2" as MigrationTier, label: "201 – 1,000 items", price: 199 },
-  { key: "tier3" as MigrationTier, label: "1,001 – 2,000 items", price: 399 },
 ];
 
 // ─── Trial Active Banner (already in trial) ───────────────────────────────────
@@ -162,8 +138,6 @@ export default function Subscribe() {
   const { user, profile, isMasterAdmin } = useAuth();
 
   const [selectedPlan, setSelectedPlan] = useState<PlanKey>("business");
-  const [selectedMigration, setSelectedMigration] = useState<MigrationTier>(null);
-  const [showMigrationAddon, setShowMigrationAddon] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isStartingTrial, setIsStartingTrial] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -218,9 +192,7 @@ export default function Subscribe() {
     }
   };
 
-  const totalPrice =
-    PLANS.find((p) => p.key === selectedPlan)!.price +
-    (selectedMigration ? MIGRATION_TIERS.find((t) => t.key === selectedMigration)!.price : 0);
+  const totalPrice = PLANS.find((p) => p.key === selectedPlan)!.price;
 
   const handleSubscribe = async () => {
     if (!user) return;
@@ -243,7 +215,6 @@ export default function Subscribe() {
       const response = await supabase.functions.invoke("create-checkout-session", {
         body: {
           plan: selectedPlan,
-          migrationTier: selectedMigration,
           successUrl,
           cancelUrl,
         },
@@ -277,7 +248,7 @@ export default function Subscribe() {
           </div>
           <h1 className="text-4xl font-bold gradient-text">Choose Your Plan</h1>
           <p className="text-muted-foreground max-w-xl mx-auto">
-            All plans include unlimited transactions and full reporting. No hidden fees.
+            All plans include unlimited locations, full reporting, and no hidden fees.
             Cancel anytime.
           </p>
           <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
@@ -336,7 +307,7 @@ export default function Subscribe() {
                     {[
                       "Full master_admin access",
                       "Unlimited transactions",
-                      "Inventory import wizard",
+                      "QR code scanning",
                       "No credit card needed",
                     ].map((f) => (
                       <span key={f} className="flex items-center gap-1.5 text-xs font-medium text-primary">
@@ -405,109 +376,13 @@ export default function Subscribe() {
               key={plan.key}
               plan={plan}
               isSelected={selectedPlan === plan.key}
-              onSelect={() => setSelectedPlan(plan.key)}
+              onSelect={() => {
+                setSelectedPlan(plan.key);
+                trackPlanSelected(plan.key as SubscriptionTier);
+              }}
             />
           ))}
         </div>
-
-        {/* ── Migration Add-on ── */}
-        <Card className={cn("transition-all", showMigrationAddon && "ring-2 ring-primary/30")}>
-          <CardHeader
-            className="cursor-pointer select-none"
-            onClick={() => setShowMigrationAddon((v) => !v)}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                  <Upload className="h-5 w-5 text-primary" />
-                </div>
-                <div>
-                  <CardTitle className="text-base flex items-center gap-2">
-                    Onboarding Setup Add-on
-                    <Badge variant="secondary" className="text-xs">One-time</Badge>
-                    {selectedMigration && (
-                      <Badge className="text-xs bg-primary/20 text-primary">
-                        +${MIGRATION_TIERS.find((t) => t.key === selectedMigration)!.price}
-                      </Badge>
-                    )}
-                  </CardTitle>
-                  <CardDescription className="text-sm mt-0.5">
-                    We migrate your existing inventory data, generate SKU codes, and set up ABC classification.
-                  </CardDescription>
-                </div>
-              </div>
-              {showMigrationAddon ? (
-                <ChevronUp className="h-4 w-4 text-muted-foreground" />
-              ) : (
-                <ChevronDown className="h-4 w-4 text-muted-foreground" />
-              )}
-            </div>
-          </CardHeader>
-
-          {showMigrationAddon && (
-            <CardContent className="pt-0 space-y-6">
-              <Separator />
-
-              {/* What's included */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {[
-                  { icon: <Upload className="h-4 w-4 text-primary" />, label: "Import from CSV or Excel" },
-                  { icon: <Sparkles className="h-4 w-4 text-primary" />, label: "Auto-generate Internal SKU codes" },
-                  { icon: <Star className="h-4 w-4 text-primary" />, label: "ABC classification assignment" },
-                  { icon: <CheckCircle2 className="h-4 w-4 text-primary" />, label: "Data validation & error report" },
-                ].map((item) => (
-                  <div key={item.label} className="flex items-center gap-2 text-sm">
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Tier selection */}
-              <div>
-                <p className="text-sm font-medium mb-3">Select your item count tier:</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {MIGRATION_TIERS.map((tier) => (
-                    <button
-                      key={tier.key}
-                      type="button"
-                      onClick={() =>
-                        setSelectedMigration(selectedMigration === tier.key ? null : tier.key)
-                      }
-                      className={cn(
-                        "rounded-lg border p-4 text-left transition-all hover:border-primary/50",
-                        selectedMigration === tier.key
-                          ? "border-primary bg-primary/10 ring-1 ring-primary"
-                          : "border-border bg-card"
-                      )}
-                    >
-                      <p className="font-semibold text-sm">${tier.price}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{tier.label}</p>
-                      {selectedMigration === tier.key && (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-primary mt-2" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-xs text-muted-foreground mt-3">
-                  Need more than 2,000 items?{" "}
-                  <a href="mailto:support@inventoryctrl.com" className="text-primary underline">
-                    Contact us for a custom quote.
-                  </a>
-                </p>
-                {selectedMigration && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMigration(null)}
-                    className="mt-2 text-xs text-muted-foreground hover:text-foreground underline"
-                  >
-                    Remove add-on
-                  </button>
-                )}
-              </div>
-            </CardContent>
-          )}
-        </Card>
 
         {/* ── Order Summary + CTA ── */}
         <Card className="glass-card">
@@ -520,24 +395,10 @@ export default function Subscribe() {
                   <span className="text-muted-foreground">
                     — ${PLANS.find((p) => p.key === selectedPlan)!.price}/mo
                   </span>
-                  {selectedMigration && (
-                    <>
-                      <span className="text-muted-foreground">+</span>
-                      <Badge variant="secondary">
-                        Onboarding Add-on (+${MIGRATION_TIERS.find((t) => t.key === selectedMigration)!.price})
-                      </Badge>
-                    </>
-                  )}
                 </div>
-                {selectedMigration ? (
-                  <p className="text-xs text-muted-foreground">
-                    First charge: <strong>${totalPrice}</strong> (subscription + one-time setup)
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Billed monthly · Cancel anytime
-                  </p>
-                )}
+                <p className="text-xs text-muted-foreground">
+                  Billed monthly · Cancel anytime
+                </p>
               </div>
 
               <div className="flex flex-col items-end gap-2 w-full sm:w-auto">
@@ -555,7 +416,7 @@ export default function Subscribe() {
                   ) : (
                     <Crown className="h-4 w-4" />
                   )}
-                  {isLoading ? "Redirecting to Stripe..." : `Subscribe — $${totalPrice}${selectedMigration ? "" : "/mo"}`}
+                  {isLoading ? "Redirecting to Stripe..." : `Subscribe — $${totalPrice.toFixed(2)}/mo`}
                   {!isLoading && <ArrowRight className="h-4 w-4" />}
                 </Button>
                 <p className="text-xs text-muted-foreground">
@@ -644,7 +505,6 @@ function PlanCard({
       <div className="space-y-1.5 mb-4">
         {[
           { icon: <Users className="h-3.5 w-3.5" />, label: plan.users },
-          { icon: <Building2 className="h-3.5 w-3.5" />, label: plan.locations },
           { icon: <Package className="h-3.5 w-3.5" />, label: plan.items },
         ].map((item) => (
           <div key={item.label} className="flex items-center gap-2 text-xs font-medium">
@@ -659,13 +519,9 @@ function PlanCard({
       {/* Features */}
       <ul className="space-y-1.5">
         {plan.features.map((f) => (
-          <li key={f.label} className="flex items-center gap-2 text-xs">
-            {f.included ? (
-              <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
-            ) : (
-              <X className="h-3.5 w-3.5 text-muted-foreground/40 shrink-0" />
-            )}
-            <span className={f.included ? "" : "text-muted-foreground/60"}>{f.label}</span>
+          <li key={f} className="flex items-center gap-2 text-xs">
+            <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
+            <span>{f}</span>
           </li>
         ))}
       </ul>

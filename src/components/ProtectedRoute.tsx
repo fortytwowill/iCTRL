@@ -12,14 +12,8 @@ interface RoleRouteProps {
   children: React.ReactNode;
 }
 
-// Plans that require redirect to /subscribe before entering the app
-// 'pending' → user hasn't started a trial or subscribed yet
-const REDIRECT_TO_SUBSCRIBE = ["pending"];
-
 // Plans that have full read+write access
 const ACTIVE_PLANS = ["trial", "starter", "business", "enterprise"];
-
-// 'expired' is allowed through but becomes read-only (writes blocked at DB level)
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { user, isLoading } = useAuth();
@@ -33,8 +27,8 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
       return;
     }
 
-    // Don't re-check if we're already on the subscribe page or setup page
-    if (location.pathname === "/subscribe" || location.pathname === "/setup") {
+    // The subscription page must always remain reachable for upgrades.
+    if (location.pathname === "/subscribe") {
       setSubStatus("active");
       return;
     }
@@ -54,7 +48,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
         } else if (plan === "pending") {
           setSubStatus("pending");
         } else {
-          // 'expired' — let them in but read-only
+          // 'expired'
           setSubStatus("expired");
         }
       });
@@ -82,8 +76,10 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     return <Navigate to="/subscribe" replace />;
   }
 
-  // ── Expired: allow through — reads work, writes blocked at DB level ────────
-  // No redirect. AppLayout shows an "expired" banner.
+  // ── Expired: lock app features and send user to login warning ───────────────
+  if (subStatus === "expired" && location.pathname !== "/subscribe") {
+    return <Navigate to="/login?trial=expired" replace />;
+  }
 
   return <>{children}</>;
 }

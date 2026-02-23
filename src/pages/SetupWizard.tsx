@@ -17,6 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { getPlanLimitsSnapshot } from "@/lib/planLimits";
 import {
   trackWizardStepStarted,
   trackWizardStepCompleted,
@@ -394,6 +395,26 @@ export default function SetupWizard() {
   const handleImport = async () => {
     const validItems = previewItems.filter((i) => i._errors.length === 0);
     if (validItems.length === 0) return;
+
+    try {
+      const snapshot = await getPlanLimitsSnapshot();
+      if (
+        snapshot.maxItems !== null &&
+        snapshot.currentItems + validItems.length > snapshot.maxItems
+      ) {
+        setImportResult({
+          success: 0,
+          failed: validItems.length,
+        });
+        setImportErrors([
+          `Plan item limit reached. You can store up to ${snapshot.maxItems} items on your current plan. Upgrade to import more items.`,
+        ]);
+        setStep("import");
+        return;
+      }
+    } catch {
+      // Continue with server-enforced checks if plan lookup fails.
+    }
 
     setIsImporting(true);
     setImportProgress(0);

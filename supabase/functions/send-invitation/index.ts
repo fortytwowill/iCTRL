@@ -119,8 +119,15 @@ Deno.serve(async (req) => {
 
     console.log("send-invitation auth_user_id", userId, "role", userRole);
 
-    // Admin client for all DB operations
+    // Admin client for privileged DB + auth operations
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    if (!supabaseAnonKey) {
+      return errorResponse(req, 500, "internal_error", "Missing SUPABASE_ANON_KEY");
+    }
+    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
 
     // Skip getUserById() - the Edge Runtime has already validated the JWT.
     // The profile check below will verify the user exists in the organization.
@@ -158,45 +165,28 @@ Deno.serve(async (req) => {
       return errorResponse(req, 404, "invalid_request", "Organization not found");
     }
 
-    const invitationToken = crypto.randomUUID();
-    const siteUrl = Deno.env.get("SITE_URL") ?? "http://localhost:5173";
-    const redirectUrl = `${siteUrl}/accept-invitation?token=${invitationToken}`;
+    const { data: inviteResult, error: inviteRpcError } = await userClient.rpc("invite_user", {
+      p_email: email,
+      p_organization_id: profile.organization_id,
+      p_role: role,
+    });
 
-    const { data: insertedInvitation, error: insertError } = await supabaseAdmin
-      .from("organization_invitations")
-      .insert({
-        organization_id: profile.organization_id,
-        invited_by: userId,
-        email,
-        token: invitationToken,
-        role,
-        status: "pending",
-        expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-      })
-      .select("id")
-      .single();
-
-    if (insertError || !insertedInvitation) {
-      const isDuplicatePendingInvite = insertError?.code === "23505";
-      if (isDuplicatePendingInvite) {
-        const { data: existingInvite } = await supabaseAdmin
-          .from("organization_invitations")
-          .select("id")
-          .eq("organization_id", profile.organization_id)
-          .eq("email", email)
-          .eq("status", "pending")
-          .maybeSingle();
-
-        console.log("send-invitation outcome", "already_pending", "status", 200);
-        return jsonResponse({
-          success: true,
-          code: "already_pending",
-          message: "Invitation already pending for this email",
-          invitationId: existingInvite?.id,
-        }, req);
+    if (inviteRpcError) {
+      const msg = inviteRpcError.message || "Failed to create invitation";
+      if (msg.toLowerCase().includes("plan user limit reached")) {
+        return errorResponse(req, 409, "plan_limit_reached", msg);
       }
+      return errorResponse(req, 400, "invalid_request", msg);
+    }
+
+    const invitationToken = inviteResult?.[0]?.token;
+    const invitationId = inviteResult?.[0]?.invitation_id;
+    if (!invitationToken || !invitationId) {
       return errorResponse(req, 500, "internal_error", "Failed to create invitation record");
     }
+
+    const siteUrl = Deno.env.get("SITE_URL") ?? "http://localhost:5173";
+    const redirectUrl = `${siteUrl}/accept-invitation?token=${invitationToken}`;
 
     const { error: inviteError } = await supabaseAdmin.auth.admin.inviteUserByEmail(
       email,
@@ -222,7 +212,7 @@ Deno.serve(async (req) => {
         await supabaseAdmin
           .from("organization_invitations")
           .delete()
-          .eq("id", insertedInvitation.id);
+          .eq("id", invitationId);
 
         return errorResponse(
           req,
@@ -239,7 +229,7 @@ Deno.serve(async (req) => {
         success: true,
         code: "email_failed",
         message: `Invitation saved but email delivery failed: ${inviteError.message}. The invitation is visible in Pending Invitations.`,
-        invitationId: insertedInvitation.id,
+        invitationId,
       }, req);
     }
 
@@ -247,7 +237,7 @@ Deno.serve(async (req) => {
       success: true,
       code: "sent",
       message: `Invitation sent to ${email}`,
-      invitationId: insertedInvitation.id,
+      invitationId,
     }, req);
   } catch (error) {
     console.error("send-invitation error:", error);

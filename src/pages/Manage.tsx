@@ -68,6 +68,7 @@ import { cn } from "@/lib/utils";
 import { exportProjectItemsToExcel } from "@/lib/exportExcel";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getPlanLimitsSnapshot, isItemLimitReached } from "@/lib/planLimits";
 
 // Item Form - Full edit support for all item fields
 function ItemForm({
@@ -553,6 +554,8 @@ export default function Manage() {
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrItem, setQrItem] = useState<Item | undefined>();
   const [search, setSearch] = useState("");
+  const [itemLimitReached, setItemLimitReached] = useState(false);
+  const [itemLimitMessage, setItemLimitMessage] = useState<string | null>(null);
 
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: projects, isLoading: projectsLoading } = useProjects();
@@ -572,6 +575,28 @@ export default function Manage() {
   const deleteCategory = useDeleteCategory();
 
   const activeThresholds = thresholds || { A: 30, B: 20, C: 10 };
+
+  useEffect(() => {
+    const refreshItemLimit = async () => {
+      try {
+        const snapshot = await getPlanLimitsSnapshot();
+        const reached = isItemLimitReached(snapshot);
+        setItemLimitReached(reached);
+        if (reached) {
+          setItemLimitMessage(
+            `Plan item limit reached (${snapshot.currentItems}/${snapshot.maxItems}). Upgrade your plan to add more items.`
+          );
+        } else {
+          setItemLimitMessage(null);
+        }
+      } catch {
+        setItemLimitReached(false);
+        setItemLimitMessage(null);
+      }
+    };
+
+    refreshItemLimit();
+  }, [items?.length]);
 
   // Filter items by search
   const filteredItems = useMemo(() => {
@@ -691,7 +716,12 @@ export default function Manage() {
                   <DialogTrigger asChild>
                     <Button
                       size="sm"
+                      disabled={itemLimitReached}
                       onClick={() => {
+                        if (itemLimitReached) {
+                          toast.error(itemLimitMessage || "Plan item limit reached. Upgrade to add more items.");
+                          return;
+                        }
                         setEditingItem(undefined);
                         setItemDialogOpen(true);
                       }}
@@ -722,6 +752,12 @@ export default function Manage() {
                 </Dialog>
               </CardHeader>
               <CardContent>
+                {itemLimitReached && (
+                  <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                    {itemLimitMessage}
+                  </div>
+                )}
+
                 {/* Search bar */}
                 <div className="relative mb-4">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

@@ -64,7 +64,6 @@ Deno.serve(async (req) => {
 
         const organizationId = session.metadata?.organization_id;
         const plan = session.metadata?.plan ?? "starter";
-        const migrationTier = session.metadata?.migration_tier || null;
 
         if (!organizationId) {
           console.error("No organization_id in session metadata");
@@ -85,7 +84,6 @@ Deno.serve(async (req) => {
           periodStart: new Date(stripeSub.current_period_start * 1000).toISOString(),
           periodEnd: new Date(stripeSub.current_period_end * 1000).toISOString(),
           cancelAtPeriodEnd: stripeSub.cancel_at_period_end,
-          migrationTier: migrationTier || null,
         });
 
         // Promote the organization's first master admin user role
@@ -189,7 +187,6 @@ async function upsertSubscription(params: {
   periodStart: string;
   periodEnd: string;
   cancelAtPeriodEnd: boolean;
-  migrationTier: string | null;
 }) {
   const { error } = await supabaseAdmin
     .from("subscriptions")
@@ -204,8 +201,8 @@ async function upsertSubscription(params: {
         current_period_start: params.periodStart,
         current_period_end: params.periodEnd,
         cancel_at_period_end: params.cancelAtPeriodEnd,
-        migration_addon_status: params.migrationTier ? "paid" : null,
-        migration_addon_tier: params.migrationTier,
+        migration_addon_status: null,
+        migration_addon_tier: null,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "organization_id" }

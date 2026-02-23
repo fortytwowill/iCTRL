@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/use-toast";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getPlanLimitsSnapshot, isUserLimitReached } from "@/lib/planLimits";
 import {
   Dialog,
   DialogContent,
@@ -48,11 +49,32 @@ export default function UserManagement() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<UserRole>("read_only");
   const [isInviting, setIsInviting] = useState(false);
+  const [userLimitReached, setUserLimitReached] = useState(false);
+  const [userLimitMessage, setUserLimitMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    loadUsers();
-    loadInvitations();
+    loadUsersAndLimits();
+    loadInvitationsAndLimits();
   }, []);
+
+  const refreshUserLimit = async () => {
+    try {
+      const snapshot = await getPlanLimitsSnapshot();
+      const reached = isUserLimitReached(snapshot);
+      setUserLimitReached(reached);
+      if (reached) {
+        setUserLimitMessage(
+          `Plan user limit reached (${snapshot.currentUsers + snapshot.pendingInvitations}/${snapshot.maxUsers}). Upgrade your plan to invite more users.`
+        );
+      } else {
+        setUserLimitMessage(null);
+      }
+    } catch {
+      // Keep UI usable even if limit lookup fails.
+      setUserLimitReached(false);
+      setUserLimitMessage(null);
+    }
+  };
 
   const loadUsers = async () => {
     setIsLoading(true);
@@ -61,9 +83,19 @@ export default function UserManagement() {
     setIsLoading(false);
   };
 
+  const loadUsersAndLimits = async () => {
+    await loadUsers();
+    await refreshUserLimit();
+  };
+
   const loadInvitations = async () => {
     const data = await fetchOrganizationInvitations();
     setInvitations(data);
+  };
+
+  const loadInvitationsAndLimits = async () => {
+    await loadInvitations();
+    await refreshUserLimit();
   };
 
   const handleInvite = async () => {
@@ -72,6 +104,15 @@ export default function UserManagement() {
         variant: "destructive",
         title: "Error",
         description: "Please enter an email address",
+      });
+      return;
+    }
+
+    if (userLimitReached) {
+      toast({
+        variant: "destructive",
+        title: "Plan limit reached",
+        description: userLimitMessage || "You have reached your user limit for this plan. Upgrade to invite more users.",
       });
       return;
     }
@@ -85,7 +126,7 @@ export default function UserManagement() {
         description: `An invitation is already pending for ${inviteEmail}.`,
       });
       setInviteDialogOpen(false);
-      await loadInvitations();
+      await loadInvitationsAndLimits();
     } else if (code === "email_failed") {
       toast({
         title: "Invitation Saved — Email Delivery Failed",
@@ -94,7 +135,7 @@ export default function UserManagement() {
       setInviteEmail("");
       setInviteRole("read_only");
       setInviteDialogOpen(false);
-      await loadInvitations();
+      await loadInvitationsAndLimits();
     } else if (error) {
       toast({
         variant: "destructive",
@@ -109,7 +150,7 @@ export default function UserManagement() {
       setInviteEmail("");
       setInviteRole("read_only");
       setInviteDialogOpen(false);
-      await loadInvitations();
+      await loadInvitationsAndLimits();
     }
     
     setIsInviting(false);
@@ -130,6 +171,7 @@ export default function UserManagement() {
         description: "Invitation cancelled successfully",
       });
       await loadInvitations();
+      await refreshUserLimit();
     }
   };
 
@@ -148,7 +190,7 @@ export default function UserManagement() {
         title: "Success",
         description: "User role updated successfully",
       });
-      await loadUsers();
+      await loadUsersAndLimits();
     }
     
     setUpdatingId(null);
@@ -231,7 +273,7 @@ export default function UserManagement() {
           </div>
           <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
             <DialogTrigger asChild>
-              <Button size="sm">
+              <Button size="sm" disabled={userLimitReached}>
                 <Mail className="h-4 w-4 mr-2" />
                 Invite User
               </Button>
@@ -309,6 +351,13 @@ export default function UserManagement() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
+        {userLimitReached && (
+          <div className="flex items-center gap-2 p-3 rounded-md border border-destructive/30 bg-destructive/10 text-destructive text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{userLimitMessage}</span>
+          </div>
+        )}
+
         {/* Pending Invitations Section */}
         {invitations.length > 0 && (
           <div className="space-y-3">

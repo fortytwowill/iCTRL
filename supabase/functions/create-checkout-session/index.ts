@@ -1,5 +1,5 @@
 // Supabase Edge Function: create-checkout-session
-// Creates a Stripe Checkout Session for subscription + optional migration add-on
+// Creates a Stripe Checkout Session for plan subscriptions
 // Called from the frontend Subscribe page
 //
 // ─── Dependency upgrades (2025) ──────────────────────────────────────────────
@@ -45,18 +45,15 @@ function corsHeaders(req: Request) {
   };
 }
 
-// ─── Stripe Price IDs (set these after creating products in Stripe Dashboard) ──
+// ─── Stripe Price IDs (configure in Supabase secrets) ─────────────────────────
+// Required monthly prices:
+// - starter: $59.99
+// - business: $99.99
+// - enterprise: $149.99
 const PRICE_IDS: Record<string, string> = {
   starter:    Deno.env.get("STRIPE_PRICE_STARTER")    ?? "",
   business:   Deno.env.get("STRIPE_PRICE_BUSINESS")   ?? "",
   enterprise: Deno.env.get("STRIPE_PRICE_ENTERPRISE") ?? "",
-};
-
-// Migration add-on one-time Price IDs
-const MIGRATION_PRICE_IDS: Record<string, string> = {
-  tier1: Deno.env.get("STRIPE_PRICE_MIGRATION_TIER1") ?? "", // ≤200 items  → $99
-  tier2: Deno.env.get("STRIPE_PRICE_MIGRATION_TIER2") ?? "", // 201-1000    → $199
-  tier3: Deno.env.get("STRIPE_PRICE_MIGRATION_TIER3") ?? "", // 1001-2000   → $399
 };
 
 Deno.serve(async (req) => {
@@ -90,10 +87,8 @@ Deno.serve(async (req) => {
     }
 
     // ── Parse request body ──────────────────────────────────────────────────
-    const { plan, migrationTier, itemCount, successUrl, cancelUrl } = await req.json() as {
+    const { plan, successUrl, cancelUrl } = await req.json() as {
       plan: "starter" | "business" | "enterprise";
-      migrationTier?: "tier1" | "tier2" | "tier3" | null;
-      itemCount?: number;
       successUrl: string;
       cancelUrl: string;
     };
@@ -145,11 +140,6 @@ Deno.serve(async (req) => {
       { price: PRICE_IDS[plan], quantity: 1 },
     ];
 
-    // Append migration add-on if selected
-    if (migrationTier && MIGRATION_PRICE_IDS[migrationTier]) {
-      lineItems.push({ price: MIGRATION_PRICE_IDS[migrationTier], quantity: 1 });
-    }
-
     // ── Create Stripe Checkout Session ──────────────────────────────────────
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
@@ -163,15 +153,12 @@ Deno.serve(async (req) => {
           organization_id: org.id,
           supabase_user_id: user.id,
           plan: plan,
-          migration_tier: migrationTier ?? "",
-          migration_item_count: String(itemCount ?? 0),
         },
       },
       metadata: {
         organization_id: org.id,
         supabase_user_id: user.id,
         plan: plan,
-        migration_tier: migrationTier ?? "",
       },
     });
 

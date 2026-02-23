@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { User } from "@supabase/supabase-js";
 import { Package, Loader2, ArrowLeft, ShieldAlert, Timer, KeyRound, Mail, Building2, UserCircle2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -33,6 +33,7 @@ type View = "signIn" | "signUp" | "forgotPassword" | "resetSent" | "setNewPasswo
 
 export default function Login() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { signIn, signUp, resetPassword, updatePassword, checkOrganizationNameExists } = useAuth();
 
   // ── View state - extended for invitation
@@ -74,6 +75,7 @@ export default function Login() {
   const [captchaError, setCaptchaError] = useState(false);
 
   const showCaptcha = failedAttempts >= MAX_ATTEMPTS_BEFORE_CAPTCHA && view === "signIn";
+  const trialExpiredParam = searchParams.get("trial") === "expired";
 
   const clearAuthHash = useCallback(() => {
     if (!window.location.hash) return;
@@ -398,6 +400,18 @@ export default function Login() {
         </CardHeader>
 
         <CardContent>
+          {view === "signIn" && trialExpiredParam && (
+            <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive space-y-2">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 shrink-0" />
+                <span>Your free trial has expired. Your account is locked until you subscribe.</span>
+              </div>
+              <Link to="/subscribe" className="inline-flex text-sm font-semibold underline">
+                Go to Subscription Page
+              </Link>
+            </div>
+          )}
+
           {/* ── Back button for sub-views */}
           {(view === "forgotPassword" || view === "signUp") && (
             <button
