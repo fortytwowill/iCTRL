@@ -241,18 +241,21 @@ export type Database = {
       projects: {
         Row: {
           created_at: string
+          is_active: boolean
           project_id: string
           project_name: string
           updated_at: string
         }
         Insert: {
           created_at?: string
+          is_active?: boolean
           project_id?: string
           project_name: string
           updated_at?: string
         }
         Update: {
           created_at?: string
+          is_active?: boolean
           project_id?: string
           project_name?: string
           updated_at?: string

@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { RotateCcw, CheckCircle2, User, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,6 +43,23 @@ export default function Scanner() {
   const checkoutItem = useCheckoutItem();
   const { data: projects } = useProjects();
   const { data: projectLabel } = useProjectLabel();
+  const activeProjects = useMemo(
+    () => (projects || []).filter((project) => project.is_active !== false),
+    [projects]
+  );
+
+  useEffect(() => {
+    if (!selectedProjectId) return;
+    const stillAvailable = activeProjects.some((project) => project.project_id === selectedProjectId);
+    if (!stillAvailable) {
+      setSelectedProjectId("");
+    }
+  }, [activeProjects, selectedProjectId]);
+
+  useEffect(() => {
+    if (!scannedItem || selectedProjectId || activeProjects.length === 0) return;
+    setSelectedProjectId(activeProjects[0].project_id);
+  }, [activeProjects, scannedItem, selectedProjectId]);
 
   const handleReset = useCallback(() => {
     setScannedItem(null);
@@ -91,8 +108,8 @@ export default function Scanner() {
 
         setScannedItem(item);
         // Default to first project if available
-        if (projects && projects.length > 0 && !selectedProjectId) {
-          setSelectedProjectId(projects[0].project_id);
+        if (activeProjects.length > 0 && !selectedProjectId) {
+          setSelectedProjectId(activeProjects[0].project_id);
         }
         setQuantity(1);
         playSuccessBeep();
@@ -108,7 +125,7 @@ export default function Scanner() {
         setIsProcessing(false);
       }
     },
-    [lookupItem, projects, selectedProjectId]
+    [lookupItem, activeProjects, selectedProjectId]
   );
 
   const handleConfirmCheckout = async () => {
@@ -198,7 +215,7 @@ export default function Scanner() {
                   <SelectValue placeholder={`Select a ${(projectLabel || "project").toLowerCase()}...`} />
                 </SelectTrigger>
                 <SelectContent>
-                  {projects?.map((project) => (
+                  {activeProjects.map((project) => (
                     <SelectItem key={project.project_id} value={project.project_id}>
                       {project.project_name}
                     </SelectItem>

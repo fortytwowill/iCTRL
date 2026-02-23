@@ -3,6 +3,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { Item, Project, TransactionLog, Settings, ABCThresholds, Category } from "@/types/inventory";
 import { toast } from "sonner";
 
+function isMissingIsActiveColumnError(error: { message?: string } | null | undefined): boolean {
+  const message = error?.message?.toLowerCase() || "";
+  return message.includes("is_active") && message.includes("column");
+}
+
 async function getCurrentOrganizationId() {
   const { data, error } = await supabase.rpc("get_current_organization_id");
   if (error) throw error;
@@ -198,9 +203,25 @@ export function useCreateProject() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (project: Omit<Project, "project_id" | "created_at" | "updated_at">) => {
-      const { data, error } = await supabase.from("projects").insert(project).select().single();
-      if (error) throw error;
-      return data;
+      const payload = {
+        project_name: project.project_name.trim(),
+        is_active: project.is_active ?? true,
+      };
+      const { data, error } = await supabase.from("projects").insert(payload).select().single();
+      if (!error) return data;
+
+      // Backward-compatible fallback for databases where is_active migration is not applied yet.
+      if (isMissingIsActiveColumnError(error)) {
+        const fallback = await supabase
+          .from("projects")
+          .insert({ project_name: payload.project_name })
+          .select()
+          .single();
+        if (fallback.error) throw fallback.error;
+        return fallback.data;
+      }
+
+      throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
@@ -214,14 +235,32 @@ export function useUpdateProject() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ project_id, ...updates }: Partial<Project> & { project_id: string }) => {
+      const payload = {
+        ...updates,
+        ...(updates.project_name !== undefined && { project_name: updates.project_name.trim() }),
+      };
       const { data, error } = await supabase
         .from("projects")
-        .update(updates)
+        .update(payload)
         .eq("project_id", project_id)
         .select()
         .single();
-      if (error) throw error;
-      return data;
+      if (!error) return data;
+
+      // Backward-compatible fallback for databases where is_active migration is not applied yet.
+      if (isMissingIsActiveColumnError(error)) {
+        const { is_active: _isActive, ...fallbackPayload } = payload;
+        const fallback = await supabase
+          .from("projects")
+          .update(fallbackPayload)
+          .eq("project_id", project_id)
+          .select()
+          .single();
+        if (fallback.error) throw fallback.error;
+        return fallback.data;
+      }
+
+      throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });

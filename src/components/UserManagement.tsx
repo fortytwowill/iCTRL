@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Users, Crown, Shield, User, Loader2, AlertCircle, Mail, X, Clock, Trash2 } from "lucide-react";
 import { useAuth, OrganizationUser, UserRole } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
 
 const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color: string }> = {
   master_admin: { label: "Master Admin", icon: <Crown className="h-3 w-3" />, color: "bg-amber-500" },
@@ -51,11 +52,37 @@ export default function UserManagement() {
   const [isInviting, setIsInviting] = useState(false);
   const [userLimitReached, setUserLimitReached] = useState(false);
   const [userLimitMessage, setUserLimitMessage] = useState<string | null>(null);
+  const [usersPage, setUsersPage] = useState(1);
+  const [usersPageSize, setUsersPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [invitationsPage, setInvitationsPage] = useState(1);
+  const [invitationsPageSize, setInvitationsPageSize] = useState(DEFAULT_PAGE_SIZE);
+
+  const totalUsers = users.length;
+  const userTotalPages = Math.max(1, Math.ceil(totalUsers / usersPageSize));
+  const paginatedUsers = useMemo(() => {
+    const start = (usersPage - 1) * usersPageSize;
+    return users.slice(start, start + usersPageSize);
+  }, [users, usersPage, usersPageSize]);
+
+  const totalInvitations = invitations.length;
+  const invitationTotalPages = Math.max(1, Math.ceil(totalInvitations / invitationsPageSize));
+  const paginatedInvitations = useMemo(() => {
+    const start = (invitationsPage - 1) * invitationsPageSize;
+    return invitations.slice(start, start + invitationsPageSize);
+  }, [invitations, invitationsPage, invitationsPageSize]);
 
   useEffect(() => {
     loadUsersAndLimits();
     loadInvitationsAndLimits();
   }, []);
+
+  useEffect(() => {
+    setUsersPage((prev) => Math.min(prev, userTotalPages));
+  }, [userTotalPages]);
+
+  useEffect(() => {
+    setInvitationsPage((prev) => Math.min(prev, invitationTotalPages));
+  }, [invitationTotalPages]);
 
   const refreshUserLimit = async () => {
     try {
@@ -364,7 +391,7 @@ export default function UserManagement() {
             <h3 className="text-sm font-medium text-muted-foreground">
               Pending Invitations
             </h3>
-            {invitations.map((invitation) => (
+            {paginatedInvitations.map((invitation) => (
               <div
                 key={invitation.id}
                 className="flex items-center justify-between p-3 border rounded-lg bg-muted/50"
@@ -391,6 +418,17 @@ export default function UserManagement() {
                 </Button>
               </div>
             ))}
+            <ListPaginationControls
+              totalItems={totalInvitations}
+              page={invitationsPage}
+              pageSize={invitationsPageSize}
+              onPageChange={setInvitationsPage}
+              onPageSizeChange={(size) => {
+                setInvitationsPageSize(size);
+                setInvitationsPage(1);
+              }}
+              itemLabel="invitations"
+            />
           </div>
         )}
         
@@ -411,7 +449,7 @@ export default function UserManagement() {
             </div>
           ) : (
             <div className="space-y-3">
-              {users.map((orgUser) => {
+              {paginatedUsers.map((orgUser) => {
                 const isCurrentUser = orgUser.id === user?.id;
                 const roleInfo = roleLabels[orgUser.role];
                 
@@ -510,6 +548,17 @@ export default function UserManagement() {
                   </div>
                 );
               })}
+              <ListPaginationControls
+                totalItems={totalUsers}
+                page={usersPage}
+                pageSize={usersPageSize}
+                onPageChange={setUsersPage}
+                onPageSizeChange={(size) => {
+                  setUsersPageSize(size);
+                  setUsersPage(1);
+                }}
+                itemLabel="users"
+              />
             </div>
           )}
         </div>
