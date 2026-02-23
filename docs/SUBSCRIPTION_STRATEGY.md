@@ -1,97 +1,56 @@
-# IMStool Subscription Strategy
+# Subscription Strategy
 
-## Pricing Tiers
+## Purpose
 
-| Tier | Monthly Price | Target | Users | Locations | Items |
-|------|--------------|--------|-------|-----------|-------|
-| **Starter** | $19 | Micro teams | 3 | 1 | 200 |
-| **Growth** | $49-79 | Small ops | 15 | 3 | Unlimited |
-| **Pro** | $129+ | SMBs | Unlimited | Unlimited | Unlimited |
+Document the current commercial packaging model and how it maps to enforced system limits.
 
-## Value-Added Features by Tier
+## Canonical plans
 
-### Starter ($19/mo)
-- ✅ Basic inventory management
-- ✅ Barcode scanning
-- ✅ ABC analysis
-- ✅ Transaction logging
-- ✅ Email support
-- ❌ Multi-location
-- ❌ User management
-- ❌ Advanced reports
+Plans used by runtime code and migrations:
 
-### Growth ($49-79/mo)
-- ✅ Everything in Starter
-- ✅ Up to 3 locations
-- ✅ User management (15 users)
-- ✅ Basic reports
-- ✅ Priority support
-- ❌ Unlimited locations
-- ❌ Advanced approvals
+- `starter`
+- `business`
+- `enterprise`
 
-### Pro ($129+/mo)
-- ✅ Everything in Growth
-- ✅ Unlimited locations & users
-- ✅ Audit logs & compliance
-- ✅ Approval workflows
-- ✅ API access
-- ✅ Dedicated support
-- ✅ Custom integrations
+Lifecycle states used for access gating:
 
-## Implementation Roadmap
+- `pending`
+- `trial`
+- `expired`
 
-### Phase 1: Foundation (Current)
-- ✅ Multi-tenant auth with Supabase
-- ✅ Role-based access (admin/user)
-- ✅ Settings page for customization
+## Display pricing (current runtime UI)
 
-### Phase 2: Billing (Next)
-- Add Stripe integration
-- Create subscription tables in Supabase
-- Implement usage metering
-- Add upgrade/downgrade flows
+From `src/pages/Subscribe.tsx`:
 
-### Phase 3: Enterprise (Later)
-- SSO/SAML authentication
-- Advanced audit logs
-- Custom branding
-- API access tokens
-- Webhook integrations
+- Starter: 59.99 USD/month
+- Business: 99.99 USD/month
+- Enterprise: 149.99 USD/month
 
-## Technical Implementation
+## Enforced limits (database source of truth)
 
-### Stripe Integration
+From `supabase/migrations/20260611000000_update_plan_tiers_and_enforce_capacity.sql` and `supabase/migrations/20260612000000_trial_expiry_lock_and_notifications.sql`:
 
-```sql
--- Subscriptions table
-CREATE TABLE public.subscriptions (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id UUID REFERENCES public.organizations(id),
-  stripe_customer_id TEXT,
-  stripe_subscription_id TEXT,
-  plan TEXT NOT NULL,
-  status TEXT NOT NULL,
-  current_period_start TIMESTAMPTZ,
-  current_period_end TIMESTAMPTZ,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-```
+- Trial: max 5 users, max 200 items
+- Starter: max 5 users, max 200 items
+- Business: max 25 users, max 700 items
+- Enterprise: unlimited users and items
 
-### Usage Tracking
+## Enforcement points
 
-Track usage via Supabase:
-- Item count per organization
-- User count per organization
-- Location count per organization
+- DB triggers for item and profile insert capacity
+- Invite flow limit checks (active users + pending invitations)
+- Frontend gating via `get_effective_plan` and `/subscribe` route
 
-Enforce limits via:
-1. RLS policies
-2. Server-side checks before operations
-3. Stripe webhooks for billing sync
+## Operational policy
 
-## Recommended Next Steps
+When docs/UI/migrations differ:
 
-1. **Deploy current auth changes** - Test multi-tenant RLS
-2. **Add Stripe Checkout** - Start with simple subscription
-3. **Implement usage metering** - Track items/users
-4. **Add tier-gated features** - Hide Pro features behind subscription
+1. Limits are authoritative in latest applied migration.
+2. Display pricing is authoritative in deployed frontend.
+3. Any mismatch must be resolved in the same release.
+
+## Related docs
+
+- `docs/reference/stripe-billing-flow.md`
+- `docs/reference/environment-variables.md`
+- `docs/ARCHITECTURE.md`

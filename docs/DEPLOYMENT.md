@@ -1,210 +1,82 @@
 # Deployment Guide
 
-This guide covers deploying InventoryCtrl to production using Vercel or Netlify.
+## Purpose
 
-## Pre-Deployment Checklist
+Deploy InventoryCTRL frontend and its Supabase/Stripe integrations to production.
 
-Before deploying, ensure:
+## Audience
 
-- [ ] Database migrations have been applied to Supabase
-- [ ] Environment variables are configured
-- [ ] Stripe is set up (if using payments)
-- [ ] Your Supabase project is on a paid plan (for production)
-  - Free tier has row limits
-  - Pro plan recommended for production
+Engineers responsible for release and operations.
 
----
+## Prerequisites
 
-## Option 1: Deploy to Vercel (Recommended)
+- Code pushed to GitHub
+- Production Supabase project
+- Stripe products and webhook configured (if billing enabled)
 
-Vercel offers the easiest deployment experience for this project.
+## Pre-deploy checklist
 
-### Step 1: Push Code to GitHub
+- Migrations applied: `supabase db push`
+- Function secrets set (see `docs/reference/stripe-secrets-and-config.md`)
+- Edge Functions deployed
+- Auth redirect URLs configured in Supabase
 
-```bash
-# Initialize git (if not already)
-git init
-git add .
-git commit -m "Initial commit"
+## Frontend deployment
 
-# Create GitHub repository and push
-git remote add origin https://github.com/yourusername/IMStool.git
-git branch -M main
-git push -u origin main
-```
+### Vercel
 
-### Step 2: Import to Vercel
+1. Import the repository.
+2. Use build command `npm run build`.
+3. Use output directory `dist`.
+4. Set frontend env vars:
 
-1. Go to [vercel.com](https://vercel.com) and sign in
-2. Click **Add New...** → **Project**
-3. Import your GitHub repository
-4. Configure the project:
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+- Optional `VITE_SUPABASE_PUBLISHABLE_KEY`
+- Optional PostHog vars (`VITE_POSTHOG_API_KEY`, `VITE_POSTHOG_HOST`)
 
-| Setting | Value |
-|---------|-------|
-| Framework Preset | Vite |
-| Build Command | `npm run build` |
-| Output Directory | `dist` |
+### Netlify
 
-### Step 3: Add Environment Variables
+Use the same build/output/env settings as Vercel.
 
-In the Vercel project settings, add these environment variables:
+## Supabase settings
 
-```
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=your_anon_key
-VITE_SUPABASE_PROJECT_ID=your_project_id
-```
+Configure in `supabase/config.toml` and dashboard:
 
-> ⚠️ For Stripe: Add `VITE_STRIPE_PUBLISHABLE_KEY` only if needed in frontend.
+- `site_url`: production app URL
+- `additional_redirect_urls`: include production and local callback patterns
+- `functions.stripe-webhook.verify_jwt = false` (public Stripe callback endpoint)
+- `functions.create-checkout-session.verify_jwt = true` (authenticated app call)
 
-### Step 4: Deploy
-
-Click **Deploy**. Vercel will:
-1. Install dependencies
-2. Build the project
-3. Deploy to a live URL
-
-Your app will be available at `https://your-project.vercel.app`
-
-### Step 5: Configure Supabase (Production)
-
-1. Go to Supabase Dashboard → **Settings** → **API**
-2. Under **Site URL**, add your Vercel URL
-3. Under **Redirect URLs**, add:
-   - `https://your-project.vercel.app`
-   - `https://your-project.vercel.app/auth/callback`
-
----
-
-## Option 2: Deploy to Netlify
-
-### Step 1: Push Code to GitHub
-
-Same as Vercel - push your code to GitHub first.
-
-### Step 2: Import to Netlify
-
-1. Go to [netlify.com](https://netlify.com) and sign in
-2. Click **Add new site** → **Import an existing project**
-3. Select GitHub and choose your repository
-
-### Step 3: Configure Build Settings
-
-| Setting | Value |
-|---------|-------|
-| Base directory | `/` |
-| Build command | `npm run build` |
-| Publish directory | `dist` |
-
-### Step 4: Add Environment Variables
-
-Click **Show advanced** → **New variable** and add:
-
-```
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=your_anon_key
-VITE_SUPABASE_PROJECT_ID=your_project_id
-```
-
-### Step 5: Deploy
-
-Click **Deploy site**. Netlify will build and deploy your app.
-
-### Step 6: Configure Supabase
-
-Add your Netlify URL to Supabase's allowed redirect URLs:
-
-1. Supabase Dashboard → **Authentication** → **URL Configuration**
-2. Add your Netlify site URL to **Redirect URLs**
-
----
-
-## Post-Deployment
-
-### Update Environment Variables
-
-If using Stripe, update your Supabase Edge Function secrets:
+## Deploy functions
 
 ```bash
-# Connect to your Supabase project
-supabase link --project-ref your-project-ref
-
-# Set production Stripe keys
-supabase secrets set STRIPE_SECRET_KEY=sk_live_xxx
-supabase secrets set STRIPE_PRICE_STARTER=price_xxx
-supabase secrets set STRIPE_PRICE_BUSINESS=price_xxx
-supabase secrets set STRIPE_PRICE_ENTERPRISE=price_xxx
+supabase functions deploy create-checkout-session
+supabase functions deploy stripe-webhook
+supabase functions deploy invite-user
+supabase functions deploy delete-user
+supabase functions deploy trial-lifecycle-notifier
 ```
 
-### Test the Deployment
+## Verification
 
-1. Visit your deployed site
-2. Try logging in
-3. Test creating an item
-4. Test barcode scanning
-5. If Stripe is enabled, test checkout
+1. Open deployed app and sign in.
+2. Open `/subscribe` and start checkout.
+3. Complete Stripe test payment.
+4. Confirm:
 
-### Custom Domain (Optional)
+- `subscriptions` row is created/updated.
+- `organizations.subscription_status` changes to `active`.
+- Returning user reaches dashboard.
 
-**Vercel:**
-1. Go to Project Settings → **Domains**
-2. Add your custom domain
-3. Update DNS records as instructed
+## Recovery / rollback
 
-**Netlify:**
-1. Go to Domain Management → **Add domain**
-2. Update DNS records
+- If checkout breaks, validate function secrets and webhook signature first.
+- Re-deploy only affected functions after secret correction.
+- For temporary containment, disable billing CTA in frontend release and keep webhook active.
 
----
+## Related docs
 
-## Performance Optimization
-
-### Enable Caching
-
-Vercel and Netlify automatically cache static assets. For better performance:
-
-1. Use the `dist` folder for all static content
-2. Images are served from the `Images/` folder
-
-### Supabase Connection Pooling
-
-For production, consider enabling connection pooling:
-
-1. Supabase Dashboard → **Database** → **Connection Pooler**
-2. Update your connection string in Edge Functions
-
----
-
-## Troubleshooting
-
-### "404 Page Not Found" on refresh
-
-This is a common SPA issue. Add a `_redirects` file to `public/`:
-
-```bash
-# Create public/_redirects
-echo "/* /index.html 200" > public/_redirects
-```
-
-### SSL Certificate Issues
-
-Both Vercel and Netlify provide free SSL. If you see certificate errors:
-
-1. Wait 5-10 minutes for provisioning
-2. Check your domain settings in the dashboard
-
-### Environment Variables Not Working
-
-Make sure:
-1. Variables are set in the correct project settings
-2. Variables start with `VITE_` (required for Vite)
-3. You redeployed after adding variables
-
----
-
-## Related Documentation
-
-- [Getting Started](GETTING_STARTED.md) - Local development setup
-- [Stripe Setup](STRIPE_SETUP.md) - Payment configuration
-- [Architecture](ARCHITECTURE.md) - Technical details
+- `docs/STRIPE_SETUP.md`
+- `docs/reference/stripe-billing-flow.md`
+- `docs/runbooks/stripe-webhook-operations.md`

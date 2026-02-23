@@ -2,9 +2,20 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { User, Session, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
+import {
+  identifyUser,
+  resetAnalyticsIdentity,
+  setUserProperties,
+  trackLogin,
+  trackLoginFailed,
+  trackLogout,
+  trackSignup,
+} from "@/lib/analytics";
 
 // Get the anon key for edge function calls
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const SUPABASE_ANON_KEY =
+  import.meta.env.VITE_SUPABASE_ANON_KEY ??
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 /**
  * Helper function to invoke edge functions with proper headers.
@@ -169,6 +180,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    if (!user) {
+      resetAnalyticsIdentity();
+      return;
+    }
+
+    identifyUser(user.id, {
+      email: user.email,
+    });
+
+    if (profile) {
+      setUserProperties({
+        role: profile.role,
+        organization_id: profile.organization_id,
+      });
+    }
+  }, [user, profile]);
+
   const fetchProfile = async (userId: string) => {
     try {
       const { data, error } = await supabase
@@ -192,8 +221,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         password,
       });
+      if (error) {
+        trackLoginFailed(error.message);
+      } else {
+        trackLogin("password");
+      }
       return { error };
     } catch (error) {
+      trackLoginFailed((error as Error).message);
       return { error: error as Error };
     }
   };
@@ -210,6 +245,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           },
         },
       });
+      if (!error) {
+        trackSignup();
+      }
       return { error };
     } catch (error) {
       return { error: error as Error };
@@ -217,6 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    trackLogout();
     await supabase.auth.signOut();
     setProfile(null);
     setUser(null);

@@ -1,0 +1,46 @@
+# Environment Variables Reference
+
+## Frontend (`.env`)
+
+Required:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+
+Optional:
+
+- `VITE_SUPABASE_PUBLISHABLE_KEY` (fallback compatibility)
+- `VITE_POSTHOG_API_KEY` (analytics enablement)
+- `VITE_POSTHOG_HOST` (defaults to `https://app.posthog.com`)
+
+Notes:
+
+- Do not store server secrets in frontend `.env`.
+- If PostHog key is missing/placeholder, analytics is disabled by runtime guard.
+
+## Supabase Edge Function secrets
+
+Core:
+
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `ALLOWED_ORIGIN`
+- `SITE_URL`
+- `APP_URL` (optional, used by invitation/trial email flows)
+
+Stripe billing:
+
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `STRIPE_PRICE_STARTER`
+- `STRIPE_PRICE_BUSINESS`
+- `STRIPE_PRICE_ENTERPRISE`
+
+Trial notifier SMTP (if enabled):
+
+- `SMTP_HOST`
+- `SMTP_PORT`
+- `SMTP_USER`
+- `SMTP_PASS`
+- `TRIAL_EMAIL_FROM`

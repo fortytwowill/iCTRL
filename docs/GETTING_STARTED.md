@@ -1,186 +1,107 @@
-# Getting Started with InventoryCtrl
+# Getting Started
 
-This guide will walk you through setting up InventoryCtrl from scratch.
+## Purpose
+
+Set up InventoryCTRL locally with Supabase and optional Stripe/PostHog integration.
+
+## Audience
+
+Engineers running the project for development.
 
 ## Prerequisites
 
-Before you begin, make sure you have:
+- Node.js 18+
+- npm 9+
+- Git
+- Supabase project
+- Stripe account (optional for billing flows)
 
-| Requirement | Version | Notes |
-|-------------|---------|-------|
-| Node.js | 18+ | [Download](https://nodejs.org) |
-| npm | 9+ | Comes with Node.js |
-| Git | Any recent | [Download](https://git-scm.com) |
-| Supabase Account | - | [Sign up free](https://supabase.com) |
-
----
-
-## Step 1: Clone the Repository
+## 1. Clone and install
 
 ```bash
 git clone https://github.com/rickadipa/IMStool.git
 cd IMStool
-```
-
-## Step 2: Install Dependencies
-
-```bash
 npm install
 ```
 
-This will install all required packages:
-- React 18 + TypeScript
-- shadcn/ui components
-- Supabase client
-- TanStack React Query
-- Recharts
-- And more...
+## 2. Configure frontend environment
 
-## Step 3: Set Up Supabase
-
-### 3.1 Create a Supabase Project
-
-1. Go to [supabase.com](https://supabase.com) and sign in
-2. Click **New Project**
-3. Fill in the details:
-   - **Name**: InventoryCtrl
-   - **Database Password**: Choose a strong password (save this!)
-   - **Region**: Choose closest to your users
-4. Click **Create new project**
-5. Wait 1-2 minutes for setup to complete
-
-### 3.2 Get Your API Keys
-
-1. In Supabase Dashboard, go to **Project Settings** (⚙️ icon)
-2. Click **API**
-3. Copy these values:
-   - **Project URL** (under "Project URL")
-   - **anon public** key (under "Project API keys")
-
-### 3.3 Configure Environment Variables
-
-Create a `.env` file in the root directory:
+Copy `.env.example` to `.env` and set:
 
 ```env
 VITE_SUPABASE_URL=https://your-project-id.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-VITE_SUPABASE_PROJECT_ID=your_project_id
+VITE_SUPABASE_ANON_KEY=your_anon_key
 ```
 
-> ⚠️ Replace the values with your actual Supabase credentials.
+Optional:
 
-## Step 4: Set Up the Database
+```env
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
+VITE_POSTHOG_API_KEY=phc_xxx
+VITE_POSTHOG_HOST=https://app.posthog.com
+```
 
-### Option A: Using Supabase CLI (Recommended)
+## 3. Link Supabase and apply migrations
 
 ```bash
-# Install Supabase CLI (if not installed)
-npm install -g supabase
-
-# Login to Supabase
 supabase login
-
-# Link to your project
 supabase link --project-ref your-project-ref
-
-# Push migrations
 supabase db push
 ```
 
-### Option B: Using SQL Editor
-
-1. Go to Supabase Dashboard → **SQL Editor**
-2. Open each migration file in `supabase/migrations/` (in order)
-3. Run the SQL in the editor
-
-## Step 5: Start the Development Server
+## 4. Start the app
 
 ```bash
 npm run dev
 ```
 
-You should see:
+Expected output includes:
 
+- Local URL: `http://localhost:5173`
+
+## 5. Stripe (optional)
+
+If you want to test subscription flows, follow `docs/STRIPE_SETUP.md` and deploy:
+
+- `create-checkout-session`
+- `stripe-webhook`
+
+## 6. Verify basic flows
+
+1. Sign up and sign in.
+2. Confirm you can access dashboard routes.
+3. Open `/subscribe` and ensure plans render.
+
+## Troubleshooting
+
+### Supabase connection errors
+
+- Validate `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+- Confirm your Supabase project is active.
+
+### Database migration issues
+
+- Run `supabase migration list`.
+- Validate project link with `supabase projects list`.
+
+### Dependency/install issues (PowerShell)
+
+```powershell
+Remove-Item -Recurse -Force node_modules
+Remove-Item -Force package-lock.json
+npm install
 ```
-  VITE v5.4.x  ready in 300 ms
 
-  ➜  Local:   http://localhost:5173/
-  ➜  Network: http://192.168.1.x:5173/
-```
+### Dependency/install issues (Bash)
 
-Open `http://localhost:5173` in your browser.
-
----
-
-## First-Time Setup
-
-### 1. Create Your Account
-
-1. On the login page, click **Sign Up**
-2. Enter your email and password
-3. Click **Create Account**
-
-### 2. Organization Setup
-
-If you have Stripe configured, you'll be redirected to the subscription page. Otherwise, you'll see the setup wizard.
-
-1. Enter your **Organization Name**
-2. Choose your **Plan** (if prompted)
-3. Complete the setup wizard
-
-### 3. Configure Settings
-
-Go to **Settings** to customize:
-
-- **Project Labels**: Rename "Projects" to "Departments", "Teams", etc.
-- **Organization Name**: Update your company name
-- **Default Categories**: Set up initial categories
-
----
-
-## Common Issues
-
-### "Failed to fetch" errors
-
-**Problem**: Can't connect to Supabase
-
-**Solution**:
-1. Check your `.env` file has correct values
-2. Verify Supabase project is running
-3. Check Supabase Dashboard → **Settings** → **API** → **Project URL**
-
-### "Row Level Security" errors
-
-**Problem**: Permission denied errors
-
-**Solution**:
-1. Go to Supabase Dashboard → **Authentication** → **Providers**
-2. Make sure Email auth is enabled
-3. Check that RLS policies are applied (run migrations)
-
-### Build errors
-
-**Problem**: TypeScript or linting errors
-
-**Solution**:
 ```bash
-# Clear node_modules and reinstall
 rm -rf node_modules package-lock.json
 npm install
 ```
 
----
+## Next docs
 
-## Next Steps
-
-- [Deployment Guide](DEPLOYMENT.md) - Deploy to production
-- [Stripe Setup](../docs/STRIPE_SETUP.md) - Enable payments
-- [Architecture](ARCHITECTURE.md) - Understand the tech stack
-
----
-
-## Need Help?
-
-- Check the [FAQ](#) in the main README
-- Open an issue on [GitHub](https://github.com/rickadipa/IMStool/issues)
-- Review Supabase [Documentation](https://supabase.com/docs)
+- `docs/DEPLOYMENT.md`
+- `docs/ARCHITECTURE.md`
+- `docs/STRIPE_SETUP.md`
+- `docs/reference/environment-variables.md`

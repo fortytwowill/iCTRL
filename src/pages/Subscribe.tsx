@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Check, Zap, Building2, Rocket, Package,
   Loader2, ArrowRight, Star, Shield, Users,
-  AlertTriangle, CheckCircle2, Crown, Gift, Clock
+  AlertTriangle, CheckCircle2, Crown, Gift, Clock, X
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,7 +21,7 @@ import {
 import type { SubscriptionTier } from "@/lib/analytics";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-type PlanKey = "starter" | "business" | "enterprise";
+type PlanKey = SubscriptionTier;
 
 interface Plan {
   key: PlanKey;
@@ -205,7 +205,7 @@ export default function Subscribe() {
 
       // Track checkout started
       trackCheckoutStarted({
-        plan: selectedPlan as SubscriptionTier,
+        plan: selectedPlan,
         billingPeriod: 'monthly',
       });
 
@@ -378,7 +378,7 @@ export default function Subscribe() {
               isSelected={selectedPlan === plan.key}
               onSelect={() => {
                 setSelectedPlan(plan.key);
-                trackPlanSelected(plan.key as SubscriptionTier);
+                trackPlanSelected(plan.key);
               }}
             />
           ))}
