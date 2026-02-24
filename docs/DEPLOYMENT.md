@@ -35,6 +35,21 @@ Engineers responsible for release and operations.
 - Optional `VITE_SUPABASE_PUBLISHABLE_KEY`
 - Optional PostHog vars (`VITE_POSTHOG_API_KEY`, `VITE_POSTHOG_HOST`)
 
+#### SPA routing (required for refresh/deep links)
+
+Because the frontend uses React Router with browser history, Vercel must rewrite route requests
+to `index.html` so direct loads like `/login` do not return `404`.
+
+Add `vercel.json` at repo root:
+
+```json
+{
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
+```
+
 ### Netlify
 
 Use the same build/output/env settings as Vercel.
