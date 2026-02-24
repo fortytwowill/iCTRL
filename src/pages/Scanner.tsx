@@ -181,7 +181,7 @@ export default function Scanner() {
             <BarcodeScanner
               onScan={handleScan}
               isActive={!isProcessing}
-              placeholder="Scan item barcode or enter code..."
+              placeholder="Scan item or enter code..."
             />
           </CardContent>
         </Card>

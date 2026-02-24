@@ -293,14 +293,14 @@ export default function UserManagement() {
   return (
     <Card className="glass-card">
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <Users className="h-5 w-5 text-primary" />
             <CardTitle>User Management</CardTitle>
           </div>
           <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
             <DialogTrigger asChild>
-              <Button size="sm" disabled={userLimitReached}>
+              <Button size="sm" className="w-full sm:w-auto" disabled={userLimitReached}>
                 <Mail className="h-4 w-4 mr-2" />
                 Invite User
               </Button>
@@ -394,14 +394,14 @@ export default function UserManagement() {
             {paginatedInvitations.map((invitation) => (
               <div
                 key={invitation.id}
-                className="flex items-center justify-between p-3 border rounded-lg bg-muted/50"
+                className="flex flex-col gap-3 p-3 border rounded-lg bg-muted/50 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-yellow-500/10">
                     <Mail className="h-4 w-4 text-yellow-500" />
                   </div>
-                  <div>
-                    <p className="font-medium text-sm">{invitation.email}</p>
+                  <div className="min-w-0">
+                    <p className="font-medium text-sm break-all">{invitation.email}</p>
                     <p className="text-xs text-muted-foreground">
                       Role: {roleLabels[invitation.role as UserRole]?.label || invitation.role} • 
                       Expires: {formatDate(invitation.expires_at)}
@@ -411,6 +411,7 @@ export default function UserManagement() {
                 <Button
                   variant="ghost"
                   size="icon"
+                  className="self-end sm:self-auto"
                   onClick={() => handleCancelInvitation(invitation.id)}
                   title="Cancel invitation"
                 >
@@ -456,15 +457,15 @@ export default function UserManagement() {
                 return (
                   <div
                     key={orgUser.id}
-                    className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-accent/50 transition-colors"
+                    className="flex flex-col gap-3 p-4 border rounded-lg bg-card hover:bg-accent/50 transition-colors sm:flex-row sm:items-start sm:justify-between"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
                         {roleInfo.icon}
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <p className="font-medium">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-medium break-words">
                             {orgUser.full_name || "Unknown"}
                           </p>
                           {isCurrentUser && (
@@ -473,7 +474,7 @@ export default function UserManagement() {
                             </Badge>
                           )}
                         </div>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm text-muted-foreground break-all">
                           {orgUser.email}
                         </p>
                         <p className="text-xs text-muted-foreground">
@@ -482,8 +483,8 @@ export default function UserManagement() {
                       </div>
                     </div>
                     
-                    <div className="flex items-center gap-2">
-                      <Badge className={`${roleInfo.color} text-white`}>
+                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                      <Badge className={`${roleInfo.color} w-fit text-white`}>
                         {roleInfo.icon}
                         <span className="ml-1">{roleInfo.label}</span>
                       </Badge>
@@ -495,7 +496,7 @@ export default function UserManagement() {
                             onValueChange={(value) => handleRoleChange(orgUser.id, value as UserRole)}
                             disabled={updatingId === orgUser.id || removingId === orgUser.id}
                           >
-                            <SelectTrigger className="w-32">
+                            <SelectTrigger className="w-full sm:w-32">
                               {updatingId === orgUser.id ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
                               ) : (
@@ -532,6 +533,7 @@ export default function UserManagement() {
                           <Button
                             variant="destructive"
                             size="sm"
+                            className="w-full sm:w-auto"
                             onClick={() => handleRemoveUser(orgUser)}
                             disabled={removingId === orgUser.id || updatingId === orgUser.id}
                           >
