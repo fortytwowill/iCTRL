@@ -43,6 +43,7 @@ const ENTRY_TYPES = [
   { value: "all", label: "All Types" },
   { value: "added_item", label: "Added Item" },
   { value: "restock", label: "Restock" },
+  { value: "return", label: "Return" },
 ];
 
 // Helper to format entry type for display
@@ -51,6 +52,7 @@ function formatEntryType(entryType: EntryType | null): string {
   switch (entryType) {
     case "added_item": return "Added Item";
     case "restock": return "Restock";
+    case "return": return "Return";
     default: return "Input";
   }
 }
@@ -117,7 +119,7 @@ export default function InputLogs() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold gradient-text">Input Logs</h1>
-          <p className="text-muted-foreground text-sm">Restocks and new additions</p>
+          <p className="text-muted-foreground text-sm">Restocks, returns, and new additions</p>
         </div>
         <Button onClick={handleExport} disabled={!logs?.length} className="shrink-0 self-start sm:self-auto">
           <Download className="h-4 w-4 mr-2" />
@@ -226,7 +228,8 @@ export default function InputLogs() {
                           className={cn(
                             "shrink-0",
                             log.entry_type === 'added_item' && "border-blue-500 text-blue-500",
-                            log.entry_type === 'restock' && "border-primary text-primary"
+                            log.entry_type === 'restock' && "border-primary text-primary",
+                            log.entry_type === 'return' && "border-orange-500 text-orange-500"
                           )}
                         >
                           <Tag className="h-3 w-3 mr-1" />

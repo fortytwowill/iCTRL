@@ -1,2 +1,0 @@
--- Placeholder migration to align local history with remote project.
--- This version already exists remotely.

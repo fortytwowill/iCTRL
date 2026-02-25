@@ -1,5 +1,5 @@
--- Rename legacy items column external_item_code -> vendor_code
--- Safe for both fresh and existing environments.
+-- Rename legacy items column external_item_code -> vendor_code.
+-- Kept idempotent so it is safe across existing and fresh environments.
 DO $$
 BEGIN
   IF EXISTS (

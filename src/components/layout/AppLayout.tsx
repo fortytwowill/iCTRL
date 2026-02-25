@@ -21,6 +21,7 @@ import {
   SheetContent,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const mainNavItems = [
   { path: "/", label: "Inventory", icon: Package },
@@ -229,6 +230,8 @@ export function AppLayout() {
               </DropdownMenu>
             )}
 
+            <ThemeToggle />
+
             {/* User Menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -272,6 +275,13 @@ export function AppLayout() {
             </SheetTrigger>
             <SheetContent side="right" className="w-64">
               <nav className="flex flex-col gap-2 mt-6">
+                <div className="flex items-center justify-between px-4 pb-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Theme
+                  </span>
+                  <ThemeToggle />
+                </div>
+
                 {visibleMainNavItems.map((item) => (
                   <NavLink key={item.path} {...item} onClick={() => setMobileMenuOpen(false)} />
                 ))}
@@ -314,7 +324,7 @@ export function AppLayout() {
       </header>
 
       {/* Main Content */}
-      <main className="container px-4 sm:px-6 py-6 pb-24 md:pb-6 overflow-x-hidden">
+      <main className="container px-4 sm:px-6 py-6 pb-24 md:pb-6 overflow-x-hidden page-enter">
         <Outlet />
       </main>
 

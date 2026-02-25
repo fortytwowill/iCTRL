@@ -7,9 +7,19 @@ export interface Category {
   updated_at: string;
 }
 
+export interface Vendor {
+  id: string;
+  name: string;
+  contact_info: string | null;
+  organization_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Item {
   item_code: string;
   vendor_code: string | null;
+  vendor_id: string | null;
   category: string;
   description: string;
   amount: number;
@@ -20,6 +30,7 @@ export interface Item {
   unit_value: number;
   created_at: string;
   updated_at: string;
+  vendors?: Pick<Vendor, "id" | "name" | "contact_info"> | null;
 }
 
 export interface Project {
@@ -30,7 +41,7 @@ export interface Project {
   updated_at: string;
 }
 
-export type EntryType = 'added_item' | 'restock' | 'checkout';
+export type EntryType = 'added_item' | 'restock' | 'checkout' | 'return';
 
 export interface TransactionLog {
   id: string;
