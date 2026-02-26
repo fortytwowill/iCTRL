@@ -184,8 +184,8 @@ export default function Subscribe() {
       if (!result.success) throw new Error(result.error || "Failed to start trial");
       // Track trial started
       trackTrialStarted();
-      // Reload to refresh auth context (profile role changed)
-      window.location.href = "/";
+      // Return to the app through client-side navigation (no full-page reload).
+      navigate("/", { replace: true });
     } catch (err) {
       setTrialError((err as Error).message || "Could not start trial. Please try again.");
       setIsStartingTrial(false);

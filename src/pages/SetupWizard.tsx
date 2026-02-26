@@ -499,7 +499,7 @@ export default function SetupWizard() {
               <CardDescription>
                 Accepts CSV (.csv) or Excel (.xlsx, .xls) files.
                 Not sure about the format?{" "}
-                <button onClick={() => downloadTemplate().catch(console.error)} className="text-primary underline">
+                <button type="button" onClick={() => downloadTemplate().catch(console.error)} className="text-primary underline">
                   Download the template
                 </button>.
               </CardDescription>

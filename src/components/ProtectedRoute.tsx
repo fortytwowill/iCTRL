@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
 
@@ -17,32 +17,39 @@ const ACTIVE_PLANS = ["trial", "starter", "business", "enterprise"];
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { user, isLoading } = useAuth();
+  const userId = user?.id ?? null;
   const location = useLocation();
 
   const [subStatus, setSubStatus] = useState<"checking" | "active" | "expired" | "pending">("checking");
+  const lastCheckedUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     let isActive = true;
 
-    if (!user) {
+    if (!userId) {
+      lastCheckedUserIdRef.current = null;
       setSubStatus("checking");
       return;
     }
 
     // The subscription page must always remain reachable for upgrades.
     if (location.pathname === "/subscribe") {
+      lastCheckedUserIdRef.current = userId;
       setSubStatus("active");
       return;
     }
 
-    // Important: reset stale status (e.g. "expired" from pre-login render)
-    // before the async plan check resolves.
-    setSubStatus("checking");
+    // Only reset to checking on identity changes.
+    // For same-user background checks, keep current route mounted.
+    if (lastCheckedUserIdRef.current !== userId) {
+      setSubStatus("checking");
+    }
 
     supabase
       .rpc("get_effective_plan")
       .then(({ data, error }) => {
         if (!isActive) return;
+        lastCheckedUserIdRef.current = userId;
 
         if (error) {
           console.error("Error checking subscription:", error);
@@ -64,10 +71,10 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     return () => {
       isActive = false;
     };
-  }, [user, location.pathname]);
+  }, [userId, location.pathname]);
 
   // ── Loading: auth still resolving ─────────────────────────────────────────
-  if (isLoading || (user && subStatus === "checking")) {
+  if (isLoading || (userId && subStatus === "checking")) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
@@ -79,7 +86,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   }
 
   // ── Not authenticated ──────────────────────────────────────────────────────
-  if (!user) {
+  if (!userId) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

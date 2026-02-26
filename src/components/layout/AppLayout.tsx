@@ -308,6 +308,7 @@ export function AppLayout() {
                 
                 <div className="border-t my-2" />
                 <button
+                  type="button"
                   onClick={() => {
                     signOut();
                     setMobileMenuOpen(false);
