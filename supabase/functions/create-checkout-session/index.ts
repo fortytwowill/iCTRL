@@ -13,6 +13,8 @@
 import Stripe from "npm:stripe@17.7.0";
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
 
+type PlanKey = "starter" | "business" | "enterprise";
+
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
   // @ts-ignore — apiVersion is validated by Stripe at runtime; type is SDK-version-locked
   apiVersion: "2024-11-20.acacia",
@@ -34,6 +36,47 @@ function resolveAllowedOrigin(req: Request) {
   return allowedOrigins.includes(origin) ? origin : "";
 }
 
+function isAllowedOrigin(origin: string) {
+  return allowedOrigins.includes("*") || allowedOrigins.includes(origin);
+}
+
+function normalizeUrl(url: string) {
+  return url.trim().replace(/\/+$/, "");
+}
+
+function resolveAppBaseUrl(req: Request) {
+  const requestOrigin = normalizeUrl(req.headers.get("origin") ?? "");
+  const siteUrl = normalizeUrl(
+    Deno.env.get("SITE_URL") ?? Deno.env.get("APP_URL") ?? ""
+  );
+
+  if (requestOrigin && isAllowedOrigin(requestOrigin)) return requestOrigin;
+  if (siteUrl && (allowedOrigins.length === 0 || isAllowedOrigin(siteUrl))) return siteUrl;
+  if (allowedOrigins.includes("*")) return siteUrl || "http://localhost:5173";
+  if (allowedOrigins.length > 0) return allowedOrigins[0];
+
+  return siteUrl || "http://localhost:5173";
+}
+
+function resolveReturnUrl(
+  candidateUrl: string | undefined,
+  appBaseUrl: string,
+  fallbackPath: string
+) {
+  if (!candidateUrl) return `${appBaseUrl}${fallbackPath}`;
+
+  try {
+    const parsed = new URL(candidateUrl);
+    if (isAllowedOrigin(normalizeUrl(parsed.origin))) {
+      return parsed.toString();
+    }
+  } catch {
+    // Ignore invalid or non-absolute URLs and use safe fallback.
+  }
+
+  return `${appBaseUrl}${fallbackPath}`;
+}
+
 function corsHeaders(req: Request) {
   const allowOrigin = resolveAllowedOrigin(req);
   return {
@@ -50,7 +93,7 @@ function corsHeaders(req: Request) {
 // - starter: $59.99
 // - business: $99.99
 // - enterprise: $149.99
-const PRICE_IDS: Record<string, string> = {
+const PRICE_IDS: Record<PlanKey, string> = {
   starter:    Deno.env.get("STRIPE_PRICE_STARTER")    ?? "",
   business:   Deno.env.get("STRIPE_PRICE_BUSINESS")   ?? "",
   enterprise: Deno.env.get("STRIPE_PRICE_ENTERPRISE") ?? "",
@@ -60,6 +103,13 @@ Deno.serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders(req) });
+  }
+
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+    });
   }
 
   try {
@@ -87,13 +137,15 @@ Deno.serve(async (req) => {
     }
 
     // ── Parse request body ──────────────────────────────────────────────────
-    const { plan, successUrl, cancelUrl } = await req.json() as {
-      plan: "starter" | "business" | "enterprise";
-      successUrl: string;
-      cancelUrl: string;
-    };
+    const body = await req.json().catch(() => null) as {
+      plan?: string;
+      successUrl?: string;
+      cancelUrl?: string;
+    } | null;
+    const plan = body?.plan as PlanKey | undefined;
+    const isValidPlan = !!plan && ["starter", "business", "enterprise"].includes(plan);
 
-    if (!PRICE_IDS[plan]) {
+    if (!isValidPlan || !plan || !PRICE_IDS[plan]) {
       return new Response(JSON.stringify({ error: `Unknown plan: ${plan}` }), {
         status: 400,
         headers: { ...corsHeaders(req), "Content-Type": "application/json" },
@@ -101,17 +153,36 @@ Deno.serve(async (req) => {
     }
 
     // ── Fetch organization info ─────────────────────────────────────────────
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("organization_id")
+      .select("organization_id, role")
       .eq("id", user.id)
       .single();
+    if (profileError || !profile?.organization_id) {
+      return new Response(JSON.stringify({ error: "No organization linked to user" }), {
+        status: 400,
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+      });
+    }
 
-    const { data: org } = await supabase
+    if (profile.role !== "master_admin") {
+      return new Response(JSON.stringify({ error: "Only master admins can manage billing" }), {
+        status: 403,
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+      });
+    }
+
+    const { data: org, error: orgError } = await supabase
       .from("organizations")
       .select("id, name")
       .eq("id", profile?.organization_id)
       .single();
+    if (orgError || !org?.id) {
+      return new Response(JSON.stringify({ error: "Organization not found" }), {
+        status: 400,
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+      });
+    }
 
     // ── Check for existing Stripe customer ──────────────────────────────────
     const { data: existingSub } = await supabase
@@ -126,7 +197,7 @@ Deno.serve(async (req) => {
       // Create a new Stripe customer tied to this organization
       const customer = await stripe.customers.create({
         email: user.email,
-        name: org.name,
+        name: org.name || user.email || "Organization",
         metadata: {
           organization_id: org.id,
           supabase_user_id: user.id,
@@ -139,6 +210,10 @@ Deno.serve(async (req) => {
     const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [
       { price: PRICE_IDS[plan], quantity: 1 },
     ];
+
+    const appBaseUrl = resolveAppBaseUrl(req);
+    const successUrl = resolveReturnUrl(body?.successUrl, appBaseUrl, "/subscribe?success=true");
+    const cancelUrl = resolveReturnUrl(body?.cancelUrl, appBaseUrl, "/subscribe?canceled=true");
 
     // ── Create Stripe Checkout Session ──────────────────────────────────────
     const session = await stripe.checkout.sessions.create({

@@ -22,12 +22,20 @@
 import Stripe from "npm:stripe@17.7.0";
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
 
+type PlanKey = "starter" | "business" | "enterprise";
+type OrgStatus = "active" | "trialing" | "past_due" | "canceled";
+
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
   // @ts-ignore — apiVersion is validated by Stripe at runtime; type is SDK-version-locked
   apiVersion: "2024-11-20.acacia",
 });
 
 const webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET")!;
+const PRICE_TO_PLAN: Record<string, PlanKey> = {
+  [Deno.env.get("STRIPE_PRICE_STARTER") ?? ""]: "starter",
+  [Deno.env.get("STRIPE_PRICE_BUSINESS") ?? ""]: "business",
+  [Deno.env.get("STRIPE_PRICE_ENTERPRISE") ?? ""]: "enterprise",
+};
 
 // Service-role client so we can bypass RLS and write to subscriptions table
 const supabaseAdmin = createClient(
@@ -52,7 +60,7 @@ Deno.serve(async (req) => {
     return new Response(`Webhook Error: ${(err as Error).message}`, { status: 400 });
   }
 
-  console.log(`Stripe webhook received: ${event.type}`);
+  console.log(`Stripe webhook received: ${event.id} (${event.type})`);
 
   try {
     switch (event.type) {
@@ -63,7 +71,6 @@ Deno.serve(async (req) => {
         if (session.mode !== "subscription") break;
 
         const organizationId = session.metadata?.organization_id;
-        const plan = session.metadata?.plan ?? "starter";
 
         if (!organizationId) {
           console.error("No organization_id in session metadata");
@@ -71,50 +78,26 @@ Deno.serve(async (req) => {
         }
 
         // Retrieve the full subscription object from Stripe
-        const stripeSubId = session.subscription as string;
+        const stripeSubId = extractStripeId(session.subscription);
+        if (!stripeSubId) {
+          console.error("checkout.session.completed missing subscription id");
+          break;
+        }
         const stripeSub = await stripe.subscriptions.retrieve(stripeSubId);
 
-        await upsertSubscription({
-          organizationId,
-          stripeCustomerId: session.customer as string,
-          stripeSubscriptionId: stripeSubId,
-          plan,
-          status: stripeSub.status,
-          trialEnd: stripeSub.trial_end ? new Date(stripeSub.trial_end * 1000).toISOString() : null,
-          periodStart: new Date(stripeSub.current_period_start * 1000).toISOString(),
-          periodEnd: new Date(stripeSub.current_period_end * 1000).toISOString(),
-          cancelAtPeriodEnd: stripeSub.cancel_at_period_end,
-        });
+        await syncFromStripeSubscription(stripeSub, organizationId);
 
         // Promote the organization's first master admin user role
         await promoteOrgMasterAdmin(organizationId);
 
-        // Update organization subscription_status
-        await supabaseAdmin
-          .from("organizations")
-          .update({ subscription_status: "active" })
-          .eq("id", organizationId);
-
         break;
       }
 
-      // ── Subscription updated (plan change, renewal, etc.) ─────────────────
+      // ── Subscription created/updated (plan change, renewal, etc.) ─────────
+      case "customer.subscription.created":
       case "customer.subscription.updated": {
         const sub = event.data.object as Stripe.Subscription;
-        const organizationId = sub.metadata?.organization_id;
-        if (!organizationId) {
-          // Try to look up by stripe_subscription_id
-          const { data: existingSub } = await supabaseAdmin
-            .from("subscriptions")
-            .select("organization_id")
-            .eq("stripe_subscription_id", sub.id)
-            .single();
-          if (!existingSub) break;
-
-          await updateSubscriptionStatus(sub, existingSub.organization_id);
-        } else {
-          await updateSubscriptionStatus(sub, organizationId);
-        }
+        await syncFromStripeSubscription(sub);
         break;
       }
 
@@ -122,13 +105,10 @@ Deno.serve(async (req) => {
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription;
 
-        const { data: existingSub } = await supabaseAdmin
-          .from("subscriptions")
-          .select("organization_id")
-          .eq("stripe_subscription_id", sub.id)
-          .single();
+        const existingSub = await findSubscriptionByStripeSubId(sub.id);
+        const organizationId = sub.metadata?.organization_id ?? existingSub?.organization_id;
 
-        if (existingSub) {
+        if (organizationId) {
           await supabaseAdmin
             .from("subscriptions")
             .update({ status: "canceled", updated_at: new Date().toISOString() })
@@ -138,10 +118,10 @@ Deno.serve(async (req) => {
           await supabaseAdmin
             .from("organizations")
             .update({ subscription_status: "canceled" })
-            .eq("id", existingSub.organization_id);
+            .eq("id", organizationId);
 
           // Demote master_admin back to 'user' on cancel
-          await demoteOrgMasterAdmins(existingSub.organization_id);
+          await demoteOrgMasterAdmins(organizationId);
         }
         break;
       }
@@ -151,10 +131,17 @@ Deno.serve(async (req) => {
         const invoice = event.data.object as Stripe.Invoice;
         const stripeSubId = invoice.subscription as string;
         if (stripeSubId) {
+          const existingSub = await findSubscriptionByStripeSubId(stripeSubId);
           await supabaseAdmin
             .from("subscriptions")
             .update({ status: "past_due", updated_at: new Date().toISOString() })
             .eq("stripe_subscription_id", stripeSubId);
+          if (existingSub?.organization_id) {
+            await supabaseAdmin
+              .from("organizations")
+              .update({ subscription_status: "past_due" })
+              .eq("id", existingSub.organization_id);
+          }
         }
         break;
       }
@@ -179,9 +166,9 @@ Deno.serve(async (req) => {
 // ─── Helper: Upsert subscription record ──────────────────────────────────────
 async function upsertSubscription(params: {
   organizationId: string;
-  stripeCustomerId: string;
+  stripeCustomerId: string | null;
   stripeSubscriptionId: string;
-  plan: string;
+  plan: PlanKey;
   status: string;
   trialEnd: string | null;
   periodStart: string;
@@ -211,30 +198,87 @@ async function upsertSubscription(params: {
   if (error) console.error("Error upserting subscription:", error);
 }
 
-// ─── Helper: Update subscription status from a Stripe Subscription object ────
-async function updateSubscriptionStatus(sub: Stripe.Subscription, organizationId: string) {
-  const plan = sub.metadata?.plan ?? "starter";
+function extractStripeId(value: unknown): string | null {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && "id" in value && typeof (value as { id: unknown }).id === "string") {
+    return (value as { id: string }).id;
+  }
+  return null;
+}
 
-  const { error } = await supabaseAdmin
+function normalizePlanFromStripe(sub: Stripe.Subscription): PlanKey {
+  const priceId = sub.items.data[0]?.price?.id ?? "";
+  if (priceId && PRICE_TO_PLAN[priceId]) return PRICE_TO_PLAN[priceId];
+
+  const metadataPlan = sub.metadata?.plan;
+  if (metadataPlan === "starter" || metadataPlan === "business" || metadataPlan === "enterprise") {
+    return metadataPlan;
+  }
+
+  return "starter";
+}
+
+function normalizeOrgStatus(stripeStatus: string): OrgStatus {
+  if (stripeStatus === "active") return "active";
+  if (stripeStatus === "trialing") return "trialing";
+  if (stripeStatus === "canceled" || stripeStatus === "incomplete_expired") return "canceled";
+  if (stripeStatus === "past_due" || stripeStatus === "unpaid" || stripeStatus === "incomplete") return "past_due";
+  return "trialing";
+}
+
+async function findSubscriptionByStripeSubId(stripeSubscriptionId: string) {
+  const { data } = await supabaseAdmin
     .from("subscriptions")
-    .update({
-      plan,
-      status: sub.status,
-      trial_ends_at: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
-      current_period_start: new Date(sub.current_period_start * 1000).toISOString(),
-      current_period_end: new Date(sub.current_period_end * 1000).toISOString(),
-      cancel_at_period_end: sub.cancel_at_period_end,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("stripe_subscription_id", sub.id);
+    .select("organization_id")
+    .eq("stripe_subscription_id", stripeSubscriptionId)
+    .maybeSingle();
+  return data;
+}
 
-  if (error) console.error("Error updating subscription status:", error);
+async function findSubscriptionByStripeCustomerId(stripeCustomerId: string) {
+  const { data } = await supabaseAdmin
+    .from("subscriptions")
+    .select("organization_id")
+    .eq("stripe_customer_id", stripeCustomerId)
+    .maybeSingle();
+  return data;
+}
 
-  // Sync org-level status
-  const orgStatus = sub.status === "active"   ? "active"
-    : sub.status === "past_due"               ? "past_due"
-    : sub.status === "canceled"               ? "canceled"
-    : "trialing";
+async function syncFromStripeSubscription(sub: Stripe.Subscription, organizationIdHint?: string) {
+  const stripeCustomerId = extractStripeId(sub.customer);
+  const existingBySubId = await findSubscriptionByStripeSubId(sub.id);
+  const existingByCustomerId =
+    stripeCustomerId ? await findSubscriptionByStripeCustomerId(stripeCustomerId) : null;
+
+  const organizationId =
+    sub.metadata?.organization_id ??
+    organizationIdHint ??
+    existingBySubId?.organization_id ??
+    existingByCustomerId?.organization_id;
+
+  if (!organizationId) {
+    console.error(`No organization found for stripe subscription ${sub.id}`);
+    return;
+  }
+
+  const plan = normalizePlanFromStripe(sub);
+  const orgStatus = normalizeOrgStatus(sub.status);
+
+  await upsertSubscription({
+    organizationId,
+    stripeCustomerId,
+    stripeSubscriptionId: sub.id,
+    plan,
+    status: sub.status,
+    trialEnd: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
+    periodStart: new Date(sub.current_period_start * 1000).toISOString(),
+    periodEnd: new Date(sub.current_period_end * 1000).toISOString(),
+    cancelAtPeriodEnd: sub.cancel_at_period_end,
+  });
+
+  console.log(
+    `Synced subscription ${sub.id} for org ${organizationId}: plan=${plan}, status=${sub.status}, orgStatus=${orgStatus}`
+  );
 
   await supabaseAdmin
     .from("organizations")
