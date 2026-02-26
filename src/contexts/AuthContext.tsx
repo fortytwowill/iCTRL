@@ -166,11 +166,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // prevents the double fetchProfile() that was happening on every page load.
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user.id);
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      setSession(nextSession);
+
+      const nextUser = nextSession?.user ?? null;
+      setUser((currentUser) => {
+        // Token refresh can emit a new user object with the same id.
+        // Keep identity stable so route guards don't remount the app shell.
+        if (
+          event === "TOKEN_REFRESHED" &&
+          currentUser &&
+          nextUser &&
+          currentUser.id === nextUser.id
+        ) {
+          return currentUser;
+        }
+        return nextUser;
+      });
+
+      if (nextUser) {
+        if (event === "TOKEN_REFRESHED") {
+          setIsLoading(false);
+          return;
+        }
+        fetchProfile(nextUser.id);
       } else {
         setProfile(null);
         setIsLoading(false);
