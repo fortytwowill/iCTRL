@@ -39,6 +39,25 @@ function resolveAllowedOrigin(req: Request) {
   return allowedOrigins.includes(origin) ? origin : "";
 }
 
+function extractBearerToken(authorizationHeader: string | null) {
+  if (!authorizationHeader) return null;
+  const segments = authorizationHeader
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  let token: string | null = null;
+  for (const segment of segments) {
+    const match = /^Bearer\s+(.+)$/i.exec(segment);
+    if (!match) continue;
+    const candidate = match[1].trim().replace(/^"+|"+$/g, "");
+    if (!candidate) continue;
+    token = candidate.split(/\s+/)[0];
+  }
+
+  return token;
+}
+
 function isAllowedOrigin(origin: string) {
   return allowedOrigins.includes("*") || allowedOrigins.includes(origin);
 }
@@ -161,8 +180,9 @@ Deno.serve(async (req) => {
     }
 
     // ── Authenticate the user via Supabase JWT ──────────────────────────────
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
+    const rawAuthHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
+    const accessToken = extractBearerToken(rawAuthHeader);
+    if (!accessToken) {
       return new Response(JSON.stringify({ error: "Missing authorization header" }), {
         status: 401,
         headers: { ...corsHeaders(req), "Content-Type": "application/json" },
@@ -172,10 +192,10 @@ Deno.serve(async (req) => {
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: authHeader } } }
+      { global: { headers: { Authorization: `Bearer ${accessToken}` } } }
     );
 
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const { data: { user }, error: authError } = await supabase.auth.getUser(accessToken);
     if (authError || !user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
