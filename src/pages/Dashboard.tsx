@@ -1,5 +1,17 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { Search, Package, AlertTriangle, TrendingDown, Download, LayoutGrid, List, X, QrCode } from "lucide-react";
+import {
+  Search,
+  Package,
+  AlertTriangle,
+  TrendingDown,
+  Download,
+  LayoutGrid,
+  List,
+  X,
+  QrCode,
+  Printer,
+  CheckSquare,
+} from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -8,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -19,6 +32,7 @@ import { isLowStock, getLowStockThreshold, isOverstock, ABCThresholds, Item } fr
 import { exportDashboardInventoryToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
 import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
+import { toast } from "sonner";
 
 export default function Dashboard() {
   const [search, setSearch] = useState("");
@@ -30,6 +44,9 @@ export default function Dashboard() {
   const [qrItem, setQrItem] = useState<Item | undefined>();
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedItemCodes, setSelectedItemCodes] = useState<string[]>([]);
+  const bulkQrRefs = useRef<Record<string, HTMLCanvasElement | null>>({});
 
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
@@ -54,6 +71,7 @@ export default function Dashboard() {
               : "in stock";
         const searchableText = [
           item.item_code,
+          item.vendors?.name || "",
           item.vendor_code || "",
           item.description,
           item.category || "",
@@ -106,6 +124,15 @@ export default function Dashboard() {
     const start = (currentPage - 1) * pageSize;
     return filteredItems.slice(start, start + pageSize);
   }, [filteredItems, currentPage, pageSize]);
+  const selectedItems = useMemo(() => {
+    if (!items || selectedItemCodes.length === 0) return [];
+    const selectedSet = new Set(selectedItemCodes);
+    return items.filter((item) => selectedSet.has(item.item_code));
+  }, [items, selectedItemCodes]);
+  const allVisibleSelected = useMemo(
+    () => paginatedItems.length > 0 && paginatedItems.every((item) => selectedItemCodes.includes(item.item_code)),
+    [paginatedItems, selectedItemCodes]
+  );
 
   useEffect(() => {
     setCurrentPage(1);
@@ -114,6 +141,17 @@ export default function Dashboard() {
   useEffect(() => {
     setCurrentPage((prev) => Math.min(prev, totalPages));
   }, [totalPages]);
+
+  useEffect(() => {
+    if (selectionMode) return;
+    setSelectedItemCodes([]);
+  }, [selectionMode]);
+
+  useEffect(() => {
+    if (!items || selectedItemCodes.length === 0) return;
+    const validCodes = new Set(items.map((item) => item.item_code));
+    setSelectedItemCodes((prev) => prev.filter((code) => validCodes.has(code)));
+  }, [items, selectedItemCodes.length]);
 
   const getStockStatus = (item: (typeof filteredItems)[number]) => {
     if (item.amount === 0) return { label: "Out of Stock", variant: "destructive" as const };
@@ -129,6 +167,150 @@ export default function Dashboard() {
     if (filteredItems) {
       await exportDashboardInventoryToExcel(filteredItems, activeThresholds, "inventory_dashboard");
     }
+  };
+
+  const toggleItemSelection = (itemCode: string, checked: boolean) => {
+    setSelectedItemCodes((prev) => {
+      if (checked) {
+        return prev.includes(itemCode) ? prev : [...prev, itemCode];
+      }
+      return prev.filter((code) => code !== itemCode);
+    });
+  };
+
+  const toggleVisibleSelection = (checked: boolean) => {
+    const visibleCodes = paginatedItems.map((item) => item.item_code);
+    setSelectedItemCodes((prev) => {
+      if (checked) {
+        return Array.from(new Set([...prev, ...visibleCodes]));
+      }
+      const visibleSet = new Set(visibleCodes);
+      return prev.filter((code) => !visibleSet.has(code));
+    });
+  };
+
+  const handlePrintSelectedQRCodes = () => {
+    if (selectedItems.length === 0) return;
+
+    const escapeHtml = (value: string) =>
+      value
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+
+    const payload = selectedItems
+      .map((item) => {
+        const canvas = bulkQrRefs.current[item.item_code];
+        if (!canvas) return null;
+        return {
+          item,
+          dataUrl: canvas.toDataURL("image/png"),
+        };
+      })
+      .filter((entry): entry is { item: Item; dataUrl: string } => Boolean(entry));
+
+    if (payload.length === 0) {
+      toast.error("QR codes are still rendering. Please try again.");
+      return;
+    }
+
+    const iframe = document.createElement("iframe");
+    iframe.style.display = "none";
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    document.body.appendChild(iframe);
+
+    const iframeDoc = iframe.contentWindow?.document;
+    if (!iframeDoc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+
+    const cards = payload
+      .map(
+        ({ item, dataUrl }) => `
+          <div class="label">
+            <img src="${dataUrl}" alt="QR for ${escapeHtml(item.item_code)}" />
+            <div class="name">${escapeHtml(item.description)}</div>
+            <div class="code">${escapeHtml(item.item_code)}</div>
+          </div>
+        `
+      )
+      .join("");
+
+    iframeDoc.open();
+    iframeDoc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Print QR Codes</title>
+          <style>
+            * { box-sizing: border-box; }
+            body {
+              margin: 0;
+              padding: 12mm;
+              font-family: Arial, sans-serif;
+              color: #111827;
+            }
+            .grid {
+              display: grid;
+              grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+              gap: 10mm 6mm;
+            }
+            .label {
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: flex-start;
+              page-break-inside: avoid;
+              text-align: center;
+            }
+            .label img {
+              width: 150px;
+              height: 150px;
+              margin-bottom: 4mm;
+            }
+            .name {
+              font-size: 12px;
+              font-weight: 600;
+              line-height: 1.2;
+              margin-bottom: 1mm;
+              max-width: 180px;
+              word-break: break-word;
+            }
+            .code {
+              font-size: 11px;
+              font-family: monospace;
+              color: #4b5563;
+            }
+            @page {
+              margin: 10mm;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="grid">${cards}</div>
+          <script>
+            window.onload = function () {
+              window.print();
+              setTimeout(function () { window.close(); }, 100);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    iframeDoc.close();
+
+    iframe.onload = () => {
+      setTimeout(() => {
+        if (iframe.parentNode) {
+          iframe.parentNode.removeChild(iframe);
+        }
+      }, 1200);
+    };
   };
 
   const ABCBadge = ({ curve }: { curve: string }) => (
@@ -291,10 +473,26 @@ export default function Dashboard() {
           <h1 className="text-2xl font-bold gradient-text">Inventory Dashboard</h1>
           <p className="text-muted-foreground text-sm">Track and manage your stock levels with ABC analysis</p>
         </div>
-        <Button onClick={handleExport} variant="outline" className="shrink-0 self-start sm:self-auto">
-          <Download className="h-4 w-4 mr-2" />
-          Export
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={() => setSelectionMode((prev) => !prev)}
+            variant={selectionMode ? "secondary" : "outline"}
+            className="shrink-0 self-start sm:self-auto"
+          >
+            <CheckSquare className="h-4 w-4 mr-2" />
+            {selectionMode ? "Exit Selection" : "Select Items"}
+          </Button>
+          {selectionMode && selectedItems.length > 0 && (
+            <Button onClick={handlePrintSelectedQRCodes} className="shrink-0 self-start sm:self-auto">
+              <Printer className="h-4 w-4 mr-2" />
+              Print QR Codes ({selectedItems.length})
+            </Button>
+          )}
+          <Button onClick={handleExport} variant="outline" className="shrink-0 self-start sm:self-auto">
+            <Download className="h-4 w-4 mr-2" />
+            Export
+          </Button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -357,7 +555,7 @@ export default function Dashboard() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search by item code, vendor code, description, category, ABC, quantity..."
+            placeholder="Search by item code, vendor name/code, description, category, ABC, quantity..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-10 pr-10"
@@ -440,16 +638,31 @@ export default function Dashboard() {
           Showing {filteredItems.length} of {items?.length ?? 0} items
         </p>
       )}
+      {selectionMode && (
+        <p className="text-sm text-muted-foreground">
+          Selected {selectedItems.length} item{selectedItems.length === 1 ? "" : "s"} for bulk QR printing
+        </p>
+      )}
 
       {/* Items Display */}
       {viewMode === "table" ? (
         <Card className="glass-card">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <Table className="min-w-[1000px]">
+              <Table className="min-w-[1120px]">
                 <TableHeader className="bg-muted/60">
                   <TableRow className="border-b-2 border-border">
+                    {selectionMode && (
+                      <TableHead className="w-[46px] text-center">
+                        <Checkbox
+                          checked={allVisibleSelected}
+                          onCheckedChange={(checked) => toggleVisibleSelection(Boolean(checked))}
+                          aria-label="Select visible items"
+                        />
+                      </TableHead>
+                    )}
                     <TableHead className="w-[140px] font-bold text-foreground">Code</TableHead>
+                    <TableHead className="w-[160px] font-bold text-foreground">Vendor</TableHead>
                     <TableHead className="w-[80px] font-bold text-foreground">Vendor Code</TableHead>
                     <TableHead className="font-bold text-foreground">Description</TableHead>
                     <TableHead className="w-[120px] font-bold text-foreground">Category</TableHead>
@@ -465,11 +678,19 @@ export default function Dashboard() {
                   {isLoading ? (
                     Array.from({ length: 5 }).map((_, i) => (
                       <TableRow key={i}>
+                        {selectionMode && (
+                          <TableCell className="text-center">
+                            <Skeleton className="h-4 w-4 mx-auto" />
+                          </TableCell>
+                        )}
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <Skeleton className="h-8 w-8" />
                             <Skeleton className="h-4 w-20" />
                           </div>
+                        </TableCell>
+                        <TableCell>
+                          <Skeleton className="h-4 w-24" />
                         </TableCell>
                         <TableCell>
                           <Skeleton className="h-4 w-20" />
@@ -502,7 +723,7 @@ export default function Dashboard() {
                     ))
                   ) : totalFilteredItems === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={selectionMode ? 12 : 11} className="text-center py-8 text-muted-foreground">
                         {search || categoryFilter || abcFilter || stockFilter
                           ? "No items match your filters"
                           : "No items in inventory"}
@@ -513,6 +734,17 @@ export default function Dashboard() {
                       const status = getStockStatus(item);
                       return (
                         <TableRow key={item.item_code}>
+                          {selectionMode && (
+                            <TableCell className="text-center">
+                              <Checkbox
+                                checked={selectedItemCodes.includes(item.item_code)}
+                                onCheckedChange={(checked) =>
+                                  toggleItemSelection(item.item_code, Boolean(checked))
+                                }
+                                aria-label={`Select ${item.item_code}`}
+                              />
+                            </TableCell>
+                          )}
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <Button
@@ -529,6 +761,9 @@ export default function Dashboard() {
                               </Button>
                               <span className="font-mono font-medium text-sm truncate">{item.item_code}</span>
                             </div>
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground truncate max-w-[160px]" title={item.vendors?.name || "-"}>
+                            {item.vendors?.name || "-"}
                           </TableCell>
                           <TableCell className="font-mono text-muted-foreground text-xs truncate max-w-[80px]" title={item.vendor_code || "-"}>
                             {item.vendor_code || "-"}
@@ -603,12 +838,26 @@ export default function Dashboard() {
             paginatedItems.map((item) => {
               const status = getStockStatus(item);
               return (
-                <Card key={item.item_code} className="glass-card hover:border-primary/30 transition-colors">
+                <Card key={item.item_code} className="glass-card relative hover:border-primary/30 transition-colors">
                   <CardContent className="p-4 space-y-3">
+                    {selectionMode && (
+                      <div className="absolute right-3 top-3">
+                        <Checkbox
+                          checked={selectedItemCodes.includes(item.item_code)}
+                          onCheckedChange={(checked) =>
+                            toggleItemSelection(item.item_code, Boolean(checked))
+                          }
+                          aria-label={`Select ${item.item_code}`}
+                        />
+                      </div>
+                    )}
                     <div className="flex items-start justify-between">
                       <div>
                         <p className="font-mono text-xs text-muted-foreground">{item.item_code}</p>
                         <p className="font-medium line-clamp-2">{item.description}</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Vendor: {item.vendors?.name || "-"}
+                        </p>
                       </div>
                       <div className="flex gap-1">
                         <Button
@@ -690,6 +939,21 @@ export default function Dashboard() {
         title={qrItem?.item_code}
         subtitle={qrItem?.description}
       />
+
+      <div className="hidden" aria-hidden="true">
+        {selectedItems.map((item) => (
+          <QRCodeCanvas
+            key={`bulk-${item.item_code}`}
+            ref={(node) => {
+              bulkQrRefs.current[item.item_code] = node;
+            }}
+            value={`Item code: ${item.item_code}`}
+            size={220}
+            level="M"
+            includeMargin={false}
+          />
+        ))}
+      </div>
     </div>
   );
 }

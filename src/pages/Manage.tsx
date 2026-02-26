@@ -1,5 +1,19 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { Package, FolderKanban, Plus, Pencil, Trash2, RefreshCw, Tag, QrCode, Search, X, Download, Filter } from "lucide-react";
+import {
+  Package,
+  FolderKanban,
+  Plus,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  Tag,
+  QrCode,
+  Search,
+  X,
+  Download,
+  Filter,
+  Truck,
+} from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,10 +65,14 @@ import {
   useCreateCategory,
   useUpdateCategory,
   useDeleteCategory,
+  useVendors,
+  useCreateVendor,
+  useUpdateVendor,
+  useDeleteVendor,
   useABCThresholds,
   useProjectLabel,
 } from "@/hooks/useInventory";
-import { Item, Project, ABCClassification, Category, isLowStock } from "@/types/inventory";
+import { Item, Project, ABCClassification, Category, Vendor, isLowStock } from "@/types/inventory";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -76,17 +94,20 @@ import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/L
 function ItemForm({
   item,
   categories,
+  vendors,
   onSubmit,
   onClose,
 }: {
   item?: Item;
   categories?: Category[];
+  vendors?: Vendor[];
   onSubmit: (data: Omit<Item, "created_at" | "updated_at">) => void;
   onClose: () => void;
 }) {
   const [formData, setFormData] = useState({
     item_code: item?.item_code || "",
     vendor_code: item?.vendor_code || "",
+    vendor_id: item?.vendor_id || null,
     category: item?.category || "General",
     description: item?.description || "",
     amount: item?.amount || 0,
@@ -104,6 +125,7 @@ function ItemForm({
       // Trim text fields
       item_code: formData.item_code.trim(),
       vendor_code: formData.vendor_code?.trim() || null,
+      vendor_id: formData.vendor_id || null,
       description: formData.description.trim(),
       // For new items, amount = initial_quantity
       amount: item ? formData.amount : formData.initial_quantity,
@@ -141,6 +163,28 @@ function ItemForm({
           onChange={(e) => setFormData((f) => ({ ...f, description: e.target.value }))}
           required
         />
+      </div>
+
+      <div>
+        <Label htmlFor="vendor_id">Vendor</Label>
+        <Select
+          value={formData.vendor_id || "__none__"}
+          onValueChange={(value) =>
+            setFormData((f) => ({ ...f, vendor_id: value === "__none__" ? null : value }))
+          }
+        >
+          <SelectTrigger id="vendor_id">
+            <SelectValue placeholder="Select vendor" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none__">No vendor</SelectItem>
+            {vendors?.map((vendor) => (
+              <SelectItem key={vendor.id} value={vendor.id}>
+                {vendor.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -337,6 +381,57 @@ function CategoryForm({
           Cancel
         </Button>
         <Button type="submit">{category ? "Update" : "Create"}</Button>
+      </div>
+    </form>
+  );
+}
+
+function VendorForm({
+  vendor,
+  onSubmit,
+  onClose,
+}: {
+  vendor?: Vendor;
+  onSubmit: (data: { name: string; contact_info: string | null }) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(vendor?.name || "");
+  const [contactInfo, setContactInfo] = useState(vendor?.contact_info || "");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit({
+      name: name.trim(),
+      contact_info: contactInfo.trim() || null,
+    });
+    onClose();
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <Label htmlFor="vendor_name">Vendor Name</Label>
+        <Input
+          id="vendor_name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
+      </div>
+      <div>
+        <Label htmlFor="vendor_contact_info">Contact Info</Label>
+        <Input
+          id="vendor_contact_info"
+          value={contactInfo}
+          onChange={(e) => setContactInfo(e.target.value)}
+          placeholder="Phone, email, or address"
+        />
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit">{vendor ? "Update" : "Create"}</Button>
       </div>
     </form>
   );
@@ -551,12 +646,14 @@ export default function Manage() {
   const [restockDialogOpen, setRestockDialogOpen] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
+  const [vendorDialogOpen, setVendorDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Item | undefined>();
   const [restockingItem, setRestockingItem] = useState<Item | undefined>();
   const [editingProject, setEditingProject] = useState<Project | undefined>();
   const [editingCategory, setEditingCategory] = useState<Category | undefined>();
+  const [editingVendor, setEditingVendor] = useState<Vendor | undefined>();
   const [deleteConfirm, setDeleteConfirm] = useState<{
-    type: "item" | "project" | "category";
+    type: "item" | "project" | "category" | "vendor";
     id: string;
     name: string;
   } | null>(null);
@@ -571,11 +668,14 @@ export default function Manage() {
   const [categoriesPageSize, setCategoriesPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [projectsPage, setProjectsPage] = useState(1);
   const [projectsPageSize, setProjectsPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [vendorsPage, setVendorsPage] = useState(1);
+  const [vendorsPageSize, setVendorsPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [activeOnlyProjects, setActiveOnlyProjects] = useState(true);
 
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: projects, isLoading: projectsLoading } = useProjects();
   const { data: categories, isLoading: categoriesLoading } = useCategories();
+  const { data: vendors, isLoading: vendorsLoading } = useVendors();
   const { data: thresholds } = useABCThresholds();
   const { data: projectLabel } = useProjectLabel();
 
@@ -589,6 +689,9 @@ export default function Manage() {
   const createCategory = useCreateCategory();
   const updateCategory = useUpdateCategory();
   const deleteCategory = useDeleteCategory();
+  const createVendor = useCreateVendor();
+  const updateVendor = useUpdateVendor();
+  const deleteVendor = useDeleteVendor();
 
   const activeThresholds = thresholds || { A: 30, B: 20, C: 10 };
 
@@ -619,7 +722,7 @@ export default function Manage() {
     if (!search.trim()) return items;
     const searchWords = search.trim().toLowerCase().split(/\s+/);
     return items?.filter((item) => {
-      const searchableText = `${item.item_code} ${item.description} ${item.vendor_code || ""}`.toLowerCase();
+      const searchableText = `${item.item_code} ${item.description} ${item.vendor_code || ""} ${item.vendors?.name || ""}`.toLowerCase();
       return searchWords.every((word) => searchableText.includes(word));
     });
   }, [items, search]);
@@ -654,6 +757,22 @@ export default function Manage() {
     return filteredProjects.slice(start, start + projectsPageSize);
   }, [filteredProjects, projectsPage, projectsPageSize]);
 
+  const totalVendors = vendors?.length ?? 0;
+  const totalVendorPages = Math.max(1, Math.ceil(totalVendors / vendorsPageSize));
+  const paginatedVendors = useMemo(() => {
+    if (!vendors) return [];
+    const start = (vendorsPage - 1) * vendorsPageSize;
+    return vendors.slice(start, start + vendorsPageSize);
+  }, [vendors, vendorsPage, vendorsPageSize]);
+  const vendorUsageCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    (items || []).forEach((item) => {
+      if (!item.vendor_id) return;
+      counts.set(item.vendor_id, (counts.get(item.vendor_id) || 0) + 1);
+    });
+    return counts;
+  }, [items]);
+
   useEffect(() => {
     setItemsPage(1);
   }, [search]);
@@ -671,6 +790,10 @@ export default function Manage() {
   }, [totalProjectPages]);
 
   useEffect(() => {
+    setVendorsPage((prev) => Math.min(prev, totalVendorPages));
+  }, [totalVendorPages]);
+
+  useEffect(() => {
     setProjectsPage(1);
   }, [activeOnlyProjects]);
 
@@ -682,6 +805,8 @@ export default function Manage() {
       deleteProject.mutate(deleteConfirm.id);
     } else if (deleteConfirm.type === "category") {
       deleteCategory.mutate(deleteConfirm.id);
+    } else if (deleteConfirm.type === "vendor") {
+      deleteVendor.mutate(deleteConfirm.id);
     }
     setDeleteConfirm(null);
   };
@@ -701,7 +826,7 @@ export default function Manage() {
       .select(`
         item_code,
         quantity,
-        items (*)
+        items (*, vendors(name))
       `)
       .eq("project_id", project.project_id)
       .eq("transaction_type", "checkout");
@@ -723,6 +848,9 @@ export default function Manage() {
         items?: {
           vendor_code: string | null;
           external_item_code?: string | null;
+          vendors?: {
+            name: string;
+          } | null;
           description: string;
           category: string;
           abc_curve: string;
@@ -758,7 +886,7 @@ export default function Manage() {
         </div>
 
         <Tabs defaultValue="items" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-3 gap-1 p-1">
+          <TabsList className="grid w-full grid-cols-4 gap-1 p-1">
             <TabsTrigger value="items" className="flex min-w-0 items-center justify-center gap-2 px-2">
               <Package className="h-4 w-4" />
               <span className="hidden sm:inline">Items</span>
@@ -770,6 +898,10 @@ export default function Manage() {
             <TabsTrigger value="projects" className="flex min-w-0 items-center justify-center gap-2 px-2">
               <FolderKanban className="h-4 w-4" />
               <span className="hidden sm:inline">{projectLabel || "Projects"}</span>
+            </TabsTrigger>
+            <TabsTrigger value="vendors" className="flex min-w-0 items-center justify-center gap-2 px-2">
+              <Truck className="h-4 w-4" />
+              <span className="hidden sm:inline">Vendors</span>
             </TabsTrigger>
           </TabsList>
 
@@ -805,6 +937,7 @@ export default function Manage() {
                       <ItemForm
                         item={editingItem}
                         categories={categories}
+                        vendors={vendors}
                         onSubmit={(data) => {
                         if (editingItem) {
                           updateItem.mutate({ ...data, original_item_code: editingItem.item_code });
@@ -1268,6 +1401,133 @@ export default function Manage() {
                       setProjectsPage(1);
                     }}
                     itemLabel={(projectLabel || "projects").toLowerCase()}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="vendors">
+            <Card className="glass-card">
+              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <CardTitle>Vendors</CardTitle>
+                <Dialog open={vendorDialogOpen} onOpenChange={setVendorDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button
+                      size="sm"
+                      className="w-full sm:w-auto"
+                      onClick={() => {
+                        setEditingVendor(undefined);
+                        setVendorDialogOpen(true);
+                      }}
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Vendor
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{editingVendor ? "Edit Vendor" : "Add New Vendor"}</DialogTitle>
+                    </DialogHeader>
+                    <VendorForm
+                      vendor={editingVendor}
+                      onSubmit={(data) => {
+                        if (editingVendor) {
+                          updateVendor.mutate({ id: editingVendor.id, ...data });
+                        } else {
+                          createVendor.mutate(data);
+                        }
+                      }}
+                      onClose={() => setVendorDialogOpen(false)}
+                    />
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-[240px]">Vendor Name</TableHead>
+                        <TableHead>Contact Info</TableHead>
+                        <TableHead className="w-[120px] text-center">Items</TableHead>
+                        <TableHead className="w-[100px]" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {vendorsLoading ? (
+                        Array.from({ length: 3 }).map((_, i) => (
+                          <TableRow key={i}>
+                            <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                            <TableCell><Skeleton className="h-4 w-56" /></TableCell>
+                            <TableCell><Skeleton className="h-4 w-10 mx-auto" /></TableCell>
+                            <TableCell><Skeleton className="h-8 w-20" /></TableCell>
+                          </TableRow>
+                        ))
+                      ) : totalVendors === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                            No vendors yet
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        paginatedVendors.map((vendor) => (
+                          <TableRow key={vendor.id}>
+                            <TableCell className="font-medium">{vendor.name}</TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {vendor.contact_info || "—"}
+                            </TableCell>
+                            <TableCell className="text-center">
+                              {vendorUsageCounts.get(vendor.id) || 0}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  onClick={() => {
+                                    setEditingVendor(vendor);
+                                    setVendorDialogOpen(true);
+                                  }}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-destructive"
+                                  onClick={() =>
+                                    setDeleteConfirm({
+                                      type: "vendor",
+                                      id: vendor.id,
+                                      name: vendor.name,
+                                    })
+                                  }
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {!vendorsLoading && vendors && (
+                  <ListPaginationControls
+                    className="mt-4"
+                    totalItems={totalVendors}
+                    page={vendorsPage}
+                    pageSize={vendorsPageSize}
+                    onPageChange={setVendorsPage}
+                    onPageSizeChange={(size) => {
+                      setVendorsPageSize(size);
+                      setVendorsPage(1);
+                    }}
+                    itemLabel="vendors"
                   />
                 )}
               </CardContent>

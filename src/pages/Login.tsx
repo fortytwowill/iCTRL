@@ -31,9 +31,23 @@ const LOCKOUT_SECONDS = 30;
 
 type View = "signIn" | "signUp" | "forgotPassword" | "resetSent" | "setNewPassword" | "passwordChanged";
 
+function readMetadataString(
+  metadata: Record<string, unknown>,
+  ...keys: string[]
+): string | null {
+  for (const key of keys) {
+    const value = metadata[key];
+    if (typeof value === "string" && value.trim()) {
+      return value.trim();
+    }
+  }
+  return null;
+}
+
 export default function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const inviteTokenParam = searchParams.get("invite_token");
   const { signIn, signUp, resetPassword, updatePassword, checkOrganizationNameExists } = useAuth();
 
   // ── View state - extended for invitation
@@ -58,6 +72,7 @@ export default function Login() {
   const [invitedByName, setInvitedByName] = useState<string | null>(null);
   const [invitedRole, setInvitedRole] = useState<string | null>(null);
   const [isInviteContextLoading, setIsInviteContextLoading] = useState(false);
+  const [isInvitationSession, setIsInvitationSession] = useState(false);
 
   // ── UI state
   const [isLoading, setIsLoading] = useState(false);
@@ -89,18 +104,23 @@ export default function Login() {
       try {
         const fallbackUser = userFromSession ?? (await supabase.auth.getUser()).data.user;
         if (!fallbackUser) {
-          return;
+          return false;
         }
 
         const metadata = (fallbackUser.user_metadata ?? {}) as Record<string, unknown>;
-        const metadataFullName = typeof metadata.full_name === "string" ? metadata.full_name : "";
-        const metadataOrgName = typeof metadata.invited_org_name === "string" ? metadata.invited_org_name : null;
-        const metadataRole = typeof metadata.invited_role === "string" ? metadata.invited_role : null;
-        const inviterId = typeof metadata.invited_by_user_id === "string" ? metadata.invited_by_user_id : null;
-        const metadataInvitedBy =
-          typeof metadata.invited_by_name === "string" && metadata.invited_by_name.trim()
-            ? metadata.invited_by_name.trim()
-            : null;
+        const metadataFullName = readMetadataString(metadata, "full_name") ?? "";
+        const metadataOrgName = readMetadataString(metadata, "invited_org_name", "organization_name");
+        const metadataRole = readMetadataString(metadata, "invited_role", "role");
+        const inviterId = readMetadataString(metadata, "invited_by_user_id");
+        const metadataInvitedBy = readMetadataString(metadata, "invited_by_name");
+        const hasInvitationContext = Boolean(
+          metadataOrgName
+          || metadataRole
+          || readMetadataString(metadata, "invited_org_id", "organization_id", "invitation_token")
+        );
+        if (!hasInvitationContext) {
+          return false;
+        }
 
         let inviterName = metadataInvitedBy;
         if (!inviterName && inviterId) {
@@ -116,10 +136,15 @@ export default function Login() {
         setInvitationOrgName(metadataOrgName);
         setInvitedByName(inviterName);
         setInvitedRole(metadataRole);
+        setIsInvitationSession(true);
         setEmail(fallbackUser.email ?? "");
+        if (metadataOrgName) {
+          setOrganizationName(metadataOrgName);
+        }
         if (metadataFullName) {
           setFullName(metadataFullName);
         }
+        return true;
       } finally {
         setIsInviteContextLoading(false);
       }
@@ -140,10 +165,18 @@ export default function Login() {
       return;
     }
 
-    const isInviteFlow = hashType === "invite";
-    if (isInviteFlow) {
+    const isInviteCallback = hashType === "invite" || hashType === "signup";
+    if (isInviteCallback && inviteTokenParam) {
+      setIsInvitationSession(true);
       setView("acceptInvitation");
-      void hydrateInviteContext();
+    }
+    if (isInviteCallback) {
+      void (async () => {
+        const hasInviteContext = await hydrateInviteContext();
+        if (hasInviteContext) {
+          setView("acceptInvitation");
+        }
+      })();
     }
 
     // Also listen via onAuthStateChange for PASSWORD_RECOVERY and invite event
@@ -152,15 +185,19 @@ export default function Login() {
         setView("setNewPassword");
         clearAuthHash();
       }
-      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && isInviteFlow && session?.user) {
-        setView("acceptInvitation");
-        void hydrateInviteContext(session.user);
-        clearAuthHash();
+      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && isInviteCallback && session?.user) {
+        void (async () => {
+          const hasInviteContext = await hydrateInviteContext(session.user);
+          if (hasInviteContext) {
+            setView("acceptInvitation");
+          }
+          clearAuthHash();
+        })();
       }
     });
 
     return () => subscription.unsubscribe();
-  }, [clearAuthHash, hydrateInviteContext]);
+  }, [clearAuthHash, hydrateInviteContext, inviteTokenParam]);
 
   // ── Lockout countdown
   useEffect(() => {
@@ -217,6 +254,11 @@ export default function Login() {
   };
 
   const handleSignUp = async () => {
+    if (isInvitationSession) {
+      setError("Please complete your invitation setup. Organization access is pre-assigned from your invite.");
+      return;
+    }
+
     if (!organizationName.trim()) {
       setError("Please enter your organization name.");
       return;
@@ -318,13 +360,15 @@ export default function Login() {
       return;
     }
 
-    const { error: profileError } = await supabase
-      .from("profiles")
-      .update({ full_name: fullName.trim() })
-      .eq("id", currentUser.id);
+    const { data: acceptData, error: acceptError } = await supabase.functions.invoke("accept-invitation", {
+      body: {
+        ...(inviteTokenParam ? { token: inviteTokenParam } : {}),
+        fullName: fullName.trim(),
+      },
+    });
 
-    if (profileError) {
-      setError(profileError.message);
+    if (acceptError || !acceptData?.success) {
+      setError(acceptError?.message || acceptData?.error || "Failed to confirm invitation organization.");
       return;
     }
 
@@ -353,6 +397,9 @@ export default function Login() {
   };
 
   const switchView = (next: View) => {
+    if (isInvitationSession && next === "signUp") {
+      return;
+    }
     setView(next);
     setError(null);
     setSuccessMessage(null);
@@ -753,7 +800,7 @@ export default function Login() {
           )}
 
           {/* ── Footer links */}
-          {view === "signIn" && (
+          {view === "signIn" && !isInvitationSession && !isInviteContextLoading && (
             <div className="mt-6 text-center text-sm">
               <span className="text-muted-foreground">Don't have an account?</span>{" "}
               <button

@@ -43,6 +43,7 @@ export type Database = {
           created_at: string
           description: string
           vendor_code: string | null
+          vendor_id: string | null
           initial_quantity: number | null
           item_code: string
           optimal_inventory: number | null
@@ -57,6 +58,7 @@ export type Database = {
           created_at?: string
           description: string
           vendor_code?: string | null
+          vendor_id?: string | null
           initial_quantity?: number | null
           item_code: string
           optimal_inventory?: number | null
@@ -71,6 +73,7 @@ export type Database = {
           created_at?: string
           description?: string
           vendor_code?: string | null
+          vendor_id?: string | null
           initial_quantity?: number | null
           item_code?: string
           optimal_inventory?: number | null
@@ -78,7 +81,50 @@ export type Database = {
           unit_value?: number | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "items_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      vendors: {
+        Row: {
+          contact_info: string | null
+          created_at: string
+          id: string
+          name: string
+          organization_id: string
+          updated_at: string
+        }
+        Insert: {
+          contact_info?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          contact_info?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendors_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       organizations: {
         Row: {
@@ -466,6 +512,27 @@ export type Database = {
         }
         Returns: Json
       }
+      return_item: {
+        Args: {
+          p_item_code: string
+          p_project_id: string
+          p_quantity: number
+        }
+        Returns: Json
+      }
+      update_transaction_log: {
+        Args: {
+          p_log_id: string
+          p_item_code: string
+          p_project_id: string | null
+          p_quantity: number
+          p_transaction_type: string
+          p_entry_type?: string | null
+          p_created_at?: string | null
+          p_item_category?: string | null
+        }
+        Returns: Json
+      }
       check_organization_name_exists: {
         Args: { org_name: string }
         Returns: { exists: boolean }[]
@@ -497,7 +564,7 @@ export type Database = {
     }
     Enums: {
       abc_classification: "A" | "B" | "C"
-      entry_type: "added_item" | "restock" | "checkout"
+      entry_type: "added_item" | "restock" | "checkout" | "return"
       user_role: "admin" | "user" | "master_admin" | "read_only"
     }
     CompositeTypes: {
@@ -627,7 +694,7 @@ export const Constants = {
   public: {
     Enums: {
       abc_classification: ["A", "B", "C"],
-      entry_type: ["added_item", "restock", "checkout"],
+      entry_type: ["added_item", "restock", "checkout", "return"],
       user_role: ["admin", "user", "master_admin", "read_only"],
     },
   },

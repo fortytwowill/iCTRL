@@ -49,18 +49,23 @@ function isAllowedLocalOrigin(value: string | undefined | null) {
     .some((candidate) => candidate === origin);
 }
 
-function toLoginUrl(baseUrl: string) {
-  return `${normalizeCandidate(baseUrl).replace(/\/$/, "")}/login`;
+function toInvitationUrl(baseUrl: string, invitationToken?: string) {
+  const normalizedBase = normalizeCandidate(baseUrl).replace(/\/$/, "");
+  const invitationUrl = new URL(`${normalizedBase}/accept-invitation`);
+  if (invitationToken) {
+    invitationUrl.searchParams.set("token", invitationToken);
+  }
+  return invitationUrl.toString();
 }
 
-function chooseRedirectTo(requestOrigin: string | null) {
+function chooseRedirectTo(requestOrigin: string | null, invitationToken?: string) {
   const normalizedOrigin = normalizeCandidate(requestOrigin);
 
   // Prefer caller origin when invite is created from browser context:
   // - public origins are always safe
   // - localhost origins are allowed only if explicitly whitelisted
   if (isPublicHttpUrl(normalizedOrigin) || isAllowedLocalOrigin(normalizedOrigin)) {
-    return toLoginUrl(normalizedOrigin);
+    return toInvitationUrl(normalizedOrigin, invitationToken);
   }
 
   const configuredCandidates = [
@@ -74,7 +79,7 @@ function chooseRedirectTo(requestOrigin: string | null) {
     .map((v) => normalizeCandidate(v))
     .find((v) => isPublicHttpUrl(v));
   if (configured) {
-    return toLoginUrl(configured);
+    return toInvitationUrl(configured, invitationToken);
   }
 
   // Last-resort non-local redirect so links never point to localhost.
@@ -82,7 +87,7 @@ function chooseRedirectTo(requestOrigin: string | null) {
     return supabaseUrl;
   }
 
-  return toLoginUrl(defaultAppUrl);
+  return toInvitationUrl(defaultAppUrl, invitationToken);
 }
 
 function buildCorsHeaders(origin: string | null) {
@@ -240,7 +245,7 @@ Deno.serve(async (req) => {
 
     const token = inviteResult?.[0]?.token as string | undefined;
 
-    const redirectTo = chooseRedirectTo(requestOrigin);
+    const redirectTo = chooseRedirectTo(requestOrigin, token);
     console.log(
       JSON.stringify({
         event: "invite_redirect_selected",
@@ -252,7 +257,6 @@ Deno.serve(async (req) => {
     );
 
     const inviteMetadata = {
-      full_name: normalizedEmail.split("@")[0],
       invited_org_id: profile.organization_id,
       invited_org_name: org.name,
       invited_role: normalizedRole,

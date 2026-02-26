@@ -1,7 +1,22 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Item, Project, TransactionLog, Settings, ABCThresholds, Category } from "@/types/inventory";
+import {
+  Item,
+  Project,
+  TransactionLog,
+  Settings,
+  ABCThresholds,
+  Category,
+  Vendor,
+} from "@/types/inventory";
 import { toast } from "sonner";
+
+export interface ItemProjectAllocation {
+  project_id: string;
+  project_name: string;
+  is_active: boolean;
+  allocated_quantity: number;
+}
 
 function isMissingIsActiveColumnError(error: { message?: string } | null | undefined): boolean {
   const message = error?.message?.toLowerCase() || "";
@@ -22,7 +37,7 @@ export function useItems() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("items")
-        .select("*")
+        .select("*, vendors(id, name, contact_info)")
         .order("item_code");
       if (error) throw error;
       return data as Item[];
@@ -34,14 +49,16 @@ export function useCreateItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (item: Omit<Item, "created_at" | "updated_at">) => {
+      const { vendors: _vendors, ...itemPayload } = item;
       // Trim text fields
       const trimmedItem = {
-        ...item,
-        item_code: item.item_code.trim(),
-        vendor_code: item.vendor_code?.trim() || null,
-        description: item.description.trim(),
+        ...itemPayload,
+        item_code: itemPayload.item_code.trim(),
+        vendor_code: itemPayload.vendor_code?.trim() || null,
+        vendor_id: itemPayload.vendor_id ?? null,
+        description: itemPayload.description.trim(),
         // Set amount = initial_quantity for new items
-        amount: item.initial_quantity,
+        amount: itemPayload.initial_quantity,
       };
 
       const { data, error } = await supabase.from("items").insert(trimmedItem).select().single();
@@ -83,14 +100,16 @@ export function useUpdateItem() {
       original_item_code,
       ...updates
     }: Partial<Item> & { original_item_code: string }) => {
+      const { vendors: _vendors, ...safeUpdates } = updates;
       // Trim text fields if present
       const trimmedUpdates = {
-        ...updates,
-        ...(updates.item_code && { item_code: updates.item_code.trim() }),
-        ...(updates.vendor_code !== undefined && {
-          vendor_code: updates.vendor_code?.trim() || null
+        ...safeUpdates,
+        ...(safeUpdates.item_code && { item_code: safeUpdates.item_code.trim() }),
+        ...(safeUpdates.vendor_code !== undefined && {
+          vendor_code: safeUpdates.vendor_code?.trim() || null
         }),
-        ...(updates.description && { description: updates.description.trim() }),
+        ...(safeUpdates.description && { description: safeUpdates.description.trim() }),
+        ...(safeUpdates.vendor_id !== undefined && { vendor_id: safeUpdates.vendor_id || null }),
       };
 
       const { data, error } = await supabase
@@ -303,7 +322,7 @@ export function useTransactionLogs(filters?: {
           *,
           profile:profiles!transaction_logs_user_id_fkey(id, full_name),
           projects(*),
-          items(*)
+          items(*, vendors(id, name, contact_info))
         `)
         .order("created_at", { ascending: false });
 
@@ -313,7 +332,7 @@ export function useTransactionLogs(filters?: {
 
       // Filter by entry_type if set and not "all"
       if (filters?.entryType && filters.entryType !== "all") {
-        query = query.eq("entry_type", filters.entryType as "added_item" | "restock" | "checkout");
+        query = query.eq("entry_type", filters.entryType as "added_item" | "restock" | "checkout" | "return");
       }
 
       // Only filter by projectId if it's set and not empty
@@ -347,6 +366,53 @@ export function useTransactionLogs(filters?: {
   });
 }
 
+export interface UpdateTransactionLogInput {
+  logId: string;
+  itemCode: string;
+  projectId: string | null;
+  quantity: number;
+  transactionType: "checkout" | "restock";
+  entryType: "added_item" | "restock" | "checkout" | "return";
+  createdAt?: string | null;
+  itemCategory?: string | null;
+}
+
+export function useUpdateTransactionLog() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      logId,
+      itemCode,
+      projectId,
+      quantity,
+      transactionType,
+      entryType,
+      createdAt = null,
+      itemCategory = null,
+    }: UpdateTransactionLogInput) => {
+      const { data, error } = await supabase.rpc("update_transaction_log", {
+        p_log_id: logId,
+        p_item_code: itemCode.trim(),
+        p_project_id: projectId,
+        p_quantity: quantity,
+        p_transaction_type: transactionType,
+        p_entry_type: entryType,
+        p_created_at: createdAt,
+        p_item_category: itemCategory?.trim() || null,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
+      queryClient.invalidateQueries({ queryKey: ["item_return_allocations"] });
+      toast.success("Transaction updated successfully");
+    },
+    onError: (error) => toast.error(`Failed to update transaction: ${error.message}`),
+  });
+}
+
 export function useCheckoutItem() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -376,6 +442,91 @@ export function useCheckoutItem() {
       queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
     },
     onError: (error) => toast.error(`Checkout failed: ${error.message}`),
+  });
+}
+
+export function useReturnItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      project_id,
+      item_code,
+      quantity = 1,
+    }: {
+      project_id: string;
+      item_code: string;
+      quantity?: number;
+    }) => {
+      const { data, error } = await supabase.rpc("return_item", {
+        p_item_code: item_code,
+        p_project_id: project_id,
+        p_quantity: quantity,
+      });
+
+      if (error) throw new Error(error.message);
+      return data as {
+        success: boolean;
+        new_amount: number;
+        remaining_allocation: number;
+        log_id: string;
+      };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
+      queryClient.invalidateQueries({ queryKey: ["item_return_allocations"] });
+    },
+    onError: (error) => toast.error(`Return failed: ${error.message}`),
+  });
+}
+
+export function useItemReturnAllocations(itemCode?: string) {
+  return useQuery({
+    queryKey: ["item_return_allocations", itemCode],
+    enabled: Boolean(itemCode),
+    queryFn: async () => {
+      if (!itemCode) return [];
+
+      const { data, error } = await supabase
+        .from("transaction_logs")
+        .select(`
+          project_id,
+          quantity,
+          entry_type,
+          transaction_type,
+          projects!transaction_logs_project_id_fkey(project_id, project_name, is_active)
+        `)
+        .eq("item_code", itemCode)
+        .not("project_id", "is", null);
+
+      if (error) throw error;
+
+      const allocationMap = new Map<string, ItemProjectAllocation>();
+
+      (data || []).forEach((row) => {
+        const project = Array.isArray(row.projects) ? row.projects[0] : row.projects;
+        if (!project || !row.project_id) return;
+
+        const existing = allocationMap.get(row.project_id) || {
+          project_id: row.project_id,
+          project_name: project.project_name,
+          is_active: project.is_active !== false,
+          allocated_quantity: 0,
+        };
+
+        if (row.entry_type === "checkout" || (!row.entry_type && row.transaction_type === "checkout")) {
+          existing.allocated_quantity += row.quantity;
+        } else if (row.entry_type === "return") {
+          existing.allocated_quantity -= row.quantity;
+        }
+
+        allocationMap.set(row.project_id, existing);
+      });
+
+      return Array.from(allocationMap.values())
+        .filter((entry) => entry.allocated_quantity > 0)
+        .sort((a, b) => a.project_name.localeCompare(b.project_name));
+    },
   });
 }
 
@@ -532,12 +683,101 @@ export function useDeleteCategory() {
   });
 }
 
+// Vendors
+export function useVendors() {
+  return useQuery({
+    queryKey: ["vendors"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("vendors")
+        .select("*")
+        .order("name");
+      if (error) throw error;
+      return data as Vendor[];
+    },
+  });
+}
+
+export function useCreateVendor() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ name, contact_info }: { name: string; contact_info?: string | null }) => {
+      const organizationId = await getCurrentOrganizationId();
+      const { data, error } = await supabase
+        .from("vendors")
+        .insert({
+          name: name.trim(),
+          contact_info: contact_info?.trim() || null,
+          organization_id: organizationId,
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      return data as Vendor;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["vendors"] });
+      toast.success("Vendor created successfully");
+    },
+    onError: (error) => toast.error(`Failed to create vendor: ${error.message}`),
+  });
+}
+
+export function useUpdateVendor() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      name,
+      contact_info,
+    }: {
+      id: string;
+      name: string;
+      contact_info?: string | null;
+    }) => {
+      const { data, error } = await supabase
+        .from("vendors")
+        .update({
+          name: name.trim(),
+          contact_info: contact_info?.trim() || null,
+        })
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data as Vendor;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["vendors"] });
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      toast.success("Vendor updated successfully");
+    },
+    onError: (error) => toast.error(`Failed to update vendor: ${error.message}`),
+  });
+}
+
+export function useDeleteVendor() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("vendors").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["vendors"] });
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      toast.success("Vendor deleted successfully");
+    },
+    onError: (error) => toast.error(`Failed to delete vendor: ${error.message}`),
+  });
+}
+
 export function useLookupItemByCode() {
   return useMutation({
     mutationFn: async (code: string) => {
       const { data, error } = await supabase
         .from("items")
-        .select("*")
+        .select("*, vendors(id, name, contact_info)")
         .ilike("item_code", code)
         .single();
       if (error) throw error;

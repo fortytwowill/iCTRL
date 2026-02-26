@@ -9,9 +9,11 @@ import { format } from 'date-fns';
 // ─── Public row-shape interfaces (unchanged — callers are unaffected) ─────────
 
 export interface ExportLogRow {
+  'Transaction ID': string;
   Date: string;
   Time: string;
   'Item Code': string;
+  'Vendor Name': string;
   'Vendor Code': string;
   Description: string;
   Category: string;
@@ -26,6 +28,7 @@ export interface ExportLogRow {
 
 export interface LowStockRow {
   'Item Code': string;
+  'Vendor Name': string;
   'Vendor Code': string;
   Description: string;
   Category: string;
@@ -41,6 +44,7 @@ export interface LowStockRow {
 
 export interface DashboardInventoryRow {
   Code: string;
+  'Vendor Name': string;
   'Vendor Code': string;
   Description: string;
   Category: string;
@@ -58,6 +62,7 @@ export interface CustomLabelRow {
 
 export interface ProjectItemsRow {
   Code: string;
+  'Vendor Name': string;
   'Vendor Code': string;
   Description: string;
   Category: string;
@@ -116,9 +121,11 @@ export async function exportLogsToExcel(
 
   const projectHeader = projectLabel || 'Project';
   worksheet.columns = [
+    { header: 'Transaction ID', key: 'TransactionID', width: 40 },
     { header: 'Date',          key: 'Date',         width: 14 },
     { header: 'Time',          key: 'Time',         width: 12 },
     { header: 'Item Code',     key: 'ItemCode',     width: 18 },
+    { header: 'Vendor Name',   key: 'VendorName',   width: 24 },
     { header: 'Vendor Code', key: 'ExternalCode', width: 18 },
     { header: 'Description',   key: 'Description',  width: 32 },
     { header: 'Category',      key: 'Category',     width: 16 },
@@ -136,9 +143,11 @@ export async function exportLogsToExcel(
   for (const log of logs) {
     const unitValue = log.items?.unit_value ?? 0;
     worksheet.addRow({
+      TransactionID: log.id,
       Date:         format(new Date(log.created_at), 'yyyy-MM-dd'),
       Time:         format(new Date(log.created_at), 'HH:mm:ss'),
       ItemCode:     log.item_code,
+      VendorName:   log.items?.vendors?.name ?? '',
       ExternalCode: log.items?.vendor_code ?? '',
       Description:  log.items?.description ?? '',
       Category:     log.items?.category ?? '',
@@ -185,6 +194,7 @@ export async function exportLowStockToExcel(
 
   worksheet.columns = [
     { header: 'Item Code',           key: 'ItemCode',          width: 18 },
+    { header: 'Vendor Name',         key: 'VendorName',        width: 24 },
     { header: 'Vendor Code',       key: 'ExternalCode',      width: 18 },
     { header: 'Description',         key: 'Description',       width: 32 },
     { header: 'Category',            key: 'Category',          width: 16 },
@@ -211,6 +221,7 @@ export async function exportLowStockToExcel(
 
     worksheet.addRow({
       ItemCode:          item.item_code,
+      VendorName:        item.vendors?.name ?? '',
       ExternalCode:      item.vendor_code ?? '',
       Description:       item.description,
       Category:          item.category,
@@ -268,6 +279,7 @@ export async function exportDashboardInventoryToExcel(
   const worksheet = workbook.addWorksheet('Inventory');
   worksheet.columns = [
     { header: 'Code',        key: 'Code',       width: 18 },
+    { header: 'Vendor Name', key: 'VendorName', width: 24 },
     { header: 'Vendor Code', key: 'VendorCode', width: 18 },
     { header: 'Description', key: 'Description', width: 32 },
     { header: 'Category',    key: 'Category',   width: 18 },
@@ -296,6 +308,7 @@ export async function exportDashboardInventoryToExcel(
 
     worksheet.addRow({
       Code: item.item_code,
+      VendorName: item.vendors?.name ?? '-',
       VendorCode: item.vendor_code ?? '-',
       Description: item.description,
       Category: item.category || '-',
@@ -354,6 +367,9 @@ export async function exportProjectItemsToExcel(
     items?: {
       vendor_code: string | null;
       external_item_code?: string | null;
+      vendors?: {
+        name: string;
+      } | null;
       description: string;
       category: string;
       abc_curve: string;
@@ -371,6 +387,7 @@ export async function exportProjectItemsToExcel(
 
   worksheet.columns = [
     { header: 'Code',        key: 'Code',       width: 18 },
+    { header: 'Vendor Name', key: 'VendorName', width: 24 },
     { header: 'Vendor Code', key: 'VendorCode', width: 18 },
     { header: 'Description', key: 'Description', width: 32 },
     { header: 'Category',    key: 'Category',   width: 18 },
@@ -384,6 +401,7 @@ export async function exportProjectItemsToExcel(
 
   const byItem = new Map<string, {
     code: string;
+    vendorName: string;
     vendorCode: string;
     description: string;
     category: string;
@@ -404,6 +422,7 @@ export async function exportProjectItemsToExcel(
 
     byItem.set(row.item_code, {
       code: row.item_code,
+      vendorName: row.items?.vendors?.name ?? '-',
       vendorCode: row.items?.vendor_code ?? row.items?.external_item_code ?? '-',
       description: row.items?.description ?? '-',
       category: row.items?.category ?? '-',
@@ -416,6 +435,7 @@ export async function exportProjectItemsToExcel(
   for (const entry of byItem.values()) {
     worksheet.addRow({
       Code: entry.code,
+      VendorName: entry.vendorName,
       VendorCode: entry.vendorCode,
       Description: entry.description,
       Category: entry.category,

@@ -27,11 +27,20 @@ export default function AcceptInvitation() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const callAcceptInvitation = useCallback(async (token?: string | null, fullNameValue?: string) => {
+  const callAcceptInvitation = useCallback(async ({
+    token,
+    fullNameValue,
+    preview = false,
+  }: {
+    token?: string | null;
+    fullNameValue?: string;
+    preview?: boolean;
+  }) => {
     const { data, error } = await supabase.functions.invoke("accept-invitation", {
       body: {
         ...(token ? { token } : {}),
         ...(fullNameValue ? { fullName: fullNameValue } : {}),
+        ...(preview ? { preview: true } : {}),
       },
     });
 
@@ -40,6 +49,8 @@ export default function AcceptInvitation() {
       const errorMessage =
         parsed.code === "expired"
           ? "This invitation has expired. Please request a new invitation."
+          : parsed.code === "email_unconfirmed"
+            ? "Please confirm your email before completing account setup."
           : parsed.code === "forbidden"
             ? "This invitation does not belong to your account email."
             : parsed.code === "not_found"
@@ -53,6 +64,8 @@ export default function AcceptInvitation() {
       const errorMessage =
         code === "expired"
           ? "This invitation has expired. Please request a new invitation."
+          : code === "email_unconfirmed"
+            ? "Please confirm your email before completing account setup."
           : code === "forbidden"
             ? "This invitation does not belong to your account email."
             : code === "not_found"
@@ -103,12 +116,16 @@ export default function AcceptInvitation() {
         return;
       }
 
-      const acceptResult = await callAcceptInvitation(token);
+      const acceptResult = await callAcceptInvitation({ token, preview: true });
       const invitation = acceptResult?.invitation;
 
       setInvitationData({
         email: invitation?.email || session.user.email || "",
-        organizationName: invitation?.organizationName || session.user.user_metadata?.organization_name || "Unknown Organization",
+        organizationName:
+          invitation?.organizationName
+          || session.user.user_metadata?.invited_org_name
+          || session.user.user_metadata?.organization_name
+          || "Unknown Organization",
         role: invitation?.role || session.user.user_metadata?.invited_role || "read_only",
       });
 
@@ -118,7 +135,10 @@ export default function AcceptInvitation() {
         .eq("id", session.user.id)
         .maybeSingle();
 
-      if (profile?.full_name) {
+      const profileHasName = Boolean(profile?.full_name?.trim());
+      const invitationAccepted = invitation?.status === "accepted";
+
+      if (invitationAccepted && profileHasName) {
         setStatus("success");
         setTimeout(() => navigate("/"), 2000);
       } else {
@@ -186,7 +206,7 @@ export default function AcceptInvitation() {
       if (userUpdateError) throw userUpdateError;
 
       const token = searchParams.get("token");
-      await callAcceptInvitation(token, fullName);
+      await callAcceptInvitation({ token, fullNameValue: fullName });
 
       setStatus("success");
       setTimeout(() => navigate("/"), 2000);
