@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -220,7 +221,10 @@ export default function Subscribe() {
         },
       });
 
-      if (response.error) throw new Error(response.error.message);
+      if (response.error) {
+        const parsed = await parseFunctionInvokeError(response.error);
+        throw new Error(parsed.message || response.error.message);
+      }
 
       const { url } = response.data;
       if (url) {

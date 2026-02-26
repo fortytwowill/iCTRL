@@ -25,12 +25,14 @@ import { createClient } from "npm:@supabase/supabase-js@2.93.3";
 type PlanKey = "starter" | "business" | "enterprise";
 type OrgStatus = "active" | "trialing" | "past_due" | "canceled";
 
-const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
-  // @ts-ignore — apiVersion is validated by Stripe at runtime; type is SDK-version-locked
-  apiVersion: "2024-11-20.acacia",
-});
-
-const webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET")!;
+const stripeSecretKey = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
+const webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET") ?? "";
+const stripe = stripeSecretKey
+  ? new Stripe(stripeSecretKey, {
+      // @ts-ignore — apiVersion is validated by Stripe at runtime; type is SDK-version-locked
+      apiVersion: "2024-11-20.acacia",
+    })
+  : null;
 const PRICE_TO_PLAN: Record<string, PlanKey> = {
   [Deno.env.get("STRIPE_PRICE_STARTER") ?? ""]: "starter",
   [Deno.env.get("STRIPE_PRICE_BUSINESS") ?? ""]: "business",
@@ -44,6 +46,13 @@ const supabaseAdmin = createClient(
 );
 
 Deno.serve(async (req) => {
+  if (!stripe) {
+    return new Response("Missing STRIPE_SECRET_KEY in function secrets", { status: 500 });
+  }
+  if (!webhookSecret) {
+    return new Response("Missing STRIPE_WEBHOOK_SECRET in function secrets", { status: 500 });
+  }
+
   const body = await req.text();
   const signature = req.headers.get("stripe-signature");
 

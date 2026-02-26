@@ -15,10 +15,13 @@ import { createClient } from "npm:@supabase/supabase-js@2.93.3";
 
 type PlanKey = "starter" | "business" | "enterprise";
 
-const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
-  // @ts-ignore — apiVersion is validated by Stripe at runtime; type is SDK-version-locked
-  apiVersion: "2024-11-20.acacia",
-});
+const stripeSecretKey = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
+const stripe = stripeSecretKey
+  ? new Stripe(stripeSecretKey, {
+      // @ts-ignore — apiVersion is validated by Stripe at runtime; type is SDK-version-locked
+      apiVersion: "2024-11-20.acacia",
+    })
+  : null;
 
 // ─── CORS ──────────────────────────────────────────────────────────────────────
 // Set the ALLOWED_ORIGIN secret in your Supabase project settings for production
@@ -98,6 +101,43 @@ const PRICE_IDS: Record<PlanKey, string> = {
   business:   Deno.env.get("STRIPE_PRICE_BUSINESS")   ?? "",
   enterprise: Deno.env.get("STRIPE_PRICE_ENTERPRISE") ?? "",
 };
+const EXPECTED_MONTHLY_PRICE_CENTS: Record<PlanKey, number> = {
+  starter: 5999,
+  business: 9999,
+  enterprise: 14999,
+};
+const PRICE_ENV_BY_PLAN: Record<PlanKey, string> = {
+  starter: "STRIPE_PRICE_STARTER",
+  business: "STRIPE_PRICE_BUSINESS",
+  enterprise: "STRIPE_PRICE_ENTERPRISE",
+};
+const validatedPriceCache = new Set<string>();
+
+async function ensureStripePriceMatchesPlan(
+  stripeClient: Stripe,
+  plan: PlanKey,
+  priceId: string
+) {
+  if (validatedPriceCache.has(priceId)) return;
+
+  const price = await stripeClient.prices.retrieve(priceId);
+  const expectedAmount = EXPECTED_MONTHLY_PRICE_CENTS[plan];
+  const interval = price.recurring?.interval ?? null;
+
+  if (!price.active) {
+    throw new Error(`Stripe price ${priceId} for '${plan}' is inactive`);
+  }
+  if (price.type !== "recurring" || interval !== "month") {
+    throw new Error(`Stripe price ${priceId} for '${plan}' must be recurring monthly`);
+  }
+  if (price.unit_amount !== expectedAmount) {
+    throw new Error(
+      `Stripe price ${priceId} for '${plan}' has unit_amount=${price.unit_amount}; expected ${expectedAmount}`
+    );
+  }
+
+  validatedPriceCache.add(priceId);
+}
 
 Deno.serve(async (req) => {
   // Handle CORS preflight
@@ -113,6 +153,13 @@ Deno.serve(async (req) => {
   }
 
   try {
+    if (!stripe) {
+      return new Response(JSON.stringify({ error: "Missing STRIPE_SECRET_KEY in function secrets" }), {
+        status: 500,
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+      });
+    }
+
     // ── Authenticate the user via Supabase JWT ──────────────────────────────
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
@@ -145,12 +192,25 @@ Deno.serve(async (req) => {
     const plan = body?.plan as PlanKey | undefined;
     const isValidPlan = !!plan && ["starter", "business", "enterprise"].includes(plan);
 
-    if (!isValidPlan || !plan || !PRICE_IDS[plan]) {
+    if (!isValidPlan || !plan) {
       return new Response(JSON.stringify({ error: `Unknown plan: ${plan}` }), {
         status: 400,
         headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
+    const selectedPriceId = PRICE_IDS[plan];
+    if (!selectedPriceId) {
+      return new Response(
+        JSON.stringify({
+          error: `Missing ${PRICE_ENV_BY_PLAN[plan]} in function secrets for plan '${plan}'`,
+        }),
+        {
+          status: 500,
+          headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+        }
+      );
+    }
+    await ensureStripePriceMatchesPlan(stripe, plan, selectedPriceId);
 
     // ── Fetch organization info ─────────────────────────────────────────────
     const { data: profile, error: profileError } = await supabase
@@ -165,8 +225,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (profile.role !== "master_admin") {
-      return new Response(JSON.stringify({ error: "Only master admins can manage billing" }), {
+    if (profile.role === "read_only") {
+      return new Response(JSON.stringify({ error: "Read-only users cannot manage billing" }), {
         status: 403,
         headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
@@ -208,7 +268,7 @@ Deno.serve(async (req) => {
 
     // ── Build line items ────────────────────────────────────────────────────
     const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [
-      { price: PRICE_IDS[plan], quantity: 1 },
+      { price: selectedPriceId, quantity: 1 },
     ];
 
     const appBaseUrl = resolveAppBaseUrl(req);
