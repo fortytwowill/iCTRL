@@ -165,7 +165,7 @@ export function AppLayout() {
             ))}
 
             {/* Logs Dropdown */}
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
@@ -198,7 +198,7 @@ export function AppLayout() {
 
             {/* Settings Dropdown - Only visible to admins */}
             {isAdmin && (
-              <DropdownMenu>
+              <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
@@ -233,7 +233,7 @@ export function AppLayout() {
             <ThemeToggle />
 
             {/* User Menu */}
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="flex items-center gap-2 px-4 py-2 h-auto text-sm font-medium">
                   <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center text-xs font-medium">
