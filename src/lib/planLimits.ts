@@ -22,17 +22,11 @@ export async function getPlanLimitsSnapshot(): Promise<PlanLimitsSnapshot> {
   if (!orgIdData) throw new Error("No organization found");
   const organizationId = orgIdData as string;
 
-  const { count: usersCount, error: usersError } = await supabase
-    .from("profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("organization_id", organizationId);
+  const [{ data: orgUsers, error: usersError }, { data: orgInvitations, error: invitesError }] = await Promise.all([
+    supabase.rpc("get_organization_users"),
+    supabase.rpc("get_organization_invitations"),
+  ]);
   if (usersError) throw usersError;
-
-  const { count: pendingInvitesCount, error: invitesError } = await supabase
-    .from("organization_invitations")
-    .select("id", { count: "exact", head: true })
-    .eq("organization_id", organizationId)
-    .eq("status", "pending");
   if (invitesError) throw invitesError;
 
   const { count: itemsCount, error: itemsError } = await supabase
@@ -40,6 +34,19 @@ export async function getPlanLimitsSnapshot(): Promise<PlanLimitsSnapshot> {
     .select("item_code", { count: "exact", head: true })
     .eq("organization_id", organizationId);
   if (itemsError) throw itemsError;
+
+  const pendingEmails = new Set(
+    (orgInvitations || [])
+      .filter((invitation) => invitation.status.trim().toLowerCase() === "pending")
+      .map((invitation) => invitation.email.trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  const activeUsersCount = (orgUsers || []).filter(
+    (user) => !pendingEmails.has(user.email.trim().toLowerCase())
+  ).length;
+
+  const pendingInvitesCount = pendingEmails.size;
 
   let maxUsers: number | null = null;
   let maxItems: number | null = null;
@@ -59,8 +66,8 @@ export async function getPlanLimitsSnapshot(): Promise<PlanLimitsSnapshot> {
     plan,
     maxUsers,
     maxItems,
-    currentUsers: usersCount ?? 0,
-    pendingInvitations: pendingInvitesCount ?? 0,
+    currentUsers: activeUsersCount,
+    pendingInvitations: pendingInvitesCount,
     currentItems: itemsCount ?? 0,
   };
 }

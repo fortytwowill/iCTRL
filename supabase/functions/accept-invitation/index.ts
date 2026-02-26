@@ -76,9 +76,10 @@ Deno.serve(async (req) => {
       return errorResponse(req, 401, "unauthorized", "Unauthorized - please log in again");
     }
 
-    const body = await req.json().catch(() => ({})) as { token?: string; fullName?: string };
+    const body = await req.json().catch(() => ({})) as { token?: string; fullName?: string; preview?: boolean };
     const token = body.token?.trim() || user.user_metadata?.invitation_token;
     const fullName = body.fullName?.trim() || null;
+    const previewOnly = body.preview === true;
 
     if (!token) {
       return errorResponse(req, 400, "invalid_request", "Invitation token is required");
@@ -108,6 +109,48 @@ Deno.serve(async (req) => {
     }
 
     const invitationRole = isValidRole(invitation.role) ? invitation.role : "read_only";
+    const organizationName = (invitation.organizations as { name?: string } | null)?.name ?? "Unknown Organization";
+
+    if (previewOnly) {
+      const { data: existingProfile } = await supabaseAdmin
+        .from("profiles")
+        .select("full_name")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      return jsonResponse({
+        success: true,
+        invitation: {
+          id: invitation.id,
+          email: invitation.email,
+          role: invitationRole,
+          status: invitation.status,
+          organizationName,
+        },
+        account: {
+          hasFullName: Boolean(existingProfile?.full_name?.trim()),
+        },
+      }, req);
+    }
+
+    if (!fullName) {
+      return errorResponse(req, 400, "invalid_request", "Full name is required to complete invitation");
+    }
+
+    const { data: authUserRow, error: authUserError } = await supabaseAdmin
+      .schema("auth")
+      .from("users")
+      .select("email_confirmed_at")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (authUserError || !authUserRow) {
+      return errorResponse(req, 500, "internal_error", "Failed to verify account confirmation status");
+    }
+
+    if (!authUserRow.email_confirmed_at) {
+      return errorResponse(req, 409, "email_unconfirmed", "Please confirm your email before completing invitation");
+    }
 
     const { data: existingProfile } = await supabaseAdmin
       .from("profiles")
@@ -122,7 +165,7 @@ Deno.serve(async (req) => {
           id: user.id,
           organization_id: invitation.organization_id,
           role: invitationRole,
-          full_name: fullName,
+          full_name: fullName.trim(),
         });
 
       if (insertProfileError) {
@@ -134,7 +177,7 @@ Deno.serve(async (req) => {
         .update({
           organization_id: invitation.organization_id,
           role: invitationRole,
-          ...(fullName ? { full_name: fullName } : {}),
+          full_name: fullName.trim(),
         })
         .eq("id", user.id);
 
@@ -157,14 +200,13 @@ Deno.serve(async (req) => {
       }
     }
 
-    const organizationName = (invitation.organizations as { name?: string } | null)?.name ?? "Unknown Organization";
-
     return jsonResponse({
       success: true,
       invitation: {
         id: invitation.id,
         email: invitation.email,
         role: invitationRole,
+        status: "accepted",
         organizationName,
       },
     }, req);

@@ -520,6 +520,19 @@ export type Database = {
         }
         Returns: Json
       }
+      update_transaction_log: {
+        Args: {
+          p_log_id: string
+          p_item_code: string
+          p_project_id: string | null
+          p_quantity: number
+          p_transaction_type: string
+          p_entry_type?: string | null
+          p_created_at?: string | null
+          p_item_category?: string | null
+        }
+        Returns: Json
+      }
       check_organization_name_exists: {
         Args: { org_name: string }
         Returns: { exists: boolean }[]
@@ -681,7 +694,7 @@ export const Constants = {
   public: {
     Enums: {
       abc_classification: ["A", "B", "C"],
-      entry_type: ["added_item", "restock", "checkout"],
+      entry_type: ["added_item", "restock", "checkout", "return"],
       user_role: ["admin", "user", "master_admin", "read_only"],
     },
   },

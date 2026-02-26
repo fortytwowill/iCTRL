@@ -366,6 +366,53 @@ export function useTransactionLogs(filters?: {
   });
 }
 
+export interface UpdateTransactionLogInput {
+  logId: string;
+  itemCode: string;
+  projectId: string | null;
+  quantity: number;
+  transactionType: "checkout" | "restock";
+  entryType: "added_item" | "restock" | "checkout" | "return";
+  createdAt?: string | null;
+  itemCategory?: string | null;
+}
+
+export function useUpdateTransactionLog() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      logId,
+      itemCode,
+      projectId,
+      quantity,
+      transactionType,
+      entryType,
+      createdAt = null,
+      itemCategory = null,
+    }: UpdateTransactionLogInput) => {
+      const { data, error } = await supabase.rpc("update_transaction_log", {
+        p_log_id: logId,
+        p_item_code: itemCode.trim(),
+        p_project_id: projectId,
+        p_quantity: quantity,
+        p_transaction_type: transactionType,
+        p_entry_type: entryType,
+        p_created_at: createdAt,
+        p_item_category: itemCategory?.trim() || null,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
+      queryClient.invalidateQueries({ queryKey: ["item_return_allocations"] });
+      toast.success("Transaction updated successfully");
+    },
+    onError: (error) => toast.error(`Failed to update transaction: ${error.message}`),
+  });
+}
+
 export function useCheckoutItem() {
   const queryClient = useQueryClient();
   return useMutation({

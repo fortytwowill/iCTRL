@@ -57,12 +57,24 @@ export default function UserManagement() {
   const [invitationsPage, setInvitationsPage] = useState(1);
   const [invitationsPageSize, setInvitationsPageSize] = useState(DEFAULT_PAGE_SIZE);
 
-  const totalUsers = users.length;
+  const pendingInvitationEmails = useMemo(() => {
+    return new Set(
+      invitations
+        .filter((invitation) => invitation.status.trim().toLowerCase() === "pending")
+        .map((invitation) => invitation.email.trim().toLowerCase())
+    );
+  }, [invitations]);
+
+  const visibleUsers = useMemo(() => {
+    return users.filter((orgUser) => !pendingInvitationEmails.has(orgUser.email.trim().toLowerCase()));
+  }, [users, pendingInvitationEmails]);
+
+  const totalUsers = visibleUsers.length;
   const userTotalPages = Math.max(1, Math.ceil(totalUsers / usersPageSize));
   const paginatedUsers = useMemo(() => {
     const start = (usersPage - 1) * usersPageSize;
-    return users.slice(start, start + usersPageSize);
-  }, [users, usersPage, usersPageSize]);
+    return visibleUsers.slice(start, start + usersPageSize);
+  }, [visibleUsers, usersPage, usersPageSize]);
 
   const totalInvitations = invitations.length;
   const invitationTotalPages = Math.max(1, Math.ceil(totalInvitations / invitationsPageSize));
@@ -90,8 +102,9 @@ export default function UserManagement() {
       const reached = isUserLimitReached(snapshot);
       setUserLimitReached(reached);
       if (reached) {
+        const seatsUsed = snapshot.currentUsers + snapshot.pendingInvitations;
         setUserLimitMessage(
-          `Plan user limit reached (${snapshot.currentUsers + snapshot.pendingInvitations}/${snapshot.maxUsers}). Upgrade your plan to invite more users.`
+          `Plan user limit reached (${seatsUsed}/${snapshot.maxUsers}: ${snapshot.currentUsers} active + ${snapshot.pendingInvitations} pending). Upgrade your plan to invite more users.`
         );
       } else {
         setUserLimitMessage(null);
@@ -444,7 +457,7 @@ export default function UserManagement() {
                 <Skeleton key={i} className="h-20 w-full" />
               ))}
             </div>
-          ) : users.length === 0 ? (
+          ) : visibleUsers.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               No users found in your organization.
             </div>

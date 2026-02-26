@@ -334,11 +334,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const fetchOrganizationUsers = async (): Promise<OrganizationUser[]> => {
     try {
-      const { data, error } = await supabase.rpc("get_organization_users");
+      const [{ data, error }, { data: invitationData, error: invitationError }] = await Promise.all([
+        supabase.rpc("get_organization_users"),
+        (supabase.rpc as any)("get_organization_invitations"),
+      ]);
 
       if (error) throw error;
 
-      return data as OrganizationUser[];
+      const users = (data || []) as OrganizationUser[];
+
+      // Safety filter: pending invites must never appear in Organization Users.
+      // This protects UI behavior even if the DB RPC is stale in an environment.
+      if (invitationError) {
+        return users;
+      }
+
+      const pendingEmails = new Set(
+        ((invitationData || []) as Array<{ email?: string; status?: string }>)
+          .filter((invitation) => (invitation.status || "").trim().toLowerCase() === "pending")
+          .map((invitation) => (invitation.email || "").trim().toLowerCase())
+          .filter(Boolean)
+      );
+
+      return users.filter((orgUser) => !pendingEmails.has((orgUser.email || "").trim().toLowerCase()));
     } catch (error) {
       console.error("Error fetching organization users:", error);
       return [];

@@ -42,7 +42,10 @@ export default function Scanner() {
   const [isProcessing, setIsProcessing] = useState(false);
   const lastScanRef = useRef<{ code: string; time: number } | null>(null);
 
-  const { user, profile } = useAuth();
+  const { user, profile, isReadOnly } = useAuth();
+  // Keep scanner mode permissions aligned with route-level write access:
+  // every non-read-only role can checkout and return.
+  const canUseReturnMode = !isReadOnly;
   const lookupItem = useLookupItemByCode();
   const checkoutItem = useCheckoutItem();
   const returnItem = useReturnItem();
@@ -70,10 +73,18 @@ export default function Scanner() {
   }, []);
 
   const handleModeChange = (nextMode: ScannerMode) => {
+    if (nextMode === "return" && !canUseReturnMode) return;
     if (nextMode === mode) return;
     setMode(nextMode);
     handleReset();
   };
+
+  useEffect(() => {
+    if (mode === "return" && !canUseReturnMode) {
+      setMode("checkout");
+      handleReset();
+    }
+  }, [mode, canUseReturnMode, handleReset]);
 
   useEffect(() => {
     if (mode !== "checkout") return;
@@ -244,6 +255,7 @@ export default function Scanner() {
           variant={mode === "return" ? "default" : "ghost"}
           onClick={() => handleModeChange("return")}
           className="w-full"
+          disabled={!canUseReturnMode}
         >
           Return Items
         </Button>

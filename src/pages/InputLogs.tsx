@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { format } from "date-fns";
-import { Download, ArrowUpRight, Package, User, FolderKanban, Filter, X, Tag } from "lucide-react";
+import { Download, ArrowUpRight, Package, User, FolderKanban, Filter, X, Tag, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,8 +15,10 @@ import {
 import { useTransactionLogs, useProjectLabel } from "@/hooks/useInventory";
 import { exportLogsToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
-import { EntryType } from "@/types/inventory";
+import { EntryType, TransactionLog } from "@/types/inventory";
 import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
+import { useAuth } from "@/contexts/AuthContext";
+import { TransactionLogEditDialog } from "@/components/transactions/TransactionLogEditDialog";
 
 const MONTHS = [
   { value: "1", label: "January" },
@@ -63,6 +65,8 @@ export default function InputLogs() {
   const [entryType, setEntryType] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [editingLog, setEditingLog] = useState<TransactionLog | null>(null);
+  const { isAdmin } = useAuth();
 
   // Convert "all" or empty string to undefined for proper filtering
   const filters = useMemo(() => ({
@@ -249,12 +253,23 @@ export default function InputLogs() {
                           </Badge>
                         )}
                       </div>
-                      <span className="text-xs text-muted-foreground shrink-0">
-                        {format(new Date(log.created_at), "MMM d, yyyy h:mm a")}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-xs text-muted-foreground">
+                          {format(new Date(log.created_at), "MMM d, yyyy h:mm a")}
+                        </span>
+                        {isAdmin && (
+                          <Button variant="outline" size="sm" onClick={() => setEditingLog(log)}>
+                            <Pencil className="h-3.5 w-3.5 mr-1" />
+                            Edit
+                          </Button>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                      <span className="font-mono text-xs text-muted-foreground/90">
+                        Transaction ID: {log.id}
+                      </span>
                       <span className="flex items-center gap-1 break-words min-w-0">
                         <User className="h-3 w-3 shrink-0" />
                         {log.profile?.full_name || "System"}
@@ -292,6 +307,15 @@ export default function InputLogs() {
           itemLabel="entries"
         />
       )}
+
+      <TransactionLogEditDialog
+        open={Boolean(editingLog)}
+        log={editingLog}
+        projectLabel={projectLabel || "Project"}
+        onOpenChange={(open) => {
+          if (!open) setEditingLog(null);
+        }}
+      />
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { format } from 'date-fns';
 // ─── Public row-shape interfaces (unchanged — callers are unaffected) ─────────
 
 export interface ExportLogRow {
+  'Transaction ID': string;
   Date: string;
   Time: string;
   'Item Code': string;
@@ -120,6 +121,7 @@ export async function exportLogsToExcel(
 
   const projectHeader = projectLabel || 'Project';
   worksheet.columns = [
+    { header: 'Transaction ID', key: 'TransactionID', width: 40 },
     { header: 'Date',          key: 'Date',         width: 14 },
     { header: 'Time',          key: 'Time',         width: 12 },
     { header: 'Item Code',     key: 'ItemCode',     width: 18 },
@@ -141,6 +143,7 @@ export async function exportLogsToExcel(
   for (const log of logs) {
     const unitValue = log.items?.unit_value ?? 0;
     worksheet.addRow({
+      TransactionID: log.id,
       Date:         format(new Date(log.created_at), 'yyyy-MM-dd'),
       Time:         format(new Date(log.created_at), 'HH:mm:ss'),
       ItemCode:     log.item_code,
