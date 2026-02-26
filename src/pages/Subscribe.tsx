@@ -37,6 +37,10 @@ interface Plan {
   highlight: boolean;
 }
 
+const SUPABASE_ANON_KEY =
+  import.meta.env.VITE_SUPABASE_ANON_KEY ??
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
 // ─── Plan Definitions ─────────────────────────────────────────────────────────
 const PLANS: Plan[] = [
   {
@@ -201,8 +205,21 @@ export default function Subscribe() {
     setError(null);
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error("Not authenticated");
+      const { data: initialSessionData } = await supabase.auth.getSession();
+      if (!initialSessionData.session) throw new Error("Not authenticated");
+
+      const now = Math.floor(Date.now() / 1000);
+      const expiresAt = initialSessionData.session.expires_at ?? 0;
+      const shouldRefresh = expiresAt - now < 60;
+
+      const { data: refreshedData } = shouldRefresh
+        ? await supabase.auth.refreshSession()
+        : { data: initialSessionData };
+      const activeSession = refreshedData.session ?? initialSessionData.session;
+
+      if (!activeSession?.access_token) {
+        throw new Error("Session expired. Please sign in again.");
+      }
 
       // Track checkout started
       trackCheckoutStarted({
@@ -213,17 +230,47 @@ export default function Subscribe() {
       const successUrl = `${window.location.origin}/subscribe?success=true`;
       const cancelUrl = `${window.location.origin}/subscribe?canceled=true`;
 
-      const response = await supabase.functions.invoke("create-checkout-session", {
+      const invokePayload = {
         body: {
           plan: selectedPlan,
           successUrl,
           cancelUrl,
         },
-      });
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${activeSession.access_token}`,
+        },
+      };
+      let response = await supabase.functions.invoke("create-checkout-session", invokePayload);
 
       if (response.error) {
-        const parsed = await parseFunctionInvokeError(response.error);
-        throw new Error(parsed.message || response.error.message);
+        let parsed = await parseFunctionInvokeError(response.error);
+        const maybeInvalidJwt =
+          parsed.status === 401 ||
+          (parsed.message || "").toLowerCase().includes("invalid jwt");
+
+        if (maybeInvalidJwt) {
+          const { data: retrySessionData } = await supabase.auth.refreshSession();
+          const retryToken = retrySessionData.session?.access_token;
+          if (!retryToken) {
+            throw new Error("Session expired. Please sign in again.");
+          }
+
+          response = await supabase.functions.invoke("create-checkout-session", {
+            ...invokePayload,
+            headers: {
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${retryToken}`,
+            },
+          });
+
+          if (response.error) {
+            parsed = await parseFunctionInvokeError(response.error);
+            throw new Error(parsed.message || response.error.message);
+          }
+        } else {
+          throw new Error(parsed.message || response.error.message);
+        }
       }
 
       const { url } = response.data;
