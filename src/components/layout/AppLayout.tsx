@@ -22,7 +22,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { getBillingRouteForPlan } from "@/lib/planCatalog";
+import { getBillingRouteForPlan, getPlanDefinition, isPaidPlan } from "@/lib/planCatalog";
 
 const mainNavItems = [
   { path: "/", label: "Inventory", icon: Package },
@@ -127,6 +127,14 @@ export function AppLayout() {
   const isSettingsActive = location.pathname === "/manage" || location.pathname === "/configurations";
   const showPlanBanner = plan !== null && ["trial", "expired"].includes(plan);
   const billingRoute = getBillingRouteForPlan(plan);
+  const billingBadgeLabel =
+    plan === "trial"
+      ? "Trial"
+      : plan === "expired"
+        ? "Expired"
+        : isPaidPlan(plan)
+          ? getPlanDefinition(plan)?.name ?? null
+          : null;
 
   const NavLink = ({ path, label, icon: Icon, onClick }: { path: string; label: string; icon: React.ElementType; onClick?: () => void }) => {
     const isActive = location.pathname === path;
@@ -254,8 +262,8 @@ export function AppLayout() {
                   <Link to={billingRoute} className="flex items-center gap-2">
                     <CreditCard className="h-4 w-4" />
                     Billing & Plan
-                    {plan === "trial" && (
-                      <span className="ml-auto text-xs text-amber-500 font-medium">Trial</span>
+                    {billingBadgeLabel && (
+                      <span className="ml-auto text-xs text-amber-500 font-medium">{billingBadgeLabel}</span>
                     )}
                   </Link>
                 </DropdownMenuItem>
