@@ -132,7 +132,14 @@ Deno.serve(async (req) => {
 
         const { error: subscriptionError } = await supabaseAdmin
           .from("subscriptions")
-          .update({ status: "canceled", updated_at: new Date().toISOString() })
+          .update({
+            status: "canceled",
+            cancel_at_period_end: true,
+            pending_downgrade_plan: null,
+            pending_downgrade_effective_at: null,
+            stripe_schedule_id: null,
+            updated_at: new Date().toISOString(),
+          })
           .eq("stripe_subscription_id", sub.id);
         if (subscriptionError) {
           throw new Error(`Failed to mark subscription canceled: ${subscriptionError.message}`);
@@ -217,6 +224,9 @@ async function upsertSubscription(params: {
   periodStart: string;
   periodEnd: string;
   cancelAtPeriodEnd: boolean;
+  pendingDowngradePlan: "starter" | "business" | null;
+  pendingDowngradeEffectiveAt: string | null;
+  stripeScheduleId: string | null;
 }) {
   const { error } = await supabaseAdmin
     .from("subscriptions")
@@ -231,6 +241,9 @@ async function upsertSubscription(params: {
         current_period_start: params.periodStart,
         current_period_end: params.periodEnd,
         cancel_at_period_end: params.cancelAtPeriodEnd,
+        pending_downgrade_plan: params.pendingDowngradePlan,
+        pending_downgrade_effective_at: params.pendingDowngradeEffectiveAt,
+        stripe_schedule_id: params.stripeScheduleId,
         migration_addon_status: null,
         migration_addon_tier: null,
         updated_at: new Date().toISOString(),
@@ -271,11 +284,29 @@ function normalizeOrgStatus(stripeStatus: string): OrgStatus {
   return "trialing";
 }
 
+function getPlanRank(plan: PlanKey): number {
+  if (plan === "starter") return 1;
+  if (plan === "business") return 2;
+  return 3;
+}
+
 async function findSubscriptionByStripeSubId(stripeSubscriptionId: string) {
   const { data } = await supabaseAdmin
     .from("subscriptions")
     .select("organization_id")
     .eq("stripe_subscription_id", stripeSubscriptionId)
+    .maybeSingle();
+  return data;
+}
+
+async function findLatestSubscriptionByOrgId(organizationId: string) {
+  const { data } = await supabaseAdmin
+    .from("subscriptions")
+    .select("pending_downgrade_plan, pending_downgrade_effective_at, stripe_schedule_id")
+    .eq("organization_id", organizationId)
+    .order("updated_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(1)
     .maybeSingle();
   return data;
 }
@@ -362,8 +393,30 @@ async function syncFromStripeSubscription(
     throw new Error(`No organization found for stripe subscription ${sub.id}`);
   }
 
+  const existingOrgSub = await findLatestSubscriptionByOrgId(organizationId);
   const plan = normalizePlanFromStripe(sub);
   const orgStatus = normalizeOrgStatus(sub.status);
+  const stripeScheduleId = extractStripeId(sub.schedule) ?? existingOrgSub?.stripe_schedule_id ?? null;
+
+  const pendingFromDb = existingOrgSub?.pending_downgrade_plan;
+  const isPendingFromDbValid = pendingFromDb === "starter" || pendingFromDb === "business";
+  const hasReachedPendingPlan =
+    isPendingFromDbValid &&
+    plan === pendingFromDb &&
+    getPlanRank(plan) <= getPlanRank("business");
+  const missingScheduleForPending = isPendingFromDbValid && !stripeScheduleId;
+
+  const shouldClearPendingDowngrade =
+    hasReachedPendingPlan || missingScheduleForPending || sub.cancel_at_period_end;
+
+  const normalizedPendingPlan: "starter" | "business" | null =
+    pendingFromDb === "starter" || pendingFromDb === "business" ? pendingFromDb : null;
+  const pendingDowngradePlan = shouldClearPendingDowngrade
+    ? null
+    : normalizedPendingPlan;
+  const pendingDowngradeEffectiveAt = shouldClearPendingDowngrade
+    ? null
+    : (existingOrgSub?.pending_downgrade_effective_at ?? null);
 
   await upsertSubscription({
     organizationId,
@@ -375,6 +428,9 @@ async function syncFromStripeSubscription(
     periodStart: new Date(sub.current_period_start * 1000).toISOString(),
     periodEnd: new Date(sub.current_period_end * 1000).toISOString(),
     cancelAtPeriodEnd: sub.cancel_at_period_end,
+    pendingDowngradePlan,
+    pendingDowngradeEffectiveAt,
+    stripeScheduleId: pendingDowngradePlan ? stripeScheduleId : null,
   });
 
   const billingOwnerUserId = await resolveBillingOwnerUserId(

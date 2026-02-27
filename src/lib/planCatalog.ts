@@ -86,6 +86,12 @@ export function getNextTier(plan: PaidPlanTier): PaidPlanTier | null {
   return null;
 }
 
+export function getLowerTierOptions(plan: PaidPlanTier): PaidPlanTier[] {
+  if (plan === "enterprise") return ["business", "starter"];
+  if (plan === "business") return ["starter"];
+  return [];
+}
+
 function formatCapacityGain(current: number | null, next: number | null, noun: string) {
   if (current === null && next === null) return `No ${noun} limit change`;
   if (current !== null && next === null) return `Unlimited ${noun}`;
@@ -114,6 +120,45 @@ export function getNextTierComparison(currentPlan: PaidPlanTier): NextTierCompar
     next,
     gainedUsers: formatCapacityGain(current.maxUsers, next.maxUsers, "users"),
     gainedItems: formatCapacityGain(current.maxItems, next.maxItems, "items"),
+  };
+}
+
+function isLowerTier(current: PaidPlanTier, target: PaidPlanTier): boolean {
+  if (current === "enterprise") return target === "business" || target === "starter";
+  if (current === "business") return target === "starter";
+  return false;
+}
+
+function formatCapacityLoss(current: number | null, target: number | null, noun: string) {
+  if (current === null && target === null) return `No ${noun} limit change`;
+  if (current === null && target !== null) return `Capped at ${target} ${noun}`;
+  if (current === null || target === null) return `No ${noun} limit change`;
+
+  const delta = current - target;
+  if (delta <= 0) return `No ${noun} limit change`;
+  return `-${delta} ${noun}`;
+}
+
+export interface DowngradeTierComparison {
+  current: PlanCatalogEntry;
+  target: PlanCatalogEntry;
+  lostUsers: string;
+  lostItems: string;
+}
+
+export function getDowngradeTierComparison(
+  currentPlan: PaidPlanTier,
+  targetPlan: PaidPlanTier
+): DowngradeTierComparison | null {
+  if (!isLowerTier(currentPlan, targetPlan)) return null;
+
+  const current = PLAN_MAP[currentPlan];
+  const target = PLAN_MAP[targetPlan];
+  return {
+    current,
+    target,
+    lostUsers: formatCapacityLoss(current.maxUsers, target.maxUsers, "users"),
+    lostItems: formatCapacityLoss(current.maxItems, target.maxItems, "items"),
   };
 }
 

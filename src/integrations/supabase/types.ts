@@ -128,6 +128,7 @@ export type Database = {
       }
       organizations: {
         Row: {
+          billing_owner_user_id: string | null
           created_at: string
           id: string
           name: string
@@ -136,6 +137,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          billing_owner_user_id?: string | null
           created_at?: string
           id?: string
           name: string
@@ -144,6 +146,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          billing_owner_user_id?: string | null
           created_at?: string
           id?: string
           name?: string
@@ -182,54 +185,63 @@ export type Database = {
       }
       subscriptions: {
         Row: {
+          cancel_at_period_end: boolean
           id: string
-          organization_id: string
-          stripe_customer_id: string | null
-          stripe_subscription_id: string | null
-          plan: string
-          status: string
-          trial_ends_at: string | null
           current_period_start: string | null
           current_period_end: string | null
-          cancel_at_period_end: boolean
+          created_at: string
           migration_addon_status: string | null
           migration_addon_tier: string | null
           migration_addon_items: number | null
-          created_at: string
+          organization_id: string
+          pending_downgrade_effective_at: string | null
+          pending_downgrade_plan: string | null
+          plan: string
+          status: string
+          stripe_customer_id: string | null
+          stripe_schedule_id: string | null
+          stripe_subscription_id: string | null
+          trial_ends_at: string | null
           updated_at: string
         }
         Insert: {
-          id?: string
-          organization_id: string
-          stripe_customer_id?: string | null
-          stripe_subscription_id?: string | null
-          plan?: string
-          status?: string
-          trial_ends_at?: string | null
-          current_period_start?: string | null
-          current_period_end?: string | null
           cancel_at_period_end?: boolean
+          current_period_end?: string | null
+          current_period_start?: string | null
+          created_at?: string
+          id?: string
           migration_addon_status?: string | null
           migration_addon_tier?: string | null
           migration_addon_items?: number | null
-          created_at?: string
+          organization_id: string
+          pending_downgrade_effective_at?: string | null
+          pending_downgrade_plan?: string | null
+          plan?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_schedule_id?: string | null
+          stripe_subscription_id?: string | null
+          trial_ends_at?: string | null
           updated_at?: string
         }
         Update: {
-          id?: string
-          organization_id?: string
-          stripe_customer_id?: string | null
-          stripe_subscription_id?: string | null
-          plan?: string
-          status?: string
-          trial_ends_at?: string | null
-          current_period_start?: string | null
-          current_period_end?: string | null
           cancel_at_period_end?: boolean
+          current_period_end?: string | null
+          current_period_start?: string | null
+          created_at?: string
+          id?: string
           migration_addon_status?: string | null
           migration_addon_tier?: string | null
           migration_addon_items?: number | null
-          created_at?: string
+          organization_id?: string
+          pending_downgrade_effective_at?: string | null
+          pending_downgrade_plan?: string | null
+          plan?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_schedule_id?: string | null
+          stripe_subscription_id?: string | null
+          trial_ends_at?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -484,6 +496,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_limit_enforcement_plan: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_limit_enforcement_plan_for_org: {
+        Args: { p_org_id: string }
+        Returns: string
+      }
       get_org_subscription: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -494,6 +514,8 @@ export type Database = {
           cancel_at_period_end: boolean
           migration_addon_status: string | null
           migration_addon_tier: string | null
+          pending_downgrade_plan: string | null
+          pending_downgrade_effective_at: string | null
         }[]
       }
       start_trial: {

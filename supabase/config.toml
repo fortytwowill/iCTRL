@@ -383,6 +383,12 @@ verify_jwt = false
 [functions.upgrade-subscription-plan]
 verify_jwt = false
 
+[functions.schedule-subscription-downgrade]
+verify_jwt = false
+
+[functions.cancel-subscription]
+verify_jwt = false
+
 [functions.sync-checkout-session]
 verify_jwt = false
 

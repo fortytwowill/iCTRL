@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  ArrowDownLeft,
   ArrowUpRight,
   Check,
   CreditCard,
@@ -8,6 +9,7 @@ import {
   Package,
   ShieldAlert,
   Users,
+  XCircle,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +17,8 @@ import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 import { getPlanLimitsSnapshot, type PlanLimitsSnapshot } from "@/lib/planLimits";
 import { canManageBilling, getBillingPermissionMessage } from "@/lib/billingAccess";
 import {
+  getDowngradeTierComparison,
+  getLowerTierOptions,
   getNextTier,
   getNextTierComparison,
   getPlanDefinition,
@@ -24,6 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type OrgSubscriptionRow = {
   plan: string;
@@ -33,6 +38,8 @@ type OrgSubscriptionRow = {
   cancel_at_period_end: boolean;
   migration_addon_status: string | null;
   migration_addon_tier: string | null;
+  pending_downgrade_plan: "starter" | "business" | null;
+  pending_downgrade_effective_at: string | null;
 };
 
 const SUPABASE_ANON_KEY =
@@ -60,11 +67,14 @@ export default function BillingPlan() {
   const { role } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [isUpgrading, setIsUpgrading] = useState(false);
+  const [isDowngrading, setIsDowngrading] = useState(false);
+  const [isCanceling, setIsCanceling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [effectivePlan, setEffectivePlan] = useState<string | null>(null);
   const [subscription, setSubscription] = useState<OrgSubscriptionRow | null>(null);
   const [snapshot, setSnapshot] = useState<PlanLimitsSnapshot | null>(null);
+  const [selectedDowngradePlan, setSelectedDowngradePlan] = useState<PaidPlanTier | null>(null);
 
   const loadBillingData = useCallback(async () => {
     setIsLoading(true);
@@ -87,13 +97,31 @@ export default function BillingPlan() {
       setEffectivePlan((planData as string | null) ?? null);
       setSubscription(nextSubscription);
 
-      const nextSnapshot = await getPlanLimitsSnapshot();
-      setSnapshot(nextSnapshot);
+      setSnapshot(await getPlanLimitsSnapshot());
     } catch (loadError) {
       setError((loadError as Error).message || "Failed to load billing details.");
     } finally {
       setIsLoading(false);
     }
+  }, []);
+
+  const getAccessToken = useCallback(async () => {
+    const { data: initialSessionData } = await supabase.auth.getSession();
+    if (!initialSessionData.session) throw new Error("Not authenticated");
+
+    const now = Math.floor(Date.now() / 1000);
+    const expiresAt = initialSessionData.session.expires_at ?? 0;
+    const shouldRefresh = expiresAt - now < 60;
+    const { data: refreshedData } = shouldRefresh
+      ? await supabase.auth.refreshSession()
+      : { data: initialSessionData };
+    const activeSession = refreshedData.session ?? initialSessionData.session;
+
+    if (!activeSession?.access_token) {
+      throw new Error("Session expired. Please sign in again.");
+    }
+
+    return activeSession.access_token;
   }, []);
 
   useEffect(() => {
@@ -108,6 +136,19 @@ export default function BillingPlan() {
     return null;
   }, [effectivePlan, subscription?.plan]);
 
+  const lowerTierOptions = useMemo(
+    () => (activePaidPlan ? getLowerTierOptions(activePaidPlan) : []),
+    [activePaidPlan]
+  );
+
+  useEffect(() => {
+    setSelectedDowngradePlan((previousPlan) => {
+      if (!lowerTierOptions.length) return null;
+      if (previousPlan && lowerTierOptions.includes(previousPlan)) return previousPlan;
+      return lowerTierOptions[0] ?? null;
+    });
+  }, [lowerTierOptions]);
+
   useEffect(() => {
     if (!isLoading && !error && !activePaidPlan) {
       navigate("/subscribe", { replace: true });
@@ -117,9 +158,41 @@ export default function BillingPlan() {
   const currentPlan = activePaidPlan ? getPlanDefinition(activePaidPlan) : null;
   const nextTier = activePaidPlan ? getNextTier(activePaidPlan) : null;
   const nextComparison = activePaidPlan ? getNextTierComparison(activePaidPlan) : null;
-  const canUpgrade = canManageBilling(role) && Boolean(nextTier);
+  const downgradeComparison =
+    activePaidPlan && selectedDowngradePlan
+      ? getDowngradeTierComparison(activePaidPlan, selectedDowngradePlan)
+      : null;
 
   const seatsUsed = snapshot ? snapshot.currentUsers + snapshot.pendingInvitations : 0;
+  const hasPendingDowngrade = Boolean(subscription?.pending_downgrade_plan);
+  const hasPendingCancellation = Boolean(subscription?.cancel_at_period_end);
+  const hasPendingChange = hasPendingDowngrade || hasPendingCancellation;
+
+  const downgradeBlockers = useMemo(() => {
+    if (!snapshot || !downgradeComparison) return [] as string[];
+
+    const blockers: string[] = [];
+    if (downgradeComparison.target.maxUsers !== null && seatsUsed > downgradeComparison.target.maxUsers) {
+      blockers.push(
+        `Users exceed ${downgradeComparison.target.name} limit (${seatsUsed}/${downgradeComparison.target.maxUsers}).`
+      );
+    }
+    if (downgradeComparison.target.maxItems !== null && snapshot.currentItems > downgradeComparison.target.maxItems) {
+      blockers.push(
+        `Items exceed ${downgradeComparison.target.name} limit (${snapshot.currentItems}/${downgradeComparison.target.maxItems}).`
+      );
+    }
+
+    return blockers;
+  }, [downgradeComparison, seatsUsed, snapshot]);
+
+  const canUpgrade = canManageBilling(role) && Boolean(nextTier) && !hasPendingChange;
+  const canDowngrade =
+    canManageBilling(role) &&
+    Boolean(downgradeComparison) &&
+    !hasPendingCancellation &&
+    downgradeBlockers.length === 0;
+  const canCancel = canManageBilling(role) && !hasPendingCancellation;
 
   const handleUpgrade = async () => {
     if (!nextTier || !canUpgrade) return;
@@ -129,26 +202,12 @@ export default function BillingPlan() {
     setSuccess(null);
 
     try {
-      const { data: initialSessionData } = await supabase.auth.getSession();
-      if (!initialSessionData.session) throw new Error("Not authenticated");
-
-      const now = Math.floor(Date.now() / 1000);
-      const expiresAt = initialSessionData.session.expires_at ?? 0;
-      const shouldRefresh = expiresAt - now < 60;
-
-      const { data: refreshedData } = shouldRefresh
-        ? await supabase.auth.refreshSession()
-        : { data: initialSessionData };
-      const activeSession = refreshedData.session ?? initialSessionData.session;
-      if (!activeSession?.access_token) {
-        throw new Error("Session expired. Please sign in again.");
-      }
-
+      const accessToken = await getAccessToken();
       const response = await supabase.functions.invoke("upgrade-subscription-plan", {
         body: { targetPlan: nextTier },
         headers: {
           apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${activeSession.access_token}`,
+          Authorization: `Bearer ${accessToken}`,
         },
       });
 
@@ -163,6 +222,71 @@ export default function BillingPlan() {
       setError((upgradeError as Error).message || "Failed to upgrade plan.");
     } finally {
       setIsUpgrading(false);
+    }
+  };
+
+  const handleScheduleDowngrade = async () => {
+    if (!selectedDowngradePlan || !canDowngrade) return;
+
+    setIsDowngrading(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const accessToken = await getAccessToken();
+      const response = await supabase.functions.invoke("schedule-subscription-downgrade", {
+        body: { targetPlan: selectedDowngradePlan },
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+
+      if (response.error) {
+        const parsed = await parseFunctionInvokeError(response.error);
+        throw new Error(parsed.message || response.error.message);
+      }
+
+      setSuccess(
+        `Downgrade to ${selectedDowngradePlan} scheduled for ${formatDate(
+          subscription?.current_period_end ?? null
+        )}.`
+      );
+      await loadBillingData();
+    } catch (downgradeError) {
+      setError((downgradeError as Error).message || "Failed to schedule downgrade.");
+    } finally {
+      setIsDowngrading(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    if (!canCancel) return;
+
+    setIsCanceling(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const accessToken = await getAccessToken();
+      const response = await supabase.functions.invoke("cancel-subscription", {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+
+      if (response.error) {
+        const parsed = await parseFunctionInvokeError(response.error);
+        throw new Error(parsed.message || response.error.message);
+      }
+
+      setSuccess("Cancellation scheduled for period end.");
+      await loadBillingData();
+    } catch (cancelError) {
+      setError((cancelError as Error).message || "Failed to schedule cancellation.");
+    } finally {
+      setIsCanceling(false);
     }
   };
 
@@ -189,7 +313,7 @@ export default function BillingPlan() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold gradient-text">Billing & Plan</h1>
-        <p className="text-muted-foreground">Review your current subscription and plan capacity.</p>
+        <p className="text-muted-foreground">Review your subscription, limits, and upcoming billing changes.</p>
       </div>
 
       {error && (
@@ -201,6 +325,35 @@ export default function BillingPlan() {
         <div className="rounded-md border border-green-500/30 bg-green-500/10 p-3 text-sm text-green-700 dark:text-green-400">
           {success}
         </div>
+      )}
+
+      {hasPendingChange && (
+        <Card className="glass-card border-amber-500/40">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <XCircle className="h-5 w-5 text-amber-500" />
+              Pending Billing Change
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            {hasPendingDowngrade && subscription?.pending_downgrade_plan && (
+              <p>
+                Downgrade to{" "}
+                <strong>
+                  {getPlanDefinition(subscription.pending_downgrade_plan)?.name ?? subscription.pending_downgrade_plan}
+                </strong>{" "}
+                is scheduled for <strong>{formatDate(subscription.pending_downgrade_effective_at)}</strong>.
+                You keep your current paid tier until then, but user/item limits are enforced immediately at the target tier.
+              </p>
+            )}
+            {hasPendingCancellation && (
+              <p>
+                Cancellation is scheduled for <strong>{formatDate(subscription?.current_period_end ?? null)}</strong>.
+                Paid access remains active until that date.
+              </p>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -235,7 +388,7 @@ export default function BillingPlan() {
         <Card className="glass-card">
           <CardHeader>
             <CardTitle>Usage</CardTitle>
-            <CardDescription>Current usage against your tier limits.</CardDescription>
+            <CardDescription>Current usage against active enforcement limits.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between">
@@ -256,6 +409,11 @@ export default function BillingPlan() {
                 {snapshot ? formatUsage(snapshot.currentItems, snapshot.maxItems) : "N/A"}
               </span>
             </div>
+            {snapshot && snapshot.enforcementPlan !== snapshot.plan && (
+              <p className="text-xs text-amber-600 dark:text-amber-400">
+                Enforcement lock active: limits are currently enforced as {snapshot.enforcementPlan}.
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -302,6 +460,11 @@ export default function BillingPlan() {
                   <span>{getBillingPermissionMessage(role)}</span>
                 </div>
               )}
+              {hasPendingChange && (
+                <p className="text-sm text-muted-foreground">
+                  Clear pending downgrade/cancellation before upgrading.
+                </p>
+              )}
               <Button
                 className="w-full sm:w-auto"
                 onClick={handleUpgrade}
@@ -320,6 +483,132 @@ export default function BillingPlan() {
               Enterprise includes the highest available limits and feature set.
             </p>
           )}
+        </CardContent>
+      </Card>
+
+      <Card className="glass-card">
+        <CardHeader>
+          <CardTitle>Downgrade</CardTitle>
+          <CardDescription>
+            Downgrades apply at period end, but lower-tier user/item limits are enforced immediately.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {lowerTierOptions.length > 0 ? (
+            <>
+              <div className="max-w-xs">
+                <Select
+                  value={selectedDowngradePlan ?? undefined}
+                  onValueChange={(value) => setSelectedDowngradePlan(value as PaidPlanTier)}
+                  disabled={!canManageBilling(role)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select target tier" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {lowerTierOptions.map((tier) => {
+                      const tierDef = getPlanDefinition(tier);
+                      return (
+                        <SelectItem key={tier} value={tier}>
+                          {tierDef?.name ?? tier}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {downgradeComparison && (
+                <div className="rounded-md border bg-muted/30 p-4 text-sm space-y-2">
+                  <p>
+                    <strong>Target:</strong> {downgradeComparison.target.name} (${downgradeComparison.target.price.toFixed(2)}/mo)
+                  </p>
+                  <p>
+                    <strong>Users:</strong> {downgradeComparison.target.usersLabel} ({downgradeComparison.lostUsers})
+                  </p>
+                  <p>
+                    <strong>Items:</strong> {downgradeComparison.target.itemsLabel} ({downgradeComparison.lostItems})
+                  </p>
+                </div>
+              )}
+
+              {downgradeBlockers.length > 0 && (
+                <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive space-y-1">
+                  {downgradeBlockers.map((blocker) => (
+                    <p key={blocker}>{blocker}</p>
+                  ))}
+                </div>
+              )}
+
+              {!canManageBilling(role) && (
+                <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
+                  <ShieldAlert className="h-4 w-4 shrink-0" />
+                  <span>{getBillingPermissionMessage(role)}</span>
+                </div>
+              )}
+
+              {hasPendingCancellation && (
+                <p className="text-sm text-muted-foreground">
+                  Cancellation is already scheduled. Downgrade is unavailable until cancellation is removed.
+                </p>
+              )}
+
+              <Button
+                className="w-full sm:w-auto"
+                variant="outline"
+                onClick={handleScheduleDowngrade}
+                disabled={!canDowngrade || isDowngrading}
+              >
+                {isDowngrading ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <ArrowDownLeft className="mr-2 h-4 w-4" />
+                )}
+                {isDowngrading ? "Scheduling..." : "Schedule Downgrade"}
+              </Button>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">No lower paid tier is available from your current plan.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="glass-card">
+        <CardHeader>
+          <CardTitle>Cancel Subscription</CardTitle>
+          <CardDescription>Cancel at period end and keep paid access until your current cycle closes.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {hasPendingCancellation ? (
+            <p className="text-sm text-muted-foreground">
+              Cancellation already scheduled for {formatDate(subscription?.current_period_end ?? null)}.
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Your plan will remain active until {formatDate(subscription?.current_period_end ?? null)}.
+            </p>
+          )}
+
+          {!canManageBilling(role) && (
+            <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
+              <ShieldAlert className="h-4 w-4 shrink-0" />
+              <span>{getBillingPermissionMessage(role)}</span>
+            </div>
+          )}
+
+          <Button
+            className="w-full sm:w-auto"
+            variant="destructive"
+            onClick={handleCancel}
+            disabled={!canCancel || isCanceling}
+          >
+            {isCanceling ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <XCircle className="mr-2 h-4 w-4" />
+            )}
+            {isCanceling ? "Scheduling..." : "Cancel at Period End"}
+          </Button>
         </CardContent>
       </Card>
     </div>

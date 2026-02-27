@@ -6,5 +6,5 @@ export function canManageBilling(role: BillingUserRole): boolean {
 
 export function getBillingPermissionMessage(role: BillingUserRole): string {
   if (role === "master_admin") return "";
-  return "Only master_admin can manage billing and upgrades.";
+  return "Only master_admin can manage billing changes (upgrade, downgrade, or cancellation).";
 }

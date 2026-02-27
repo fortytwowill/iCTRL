@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getNextTier, getNextTierComparison } from "@/lib/planCatalog";
+import {
+  getDowngradeTierComparison,
+  getLowerTierOptions,
+  getNextTier,
+  getNextTierComparison,
+} from "@/lib/planCatalog";
 
 describe("plan catalog upgrade helpers", () => {
   it("resolves next tier correctly", () => {
@@ -28,5 +33,25 @@ describe("plan catalog upgrade helpers", () => {
 
   it("returns null for enterprise comparison", () => {
     expect(getNextTierComparison("enterprise")).toBeNull();
+  });
+
+  it("returns lower tier downgrade options correctly", () => {
+    expect(getLowerTierOptions("enterprise")).toEqual(["business", "starter"]);
+    expect(getLowerTierOptions("business")).toEqual(["starter"]);
+    expect(getLowerTierOptions("starter")).toEqual([]);
+  });
+
+  it("builds enterprise to starter downgrade comparison", () => {
+    const comparison = getDowngradeTierComparison("enterprise", "starter");
+    expect(comparison).not.toBeNull();
+    expect(comparison?.current.key).toBe("enterprise");
+    expect(comparison?.target.key).toBe("starter");
+    expect(comparison?.lostUsers).toBe("Capped at 5 users");
+    expect(comparison?.lostItems).toBe("Capped at 200 items");
+  });
+
+  it("rejects non-downgrade comparison paths", () => {
+    expect(getDowngradeTierComparison("starter", "business")).toBeNull();
+    expect(getDowngradeTierComparison("business", "business")).toBeNull();
   });
 });
