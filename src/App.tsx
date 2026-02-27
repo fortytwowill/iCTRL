@@ -10,6 +10,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import Login from "./pages/Login";
 import AcceptInvitation from "./pages/AcceptInvitation";
 import Subscribe from "./pages/Subscribe";
+import BillingPlan from "./pages/BillingPlan";
 import SetupWizard from "./pages/SetupWizard";
 import Dashboard from "./pages/Dashboard";
 import Scanner from "./pages/Scanner";
@@ -79,6 +80,7 @@ const App = () => (
               }
             >
               <Route path="/" element={<Dashboard />} />
+              <Route path="/billing-plan" element={<BillingPlan />} />
               <Route
                 path="/scanner"
                 element={

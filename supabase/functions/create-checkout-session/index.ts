@@ -245,16 +245,9 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (profile.role === "read_only") {
-      return new Response(JSON.stringify({ error: "Read-only users cannot manage billing" }), {
-        status: 403,
-        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
-      });
-    }
-
     const { data: org, error: orgError } = await supabase
       .from("organizations")
-      .select("id, name")
+      .select("id, name, subscription_status, billing_owner_user_id")
       .eq("id", profile?.organization_id)
       .single();
     if (orgError || !org?.id) {
@@ -262,6 +255,24 @@ Deno.serve(async (req) => {
         status: 400,
         headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
+    }
+
+    const isMasterAdmin = profile.role === "master_admin";
+    const isBillingOwnerResubscribe =
+      profile.role === "read_only" &&
+      org.billing_owner_user_id === user.id &&
+      (org.subscription_status === "canceled" || org.subscription_status === "expired");
+
+    if (!isMasterAdmin && !isBillingOwnerResubscribe) {
+      return new Response(
+        JSON.stringify({
+          error: "Only master_admin can manage subscriptions. Billing owner re-subscribe is only allowed after cancellation/expiry.",
+        }),
+        {
+          status: 403,
+          headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+        }
+      );
     }
 
     // ── Check for existing Stripe customer ──────────────────────────────────

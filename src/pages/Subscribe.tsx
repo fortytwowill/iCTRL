@@ -20,6 +20,7 @@ import {
   trackTrialStarted,
 } from "@/lib/analytics";
 import type { SubscriptionTier } from "@/lib/analytics";
+import { PLAN_DEFINITIONS } from "@/lib/planCatalog";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type PlanKey = SubscriptionTier;
@@ -42,63 +43,24 @@ const SUPABASE_ANON_KEY =
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 // ─── Plan Definitions ─────────────────────────────────────────────────────────
-const PLANS: Plan[] = [
-  {
-    key: "starter",
-    name: "Starter",
-    price: 59.99,
-    description: "Built for small teams that need full inventory control.",
-    icon: <Zap className="h-6 w-6" />,
-    users: "Up to 5 users",
-    items: "Up to 200 items",
-    highlight: false,
-    features: [
-      "Unlimited Transactions",
-      "QR Code scanning",
-      "Critical Items Classification (ABC)",
-      "Transaction logs",
-      "Reports Export (Spreadsheet)",
-      "User role management",
-    ],
-  },
-  {
-    key: "business",
-    name: "Business",
-    price: 99.99,
-    description: "For growing operations that need more users and inventory capacity.",
-    icon: <Building2 className="h-6 w-6" />,
-    badge: "Most Popular",
-    users: "Up to 25 users",
-    items: "Up to 700 items",
-    highlight: true,
-    features: [
-      "Unlimited Transactions",
-      "QR Code scanning",
-      "Critical Items Classification (ABC)",
-      "Transaction logs",
-      "Reports Export (Spreadsheet)",
-      "User role management",
-    ],
-  },
-  {
-    key: "enterprise",
-    name: "Enterprise",
-    price: 149.99,
-    description: "Unlimited scale for organizations with advanced inventory workflows.",
-    icon: <Rocket className="h-6 w-6" />,
-    users: "Unlimited users",
-    items: "Unlimited items",
-    highlight: false,
-    features: [
-      "Unlimited Transactions",
-      "QR Code scanning",
-      "Critical Items Classification (ABC)",
-      "Transaction logs",
-      "Reports Export (Spreadsheet)",
-      "User role management",
-    ],
-  },
-];
+const PLAN_ICONS: Record<PlanKey, React.ReactNode> = {
+  starter: <Zap className="h-6 w-6" />,
+  business: <Building2 className="h-6 w-6" />,
+  enterprise: <Rocket className="h-6 w-6" />,
+};
+
+const PLANS: Plan[] = PLAN_DEFINITIONS.map((plan) => ({
+  key: plan.key,
+  name: plan.name,
+  price: plan.price,
+  description: plan.description,
+  icon: PLAN_ICONS[plan.key],
+  badge: plan.badge,
+  users: plan.usersLabel,
+  items: plan.itemsLabel,
+  features: plan.features,
+  highlight: plan.highlight,
+}));
 
 // ─── Trial Active Banner (already in trial) ───────────────────────────────────
 function TrialBanner({ trialEndsAt }: { trialEndsAt: string | null }) {

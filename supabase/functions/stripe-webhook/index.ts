@@ -79,25 +79,22 @@ Deno.serve(async (req) => {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.mode !== "subscription") break;
 
-        const organizationId = session.metadata?.organization_id;
-
-        if (!organizationId) {
-          console.error("No organization_id in session metadata");
-          break;
-        }
-
         // Retrieve the full subscription object from Stripe
         const stripeSubId = extractStripeId(session.subscription);
         if (!stripeSubId) {
-          console.error("checkout.session.completed missing subscription id");
-          break;
+          throw new Error("checkout.session.completed missing subscription id");
         }
         const stripeSub = await stripe.subscriptions.retrieve(stripeSubId);
+        const preferredBillingUserId =
+          session.metadata?.supabase_user_id ?? stripeSub.metadata?.supabase_user_id ?? null;
 
-        await syncFromStripeSubscription(stripeSub, organizationId);
+        const syncResult = await syncFromStripeSubscription(stripeSub, {
+          organizationIdHint: session.metadata?.organization_id,
+          billingOwnerUserIdHint: preferredBillingUserId,
+        });
 
-        // Promote the organization's first master admin user role
-        await promoteOrgMasterAdmin(organizationId);
+        // Promote the billing owner (or fallback org owner) to master_admin.
+        await promoteOrgMasterAdmin(syncResult.organizationId, preferredBillingUserId);
 
         break;
       }
@@ -106,32 +103,63 @@ Deno.serve(async (req) => {
       case "customer.subscription.created":
       case "customer.subscription.updated": {
         const sub = event.data.object as Stripe.Subscription;
-        await syncFromStripeSubscription(sub);
+        await syncFromStripeSubscription(sub, {
+          billingOwnerUserIdHint: sub.metadata?.supabase_user_id ?? null,
+        });
         break;
       }
 
       // ── Subscription cancelled / ended ────────────────────────────────────
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription;
-
+        const stripeCustomerId = extractStripeId(sub.customer);
         const existingSub = await findSubscriptionByStripeSubId(sub.id);
-        const organizationId = sub.metadata?.organization_id ?? existingSub?.organization_id;
+        const existingByCustomerId =
+          stripeCustomerId ? await findSubscriptionByStripeCustomerId(stripeCustomerId) : null;
+        const organizationId =
+          sub.metadata?.organization_id ??
+          existingSub?.organization_id ??
+          existingByCustomerId?.organization_id;
 
-        if (organizationId) {
-          await supabaseAdmin
-            .from("subscriptions")
-            .update({ status: "canceled", updated_at: new Date().toISOString() })
-            .eq("stripe_subscription_id", sub.id);
-
-          // Update org status
-          await supabaseAdmin
-            .from("organizations")
-            .update({ subscription_status: "canceled" })
-            .eq("id", organizationId);
-
-          // Demote master_admin back to 'user' on cancel
-          await demoteOrgMasterAdmins(organizationId);
+        if (!organizationId) {
+          throw new Error(`No organization found for canceled stripe subscription ${sub.id}`);
         }
+
+        const billingOwnerUserId = await resolveBillingOwnerUserId(
+          organizationId,
+          sub.metadata?.supabase_user_id ?? null
+        );
+
+        const { error: subscriptionError } = await supabaseAdmin
+          .from("subscriptions")
+          .update({ status: "canceled", updated_at: new Date().toISOString() })
+          .eq("stripe_subscription_id", sub.id);
+        if (subscriptionError) {
+          throw new Error(`Failed to mark subscription canceled: ${subscriptionError.message}`);
+        }
+
+        const orgUpdatePayload: {
+          subscription_status: OrgStatus;
+          updated_at: string;
+          billing_owner_user_id?: string;
+        } = {
+          subscription_status: "canceled",
+          updated_at: new Date().toISOString(),
+        };
+        if (billingOwnerUserId) {
+          orgUpdatePayload.billing_owner_user_id = billingOwnerUserId;
+        }
+
+        const { error: orgUpdateError } = await supabaseAdmin
+          .from("organizations")
+          .update(orgUpdatePayload)
+          .eq("id", organizationId);
+        if (orgUpdateError) {
+          throw new Error(`Failed to update organization cancellation status: ${orgUpdateError.message}`);
+        }
+
+        // End-of-period cancellation: lock organization users to read_only.
+        await demoteOrgUsersToReadOnly(organizationId);
         break;
       }
 
@@ -141,15 +169,21 @@ Deno.serve(async (req) => {
         const stripeSubId = invoice.subscription as string;
         if (stripeSubId) {
           const existingSub = await findSubscriptionByStripeSubId(stripeSubId);
-          await supabaseAdmin
+          const { error: subscriptionError } = await supabaseAdmin
             .from("subscriptions")
             .update({ status: "past_due", updated_at: new Date().toISOString() })
             .eq("stripe_subscription_id", stripeSubId);
+          if (subscriptionError) {
+            throw new Error(`Failed to mark subscription past_due: ${subscriptionError.message}`);
+          }
           if (existingSub?.organization_id) {
-            await supabaseAdmin
+            const { error: orgUpdateError } = await supabaseAdmin
               .from("organizations")
-              .update({ subscription_status: "past_due" })
+              .update({ subscription_status: "past_due", updated_at: new Date().toISOString() })
               .eq("id", existingSub.organization_id);
+            if (orgUpdateError) {
+              throw new Error(`Failed to mark organization past_due: ${orgUpdateError.message}`);
+            }
           }
         }
         break;
@@ -204,7 +238,9 @@ async function upsertSubscription(params: {
       { onConflict: "organization_id" }
     );
 
-  if (error) console.error("Error upserting subscription:", error);
+  if (error) {
+    throw new Error(`Error upserting subscription: ${error.message}`);
+  }
 }
 
 function extractStripeId(value: unknown): string | null {
@@ -253,7 +289,64 @@ async function findSubscriptionByStripeCustomerId(stripeCustomerId: string) {
   return data;
 }
 
-async function syncFromStripeSubscription(sub: Stripe.Subscription, organizationIdHint?: string) {
+async function resolveBillingOwnerUserId(
+  organizationId: string,
+  preferredUserId?: string | null
+) {
+  if (preferredUserId) {
+    const { data: preferredProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("id", preferredUserId)
+      .eq("organization_id", organizationId)
+      .maybeSingle();
+    if (preferredProfile?.id) return preferredProfile.id;
+  }
+
+  const { data: organization } = await supabaseAdmin
+    .from("organizations")
+    .select("billing_owner_user_id")
+    .eq("id", organizationId)
+    .maybeSingle();
+  if (organization?.billing_owner_user_id) {
+    const { data: ownerProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("id", organization.billing_owner_user_id)
+      .eq("organization_id", organizationId)
+      .maybeSingle();
+    if (ownerProfile?.id) return ownerProfile.id;
+  }
+
+  const { data: latestMasterAdmin } = await supabaseAdmin
+    .from("profiles")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .eq("role", "master_admin")
+    .order("updated_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (latestMasterAdmin?.id) return latestMasterAdmin.id;
+
+  const { data: earliestProfile } = await supabaseAdmin
+    .from("profiles")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  return earliestProfile?.id ?? null;
+}
+
+async function syncFromStripeSubscription(
+  sub: Stripe.Subscription,
+  options?: {
+    organizationIdHint?: string | null;
+    billingOwnerUserIdHint?: string | null;
+  }
+) {
   const stripeCustomerId = extractStripeId(sub.customer);
   const existingBySubId = await findSubscriptionByStripeSubId(sub.id);
   const existingByCustomerId =
@@ -261,13 +354,12 @@ async function syncFromStripeSubscription(sub: Stripe.Subscription, organization
 
   const organizationId =
     sub.metadata?.organization_id ??
-    organizationIdHint ??
+    options?.organizationIdHint ??
     existingBySubId?.organization_id ??
     existingByCustomerId?.organization_id;
 
   if (!organizationId) {
-    console.error(`No organization found for stripe subscription ${sub.id}`);
-    return;
+    throw new Error(`No organization found for stripe subscription ${sub.id}`);
   }
 
   const plan = normalizePlanFromStripe(sub);
@@ -285,43 +377,73 @@ async function syncFromStripeSubscription(sub: Stripe.Subscription, organization
     cancelAtPeriodEnd: sub.cancel_at_period_end,
   });
 
+  const billingOwnerUserId = await resolveBillingOwnerUserId(
+    organizationId,
+    options?.billingOwnerUserIdHint ?? sub.metadata?.supabase_user_id ?? null
+  );
+
+  const orgUpdatePayload: {
+    subscription_status: OrgStatus;
+    updated_at: string;
+    billing_owner_user_id?: string;
+  } = {
+    subscription_status: orgStatus,
+    updated_at: new Date().toISOString(),
+  };
+  if (billingOwnerUserId) {
+    orgUpdatePayload.billing_owner_user_id = billingOwnerUserId;
+  }
+
+  const { error: orgUpdateError } = await supabaseAdmin
+    .from("organizations")
+    .update(orgUpdatePayload)
+    .eq("id", organizationId);
+  if (orgUpdateError) {
+    throw new Error(`Failed to update organization subscription status: ${orgUpdateError.message}`);
+  }
+
   console.log(
     `Synced subscription ${sub.id} for org ${organizationId}: plan=${plan}, status=${sub.status}, orgStatus=${orgStatus}`
   );
 
-  await supabaseAdmin
-    .from("organizations")
-    .update({ subscription_status: orgStatus })
-    .eq("id", organizationId);
+  return { organizationId, plan, status: sub.status };
 }
 
-// ─── Helper: Promote the founding user of an org to master_admin ──────────────
-async function promoteOrgMasterAdmin(organizationId: string) {
-  const { data: profiles } = await supabaseAdmin
-    .from("profiles")
-    .select("id, role")
-    .eq("organization_id", organizationId)
-    .order("created_at", { ascending: true })
-    .limit(1);
+// ─── Helper: Promote billing owner (or fallback owner) to master_admin ───────
+async function promoteOrgMasterAdmin(organizationId: string, preferredUserId?: string | null) {
+  const targetOwnerId = await resolveBillingOwnerUserId(organizationId, preferredUserId);
+  if (!targetOwnerId) return;
 
-  if (!profiles || profiles.length === 0) return;
-
-  const ownerId = profiles[0].id;
-  const { error } = await supabaseAdmin
+  const { error: promoteError } = await supabaseAdmin
     .from("profiles")
     .update({ role: "master_admin", updated_at: new Date().toISOString() })
-    .eq("id", ownerId);
+    .eq("organization_id", organizationId)
+    .eq("id", targetOwnerId);
 
-  if (error) console.error("Error promoting master_admin:", error);
+  if (promoteError) {
+    throw new Error(`Error promoting master_admin: ${promoteError.message}`);
+  }
+
+  const { error: orgError } = await supabaseAdmin
+    .from("organizations")
+    .update({
+      billing_owner_user_id: targetOwnerId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", organizationId);
+  if (orgError) {
+    throw new Error(`Error persisting billing owner: ${orgError.message}`);
+  }
 }
 
-// ─── Helper: Demote all master_admins in an org back to 'user' on cancellation ─
-async function demoteOrgMasterAdmins(organizationId: string) {
+// ─── Helper: Demote all org users to read_only at paid period end ────────────
+async function demoteOrgUsersToReadOnly(organizationId: string) {
   const { error } = await supabaseAdmin
     .from("profiles")
-    .update({ role: "user", updated_at: new Date().toISOString() })
-    .eq("organization_id", organizationId)
-    .eq("role", "master_admin");
+    .update({ role: "read_only", updated_at: new Date().toISOString() })
+    .eq("organization_id", organizationId);
 
-  if (error) console.error("Error demoting master_admins:", error);
+  if (error) {
+    throw new Error(`Error demoting organization users to read_only: ${error.message}`);
+  }
 }
