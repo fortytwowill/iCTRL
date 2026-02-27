@@ -257,7 +257,7 @@ export default function Scanner() {
           className="w-full"
           disabled={!canUseReturnMode}
         >
-          Restock
+          Return Items
         </Button>
       </div>
 

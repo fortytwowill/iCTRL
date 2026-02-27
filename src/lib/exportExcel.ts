@@ -68,6 +68,7 @@ export interface ProjectItemsRow {
   Category: string;
   ABC: string;
   'Qty Used': number;
+  Returned: number;
   'Unit Value': number;
   'Total Value': number;
 }
@@ -157,7 +158,7 @@ export async function exportLogsToExcel(
       ABCCurve:     log.items?.abc_curve ?? '',
       Person:       log.profile?.full_name ?? 'Unknown',
       Project:      log.projects?.project_name ?? 'Unknown',
-      Type:         log.transaction_type === 'checkout' ? 'Output' : 'Input',
+      Type:         log.entry_type === 'return' ? 'Return' : (log.transaction_type === 'checkout' ? 'Output' : 'Input'),
     });
   }
 
@@ -364,6 +365,7 @@ export async function exportProjectItemsToExcel(
   rows: Array<{
     item_code: string;
     quantity: number;
+    entry_type?: string | null;
     items?: {
       vendor_code: string | null;
       external_item_code?: string | null;
@@ -393,6 +395,7 @@ export async function exportProjectItemsToExcel(
     { header: 'Category',    key: 'Category',   width: 18 },
     { header: 'ABC',         key: 'ABC',        width: 10 },
     { header: 'Qty Used',    key: 'TotalQty',   width: 12 },
+    { header: 'Returned',    key: 'Returned',   width: 12 },
     { header: 'Unit Value',  key: 'UnitValue',  width: 14 },
     { header: 'Total Value', key: 'TotalValue', width: 14 },
   ];
@@ -406,7 +409,8 @@ export async function exportProjectItemsToExcel(
     description: string;
     category: string;
     abc: string;
-    totalQty: number;
+    checkoutQty: number;
+    returnedQty: number;
     unitValue: number;
   }>();
 
@@ -414,9 +418,14 @@ export async function exportProjectItemsToExcel(
     const existing = byItem.get(row.item_code);
     const qty = Number(row.quantity) || 0;
     const unitValue = row.items?.unit_value ?? existing?.unitValue ?? 0;
+    const isReturn = row.entry_type === 'return';
 
     if (existing) {
-      existing.totalQty += qty;
+      if (isReturn) {
+        existing.returnedQty += qty;
+      } else {
+        existing.checkoutQty += qty;
+      }
       continue;
     }
 
@@ -427,12 +436,14 @@ export async function exportProjectItemsToExcel(
       description: row.items?.description ?? '-',
       category: row.items?.category ?? '-',
       abc: row.items?.abc_curve ?? '-',
-      totalQty: qty,
+      checkoutQty: isReturn ? 0 : qty,
+      returnedQty: isReturn ? qty : 0,
       unitValue,
     });
   }
 
   for (const entry of byItem.values()) {
+    const netQty = Math.max(0, entry.checkoutQty - entry.returnedQty);
     worksheet.addRow({
       Code: entry.code,
       VendorName: entry.vendorName,
@@ -440,13 +451,14 @@ export async function exportProjectItemsToExcel(
       Description: entry.description,
       Category: entry.category,
       ABC: entry.abc,
-      TotalQty: entry.totalQty,
+      TotalQty: netQty,
+      Returned: entry.returnedQty,
       UnitValue: entry.unitValue,
-      TotalValue: entry.totalQty * entry.unitValue,
+      TotalValue: netQty * entry.unitValue,
     });
   }
 
-  ['TotalQty', 'UnitValue', 'TotalValue'].forEach((key) => {
+  ['TotalQty', 'Returned', 'UnitValue', 'TotalValue'].forEach((key) => {
     worksheet.getColumn(key).alignment = { horizontal: 'right' };
   });
 

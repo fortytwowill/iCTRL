@@ -826,10 +826,11 @@ export default function Manage() {
       .select(`
         item_code,
         quantity,
+        entry_type,
         items (*, vendors(name))
       `)
       .eq("project_id", project.project_id)
-      .eq("transaction_type", "checkout");
+      .in("entry_type", ["checkout", "return"]);
 
     if (error) {
       toast.error(`Failed to export ${project.project_name}: ${error.message}`);
@@ -845,6 +846,7 @@ export default function Manage() {
       data as Array<{
         item_code: string;
         quantity: number;
+        entry_type?: string | null;
         items?: {
           vendor_code: string | null;
           external_item_code?: string | null;

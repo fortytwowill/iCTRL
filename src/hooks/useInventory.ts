@@ -308,6 +308,7 @@ export function useDeleteProject() {
 export function useTransactionLogs(filters?: {
   type?: 'checkout' | 'restock';
   entryType?: string;
+  entryTypes?: ('added_item' | 'restock' | 'checkout' | 'return')[];
   category?: string;
   projectId?: string;
   month?: number;
@@ -326,13 +327,16 @@ export function useTransactionLogs(filters?: {
         `)
         .order("created_at", { ascending: false });
 
-      if (filters?.type) {
-        query = query.eq("transaction_type", filters.type);
-      }
+      if (filters?.entryTypes && filters.entryTypes.length > 0) {
+        query = query.in("entry_type", filters.entryTypes as readonly ("added_item" | "restock" | "checkout" | "return")[]);
+      } else {
+        if (filters?.type) {
+          query = query.eq("transaction_type", filters.type);
+        }
 
-      // Filter by entry_type if set and not "all"
-      if (filters?.entryType && filters.entryType !== "all") {
-        query = query.eq("entry_type", filters.entryType as "added_item" | "restock" | "checkout" | "return");
+        if (filters?.entryType && filters.entryType !== "all") {
+          query = query.eq("entry_type", filters.entryType as "added_item" | "restock" | "checkout" | "return");
+        }
       }
 
       // Only filter by projectId if it's set and not empty
@@ -429,8 +433,8 @@ export function useCheckoutItem() {
       // decrements, and writes the transaction_log — all in one Postgres transaction.
       // auth.uid() is captured server-side for user_id.
       const { data, error } = await supabase.rpc("checkout_item", {
-        p_item_code:  item_code,
-        p_quantity:   quantity,
+        p_item_code: item_code,
+        p_quantity: quantity,
         p_project_id: project_id,
       });
 
