@@ -99,6 +99,17 @@ function resolveReturnUrl(
   return `${appBaseUrl}${fallbackPath}`;
 }
 
+function appendCheckoutSessionIdPlaceholder(url: string) {
+  const marker = "session_id=";
+  if (url.includes(marker)) return url;
+
+  const [withoutHash, hash = ""] = url.split("#", 2);
+  const separator = withoutHash.includes("?") ? "&" : "?";
+  const withSessionId = `${withoutHash}${separator}session_id={CHECKOUT_SESSION_ID}`;
+
+  return hash ? `${withSessionId}#${hash}` : withSessionId;
+}
+
 function corsHeaders(req: Request) {
   const allowOrigin = resolveAllowedOrigin(req);
   return {
@@ -303,7 +314,8 @@ Deno.serve(async (req) => {
     ];
 
     const appBaseUrl = resolveAppBaseUrl(req);
-    const successUrl = resolveReturnUrl(body?.successUrl, appBaseUrl, "/subscribe?success=true");
+    const successUrlBase = resolveReturnUrl(body?.successUrl, appBaseUrl, "/subscribe?success=true");
+    const successUrl = appendCheckoutSessionIdPlaceholder(successUrlBase);
     const cancelUrl = resolveReturnUrl(body?.cancelUrl, appBaseUrl, "/subscribe?canceled=true");
 
     // ── Create Stripe Checkout Session ──────────────────────────────────────

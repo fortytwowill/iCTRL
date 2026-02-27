@@ -383,6 +383,9 @@ verify_jwt = false
 [functions.upgrade-subscription-plan]
 verify_jwt = true
 
+[functions.sync-checkout-session]
+verify_jwt = true
+
 # Experimental features may be deprecated any time
 [experimental]
 # Configures Postgres storage engine to use OrioleDB (S3)

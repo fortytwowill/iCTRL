@@ -41,6 +41,7 @@ interface Plan {
 const SUPABASE_ANON_KEY =
   import.meta.env.VITE_SUPABASE_ANON_KEY ??
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const PENDING_CHECKOUT_SESSION_ID_KEY = "pendingCheckoutSessionId";
 
 // ─── Plan Definitions ─────────────────────────────────────────────────────────
 const PLAN_ICONS: Record<PlanKey, React.ReactNode> = {
@@ -115,6 +116,7 @@ export default function Subscribe() {
 
   const isSuccessRedirect = searchParams.get("success") === "true";
   const isCancelRedirect = searchParams.get("canceled") === "true";
+  const checkoutSessionId = searchParams.get("session_id");
 
   // Fetch current plan + trial info and track page view
   useEffect(() => {
@@ -131,13 +133,96 @@ export default function Subscribe() {
 
   // Handle Stripe redirect back
   useEffect(() => {
-    if (isSuccessRedirect) {
-      setIsSuccess(true);
-      // After a short delay, redirect to dashboard
-      const timer = setTimeout(() => navigate("/"), 4000);
-      return () => clearTimeout(timer);
-    }
-  }, [isSuccessRedirect, navigate]);
+    if (!isSuccessRedirect) return;
+
+    setIsSuccess(true);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const syncCheckoutResult = async () => {
+      const pendingSessionId =
+        checkoutSessionId ??
+        (typeof window !== "undefined"
+          ? window.localStorage.getItem(PENDING_CHECKOUT_SESSION_ID_KEY)
+          : null);
+
+      if (pendingSessionId) {
+        try {
+          const { data: initialSessionData } = await supabase.auth.getSession();
+          if (!initialSessionData.session?.access_token) {
+            throw new Error("Session expired. Please sign in again.");
+          }
+
+          const invokePayload = {
+            body: { sessionId: pendingSessionId },
+            headers: {
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${initialSessionData.session.access_token}`,
+            },
+          };
+
+          let syncResponse = await supabase.functions.invoke("sync-checkout-session", invokePayload);
+
+          if (syncResponse.error) {
+            let parsed = await parseFunctionInvokeError(syncResponse.error);
+            const maybeInvalidJwt =
+              parsed.status === 401 ||
+              (parsed.message || "").toLowerCase().includes("invalid jwt");
+
+            if (maybeInvalidJwt) {
+              const { data: retrySessionData } = await supabase.auth.refreshSession();
+              const retryToken = retrySessionData.session?.access_token;
+              if (!retryToken) {
+                throw new Error("Session expired. Please sign in again.");
+              }
+
+              syncResponse = await supabase.functions.invoke("sync-checkout-session", {
+                ...invokePayload,
+                headers: {
+                  apikey: SUPABASE_ANON_KEY,
+                  Authorization: `Bearer ${retryToken}`,
+                },
+              });
+
+              if (syncResponse.error) {
+                parsed = await parseFunctionInvokeError(syncResponse.error);
+                throw new Error(parsed.message || syncResponse.error.message);
+              }
+            } else {
+              throw new Error(parsed.message || syncResponse.error.message);
+            }
+          }
+
+          if (typeof window !== "undefined") {
+            window.localStorage.removeItem(PENDING_CHECKOUT_SESSION_ID_KEY);
+          }
+
+          const { data: refreshedPlan } = await supabase.rpc("get_effective_plan");
+          if (!cancelled && refreshedPlan) {
+            setCurrentPlan(refreshedPlan as string);
+          }
+        } catch (syncError) {
+          console.error("Failed to sync checkout session after redirect:", syncError);
+          if (!cancelled) {
+            setError(
+              "Payment succeeded, but plan activation is still processing. Please refresh in a moment."
+            );
+          }
+        }
+      }
+
+      timer = setTimeout(() => {
+        if (!cancelled) navigate("/", { replace: true });
+      }, 4000);
+    };
+
+    void syncCheckoutResult();
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [checkoutSessionId, isSuccessRedirect, navigate]);
 
   // Start free trial handler
   const handleStartTrial = async () => {
@@ -235,7 +320,10 @@ export default function Subscribe() {
         }
       }
 
-      const { url } = response.data;
+      const { url, sessionId } = response.data ?? {};
+      if (sessionId && typeof window !== "undefined") {
+        window.localStorage.setItem(PENDING_CHECKOUT_SESSION_ID_KEY, sessionId);
+      }
       if (url) {
         window.location.href = url;
       } else {
