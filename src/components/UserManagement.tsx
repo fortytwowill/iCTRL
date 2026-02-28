@@ -30,6 +30,8 @@ const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color
   read_only: { label: "Read Only", icon: <Clock className="h-3 w-3" />, color: "bg-gray-500" },
 };
 
+const editableRoles: UserRole[] = ["admin", "user", "read_only"];
+
 interface Invitation {
   id: string;
   email: string;
@@ -391,7 +393,7 @@ export default function UserManagement() {
           </Dialog>
         </div>
         <CardDescription>
-          Manage users in your organization. Only Master Admins can change user roles.
+          Manage users in your organization. Master Admin is reserved for the organization owner and cannot be reassigned.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -486,6 +488,7 @@ export default function UserManagement() {
               {paginatedUsers.map((orgUser) => {
                 const isCurrentUser = orgUser.id === user?.id;
                 const roleInfo = roleLabels[orgUser.role];
+                const canEditRole = !isCurrentUser && orgUser.role !== "master_admin";
                 
                 return (
                   <div
@@ -522,7 +525,7 @@ export default function UserManagement() {
                         <span className="ml-1">{roleInfo.label}</span>
                       </Badge>
                       
-                      {!isCurrentUser && (
+                      {canEditRole && (
                         <>
                           <Select
                             value={orgUser.role}
@@ -537,30 +540,18 @@ export default function UserManagement() {
                               )}
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="master_admin">
-                                <div className="flex items-center gap-2">
-                                  <Crown className="h-3 w-3" />
-                                  Master Admin
-                                </div>
-                              </SelectItem>
-                              <SelectItem value="admin">
-                                <div className="flex items-center gap-2">
-                                  <Shield className="h-3 w-3" />
-                                  Admin
-                                </div>
-                              </SelectItem>
-                              <SelectItem value="user">
-                                <div className="flex items-center gap-2">
-                                  <User className="h-3 w-3" />
-                                  User
-                                </div>
-                              </SelectItem>
-                              <SelectItem value="read_only">
-                                <div className="flex items-center gap-2">
-                                  <Clock className="h-3 w-3" />
-                                  Read Only
-                                </div>
-                              </SelectItem>
+                              {editableRoles.map((role) => {
+                                const option = roleLabels[role];
+
+                                return (
+                                  <SelectItem key={role} value={role}>
+                                    <div className="flex items-center gap-2">
+                                      {option.icon}
+                                      {option.label}
+                                    </div>
+                                  </SelectItem>
+                                );
+                              })}
                             </SelectContent>
                           </Select>
                           <Button
