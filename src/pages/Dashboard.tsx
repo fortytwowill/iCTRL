@@ -31,7 +31,11 @@ import { useItems, useABCThresholds, useCategories } from "@/hooks/useInventory"
 import { isLowStock, getLowStockThreshold, isOverstock, ABCThresholds, Item } from "@/types/inventory";
 import { exportDashboardInventoryToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
-import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
+import {
+  DEFAULT_PAGE_SIZE,
+  PageNavigation,
+  PageSizeSelector,
+} from "@/components/common/ListPaginationControls";
 import { toast } from "sonner";
 
 export default function Dashboard() {
@@ -633,23 +637,39 @@ export default function Dashboard() {
       </div>
 
       {/* Results count */}
-      {!isLoading && filteredItems && (
-        <p className="text-sm text-muted-foreground">
-          Showing {filteredItems.length} of {items?.length ?? 0} items
-        </p>
-      )}
-      {selectionMode && (
-        <p className="text-sm text-muted-foreground">
-          Selected {selectedItems.length} item{selectedItems.length === 1 ? "" : "s"} for bulk QR printing
-        </p>
-      )}
+      {(!isLoading && filteredItems) || selectionMode ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-1">
+            {!isLoading && filteredItems && (
+              <p className="text-sm text-muted-foreground">
+                Showing {filteredItems.length} of {items?.length ?? 0} items
+              </p>
+            )}
+            {selectionMode && (
+              <p className="text-sm text-muted-foreground">
+                Selected {selectedItems.length} item{selectedItems.length === 1 ? "" : "s"} for bulk QR printing
+              </p>
+            )}
+          </div>
+          {!isLoading && filteredItems && (
+            <PageSizeSelector
+              pageSize={pageSize}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
+              className="justify-end"
+            />
+          )}
+        </div>
+      ) : null}
 
       {/* Items Display */}
       {viewMode === "table" ? (
         <Card className="glass-card">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <Table className="min-w-[1120px]">
+              <Table className="min-w-[1080px]">
                 <TableHeader className="bg-muted/60">
                   <TableRow className="border-b-2 border-border">
                     {selectionMode && (
@@ -662,13 +682,12 @@ export default function Dashboard() {
                       </TableHead>
                     )}
                     <TableHead className="w-[140px] font-bold text-foreground">Code</TableHead>
-                    <TableHead className="w-[160px] font-bold text-foreground">Vendor</TableHead>
-                    <TableHead className="w-[80px] font-bold text-foreground">Vendor Code</TableHead>
-                    <TableHead className="font-bold text-foreground">Description</TableHead>
+                    <TableHead className="w-[90px] font-bold text-foreground">Vendor Code</TableHead>
+                    <TableHead className="min-w-[360px] font-bold text-foreground">Description</TableHead>
                     <TableHead className="w-[120px] font-bold text-foreground">Category</TableHead>
+                    <TableHead className="w-[110px] font-bold text-foreground">Vendor</TableHead>
                     <TableHead className="w-[40px] text-center font-bold text-foreground">ABC</TableHead>
                     <TableHead className="w-[50px] text-center font-bold text-foreground">Qty</TableHead>
-                    <TableHead className="w-[50px] text-center font-bold text-foreground">Initial</TableHead>
                     <TableHead className="w-[55px] text-center font-bold text-foreground">Optimal</TableHead>
                     <TableHead className="w-[75px] text-center font-bold text-foreground">TT Value</TableHead>
                     <TableHead className="w-[160px] text-center font-bold text-foreground">Status</TableHead>
@@ -690,9 +709,6 @@ export default function Dashboard() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Skeleton className="h-4 w-24" />
-                        </TableCell>
-                        <TableCell>
                           <Skeleton className="h-4 w-20" />
                         </TableCell>
                         <TableCell>
@@ -701,11 +717,11 @@ export default function Dashboard() {
                         <TableCell>
                           <Skeleton className="h-4 w-16" />
                         </TableCell>
-                        <TableCell className="text-center">
-                          <Skeleton className="h-6 w-8 mx-auto" />
+                        <TableCell>
+                          <Skeleton className="h-4 w-24" />
                         </TableCell>
                         <TableCell className="text-center">
-                          <Skeleton className="h-4 w-10 mx-auto" />
+                          <Skeleton className="h-6 w-8 mx-auto" />
                         </TableCell>
                         <TableCell className="text-center">
                           <Skeleton className="h-4 w-10 mx-auto" />
@@ -723,7 +739,7 @@ export default function Dashboard() {
                     ))
                   ) : totalFilteredItems === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={selectionMode ? 12 : 11} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={selectionMode ? 11 : 10} className="text-center py-8 text-muted-foreground">
                         {search || categoryFilter || abcFilter || stockFilter
                           ? "No items match your filters"
                           : "No items in inventory"}
@@ -762,10 +778,7 @@ export default function Dashboard() {
                               <span className="font-mono font-medium text-sm truncate">{item.item_code}</span>
                             </div>
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground truncate max-w-[160px]" title={item.vendors?.name || "-"}>
-                            {item.vendors?.name || "-"}
-                          </TableCell>
-                          <TableCell className="font-mono text-muted-foreground text-xs truncate max-w-[80px]" title={item.vendor_code || "-"}>
+                          <TableCell className="font-mono text-muted-foreground text-xs truncate max-w-[90px]" title={item.vendor_code || "-"}>
                             {item.vendor_code || "-"}
                           </TableCell>
                           <TableCell className="truncate max-w-0" title={item.description}>
@@ -773,6 +786,9 @@ export default function Dashboard() {
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground truncate max-w-[100px]" title={item.category || "-"}>
                             {item.category || "-"}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground truncate max-w-[110px]" title={item.vendors?.name || "-"}>
+                            {item.vendors?.name || "-"}
                           </TableCell>
                           <TableCell className="text-center">
                             <ABCBadge curve={item.abc_curve} />
@@ -786,9 +802,6 @@ export default function Dashboard() {
                             )}
                           >
                             {item.amount}
-                          </TableCell>
-                          <TableCell className="text-center text-muted-foreground tabular-nums">
-                            {item.initial_quantity ?? 0}
                           </TableCell>
                           <TableCell className="text-center text-muted-foreground tabular-nums">
                             {item.optimal_inventory}
@@ -915,15 +928,11 @@ export default function Dashboard() {
       )}
 
       {!isLoading && filteredItems && (
-        <ListPaginationControls
+        <PageNavigation
           totalItems={totalFilteredItems}
           page={currentPage}
           pageSize={pageSize}
           onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => {
-            setPageSize(size);
-            setCurrentPage(1);
-          }}
           itemLabel="items"
         />
       )}

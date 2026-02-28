@@ -15,7 +15,11 @@ import {
 import { useTransactionLogs, useCategories, useProjects, useProjectLabel } from "@/hooks/useInventory";
 import { exportLogsToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
-import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
+import {
+  DEFAULT_PAGE_SIZE,
+  PageNavigation,
+  PageSizeSelector,
+} from "@/components/common/ListPaginationControls";
 import { useAuth } from "@/contexts/AuthContext";
 import { TransactionLog } from "@/types/inventory";
 import { TransactionLogEditDialog } from "@/components/transactions/TransactionLogEditDialog";
@@ -225,9 +229,19 @@ export default function OutputLogs() {
 
       {/* Results count */}
       {!isLoading && logs && (
-        <p className="text-sm text-muted-foreground">
-          Showing {logs.length} transaction{logs.length !== 1 ? 's' : ''}
-        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground">
+            Showing {logs.length} transaction{logs.length !== 1 ? "s" : ""}
+          </p>
+          <PageSizeSelector
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+            className="justify-end"
+          />
+        </div>
       )}
 
       {/* Logs List */}
@@ -338,15 +352,11 @@ export default function OutputLogs() {
       </div>
 
       {!isLoading && logs && (
-        <ListPaginationControls
+        <PageNavigation
           totalItems={totalLogs}
           page={currentPage}
           pageSize={pageSize}
           onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => {
-            setPageSize(size);
-            setCurrentPage(1);
-          }}
           itemLabel="transactions"
         />
       )}

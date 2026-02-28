@@ -11,7 +11,6 @@ import {
   Search,
   X,
   Download,
-  Filter,
   Truck,
 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
@@ -28,6 +27,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -88,7 +88,11 @@ import { exportProjectItemsToExcel } from "@/lib/exportExcel";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getPlanLimitsSnapshot, isItemLimitReached } from "@/lib/planLimits";
-import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
+import {
+  DEFAULT_PAGE_SIZE,
+  PageNavigation,
+  PageSizeSelector,
+} from "@/components/common/ListPaginationControls";
 
 // Item Form - Full edit support for all item fields
 function ItemForm({
@@ -473,20 +477,20 @@ function ProjectForm({
           required
         />
       </div>
-      <div className="flex items-start gap-3 rounded-md border border-border/60 p-3">
-        <Checkbox
-          id="project_is_active"
-          checked={projectIsActive}
-          onCheckedChange={(checked) => setProjectIsActive(Boolean(checked))}
-        />
-        <div className="space-y-1">
-          <Label htmlFor="project_is_active" className="cursor-pointer">
+      <div className="space-y-2 rounded-md border border-border/60 p-4">
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor="project_is_active" className="cursor-pointer text-sm font-medium">
             Active
           </Label>
-          <p className="text-xs text-muted-foreground">
-            Only active {label.toLowerCase()} entries appear in Scanner checkout selection.
-          </p>
+          <Switch
+            id="project_is_active"
+            checked={projectIsActive}
+            onCheckedChange={setProjectIsActive}
+          />
         </div>
+        <p className="text-xs text-muted-foreground">
+          Only active {label.toLowerCase()} entries appear in Scanner checkout selection.
+        </p>
       </div>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>
@@ -909,50 +913,69 @@ export default function Manage() {
 
           {/* Items Tab */}
           <TabsContent value="items">
-            <Card className="glass-card">
-              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <CardTitle>Inventory Items</CardTitle>
-                <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button
-                      size="sm"
-                      className="w-full sm:w-auto"
-                      disabled={itemLimitReached}
-                      onClick={() => {
-                        if (itemLimitReached) {
-                          toast.error(itemLimitMessage || "Plan item limit reached. Upgrade to add more items.");
-                          return;
-                        }
-                        setEditingItem(undefined);
-                        setItemDialogOpen(true);
-                      }}
-                    >
-                      <Plus className="h-4 w-4 mr-2" />
-                      Add Item
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl max-h-[90vh] overflow-visible p-4 sm:w-full sm:p-6">
-                    <DialogHeader>
-                      <DialogTitle>{editingItem ? "Edit Item" : "Add New Item"}</DialogTitle>
-                    </DialogHeader>
-                    <div className="max-h-[calc(90vh-80px)] overflow-y-auto overflow-x-visible px-1 py-2 sm:px-3 sm:py-3 w-full">
-                      <ItemForm
-                        item={editingItem}
-                        categories={categories}
-                        vendors={vendors}
-                        onSubmit={(data) => {
-                        if (editingItem) {
-                          updateItem.mutate({ ...data, original_item_code: editingItem.item_code });
-                          } else {
-                            createItem.mutate(data);
+            <div className="space-y-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                {!itemsLoading && filteredItems ? (
+                  <p className="text-sm text-muted-foreground">
+                    Showing {filteredItems.length} of {items?.length ?? 0} items
+                  </p>
+                ) : (
+                  <div />
+                )}
+                <PageSizeSelector
+                  pageSize={itemsPageSize}
+                  onPageSizeChange={(size) => {
+                    setItemsPageSize(size);
+                    setItemsPage(1);
+                  }}
+                  className="justify-end"
+                />
+              </div>
+
+              <Card className="glass-card">
+                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <CardTitle>Inventory Items</CardTitle>
+                  <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button
+                        size="sm"
+                        className="w-full sm:w-auto"
+                        disabled={itemLimitReached}
+                        onClick={() => {
+                          if (itemLimitReached) {
+                            toast.error(itemLimitMessage || "Plan item limit reached. Upgrade to add more items.");
+                            return;
                           }
+                          setEditingItem(undefined);
+                          setItemDialogOpen(true);
                         }}
-                        onClose={() => setItemDialogOpen(false)}
-                      />
-                    </div>
-                  </DialogContent>
-                </Dialog>
-              </CardHeader>
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add Item
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl max-h-[90vh] overflow-visible p-4 sm:w-full sm:p-6">
+                      <DialogHeader>
+                        <DialogTitle>{editingItem ? "Edit Item" : "Add New Item"}</DialogTitle>
+                      </DialogHeader>
+                      <div className="max-h-[calc(90vh-80px)] overflow-y-auto overflow-x-visible px-1 py-2 sm:px-3 sm:py-3 w-full">
+                        <ItemForm
+                          item={editingItem}
+                          categories={categories}
+                          vendors={vendors}
+                          onSubmit={(data) => {
+                          if (editingItem) {
+                            updateItem.mutate({ ...data, original_item_code: editingItem.item_code });
+                            } else {
+                              createItem.mutate(data);
+                            }
+                          }}
+                          onClose={() => setItemDialogOpen(false)}
+                        />
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                </CardHeader>
               <CardContent>
                 {itemLimitReached && (
                   <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
@@ -980,20 +1003,14 @@ export default function Manage() {
                   )}
                 </div>
 
-                {/* Results count */}
-                {!itemsLoading && filteredItems && (
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Showing {filteredItems.length} of {items?.length ?? 0} items
-                  </p>
-                )}
-
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-[120px]">Code</TableHead>
                         <TableHead className="min-w-[250px] w-[40%]">Description</TableHead>
-                        <TableHead className="hidden md:table-cell w-[180px]">Category</TableHead>
+                        <TableHead className="hidden md:table-cell w-[160px]">Category</TableHead>
+                        <TableHead className="hidden lg:table-cell w-[180px]">Vendor</TableHead>
                         <TableHead className="text-center w-[50px]">ABC</TableHead>
                         <TableHead className="text-right w-[60px]">Qty</TableHead>
                         <TableHead className="text-right hidden lg:table-cell w-[100px]">Value</TableHead>
@@ -1007,6 +1024,7 @@ export default function Manage() {
                             <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                             <TableCell><Skeleton className="h-4 w-full" /></TableCell>
                             <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
+                            <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                             <TableCell><Skeleton className="h-6 w-8 mx-auto" /></TableCell>
                             <TableCell><Skeleton className="h-4 w-12 ml-auto" /></TableCell>
                             <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-16 ml-auto" /></TableCell>
@@ -1015,7 +1033,7 @@ export default function Manage() {
                         ))
                       ) : totalFilteredItems === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                          <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                             {search ? "No items match your search" : "No items yet"}
                           </TableCell>
                         </TableRow>
@@ -1035,8 +1053,11 @@ export default function Manage() {
                                 </TooltipContent>
                               </Tooltip>
                             </TableCell>
-                            <TableCell className="hidden md:table-cell">
-                              <Badge variant="secondary" className="text-xs">{item.category}</Badge>
+                            <TableCell className="hidden md:table-cell text-xs text-muted-foreground truncate max-w-[100px]" title={item.category || "-"}>
+                              {item.category || "-"}
+                            </TableCell>
+                            <TableCell className="hidden lg:table-cell text-xs text-muted-foreground truncate max-w-[180px]" title={item.vendors?.name || "-"}>
+                              {item.vendors?.name || "-"}
                             </TableCell>
                             <TableCell className="text-center">
                               <ABCBadge curve={item.abc_curve} />
@@ -1114,157 +1135,164 @@ export default function Manage() {
                 </div>
 
                 {!itemsLoading && filteredItems && (
-                  <ListPaginationControls
+                  <PageNavigation
                     className="mt-4"
                     totalItems={totalFilteredItems}
                     page={itemsPage}
                     pageSize={itemsPageSize}
                     onPageChange={setItemsPage}
-                    onPageSizeChange={(size) => {
-                      setItemsPageSize(size);
-                      setItemsPage(1);
-                    }}
                     itemLabel="items"
                   />
                 )}
               </CardContent>
-            </Card>
+              </Card>
+            </div>
           </TabsContent>
 
           {/* Categories Tab */}
           <TabsContent value="categories">
-            <Card className="glass-card">
-              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <CardTitle>Categories</CardTitle>
-                <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button
-                      size="sm"
-                      className="w-full sm:w-auto"
-                      onClick={() => {
-                        setEditingCategory(undefined);
-                        setCategoryDialogOpen(true);
-                      }}
-                    >
-                      <Plus className="h-4 w-4 mr-2" />
-                      Add Category
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>{editingCategory ? "Edit Category" : "Add New Category"}</DialogTitle>
-                    </DialogHeader>
-                    <CategoryForm
-                      category={editingCategory}
-                      onSubmit={(name) => {
-                        if (editingCategory) {
-                          updateCategory.mutate({ id: editingCategory.id, name });
-                        } else {
-                          createCategory.mutate(name);
-                        }
-                      }}
-                      onClose={() => setCategoryDialogOpen(false)}
-                    />
-                  </DialogContent>
-                </Dialog>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Category Name</TableHead>
-                        <TableHead className="w-24" />
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {categoriesLoading ? (
-                        Array.from({ length: 3 }).map((_, i) => (
-                          <TableRow key={i}>
-                            <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                            <TableCell><Skeleton className="h-8 w-16" /></TableCell>
-                          </TableRow>
-                        ))
-                      ) : totalCategories === 0 ? (
+            <div className="space-y-3">
+              <div className="flex justify-end">
+                <PageSizeSelector
+                  pageSize={categoriesPageSize}
+                  onPageSizeChange={(size) => {
+                    setCategoriesPageSize(size);
+                    setCategoriesPage(1);
+                  }}
+                  className="justify-end"
+                />
+              </div>
+
+              <Card className="glass-card">
+                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <CardTitle>Categories</CardTitle>
+                  <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button
+                        size="sm"
+                        className="w-full sm:w-auto"
+                        onClick={() => {
+                          setEditingCategory(undefined);
+                          setCategoryDialogOpen(true);
+                        }}
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add Category
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>{editingCategory ? "Edit Category" : "Add New Category"}</DialogTitle>
+                      </DialogHeader>
+                      <CategoryForm
+                        category={editingCategory}
+                        onSubmit={(name) => {
+                          if (editingCategory) {
+                            updateCategory.mutate({ id: editingCategory.id, name });
+                          } else {
+                            createCategory.mutate(name);
+                          }
+                        }}
+                        onClose={() => setCategoryDialogOpen(false)}
+                      />
+                    </DialogContent>
+                  </Dialog>
+                </CardHeader>
+                <CardContent>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
                         <TableRow>
-                          <TableCell colSpan={2} className="text-center py-8 text-muted-foreground">
-                            No categories yet
-                          </TableCell>
+                          <TableHead>Category Name</TableHead>
+                          <TableHead className="w-24" />
                         </TableRow>
-                      ) : (
-                        paginatedCategories.map((cat) => (
-                          <TableRow key={cat.id}>
-                            <TableCell className="font-medium">{cat.name}</TableCell>
-                            <TableCell>
-                              <div className="flex gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => {
-                                    setEditingCategory(cat);
-                                    setCategoryDialogOpen(true);
-                                  }}
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-destructive"
-                                  onClick={() =>
-                                    setDeleteConfirm({
-                                      type: "category",
-                                      id: cat.id,
-                                      name: cat.name,
-                                    })
-                                  }
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
+                      </TableHeader>
+                      <TableBody>
+                        {categoriesLoading ? (
+                          Array.from({ length: 3 }).map((_, i) => (
+                            <TableRow key={i}>
+                              <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                              <TableCell><Skeleton className="h-8 w-16" /></TableCell>
+                            </TableRow>
+                          ))
+                        ) : totalCategories === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={2} className="text-center py-8 text-muted-foreground">
+                              No categories yet
                             </TableCell>
                           </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
+                        ) : (
+                          paginatedCategories.map((cat) => (
+                            <TableRow key={cat.id}>
+                              <TableCell className="font-medium">{cat.name}</TableCell>
+                              <TableCell>
+                                <div className="flex gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8"
+                                    onClick={() => {
+                                      setEditingCategory(cat);
+                                      setCategoryDialogOpen(true);
+                                    }}
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-destructive"
+                                    onClick={() =>
+                                      setDeleteConfirm({
+                                        type: "category",
+                                        id: cat.id,
+                                        name: cat.name,
+                                      })
+                                    }
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
 
-                {!categoriesLoading && categories && (
-                  <ListPaginationControls
-                    className="mt-4"
-                    totalItems={totalCategories}
-                    page={categoriesPage}
-                    pageSize={categoriesPageSize}
-                    onPageChange={setCategoriesPage}
-                    onPageSizeChange={(size) => {
-                      setCategoriesPageSize(size);
-                      setCategoriesPage(1);
-                    }}
-                    itemLabel="categories"
-                  />
-                )}
-              </CardContent>
-            </Card>
+                  {!categoriesLoading && categories && (
+                    <PageNavigation
+                      className="mt-4"
+                      totalItems={totalCategories}
+                      page={categoriesPage}
+                      pageSize={categoriesPageSize}
+                      onPageChange={setCategoriesPage}
+                      itemLabel="categories"
+                    />
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           {/* Projects Tab */}
           <TabsContent value="projects">
-            <Card className="glass-card">
-              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <CardTitle>{projectLabel || "Projects"}</CardTitle>
-                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-                  <Button
-                    variant={activeOnlyProjects ? "secondary" : "outline"}
-                    size="sm"
-                    className="w-full sm:w-auto"
-                    onClick={() => setActiveOnlyProjects((prev) => !prev)}
-                    title={activeOnlyProjects ? "Showing only active entries" : "Showing all entries"}
-                  >
-                    <Filter className="h-4 w-4 mr-2" />
-                    Active Only: {activeOnlyProjects ? "On" : "Off"}
-                  </Button>
+            <div className="space-y-3">
+              <div className="flex justify-end">
+                <PageSizeSelector
+                  pageSize={projectsPageSize}
+                  onPageSizeChange={(size) => {
+                    setProjectsPageSize(size);
+                    setProjectsPage(1);
+                  }}
+                  className="justify-end"
+                />
+              </div>
+
+              <Card className="glass-card">
+                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <CardTitle>{projectLabel || "Projects"}</CardTitle>
                   <Dialog open={projectDialogOpen} onOpenChange={setProjectDialogOpen}>
                     <DialogTrigger asChild>
                       <Button
@@ -1299,241 +1327,257 @@ export default function Manage() {
                       />
                     </DialogContent>
                   </Dialog>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{projectLabel || "Project"} Name</TableHead>
-                        <TableHead className="w-[140px]">Status</TableHead>
-                        <TableHead className="w-24" />
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {projectsLoading ? (
-                        Array.from({ length: 3 }).map((_, i) => (
-                          <TableRow key={i}>
-                            <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                            <TableCell><Skeleton className="h-6 w-20" /></TableCell>
-                            <TableCell><Skeleton className="h-8 w-16" /></TableCell>
-                          </TableRow>
-                        ))
-                      ) : totalProjects === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
-                            No {projectLabel || "projects"} yet
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        paginatedProjects.map((project) => {
-                          const isActive = project.is_active !== false;
-                          return (
-                          <TableRow key={project.project_id}>
-                            <TableCell className="font-medium">{project.project_name}</TableCell>
-                            <TableCell>
-                              <Badge
-                                variant={isActive ? "outline" : "secondary"}
-                                className={cn(
-                                  "text-xs",
-                                  isActive
-                                    ? "border-green-500 text-green-500 bg-green-500/10"
-                                    : "text-muted-foreground"
-                                )}
-                              >
-                                {isActive ? "Active" : "Inactive"}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => {
-                                    setEditingProject(project);
-                                    setProjectDialogOpen(true);
-                                  }}
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-500/10"
-                                  onClick={() => handleExportProjectItems(project)}
-                                  title={`Export ${project.project_name} items`}
-                                >
-                                  <Download className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-destructive"
-                                  onClick={() =>
-                                    setDeleteConfirm({
-                                      type: "project",
-                                      id: project.project_id,
-                                      name: project.project_name,
-                                    })
-                                  }
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        );
-                        })
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="mb-4 flex items-center gap-3">
+                    <Switch
+                      id="active_only_projects"
+                      checked={activeOnlyProjects}
+                      onCheckedChange={setActiveOnlyProjects}
+                    />
+                    <Label htmlFor="active_only_projects" className="cursor-pointer text-sm font-medium">
+                      Show only active
+                    </Label>
+                  </div>
 
-                {!projectsLoading && projects && (
-                  <ListPaginationControls
-                    className="mt-4"
-                    totalItems={totalProjects}
-                    page={projectsPage}
-                    pageSize={projectsPageSize}
-                    onPageChange={setProjectsPage}
-                    onPageSizeChange={(size) => {
-                      setProjectsPageSize(size);
-                      setProjectsPage(1);
-                    }}
-                    itemLabel={(projectLabel || "projects").toLowerCase()}
-                  />
-                )}
-              </CardContent>
-            </Card>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{projectLabel || "Project"} Name</TableHead>
+                          <TableHead className="w-[140px]">Status</TableHead>
+                          <TableHead className="w-24" />
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {projectsLoading ? (
+                          Array.from({ length: 3 }).map((_, i) => (
+                            <TableRow key={i}>
+                              <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                              <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                              <TableCell><Skeleton className="h-8 w-16" /></TableCell>
+                            </TableRow>
+                          ))
+                        ) : totalProjects === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                              No {projectLabel || "projects"} yet
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          paginatedProjects.map((project) => {
+                            const isActive = project.is_active !== false;
+                            return (
+                            <TableRow key={project.project_id}>
+                              <TableCell className="font-medium">{project.project_name}</TableCell>
+                              <TableCell>
+                                <Badge
+                                  variant={isActive ? "outline" : "secondary"}
+                                  className={cn(
+                                    "text-xs",
+                                    isActive
+                                      ? "border-green-500 text-green-500 bg-green-500/10"
+                                      : "text-muted-foreground"
+                                  )}
+                                >
+                                  {isActive ? "Active" : "Inactive"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8"
+                                    onClick={() => {
+                                      setEditingProject(project);
+                                      setProjectDialogOpen(true);
+                                    }}
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-500/10"
+                                    onClick={() => handleExportProjectItems(project)}
+                                    title={`Export ${project.project_name} items`}
+                                  >
+                                    <Download className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-destructive"
+                                    onClick={() =>
+                                      setDeleteConfirm({
+                                        type: "project",
+                                        id: project.project_id,
+                                        name: project.project_name,
+                                      })
+                                    }
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                          })
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {!projectsLoading && projects && (
+                    <PageNavigation
+                      className="mt-4"
+                      totalItems={totalProjects}
+                      page={projectsPage}
+                      pageSize={projectsPageSize}
+                      onPageChange={setProjectsPage}
+                      itemLabel={(projectLabel || "projects").toLowerCase()}
+                    />
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           <TabsContent value="vendors">
-            <Card className="glass-card">
-              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <CardTitle>Vendors</CardTitle>
-                <Dialog open={vendorDialogOpen} onOpenChange={setVendorDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button
-                      size="sm"
-                      className="w-full sm:w-auto"
-                      onClick={() => {
-                        setEditingVendor(undefined);
-                        setVendorDialogOpen(true);
-                      }}
-                    >
-                      <Plus className="h-4 w-4 mr-2" />
-                      Add Vendor
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>{editingVendor ? "Edit Vendor" : "Add New Vendor"}</DialogTitle>
-                    </DialogHeader>
-                    <VendorForm
-                      vendor={editingVendor}
-                      onSubmit={(data) => {
-                        if (editingVendor) {
-                          updateVendor.mutate({ id: editingVendor.id, ...data });
-                        } else {
-                          createVendor.mutate(data);
-                        }
-                      }}
-                      onClose={() => setVendorDialogOpen(false)}
-                    />
-                  </DialogContent>
-                </Dialog>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-[240px]">Vendor Name</TableHead>
-                        <TableHead>Contact Info</TableHead>
-                        <TableHead className="w-[120px] text-center">Items</TableHead>
-                        <TableHead className="w-[100px]" />
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {vendorsLoading ? (
-                        Array.from({ length: 3 }).map((_, i) => (
-                          <TableRow key={i}>
-                            <TableCell><Skeleton className="h-4 w-40" /></TableCell>
-                            <TableCell><Skeleton className="h-4 w-56" /></TableCell>
-                            <TableCell><Skeleton className="h-4 w-10 mx-auto" /></TableCell>
-                            <TableCell><Skeleton className="h-8 w-20" /></TableCell>
-                          </TableRow>
-                        ))
-                      ) : totalVendors === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                            No vendors yet
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        paginatedVendors.map((vendor) => (
-                          <TableRow key={vendor.id}>
-                            <TableCell className="font-medium">{vendor.name}</TableCell>
-                            <TableCell className="text-muted-foreground">
-                              {vendor.contact_info || "—"}
-                            </TableCell>
-                            <TableCell className="text-center">
-                              {vendorUsageCounts.get(vendor.id) || 0}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => {
-                                    setEditingVendor(vendor);
-                                    setVendorDialogOpen(true);
-                                  }}
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-destructive"
-                                  onClick={() =>
-                                    setDeleteConfirm({
-                                      type: "vendor",
-                                      id: vendor.id,
-                                      name: vendor.name,
-                                    })
-                                  }
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
+            <div className="space-y-3">
+              <div className="flex justify-end">
+                <PageSizeSelector
+                  pageSize={vendorsPageSize}
+                  onPageSizeChange={(size) => {
+                    setVendorsPageSize(size);
+                    setVendorsPage(1);
+                  }}
+                  className="justify-end"
+                />
+              </div>
 
-                {!vendorsLoading && vendors && (
-                  <ListPaginationControls
-                    className="mt-4"
-                    totalItems={totalVendors}
-                    page={vendorsPage}
-                    pageSize={vendorsPageSize}
-                    onPageChange={setVendorsPage}
-                    onPageSizeChange={(size) => {
-                      setVendorsPageSize(size);
-                      setVendorsPage(1);
-                    }}
-                    itemLabel="vendors"
-                  />
-                )}
-              </CardContent>
-            </Card>
+              <Card className="glass-card">
+                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <CardTitle>Vendors</CardTitle>
+                  <Dialog open={vendorDialogOpen} onOpenChange={setVendorDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button
+                        size="sm"
+                        className="w-full sm:w-auto"
+                        onClick={() => {
+                          setEditingVendor(undefined);
+                          setVendorDialogOpen(true);
+                        }}
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add Vendor
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>{editingVendor ? "Edit Vendor" : "Add New Vendor"}</DialogTitle>
+                      </DialogHeader>
+                      <VendorForm
+                        vendor={editingVendor}
+                        onSubmit={(data) => {
+                          if (editingVendor) {
+                            updateVendor.mutate({ id: editingVendor.id, ...data });
+                          } else {
+                            createVendor.mutate(data);
+                          }
+                        }}
+                        onClose={() => setVendorDialogOpen(false)}
+                      />
+                    </DialogContent>
+                  </Dialog>
+                </CardHeader>
+                <CardContent>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-[240px]">Vendor Name</TableHead>
+                          <TableHead>Contact Info</TableHead>
+                          <TableHead className="w-[120px] text-center">Items</TableHead>
+                          <TableHead className="w-[100px]" />
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {vendorsLoading ? (
+                          Array.from({ length: 3 }).map((_, i) => (
+                            <TableRow key={i}>
+                              <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                              <TableCell><Skeleton className="h-4 w-56" /></TableCell>
+                              <TableCell><Skeleton className="h-4 w-10 mx-auto" /></TableCell>
+                              <TableCell><Skeleton className="h-8 w-20" /></TableCell>
+                            </TableRow>
+                          ))
+                        ) : totalVendors === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                              No vendors yet
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          paginatedVendors.map((vendor) => (
+                            <TableRow key={vendor.id}>
+                              <TableCell className="font-medium">{vendor.name}</TableCell>
+                              <TableCell className="text-muted-foreground">
+                                {vendor.contact_info || "—"}
+                              </TableCell>
+                              <TableCell className="text-center">
+                                {vendorUsageCounts.get(vendor.id) || 0}
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8"
+                                    onClick={() => {
+                                      setEditingVendor(vendor);
+                                      setVendorDialogOpen(true);
+                                    }}
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-destructive"
+                                    onClick={() =>
+                                      setDeleteConfirm({
+                                        type: "vendor",
+                                        id: vendor.id,
+                                        name: vendor.name,
+                                      })
+                                    }
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {!vendorsLoading && vendors && (
+                    <PageNavigation
+                      className="mt-4"
+                      totalItems={totalVendors}
+                      page={vendorsPage}
+                      pageSize={vendorsPageSize}
+                      onPageChange={setVendorsPage}
+                      itemLabel="vendors"
+                    />
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
         </Tabs>
 

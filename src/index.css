@@ -118,7 +118,7 @@
   }
 
   html {
-    scrollbar-gutter: stable;
+    overflow-y: scroll;
   }
 
   body {
@@ -126,6 +126,13 @@
     font-family: "Manrope", "Avenir Next", "Segoe UI", sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  html body[data-scroll-locked],
+  html body[data-scroll-locked][data-scroll-locked] {
+    margin-right: 0 !important;
+    padding-right: 0 !important;
+    --removed-body-scroll-bar-size: 0px !important;
   }
 }
 

@@ -17,7 +17,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
+import {
+  DEFAULT_PAGE_SIZE,
+  PageNavigation,
+  PageSizeSelector,
+} from "@/components/common/ListPaginationControls";
 
 const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color: string }> = {
   master_admin: { label: "Master Admin", icon: <Crown className="h-3 w-3" />, color: "bg-amber-500" },
@@ -401,9 +405,19 @@ export default function UserManagement() {
         {/* Pending Invitations Section */}
         {invitations.length > 0 && (
           <div className="space-y-3">
-            <h3 className="text-sm font-medium text-muted-foreground">
-              Pending Invitations
-            </h3>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <h3 className="text-sm font-medium text-muted-foreground">
+                Pending Invitations
+              </h3>
+              <PageSizeSelector
+                pageSize={invitationsPageSize}
+                onPageSizeChange={(size) => {
+                  setInvitationsPageSize(size);
+                  setInvitationsPage(1);
+                }}
+                className="justify-end"
+              />
+            </div>
             {paginatedInvitations.map((invitation) => (
               <div
                 key={invitation.id}
@@ -432,15 +446,11 @@ export default function UserManagement() {
                 </Button>
               </div>
             ))}
-            <ListPaginationControls
+            <PageNavigation
               totalItems={totalInvitations}
               page={invitationsPage}
               pageSize={invitationsPageSize}
               onPageChange={setInvitationsPage}
-              onPageSizeChange={(size) => {
-                setInvitationsPageSize(size);
-                setInvitationsPage(1);
-              }}
               itemLabel="invitations"
             />
           </div>
@@ -448,9 +458,19 @@ export default function UserManagement() {
         
         {/* Users List Section */}
         <div className="space-y-3">
-          <h3 className="text-sm font-medium text-muted-foreground">
-            Organization Users
-          </h3>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h3 className="text-sm font-medium text-muted-foreground">
+              Organization Users
+            </h3>
+            <PageSizeSelector
+              pageSize={usersPageSize}
+              onPageSizeChange={(size) => {
+                setUsersPageSize(size);
+                setUsersPage(1);
+              }}
+              className="justify-end"
+            />
+          </div>
           {isLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
@@ -563,15 +583,11 @@ export default function UserManagement() {
                   </div>
                 );
               })}
-              <ListPaginationControls
+              <PageNavigation
                 totalItems={totalUsers}
                 page={usersPage}
                 pageSize={usersPageSize}
                 onPageChange={setUsersPage}
-                onPageSizeChange={(size) => {
-                  setUsersPageSize(size);
-                  setUsersPage(1);
-                }}
                 itemLabel="users"
               />
             </div>

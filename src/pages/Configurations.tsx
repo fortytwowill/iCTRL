@@ -203,7 +203,7 @@ export default function Configurations() {
                 <CardTitle>Custom Settings</CardTitle>
               </div>
               <CardDescription>
-                Customize labels and naming used across IMStool
+                Customize labels and naming used across InventoryCTRL
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

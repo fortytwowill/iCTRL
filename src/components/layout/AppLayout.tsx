@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getBillingRouteForPlan, getPlanDefinition, isPaidPlan } from "@/lib/planCatalog";
+import { fullWidthClassName } from "react-remove-scroll-bar";
 
 const mainNavItems = [
   { path: "/", label: "Inventory", icon: Package },
@@ -35,7 +36,7 @@ const logSubItems = [
 ];
 
 const settingsSubItems = [
-  { path: "/manage", label: "Manage Items", icon: Package },
+  { path: "/manage", label: "Management", icon: Package },
   { path: "/configurations", label: "Configurations", icon: Settings },
 ];
 
@@ -340,7 +341,7 @@ export function AppLayout() {
       </main>
 
       {/* Mobile Bottom Nav */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 glass-card border-t md:hidden">
+      <nav className={cn("fixed bottom-0 left-0 right-0 z-50 glass-card border-t md:hidden", fullWidthClassName)}>
         <div className="flex items-center justify-around py-2">
           {[
             { path: "/", label: "Inventory", icon: Package },
