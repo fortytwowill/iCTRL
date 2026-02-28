@@ -484,7 +484,7 @@ export default function Dashboard() {
             className="shrink-0 self-start sm:self-auto"
           >
             <CheckSquare className="h-4 w-4 mr-2" />
-            {selectionMode ? "Exit Selection" : "Select Items"}
+            {selectionMode ? "Exit Selection" : "Bulk QR Print"}
           </Button>
           {selectionMode && selectedItems.length > 0 && (
             <Button onClick={handlePrintSelectedQRCodes} className="shrink-0 self-start sm:self-auto">
@@ -669,7 +669,7 @@ export default function Dashboard() {
         <Card className="glass-card">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <Table className="min-w-[1080px]">
+              <Table className="min-w-[1100px]">
                 <TableHeader className="bg-muted/60">
                   <TableRow className="border-b-2 border-border">
                     {selectionMode && (
@@ -682,15 +682,15 @@ export default function Dashboard() {
                       </TableHead>
                     )}
                     <TableHead className="w-[140px] font-bold text-foreground">Code</TableHead>
-                    <TableHead className="w-[90px] font-bold text-foreground">Vendor Code</TableHead>
-                    <TableHead className="min-w-[360px] font-bold text-foreground">Description</TableHead>
-                    <TableHead className="w-[120px] font-bold text-foreground">Category</TableHead>
-                    <TableHead className="w-[110px] font-bold text-foreground">Vendor</TableHead>
+                    <TableHead className="w-[80px] font-bold text-foreground">Vendor Code</TableHead>
+                    <TableHead className="min-w-[340px] font-bold text-foreground">Description</TableHead>
+                    <TableHead className="w-[110px] font-bold text-foreground">Category</TableHead>
+                    <TableHead className="w-[90px] font-bold text-foreground">Vendor</TableHead>
                     <TableHead className="w-[40px] text-center font-bold text-foreground">ABC</TableHead>
                     <TableHead className="w-[50px] text-center font-bold text-foreground">Qty</TableHead>
                     <TableHead className="w-[55px] text-center font-bold text-foreground">Optimal</TableHead>
                     <TableHead className="w-[75px] text-center font-bold text-foreground">TT Value</TableHead>
-                    <TableHead className="w-[160px] text-center font-bold text-foreground">Status</TableHead>
+                    <TableHead className="w-[190px] text-center font-bold text-foreground">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -813,7 +813,7 @@ export default function Dashboard() {
                             <Badge
                               variant={status.variant === "warning" ? "outline" : status.variant}
                               className={cn(
-                                "text-xs",
+                                "whitespace-nowrap px-2 text-[11px] sm:text-xs",
                                 status.variant === "warning" && "border-warning text-warning bg-warning/10",
                               )}
                             >
@@ -913,7 +913,7 @@ export default function Dashboard() {
                     <Badge
                       variant={status.variant === "warning" ? "outline" : status.variant}
                       className={cn(
-                        "w-full justify-center",
+                        "w-full justify-center whitespace-nowrap px-2 text-[11px] sm:text-xs",
                         status.variant === "warning" && "border-warning text-warning bg-warning/10",
                       )}
                     >
