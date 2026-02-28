@@ -127,6 +127,7 @@ export interface AuthContextType {
   user: User | null;
   session: Session | null;
   profile: Profile | null;
+  organizationName: string | null;
   role: UserRole;
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
@@ -134,6 +135,8 @@ export interface AuthContextType {
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: Error | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: Error | null }>;
+  updateProfileName: (fullName: string) => Promise<{ error: Error | null }>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<{ error: Error | null }>;
   isAdmin: boolean;
   isMasterAdmin: boolean;
   isReadOnly: boolean;
@@ -158,6 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [organizationName, setOrganizationName] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -192,6 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         fetchProfile(nextUser.id);
       } else {
         setProfile(null);
+        setOrganizationName(null);
         setIsLoading(false);
       }
     });
@@ -226,9 +231,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .single();
 
       if (error) throw error;
-      setProfile(data as Profile);
+      const nextProfile = data as Profile;
+      setProfile(nextProfile);
+
+      if (nextProfile.organization_id) {
+        const { data: organizationData, error: organizationError } = await supabase
+          .from("organizations")
+          .select("name")
+          .eq("id", nextProfile.organization_id)
+          .single();
+
+        if (organizationError) throw organizationError;
+        setOrganizationName(organizationData?.name || null);
+      } else {
+        setOrganizationName(null);
+      }
     } catch (error) {
       console.error("Error fetching profile:", error);
+      setOrganizationName(null);
     } finally {
       setIsLoading(false);
     }
@@ -277,6 +297,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     trackLogout();
     await supabase.auth.signOut();
     setProfile(null);
+    setOrganizationName(null);
     setUser(null);
   };
 
@@ -293,6 +314,70 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updatePassword = async (newPassword: string) => {
     try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      return { error };
+    } catch (error) {
+      return { error: error as Error };
+    }
+  };
+
+  const updateProfileName = async (fullName: string) => {
+    try {
+      if (!user) {
+        return { error: new Error("No active user session.") };
+      }
+
+      const trimmedName = fullName.trim();
+      if (!trimmedName) {
+        return { error: new Error("User name is required.") };
+      }
+
+      const { error } = await supabase
+        .from("profiles")
+        .update({ full_name: trimmedName })
+        .eq("id", user.id);
+
+      if (error) throw error;
+
+      await fetchProfile(user.id);
+      return { error: null };
+    } catch (error) {
+      return { error: error as Error };
+    }
+  };
+
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    try {
+      const current = currentPassword.trim();
+      if (!user?.email) {
+        return { error: new Error("No active user session.") };
+      }
+      if (!current) {
+        return { error: new Error("Current password is required.") };
+      }
+      if (newPassword.length < 10) {
+        return { error: new Error("Password must be at least 10 characters.") };
+      }
+      if (!/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
+        return {
+          error: new Error(
+            "Password must include at least one uppercase letter, one lowercase letter, and one number."
+          ),
+        };
+      }
+      if (currentPassword === newPassword) {
+        return { error: new Error("New password must be different from current password.") };
+      }
+
+      const { error: verifyError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      });
+
+      if (verifyError) {
+        return { error: new Error("Current password is incorrect.") };
+      }
+
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       return { error };
     } catch (error) {
@@ -502,6 +587,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     session,
     profile,
+    organizationName,
     role: profile?.role || "user",
     isLoading,
     signIn,
@@ -509,6 +595,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut,
     resetPassword,
     updatePassword,
+    updateProfileName,
+    changePassword,
     isAdmin,
     isMasterAdmin,
     isReadOnly,

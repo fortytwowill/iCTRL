@@ -3,7 +3,7 @@ import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   Package, ScanLine, ClipboardList, Settings,
   ArrowDownLeft, ArrowUpRight, ChevronDown, Menu, LogOut,
-  CreditCard, Zap, Clock,
+  CreditCard, Zap, Clock, User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -117,7 +117,7 @@ function PlanBanner({ plan, daysLeft }: { plan: string; daysLeft: number | null 
 
 export function AppLayout() {
   const location = useLocation();
-  const { signOut, user, isAdmin, isReadOnly } = useAuth();
+  const { signOut, user, profile, isAdmin, isReadOnly } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { plan, daysLeft } = usePlanStatus();
   const visibleMainNavItems = isReadOnly
@@ -136,6 +136,7 @@ export function AppLayout() {
         : isPaidPlan(plan)
           ? getPlanDefinition(plan)?.name ?? null
           : null;
+  const userDisplayName = profile?.full_name?.trim() || user?.email?.split("@")[0] || "User";
 
   const NavLink = ({ path, label, icon: Icon, onClick }: { path: string; label: string; icon: React.ElementType; onClick?: () => void }) => {
     const isActive = location.pathname === path;
@@ -250,7 +251,7 @@ export function AppLayout() {
                   <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center text-xs font-medium">
                     {user?.email?.charAt(0).toUpperCase() || "U"}
                   </div>
-                  <span className="hidden lg:inline">{user?.email?.split('@')[0] || "User"}</span>
+                  <span className="hidden lg:inline">{userDisplayName}</span>
                   <ChevronDown className="h-3 w-3" />
                 </Button>
               </DropdownMenuTrigger>
@@ -258,6 +259,13 @@ export function AppLayout() {
                 <div className="px-2 py-1.5 text-sm text-muted-foreground">
                   {user?.email}
                 </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/profile-settings" className="flex items-center gap-2">
+                    <User className="h-4 w-4" />
+                    Profile Settings
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                   <Link to={billingRoute} className="flex items-center gap-2">
@@ -318,6 +326,21 @@ export function AppLayout() {
                 )}
                 
                 <div className="border-t my-2" />
+                <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Account
+                </span>
+                <NavLink
+                  path="/profile-settings"
+                  label="Profile Settings"
+                  icon={User}
+                  onClick={() => setMobileMenuOpen(false)}
+                />
+                <NavLink
+                  path={billingRoute}
+                  label="Billing & Plan"
+                  icon={CreditCard}
+                  onClick={() => setMobileMenuOpen(false)}
+                />
                 <button
                   type="button"
                   onClick={() => {

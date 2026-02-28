@@ -17,8 +17,8 @@ import Scanner from "./pages/Scanner";
 import OutputLogs from "./pages/OutputLogs";
 import InputLogs from "./pages/InputLogs";
 import Manage from "./pages/Manage";
-import Settings from "./pages/Settings";
 import Configurations from "./pages/Configurations";
+import ProfileSettings from "./pages/ProfileSettings";
 import NotFound from "./pages/NotFound";
 import { initPostHog } from "./lib/analytics";
 
@@ -81,6 +81,7 @@ const App = () => (
             >
               <Route path="/" element={<Dashboard />} />
               <Route path="/billing-plan" element={<BillingPlan />} />
+              <Route path="/profile-settings" element={<ProfileSettings />} />
               <Route
                 path="/scanner"
                 element={
