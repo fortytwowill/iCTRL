@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
+import { invokeEdgeFunctionWithFreshSession } from "@/lib/supabaseEdgeInvoke";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,11 +10,36 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 import { Loader2, CheckCircle, XCircle, Mail } from "lucide-react";
 
+type AcceptInvitationResponse = {
+  success: boolean;
+  invitation?: {
+    id: string;
+    email: string;
+    role: string;
+    status: string;
+    organizationName: string;
+    organizationId: string;
+  };
+  account?: {
+    hasFullName: boolean;
+    profileProvisioned: boolean;
+  };
+  reconciled?: boolean;
+  alreadyAccepted?: boolean;
+  code?: string;
+  error?: string;
+};
+
+function isStrongPassword(value: string) {
+  return value.length >= 10 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value);
+}
+
 export default function AcceptInvitation() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { toast } = useToast();
-  
+  const redirectTimerRef = useRef<number | null>(null);
+
   const [status, setStatus] = useState<"loading" | "form" | "success" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState("");
   const [invitationData, setInvitationData] = useState<{
@@ -21,67 +47,155 @@ export default function AcceptInvitation() {
     organizationName: string;
     role: string;
   } | null>(null);
-  
+
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const callAcceptInvitation = useCallback(async ({
-    token,
-    fullNameValue,
-    preview = false,
-  }: {
-    token?: string | null;
-    fullNameValue?: string;
-    preview?: boolean;
-  }) => {
-    const { data, error } = await supabase.functions.invoke("accept-invitation", {
-      body: {
-        ...(token ? { token } : {}),
-        ...(fullNameValue ? { fullName: fullNameValue } : {}),
-        ...(preview ? { preview: true } : {}),
-      },
-    });
-
-    if (error) {
-      const parsed = await parseFunctionInvokeError(error);
-      const errorMessage =
-        parsed.code === "expired"
-          ? "This invitation has expired. Please request a new invitation."
-          : parsed.code === "email_unconfirmed"
-            ? "Please confirm your email before completing account setup."
-          : parsed.code === "forbidden"
-            ? "This invitation does not belong to your account email."
-            : parsed.code === "not_found"
-              ? "Invitation not found. Please use the latest invite email."
-              : parsed.message || "Failed to accept invitation";
-      throw new Error(errorMessage);
+  const completeSuccess = useCallback(() => {
+    setStatus("success");
+    if (redirectTimerRef.current !== null) {
+      window.clearTimeout(redirectTimerRef.current);
     }
+    redirectTimerRef.current = window.setTimeout(() => navigate("/"), 2000);
+  }, [navigate]);
 
-    if (!data?.success) {
-      const code = data?.code;
-      const errorMessage =
-        code === "expired"
-          ? "This invitation has expired. Please request a new invitation."
-          : code === "email_unconfirmed"
-            ? "Please confirm your email before completing account setup."
-          : code === "forbidden"
-            ? "This invitation does not belong to your account email."
-            : code === "not_found"
-              ? "Invitation not found. Please use the latest invite email."
-              : data?.error || "Failed to accept invitation";
-      throw new Error(errorMessage);
-    }
-
-    return data;
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
   }, []);
+
+  const getFriendlyAcceptInvitationError = useCallback(async (error: unknown) => {
+    const parsed = await parseFunctionInvokeError(error);
+    const lowerMessage = (parsed.message || "").toLowerCase();
+
+    if (parsed.code === "expired") {
+      return "This invitation has expired. Please request a new invitation.";
+    }
+    if (parsed.code === "email_unconfirmed") {
+      return "Please confirm your email before completing account setup.";
+    }
+    if (parsed.code === "forbidden") {
+      return "This invitation does not belong to your account email.";
+    }
+    if (parsed.code === "not_found") {
+      return "Invitation not found. Please use the latest invite email.";
+    }
+    if (
+      lowerMessage.includes("failed to send a request to the edge function") ||
+      lowerMessage.includes("failed to fetch") ||
+      lowerMessage.includes("network")
+    ) {
+      return "We couldn't finish invitation setup automatically. Please try again.";
+    }
+
+    return parsed.message || "Failed to accept invitation";
+  }, []);
+
+  const getCurrentProfileState = useCallback(async (userId: string) => {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("full_name, organization_id")
+      .eq("id", userId)
+      .maybeSingle();
+
+    return {
+      fullName: profile?.full_name?.trim() || "",
+      organizationId: profile?.organization_id || null,
+    };
+  }, []);
+
+  const callAcceptInvitation = useCallback(
+    async ({
+      token,
+      fullNameValue,
+      preview = false,
+    }: {
+      token?: string | null;
+      fullNameValue?: string;
+      preview?: boolean;
+    }) => {
+      const { data, error } = await invokeEdgeFunctionWithFreshSession<AcceptInvitationResponse>(
+        "accept-invitation",
+        {
+          ...(token ? { token } : {}),
+          ...(fullNameValue ? { fullName: fullNameValue } : {}),
+          ...(preview ? { preview: true } : {}),
+        }
+      );
+
+      if (error) {
+        throw error;
+      }
+
+      if (!data?.success) {
+        const code = data?.code;
+        const message =
+          code === "expired"
+            ? "This invitation has expired. Please request a new invitation."
+            : code === "email_unconfirmed"
+              ? "Please confirm your email before completing account setup."
+              : code === "forbidden"
+                ? "This invitation does not belong to your account email."
+                : code === "not_found"
+                  ? "Invitation not found. Please use the latest invite email."
+                  : data?.error || "Failed to accept invitation";
+        throw new Error(message);
+      }
+
+      return data;
+    },
+    []
+  );
+
+  const recoverInvitationCompletion = useCallback(
+    async ({
+      token,
+      fullNameValue,
+      userId,
+    }: {
+      token?: string | null;
+      fullNameValue?: string;
+      userId: string;
+    }) => {
+      try {
+        const preview = await callAcceptInvitation({ token, preview: true });
+        if (preview.invitation?.status === "accepted") {
+          return true;
+        }
+
+        const profileState = await getCurrentProfileState(userId);
+        const resolvedFullName = fullNameValue?.trim() || profileState.fullName;
+        const isProvisioned =
+          Boolean(preview.account?.profileProvisioned) ||
+          Boolean(
+            profileState.organizationId &&
+            preview.invitation?.organizationId &&
+            profileState.organizationId === preview.invitation.organizationId
+          );
+
+        if (!resolvedFullName || !isProvisioned) {
+          return false;
+        }
+
+        await callAcceptInvitation({ token, fullNameValue: resolvedFullName });
+        const finalPreview = await callAcceptInvitation({ token, preview: true });
+        return finalPreview.invitation?.status === "accepted";
+      } catch {
+        return false;
+      }
+    },
+    [callAcceptInvitation, getCurrentProfileState]
+  );
 
   const verifyInvitation = useCallback(async () => {
     try {
       const token = searchParams.get("token");
 
-      // If we have access/refresh tokens in hash, this is a Supabase email callback.
       const hashParams = new URLSearchParams(window.location.hash.substring(1));
       const accessToken = hashParams.get("access_token");
       const refreshToken = hashParams.get("refresh_token");
@@ -106,10 +220,11 @@ export default function AcceptInvitation() {
           setErrorMessage("Invalid invitation link. Please check your email for the correct link.");
           return;
         }
-
       }
 
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (!session?.user) {
         setStatus("error");
         setErrorMessage("Session not found. Please click the link in your invitation email.");
@@ -122,42 +237,72 @@ export default function AcceptInvitation() {
       setInvitationData({
         email: invitation?.email || session.user.email || "",
         organizationName:
-          invitation?.organizationName
-          || session.user.user_metadata?.invited_org_name
-          || session.user.user_metadata?.organization_name
-          || "Unknown Organization",
+          invitation?.organizationName ||
+          session.user.user_metadata?.invited_org_name ||
+          session.user.user_metadata?.organization_name ||
+          "Unknown Organization",
         role: invitation?.role || session.user.user_metadata?.invited_role || "read_only",
       });
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("full_name")
-        .eq("id", session.user.id)
-        .maybeSingle();
+      const profileState = await getCurrentProfileState(session.user.id);
+      if (profileState.fullName) {
+        setFullName(profileState.fullName);
+      }
 
-      const profileHasName = Boolean(profile?.full_name?.trim());
       const invitationAccepted = invitation?.status === "accepted";
+      const profileHasName = Boolean(profileState.fullName);
+      const profileProvisioned =
+        Boolean(acceptResult?.account?.profileProvisioned) ||
+        Boolean(
+          profileState.organizationId &&
+          invitation?.organizationId &&
+          profileState.organizationId === invitation.organizationId
+        );
 
       if (invitationAccepted && profileHasName) {
-        setStatus("success");
-        setTimeout(() => navigate("/"), 2000);
-      } else {
-        setStatus("form");
+        completeSuccess();
+        return;
       }
+
+      if (token && profileHasName && profileProvisioned) {
+        const repaired = await recoverInvitationCompletion({
+          token,
+          fullNameValue: profileState.fullName,
+          userId: session.user.id,
+        });
+
+        if (repaired) {
+          completeSuccess();
+          return;
+        }
+      }
+
+      setStatus("form");
     } catch (error) {
       console.error("Error verifying invitation:", error);
       setStatus("error");
-      setErrorMessage((error as Error).message || "Failed to verify invitation. Please try again.");
+      setErrorMessage(
+        (await getFriendlyAcceptInvitationError(error)) ||
+          "Failed to verify invitation. Please try again."
+      );
     }
-  }, [callAcceptInvitation, navigate, searchParams]);
+  }, [
+    callAcceptInvitation,
+    completeSuccess,
+    getCurrentProfileState,
+    getFriendlyAcceptInvitationError,
+    navigate,
+    recoverInvitationCompletion,
+    searchParams,
+  ]);
 
   useEffect(() => {
     verifyInvitation();
   }, [verifyInvitation]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+
     if (!fullName.trim()) {
       toast({
         variant: "destructive",
@@ -166,16 +311,26 @@ export default function AcceptInvitation() {
       });
       return;
     }
-    
-    if (password.length < 6) {
+
+    if (password.length < 10) {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Password must be at least 6 characters",
+        description: "Password must be at least 10 characters",
       });
       return;
     }
-    
+
+    if (!isStrongPassword(password)) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description:
+          "Password must include at least one uppercase letter, one lowercase letter, and one number.",
+      });
+      return;
+    }
+
     if (password !== confirmPassword) {
       toast({
         variant: "destructive",
@@ -184,12 +339,14 @@ export default function AcceptInvitation() {
       });
       return;
     }
-    
+
     setIsSubmitting(true);
-    
+
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (!session?.user) {
         setStatus("error");
         setErrorMessage("Session not found. Please click the link in your invitation email.");
@@ -200,22 +357,42 @@ export default function AcceptInvitation() {
         password,
         data: {
           ...session.user.user_metadata,
-          full_name: fullName,
+          full_name: fullName.trim(),
         },
       });
       if (userUpdateError) throw userUpdateError;
 
-      const token = searchParams.get("token");
-      await callAcceptInvitation({ token, fullNameValue: fullName });
+      const refreshResult = await supabase.auth.refreshSession();
+      if (refreshResult.error) throw refreshResult.error;
 
-      setStatus("success");
-      setTimeout(() => navigate("/"), 2000);
+      const token = searchParams.get("token");
+
+      try {
+        await callAcceptInvitation({ token, fullNameValue: fullName.trim() });
+        completeSuccess();
+        return;
+      } catch (finalizeError) {
+        const recovered = await recoverInvitationCompletion({
+          token,
+          fullNameValue: fullName.trim(),
+          userId: session.user.id,
+        });
+
+        if (recovered) {
+          completeSuccess();
+          return;
+        }
+
+        throw new Error(await getFriendlyAcceptInvitationError(finalizeError));
+      }
     } catch (error) {
       console.error("Error completing registration:", error);
       toast({
         variant: "destructive",
         title: "Error",
-        description: (error as Error).message || "Failed to complete registration. Please try again.",
+        description:
+          (error as Error).message ||
+          "We couldn't finish invitation setup automatically. Please try again.",
       });
     } finally {
       setIsSubmitting(false);
@@ -285,7 +462,7 @@ export default function AcceptInvitation() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="mb-4 p-3 bg-muted rounded-lg">
+          <div className="mb-4 rounded-lg bg-muted p-3">
             <p className="text-sm text-muted-foreground">
               <strong>Email:</strong> {invitationData?.email}
             </p>
@@ -293,7 +470,7 @@ export default function AcceptInvitation() {
               <strong>Role:</strong> {invitationData?.role}
             </p>
           </div>
-          
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="fullName">Full Name</Label>
@@ -302,11 +479,11 @@ export default function AcceptInvitation() {
                 type="text"
                 placeholder="Your full name"
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(event) => setFullName(event.target.value)}
                 disabled={isSubmitting}
               />
             </div>
-            
+
             <div className="space-y-2">
               <Label htmlFor="password">Set Password</Label>
               <Input
@@ -314,11 +491,14 @@ export default function AcceptInvitation() {
                 type="password"
                 placeholder="Create a password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(event) => setPassword(event.target.value)}
                 disabled={isSubmitting}
               />
+              <p className="text-xs text-muted-foreground">
+                Minimum 10 characters with uppercase, lowercase, and a number.
+              </p>
             </div>
-            
+
             <div className="space-y-2">
               <Label htmlFor="confirmPassword">Confirm Password</Label>
               <Input
@@ -326,13 +506,13 @@ export default function AcceptInvitation() {
                 type="password"
                 placeholder="Confirm your password"
                 value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
+                onChange={(event) => setConfirmPassword(event.target.value)}
                 disabled={isSubmitting}
               />
             </div>
-            
+
             <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Complete Registration
             </Button>
           </form>

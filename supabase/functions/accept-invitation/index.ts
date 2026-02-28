@@ -41,6 +41,16 @@ function isValidRole(role: string): role is InviteRole {
   return role === "read_only" || role === "user" || role === "admin" || role === "master_admin";
 }
 
+function maskToken(token: string | null | undefined) {
+  if (!token) return null;
+  if (token.length <= 8) return token;
+  return `${token.slice(0, 4)}...${token.slice(-4)}`;
+}
+
+function logEvent(event: string, payload: Record<string, unknown>) {
+  console.log(JSON.stringify({ event, ...payload }));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders(req) });
@@ -76,10 +86,21 @@ Deno.serve(async (req) => {
       return errorResponse(req, 401, "unauthorized", "Unauthorized - please log in again");
     }
 
-    const body = await req.json().catch(() => ({})) as { token?: string; fullName?: string; preview?: boolean };
+    const body = (await req.json().catch(() => ({}))) as {
+      token?: string;
+      fullName?: string;
+      preview?: boolean;
+    };
     const token = body.token?.trim() || user.user_metadata?.invitation_token;
     const fullName = body.fullName?.trim() || null;
     const previewOnly = body.preview === true;
+
+    logEvent("accept_invitation_request", {
+      previewOnly,
+      userId: user.id,
+      email: user.email,
+      token: maskToken(token),
+    });
 
     if (!token) {
       return errorResponse(req, 400, "invalid_request", "Invitation token is required");
@@ -92,11 +113,22 @@ Deno.serve(async (req) => {
       .single();
 
     if (invitationError || !invitation) {
+      logEvent("accept_invitation_not_found", {
+        userId: user.id,
+        email: user.email,
+        token: maskToken(token),
+      });
       return errorResponse(req, 404, "not_found", "Invitation not found");
     }
 
     const invitationEmail = invitation.email.toLowerCase();
     if (invitationEmail !== user.email.toLowerCase()) {
+      logEvent("accept_invitation_email_mismatch", {
+        invitationId: invitation.id,
+        userId: user.id,
+        accountEmail: user.email,
+        invitationEmail: invitation.email,
+      });
       return errorResponse(req, 403, "forbidden", "This invitation does not match your account email");
     }
 
@@ -109,28 +141,48 @@ Deno.serve(async (req) => {
     }
 
     const invitationRole = isValidRole(invitation.role) ? invitation.role : "read_only";
-    const organizationName = (invitation.organizations as { name?: string } | null)?.name ?? "Unknown Organization";
+    const organizationName =
+      (invitation.organizations as { name?: string } | null)?.name ?? "Unknown Organization";
+
+    const { data: existingProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("id, organization_id, role, full_name")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const profileProvisioned = Boolean(
+      existingProfile &&
+        existingProfile.organization_id === invitation.organization_id &&
+        existingProfile.role === invitationRole
+    );
 
     if (previewOnly) {
-      const { data: existingProfile } = await supabaseAdmin
-        .from("profiles")
-        .select("full_name")
-        .eq("id", user.id)
-        .maybeSingle();
+      logEvent("accept_invitation_preview", {
+        invitationId: invitation.id,
+        userId: user.id,
+        invitationStatus: invitation.status,
+        profileProvisioned,
+      });
 
-      return jsonResponse({
-        success: true,
-        invitation: {
-          id: invitation.id,
-          email: invitation.email,
-          role: invitationRole,
-          status: invitation.status,
-          organizationName,
+      return jsonResponse(
+        {
+          success: true,
+          invitation: {
+            id: invitation.id,
+            email: invitation.email,
+            role: invitationRole,
+            status: invitation.status,
+            organizationName,
+            organizationId: invitation.organization_id,
+          },
+          account: {
+            hasFullName: Boolean(existingProfile?.full_name?.trim()),
+            profileProvisioned,
+          },
+          alreadyAccepted: invitation.status === "accepted",
         },
-        account: {
-          hasFullName: Boolean(existingProfile?.full_name?.trim()),
-        },
-      }, req);
+        req
+      );
     }
 
     if (!fullName) {
@@ -152,11 +204,7 @@ Deno.serve(async (req) => {
       return errorResponse(req, 409, "email_unconfirmed", "Please confirm your email before completing invitation");
     }
 
-    const { data: existingProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("id, organization_id, role")
-      .eq("id", user.id)
-      .maybeSingle();
+    let reconciled = false;
 
     if (!existingProfile) {
       const { error: insertProfileError } = await supabaseAdmin
@@ -165,28 +213,45 @@ Deno.serve(async (req) => {
           id: user.id,
           organization_id: invitation.organization_id,
           role: invitationRole,
-          full_name: fullName.trim(),
+          full_name: fullName,
         });
 
       if (insertProfileError) {
         return errorResponse(req, 500, "internal_error", "Failed to create profile");
       }
+      reconciled = true;
+      logEvent("accept_invitation_profile_created", {
+        invitationId: invitation.id,
+        userId: user.id,
+      });
     } else {
-      const { error: updateProfileError } = await supabaseAdmin
-        .from("profiles")
-        .update({
-          organization_id: invitation.organization_id,
-          role: invitationRole,
-          full_name: fullName.trim(),
-        })
-        .eq("id", user.id);
+      const needsProfileUpdate =
+        existingProfile.organization_id !== invitation.organization_id ||
+        existingProfile.role !== invitationRole ||
+        existingProfile.full_name?.trim() !== fullName;
 
-      if (updateProfileError) {
-        return errorResponse(req, 500, "internal_error", "Failed to update profile");
+      if (needsProfileUpdate) {
+        const { error: updateProfileError } = await supabaseAdmin
+          .from("profiles")
+          .update({
+            organization_id: invitation.organization_id,
+            role: invitationRole,
+            full_name: fullName,
+          })
+          .eq("id", user.id);
+
+        if (updateProfileError) {
+          return errorResponse(req, 500, "internal_error", "Failed to update profile");
+        }
+        reconciled = true;
+        logEvent("accept_invitation_profile_updated", {
+          invitationId: invitation.id,
+          userId: user.id,
+        });
       }
     }
 
-    if (invitation.status === "pending") {
+    if (invitation.status !== "accepted") {
       const { error: updateInvitationError } = await supabaseAdmin
         .from("organization_invitations")
         .update({
@@ -198,18 +263,40 @@ Deno.serve(async (req) => {
       if (updateInvitationError) {
         return errorResponse(req, 500, "internal_error", "Failed to mark invitation as accepted");
       }
+      reconciled = true;
+      logEvent("accept_invitation_marked_accepted", {
+        invitationId: invitation.id,
+        userId: user.id,
+      });
     }
 
-    return jsonResponse({
-      success: true,
-      invitation: {
-        id: invitation.id,
-        email: invitation.email,
-        role: invitationRole,
-        status: "accepted",
-        organizationName,
+    logEvent("accept_invitation_success", {
+      invitationId: invitation.id,
+      userId: user.id,
+      alreadyAccepted: invitation.status === "accepted",
+      reconciled,
+    });
+
+    return jsonResponse(
+      {
+        success: true,
+        invitation: {
+          id: invitation.id,
+          email: invitation.email,
+          role: invitationRole,
+          status: "accepted",
+          organizationName,
+          organizationId: invitation.organization_id,
+        },
+        account: {
+          hasFullName: Boolean(fullName),
+          profileProvisioned: true,
+        },
+        reconciled,
+        alreadyAccepted: invitation.status === "accepted",
       },
-    }, req);
+      req
+    );
   } catch (error) {
     console.error("accept-invitation error:", error);
     return errorResponse(req, 500, "internal_error", (error as Error).message);
