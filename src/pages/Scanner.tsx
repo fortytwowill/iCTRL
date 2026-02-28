@@ -12,10 +12,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { BarcodeScanner } from "@/components/scanner/BarcodeScanner";
-import { Item } from "@/types/inventory";
+import { ScannedItemsList } from "@/components/scanner/ScannedItemsList";
+import { Item, ScannedCheckoutItem } from "@/types/inventory";
 import {
   useLookupItemByCode,
-  useCheckoutItem,
+  useCheckoutItemsBatch,
   useProjects,
   useProjectLabel,
   useReturnItem,
@@ -29,25 +30,25 @@ import {
   playSuccessBeep,
   playErrorBeep,
 } from "@/lib/qrParser";
-import { trackScanSuccess, trackScanFailed } from "@/lib/analytics";
+import { trackScanSuccess, trackScanFailed, trackSessionCompleted } from "@/lib/analytics";
 
 const SCAN_COOLDOWN_MS = 1500;
 type ScannerMode = "checkout" | "return";
 
 export default function Scanner() {
   const [mode, setMode] = useState<ScannerMode>("checkout");
+  const [scannedItems, setScannedItems] = useState<ScannedCheckoutItem[]>([]);
   const [scannedItem, setScannedItem] = useState<Item | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [quantity, setQuantity] = useState<number>(1);
   const [isProcessing, setIsProcessing] = useState(false);
   const lastScanRef = useRef<{ code: string; time: number } | null>(null);
+  const checkoutSessionStartedAtRef = useRef<number | null>(null);
 
   const { user, profile, isReadOnly } = useAuth();
-  // Keep scanner mode permissions aligned with route-level write access:
-  // every non-read-only role can checkout and return.
   const canUseReturnMode = !isReadOnly;
   const lookupItem = useLookupItemByCode();
-  const checkoutItem = useCheckoutItem();
+  const checkoutItemsBatch = useCheckoutItemsBatch();
   const returnItem = useReturnItem();
   const { data: projects } = useProjects();
   const { data: projectLabel } = useProjectLabel();
@@ -65,11 +66,81 @@ export default function Scanner() {
     [returnAllocations, selectedProjectId]
   );
 
+  const checkoutTotalQuantity = useMemo(
+    () => scannedItems.reduce((sum, entry) => sum + entry.quantity, 0),
+    [scannedItems]
+  );
+
+  const clearCheckoutSession = useCallback(() => {
+    setScannedItems([]);
+    setSelectedProjectId("");
+    checkoutSessionStartedAtRef.current = null;
+  }, []);
+
   const handleReset = useCallback(() => {
+    clearCheckoutSession();
     setScannedItem(null);
     setSelectedProjectId("");
     setQuantity(1);
     lastScanRef.current = null;
+  }, [clearCheckoutSession]);
+
+  const addOrIncrementScannedItem = useCallback((item: Item) => {
+    let incrementBlocked = false;
+    let addedFirstItem = false;
+
+    setScannedItems((prev) => {
+      const existingIndex = prev.findIndex((entry) => entry.item.item_code === item.item_code);
+      if (existingIndex === -1) {
+        addedFirstItem = prev.length === 0;
+        return [...prev, { item, quantity: 1 }];
+      }
+
+      const existingEntry = prev[existingIndex];
+      const maxQty = Math.max(0, item.amount);
+      if (existingEntry.quantity >= maxQty) {
+        incrementBlocked = true;
+        const next = [...prev];
+        next[existingIndex] = {
+          item,
+          quantity: Math.min(existingEntry.quantity, maxQty || existingEntry.quantity),
+        };
+        return next;
+      }
+
+      const next = [...prev];
+      next[existingIndex] = {
+        item,
+        quantity: existingEntry.quantity + 1,
+      };
+      return next;
+    });
+
+    if (addedFirstItem && checkoutSessionStartedAtRef.current === null) {
+      checkoutSessionStartedAtRef.current = Date.now();
+    }
+
+    if (incrementBlocked) {
+      playErrorBeep();
+      toast.error(`Maximum available quantity reached for ${item.item_code}.`);
+      return false;
+    }
+
+    return true;
+  }, []);
+
+  const updateScannedItemQuantity = useCallback((itemCode: string, delta: number) => {
+    setScannedItems((prev) =>
+      prev.map((entry) => {
+        if (entry.item.item_code !== itemCode) return entry;
+        const nextQuantity = Math.max(1, Math.min(entry.item.amount, entry.quantity + delta));
+        return { ...entry, quantity: nextQuantity };
+      })
+    );
+  }, []);
+
+  const removeScannedItem = useCallback((itemCode: string) => {
+    setScannedItems((prev) => prev.filter((entry) => entry.item.item_code !== itemCode));
   }, []);
 
   const handleModeChange = (nextMode: ScannerMode) => {
@@ -97,9 +168,9 @@ export default function Scanner() {
 
   useEffect(() => {
     if (mode !== "checkout") return;
-    if (!scannedItem || selectedProjectId || activeProjects.length === 0) return;
+    if (scannedItems.length === 0 || selectedProjectId || activeProjects.length !== 1) return;
     setSelectedProjectId(activeProjects[0].project_id);
-  }, [activeProjects, scannedItem, selectedProjectId, mode]);
+  }, [activeProjects, scannedItems.length, selectedProjectId, mode]);
 
   useEffect(() => {
     if (mode !== "return") return;
@@ -148,18 +219,19 @@ export default function Scanner() {
       try {
         const item = await lookupItem.mutateAsync(lookupValue);
 
-        if (mode === "checkout" && item.amount <= 0) {
-          playErrorBeep();
-          toast.error("Item out of stock!");
-          trackScanFailed({ errorType: "out_of_stock", scanType: "input" });
-          return;
-        }
+        if (mode === "checkout") {
+          if (item.amount <= 0) {
+            playErrorBeep();
+            toast.error("Item out of stock!");
+            trackScanFailed({ errorType: "out_of_stock", scanType: "input" });
+            return;
+          }
 
-        setScannedItem(item);
-        setQuantity(1);
-
-        if (mode === "checkout" && activeProjects.length > 0 && !selectedProjectId) {
-          setSelectedProjectId(activeProjects[0].project_id);
+          const didAdd = addOrIncrementScannedItem(item);
+          if (!didAdd) return;
+        } else {
+          setScannedItem(item);
+          setQuantity(1);
         }
 
         playSuccessBeep();
@@ -179,20 +251,34 @@ export default function Scanner() {
         setIsProcessing(false);
       }
     },
-    [lookupItem, activeProjects, selectedProjectId, mode]
+    [lookupItem, mode, addOrIncrementScannedItem]
   );
 
   const handleConfirmCheckout = async () => {
-    if (!scannedItem || !selectedProjectId) return;
+    if (scannedItems.length === 0 || !selectedProjectId) return;
 
     setIsProcessing(true);
     try {
-      await checkoutItem.mutateAsync({
+      const result = await checkoutItemsBatch.mutateAsync({
         project_id: selectedProjectId,
-        item_code: scannedItem.item_code,
-        quantity,
+        items: scannedItems.map(({ item, quantity: itemQuantity }) => ({
+          item_code: item.item_code,
+          quantity: itemQuantity,
+        })),
       });
-      toast.success("Checkout complete!");
+
+      toast.success(
+        `Checkout complete: ${result.total_unique_items} item${result.total_unique_items === 1 ? "" : "s"}, ${result.total_quantity} total.`
+      );
+
+      if (checkoutSessionStartedAtRef.current !== null) {
+        trackSessionCompleted({
+          totalItems: result.total_quantity,
+          scanType: "input",
+          sessionDurationMs: Date.now() - checkoutSessionStartedAtRef.current,
+        });
+      }
+
       handleReset();
     } finally {
       setIsProcessing(false);
@@ -223,38 +309,39 @@ export default function Scanner() {
   };
 
   const checkoutHeader = mode === "checkout";
+  const showResetButton = mode === "checkout" ? scannedItems.length > 0 : Boolean(scannedItem);
 
   return (
-    <div className="space-y-6 max-w-lg mx-auto">
+    <div className="mx-auto max-w-lg space-y-3.5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold gradient-text">
+          <h1 className="text-lg font-bold gradient-text sm:text-xl">
             {checkoutHeader ? "Checkout Scanner" : "Inventory Return"}
           </h1>
-          <p className="text-muted-foreground">
+          <p className="text-xs text-muted-foreground sm:text-sm">
             {checkoutHeader ? "Scan to check out items" : "Scan to return items to inventory"}
           </p>
         </div>
-        {scannedItem && (
-          <Button variant="outline" size="sm" onClick={handleReset}>
+        {showResetButton && (
+          <Button variant="outline" size="sm" onClick={handleReset} disabled={isProcessing}>
             <RotateCcw className="h-4 w-4 mr-2" />
-            Cancel
+            {mode === "checkout" ? "Clear All" : "Cancel"}
           </Button>
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-card p-1.5">
+      <div className="grid grid-cols-2 gap-1 rounded-lg border border-border/70 bg-card p-1">
         <Button
           variant={mode === "checkout" ? "default" : "ghost"}
           onClick={() => handleModeChange("checkout")}
-          className="w-full"
+          className="h-8.5 w-full text-xs sm:text-sm"
         >
           Checkout
         </Button>
         <Button
           variant={mode === "return" ? "default" : "ghost"}
           onClick={() => handleModeChange("return")}
-          className="w-full"
+          className="h-8.5 w-full text-xs sm:text-sm"
           disabled={!canUseReturnMode}
         >
           Return Items
@@ -262,7 +349,7 @@ export default function Scanner() {
       </div>
 
       {profile && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground sm:text-sm">
           <User className="h-4 w-4" />
           <span>
             Operating as: <strong>{profile.full_name || user?.email || "You"}</strong>
@@ -270,12 +357,92 @@ export default function Scanner() {
         </div>
       )}
 
-      {!scannedItem ? (
+      {mode === "checkout" ? (
+        <>
+          <Card className="glass-card">
+            <CardHeader className="pb-2.5">
+              <CardTitle className="text-sm sm:text-base">Scan QR Code</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <BarcodeScanner
+                onScan={handleScan}
+                isActive={!isProcessing}
+                placeholder="Scan item or enter code..."
+              />
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card">
+            <CardHeader className="pb-2.5">
+              <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+                <Package className="h-4 w-4 text-primary" />
+                Scanned Items
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <ScannedItemsList
+                items={scannedItems}
+                onUpdateQuantity={updateScannedItemQuantity}
+                onRemove={removeScannedItem}
+              />
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card">
+            <CardContent className="space-y-2.5 p-2.5">
+              <div className="space-y-1.5">
+                <Label htmlFor="project-select" className="sr-only">
+                  {projectLabel || "Project"}
+                </Label>
+                <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
+                  <SelectTrigger id="project-select" className="h-9 text-sm">
+                    <SelectValue
+                      placeholder={`Select ${(projectLabel || "project").toLowerCase()}...`}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeProjects.map((project) => (
+                      <SelectItem key={project.project_id} value={project.project_id}>
+                        {project.project_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {activeProjects.length === 0 && (
+                <div className="rounded-lg border border-orange-500/30 bg-orange-500/10 p-3 text-sm text-orange-700 dark:text-orange-300">
+                  No active projects available for checkout.
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  variant="outline"
+                  onClick={handleReset}
+                  disabled={isProcessing || scannedItems.length === 0}
+                  className="h-8.5 text-xs sm:w-auto sm:text-sm"
+                >
+                  Clear All
+                </Button>
+                <Button
+                  onClick={handleConfirmCheckout}
+                  disabled={isProcessing || scannedItems.length === 0 || !selectedProjectId}
+                  className="h-9 w-full text-xs sm:flex-1 sm:text-sm"
+                >
+                  <CheckCircle2 className="h-4 w-4 mr-2" />
+                  Complete Checkout ({checkoutTotalQuantity} item{checkoutTotalQuantity === 1 ? "" : "s"})
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </>
+      ) : !scannedItem ? (
         <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="text-base">Scan QR Code</CardTitle>
+          <CardHeader className="pb-2.5">
+            <CardTitle className="text-sm sm:text-base">Scan QR Code</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-0">
             <BarcodeScanner
               onScan={handleScan}
               isActive={!isProcessing}
@@ -283,80 +450,16 @@ export default function Scanner() {
             />
           </CardContent>
         </Card>
-      ) : mode === "checkout" ? (
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Package className="h-5 w-5 text-primary" />
-              Checkout Details
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="rounded-lg bg-secondary/30 p-3 space-y-1">
-              <p className="font-medium">{scannedItem.description}</p>
-              <p className="text-sm text-muted-foreground font-mono">{scannedItem.item_code}</p>
-              <p className="text-sm text-muted-foreground">
-                Available: <strong>{scannedItem.amount}</strong> units
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="project-select">{projectLabel || "Project"} *</Label>
-              <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-                <SelectTrigger id="project-select">
-                  <SelectValue
-                    placeholder={`Select a ${(projectLabel || "project").toLowerCase()}...`}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeProjects.map((project) => (
-                    <SelectItem key={project.project_id} value={project.project_id}>
-                      {project.project_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="quantity-input">Quantity</Label>
-              <Input
-                id="quantity-input"
-                type="number"
-                min={1}
-                max={scannedItem.amount}
-                value={quantity}
-                onChange={(e) =>
-                  setQuantity(Math.min(scannedItem.amount, Math.max(1, parseInt(e.target.value) || 1)))
-                }
-              />
-            </div>
-
-            <div className="flex gap-2 pt-2">
-              <Button variant="outline" className="flex-1" onClick={handleReset} disabled={isProcessing}>
-                Cancel
-              </Button>
-              <Button
-                className="flex-1"
-                onClick={handleConfirmCheckout}
-                disabled={isProcessing || !selectedProjectId}
-              >
-                <CheckCircle2 className="h-4 w-4 mr-2" />
-                Confirm Checkout
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
       ) : (
         <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Undo2 className="h-5 w-5 text-primary" />
+          <CardHeader className="pb-2.5">
+            <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+              <Undo2 className="h-4 w-4 text-primary" />
               Return Details
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="rounded-lg bg-secondary/30 p-3 space-y-1">
+          <CardContent className="space-y-2.5 pt-0">
+            <div className="space-y-1 rounded-lg bg-secondary/30 p-3">
               <p className="font-medium">{scannedItem.description}</p>
               <p className="text-sm text-muted-foreground font-mono">{scannedItem.item_code}</p>
               <p className="text-sm text-muted-foreground">
@@ -400,7 +503,7 @@ export default function Scanner() {
                     value={quantity}
                     onChange={(e) => {
                       const maxQty = selectedReturnAllocation?.allocated_quantity || 1;
-                      setQuantity(Math.min(maxQty, Math.max(1, parseInt(e.target.value) || 1)));
+                      setQuantity(Math.min(maxQty, Math.max(1, parseInt(e.target.value, 10) || 1)));
                     }}
                   />
                   {selectedReturnAllocation && (
@@ -412,12 +515,12 @@ export default function Scanner() {
               </>
             )}
 
-            <div className="flex gap-2 pt-2">
-              <Button variant="outline" className="flex-1" onClick={handleReset} disabled={isProcessing}>
+            <div className="flex gap-2 pt-1">
+              <Button variant="outline" className="h-8.5 flex-1 text-xs sm:text-sm" onClick={handleReset} disabled={isProcessing}>
                 Cancel
               </Button>
               <Button
-                className="flex-1"
+                className="h-8.5 flex-1 text-xs sm:text-sm"
                 onClick={handleConfirmReturn}
                 disabled={
                   isProcessing ||

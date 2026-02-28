@@ -57,11 +57,21 @@ export interface TransactionLog {
   items?: Item;
 }
 
+export interface ScannedCheckoutItem {
+  item: Item;
+  quantity: number;
+}
+
+export interface BatchCheckoutInputItem {
+  item_code: string;
+  quantity: number;
+}
+
 export type ScanStep = 'items';
 
 export interface ScanSession {
   project: Project | null;
-  scannedItems: { item: Item; quantity: number }[];
+  scannedItems: ScannedCheckoutItem[];
 }
 
 export interface ABCThresholds {

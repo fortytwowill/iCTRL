@@ -261,8 +261,9 @@ export default function Dashboard() {
             }
             .grid {
               display: grid;
-              grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-              gap: 10mm 6mm;
+              grid-template-columns: repeat(auto-fill, minmax(36mm, 1fr));
+              gap: 4mm;
+              justify-items: start;
             }
             .label {
               display: flex;
@@ -271,24 +272,32 @@ export default function Dashboard() {
               justify-content: flex-start;
               page-break-inside: avoid;
               text-align: center;
+              width: 32mm;
+              min-height: 32mm;
+              padding: 3mm 2.5mm;
+              border: 1px solid #d4d4d8;
+              border-radius: 2mm;
+              background: #ffffff;
             }
             .label img {
-              width: 150px;
-              height: 150px;
-              margin-bottom: 4mm;
+              width: 18mm;
+              height: 18mm;
+              margin-bottom: 2mm;
             }
             .name {
-              font-size: 12px;
+              font-size: 8px;
               font-weight: 600;
               line-height: 1.2;
-              margin-bottom: 1mm;
-              max-width: 180px;
+              margin-bottom: 0.5mm;
+              max-width: 100%;
               word-break: break-word;
             }
             .code {
-              font-size: 11px;
-              font-family: monospace;
+              font-size: 7px;
               color: #4b5563;
+              line-height: 1.2;
+              max-width: 100%;
+              word-break: break-word;
             }
             @page {
               margin: 10mm;
@@ -957,7 +966,7 @@ export default function Dashboard() {
               bulkQrRefs.current[item.item_code] = node;
             }}
             value={`Item code: ${item.item_code}`}
-            size={220}
+            size={144}
             level="M"
             includeMargin={false}
           />

@@ -534,6 +534,13 @@ export type Database = {
         }
         Returns: Json
       }
+      checkout_items_batch: {
+        Args: {
+          p_items: Json
+          p_project_id: string
+        }
+        Returns: Json
+      }
       return_item: {
         Args: {
           p_item_code: string
