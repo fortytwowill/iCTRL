@@ -30,4 +30,4 @@
 ## Governance
 
 - `docs/governance.md`
-Need update 
+Need update it
