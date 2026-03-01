@@ -27,26 +27,36 @@ async function invokeEdgeFunction<T = any>(
 ): Promise<{ data: T | null; error: Error | null }> {
   // First, ensure we have a valid session by getting the current session
   const { data: sessionData } = await supabase.auth.getSession();
-  
-  if (!sessionData.session) {
-    return { 
-      data: null, 
-      error: new Error("No active session. Please sign in again.") 
+  let currentSession = sessionData.session;
+
+  if (!currentSession) {
+    return {
+      data: null,
+      error: new Error("No active session. Please sign in again.")
     };
   }
 
   // Check if token needs refresh (expires within 60 seconds)
-  const expiresAt = sessionData.session.expires_at;
+  const expiresAt = currentSession.expires_at;
   const now = Math.floor(Date.now() / 1000);
   const shouldRefresh = expiresAt && (expiresAt - now < 60);
-  
+
   if (shouldRefresh) {
     console.log(`Token expiring soon, refreshing before ${functionName} call...`);
-    await supabase.auth.refreshSession();
+    const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+
+    if (refreshError || !refreshData.session) {
+      return {
+        data: null,
+        error: refreshError ?? new Error("Session expired. Please sign in again."),
+      };
+    }
+
+    currentSession = refreshData.session;
   }
 
   // Get the fresh access token
-  const accessToken = sessionData.session.access_token;
+  const accessToken = currentSession.access_token;
 
   // Invoke the function with explicit headers
   const result = await supabase.functions.invoke(functionName, { 
