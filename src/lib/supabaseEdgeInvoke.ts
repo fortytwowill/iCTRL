@@ -1,10 +1,6 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
-const SUPABASE_ANON_KEY =
-  import.meta.env.VITE_SUPABASE_ANON_KEY ??
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-
 function isRetryableEdgeError(error: unknown) {
   if (error instanceof FunctionsHttpError) {
     return error.context?.status === 401;
@@ -47,32 +43,16 @@ async function getFreshSession() {
 
 export async function invokeEdgeFunctionWithFreshSession<T = unknown>(
   functionName: string,
-  body: Record<string, unknown>,
-  options?: {
-    accessTokenOverride?: string | null;
-  }
+  body: Record<string, unknown>
 ): Promise<{ data: T | null; error: Error | null }> {
-  const invokeWithToken = async (accessToken: string) =>
-    supabase.functions.invoke(functionName, {
-      body,
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
+  const invokeCurrentSession = async () => supabase.functions.invoke(functionName, { body });
 
-  let firstAccessToken = options?.accessTokenOverride ?? null;
-
-  if (!firstAccessToken) {
-    const firstSession = await getFreshSession();
-    if (firstSession.error || !firstSession.session) {
-      return { data: null, error: firstSession.error };
-    }
-
-    firstAccessToken = firstSession.session.access_token;
+  const firstSession = await getFreshSession();
+  if (firstSession.error || !firstSession.session) {
+    return { data: null, error: firstSession.error };
   }
 
-  let result = await invokeWithToken(firstAccessToken);
+  let result = await invokeCurrentSession();
   if (!result.error) {
     return { data: result.data as T, error: null };
   }
@@ -86,7 +66,7 @@ export async function invokeEdgeFunctionWithFreshSession<T = unknown>(
     return { data: null, error: (refreshedSession.error ?? result.error) as Error };
   }
 
-  result = await invokeWithToken(refreshedSession.data.session.access_token);
+  result = await invokeCurrentSession();
   if (result.error) {
     return { data: null, error: result.error as Error };
   }

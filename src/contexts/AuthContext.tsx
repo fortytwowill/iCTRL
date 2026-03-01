@@ -12,15 +12,6 @@ import {
   trackSignup,
 } from "@/lib/analytics";
 
-// Get the anon key for edge function calls
-const SUPABASE_ANON_KEY =
-  import.meta.env.VITE_SUPABASE_ANON_KEY ??
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-
-/**
- * Helper function to invoke edge functions with proper headers.
- * This ensures both the apikey and authorization headers are sent correctly.
- */
 async function invokeEdgeFunction<T = any>(
   functionName: string,
   body: Record<string, unknown>
@@ -55,19 +46,8 @@ async function invokeEdgeFunction<T = any>(
     currentSession = refreshData.session;
   }
 
-  // Get the fresh access token
-  const accessToken = currentSession.access_token;
-
-  // Invoke the function with explicit headers
-  const result = await supabase.functions.invoke(functionName, { 
-    body,
-    headers: {
-      // Explicitly set the apikey header - this is REQUIRED for edge functions
-      apikey: SUPABASE_ANON_KEY,
-      // Authorization header with the user's access token
-      Authorization: `Bearer ${accessToken}`,
-    }
-  });
+  // Let the Supabase client attach the active session token to Edge Function requests.
+  const result = await supabase.functions.invoke(functionName, { body });
   
   // Check for 401 Unauthorized - might indicate stale token
   if (result.error) {
@@ -90,17 +70,8 @@ async function invokeEdgeFunction<T = any>(
         };
       }
       
-      // Get fresh token after refresh
-      const freshAccessToken = refreshData.session.access_token;
-      
-      // Retry the function call with fresh token
-      const retryResult = await supabase.functions.invoke(functionName, { 
-        body,
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${freshAccessToken}`,
-        }
-      });
+      // Retry with the client session state updated by refreshSession().
+      const retryResult = await supabase.functions.invoke(functionName, { body });
       
       if (retryResult.error) {
         return { data: null, error: retryResult.error as Error };

@@ -217,12 +217,10 @@ export default function AcceptInvitation() {
       token,
       fullNameValue,
       preview = false,
-      accessTokenOverride,
     }: {
       token?: string | null;
       fullNameValue?: string;
       preview?: boolean;
-      accessTokenOverride?: string | null;
     }) => {
       const { data, error } = await invokeEdgeFunctionWithFreshSession<AcceptInvitationResponse>(
         "accept-invitation",
@@ -230,9 +228,6 @@ export default function AcceptInvitation() {
           ...(token ? { token } : {}),
           ...(fullNameValue ? { fullName: fullNameValue } : {}),
           ...(preview ? { preview: true } : {}),
-        },
-        {
-          accessTokenOverride,
         }
       );
 
@@ -627,16 +622,13 @@ export default function AcceptInvitation() {
       }
 
       if (refreshResult.error) throw refreshResult.error;
-      const accessTokenOverride = refreshResult.data.session?.access_token ?? null;
-
       const token = searchParams.get("token");
 
       try {
-        console.warn("[AcceptInv] calling accept-invitation, token:", token?.slice(0, 8), "hasAccessTokenOverride:", Boolean(accessTokenOverride));
+        console.warn("[AcceptInv] calling accept-invitation, token:", token?.slice(0, 8));
         const acceptResult = await callAcceptInvitation({
           token,
           fullNameValue: fullName.trim(),
-          accessTokenOverride,
         });
         console.warn("[AcceptInv] accept-invitation succeeded:", acceptResult);
         await finalizeSuccess();
