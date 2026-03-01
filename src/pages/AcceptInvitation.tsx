@@ -205,6 +205,7 @@ export default function AcceptInvitation() {
       token,
       fullNameValue,
       preview = false,
+      accessTokenOverride,
     }: {
       token?: string | null;
       fullNameValue?: string;
