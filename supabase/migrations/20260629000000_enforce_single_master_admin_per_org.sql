@@ -46,10 +46,10 @@ WHERE p.organization_id = o.id
 -- Pending invitations must never assign master_admin.
 UPDATE public.organization_invitations
 SET
-  role = 'admin'::public.user_role,
+  role = 'admin',
   updated_at = NOW()
 WHERE status = 'pending'
-  AND role = 'master_admin'::public.user_role;
+  AND role = 'master_admin';
 
 CREATE OR REPLACE FUNCTION public.enforce_organization_owner()
 RETURNS trigger
@@ -363,7 +363,7 @@ CREATE OR REPLACE FUNCTION public.invite_user(
 )
 RETURNS TABLE (
   invitation_id UUID,
-  invitation_token TEXT
+  token TEXT
 )
 LANGUAGE plpgsql
 SECURITY DEFINER

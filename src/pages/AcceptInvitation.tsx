@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 import { invokeEdgeFunctionWithFreshSession } from "@/lib/supabaseEdgeInvoke";
+import { isInvitationCompletionSuccessful } from "@/lib/acceptInvitationState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -26,7 +27,9 @@ type AcceptInvitationResponse = {
   };
   reconciled?: boolean;
   alreadyAccepted?: boolean;
+  finalized?: boolean;
   code?: string;
+  stage?: string;
   error?: string;
 };
 
@@ -58,7 +61,7 @@ export default function AcceptInvitation() {
     if (redirectTimerRef.current !== null) {
       window.clearTimeout(redirectTimerRef.current);
     }
-    redirectTimerRef.current = window.setTimeout(() => navigate("/"), 2000);
+    redirectTimerRef.current = window.setTimeout(() => navigate("/", { replace: true }), 150);
   }, [navigate]);
 
   useEffect(() => {
@@ -76,9 +79,6 @@ export default function AcceptInvitation() {
     if (parsed.code === "expired") {
       return "This invitation has expired. Please request a new invitation.";
     }
-    if (parsed.code === "email_unconfirmed") {
-      return "Please confirm your email before completing account setup.";
-    }
     if (parsed.code === "forbidden") {
       return "This invitation does not belong to your account email.";
     }
@@ -88,8 +88,14 @@ export default function AcceptInvitation() {
     if (
       lowerMessage.includes("failed to send a request to the edge function") ||
       lowerMessage.includes("failed to fetch") ||
-      lowerMessage.includes("network")
+      lowerMessage.includes("network") ||
+      lowerMessage.includes("non-2xx") ||
+      lowerMessage.includes("request failed")
     ) {
+      return "We couldn't finish invitation setup automatically. Please try again.";
+    }
+
+    if (parsed.status && parsed.status >= 500) {
       return "We couldn't finish invitation setup automatically. Please try again.";
     }
 
@@ -137,9 +143,7 @@ export default function AcceptInvitation() {
         const message =
           code === "expired"
             ? "This invitation has expired. Please request a new invitation."
-            : code === "email_unconfirmed"
-              ? "Please confirm your email before completing account setup."
-              : code === "forbidden"
+            : code === "forbidden"
                 ? "This invitation does not belong to your account email."
                 : code === "not_found"
                   ? "Invitation not found. Please use the latest invite email."
@@ -164,27 +168,36 @@ export default function AcceptInvitation() {
     }) => {
       try {
         const preview = await callAcceptInvitation({ token, preview: true });
-        if (preview.invitation?.status === "accepted") {
+        let profileState = await getCurrentProfileState(userId);
+        const resolvedFullName = fullNameValue?.trim() || profileState.fullName;
+
+        if (
+          isInvitationCompletionSuccessful({
+            invitationStatus: preview.invitation?.status,
+            invitedOrganizationId: preview.invitation?.organizationId,
+            profileOrganizationId: profileState.organizationId,
+            profileFullName: profileState.fullName,
+            submittedFullName: resolvedFullName,
+          })
+        ) {
           return true;
         }
 
-        const profileState = await getCurrentProfileState(userId);
-        const resolvedFullName = fullNameValue?.trim() || profileState.fullName;
-        const isProvisioned =
-          Boolean(preview.account?.profileProvisioned) ||
-          Boolean(
-            profileState.organizationId &&
-            preview.invitation?.organizationId &&
-            profileState.organizationId === preview.invitation.organizationId
-          );
-
-        if (!resolvedFullName || !isProvisioned) {
+        if (!resolvedFullName) {
           return false;
         }
 
         await callAcceptInvitation({ token, fullNameValue: resolvedFullName });
+        profileState = await getCurrentProfileState(userId);
         const finalPreview = await callAcceptInvitation({ token, preview: true });
-        return finalPreview.invitation?.status === "accepted";
+
+        return isInvitationCompletionSuccessful({
+          invitationStatus: finalPreview.invitation?.status,
+          invitedOrganizationId: finalPreview.invitation?.organizationId,
+          profileOrganizationId: profileState.organizationId,
+          profileFullName: profileState.fullName,
+          submittedFullName: resolvedFullName,
+        });
       } catch {
         return false;
       }
@@ -249,22 +262,20 @@ export default function AcceptInvitation() {
         setFullName(profileState.fullName);
       }
 
-      const invitationAccepted = invitation?.status === "accepted";
-      const profileHasName = Boolean(profileState.fullName);
-      const profileProvisioned =
-        Boolean(acceptResult?.account?.profileProvisioned) ||
-        Boolean(
-          profileState.organizationId &&
-          invitation?.organizationId &&
-          profileState.organizationId === invitation.organizationId
-        );
-
-      if (invitationAccepted && profileHasName) {
+      if (
+        isInvitationCompletionSuccessful({
+          invitationStatus: invitation?.status,
+          invitedOrganizationId: invitation?.organizationId,
+          profileOrganizationId: profileState.organizationId,
+          profileFullName: profileState.fullName,
+          submittedFullName: profileState.fullName,
+        })
+      ) {
         completeSuccess();
         return;
       }
 
-      if (token && profileHasName && profileProvisioned) {
+      if (token && (profileState.fullName || acceptResult?.account?.profileProvisioned)) {
         const repaired = await recoverInvitationCompletion({
           token,
           fullNameValue: profileState.fullName,

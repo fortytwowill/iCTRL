@@ -33,8 +33,14 @@ function jsonResponse(payload: Record<string, unknown>, req: Request, status = 2
   });
 }
 
-function errorResponse(req: Request, status: number, code: string, error: string) {
-  return jsonResponse({ success: false, code, error }, req, status);
+function errorResponse(
+  req: Request,
+  status: number,
+  code: string,
+  error: string,
+  stage?: "lookup" | "validation" | "profile" | "invitation_update"
+) {
+  return jsonResponse({ success: false, code, error, ...(stage ? { stage } : {}) }, req, status);
 }
 
 function isValidRole(role: string): role is InviteRole {
@@ -60,18 +66,20 @@ Deno.serve(async (req) => {
     return errorResponse(req, 405, "invalid_request", "Method not allowed");
   }
 
+  let failureStage: "lookup" | "validation" | "profile" | "invitation_update" | undefined;
+
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
     if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
-      return errorResponse(req, 500, "internal_error", "Missing Supabase environment variables");
+      return errorResponse(req, 500, "internal_error", "Missing Supabase environment variables", "lookup");
     }
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      return errorResponse(req, 401, "unauthorized", "Missing authorization header");
+      return errorResponse(req, 401, "unauthorized", "Missing authorization header", "validation");
     }
 
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
@@ -83,7 +91,7 @@ Deno.serve(async (req) => {
     const user = userData.user;
 
     if (userError || !user || !user.email) {
-      return errorResponse(req, 401, "unauthorized", "Unauthorized - please log in again");
+      return errorResponse(req, 401, "unauthorized", "Unauthorized - please log in again", "validation");
     }
 
     const body = (await req.json().catch(() => ({}))) as {
@@ -103,9 +111,10 @@ Deno.serve(async (req) => {
     });
 
     if (!token) {
-      return errorResponse(req, 400, "invalid_request", "Invitation token is required");
+      return errorResponse(req, 400, "invalid_request", "Invitation token is required", "validation");
     }
 
+    failureStage = "lookup";
     const { data: invitation, error: invitationError } = await supabaseAdmin
       .from("organization_invitations")
       .select("id, organization_id, email, role, status, expires_at, organizations(name)")
@@ -118,9 +127,17 @@ Deno.serve(async (req) => {
         email: user.email,
         token: maskToken(token),
       });
-      return errorResponse(req, 404, "not_found", "Invitation not found");
+      return errorResponse(req, 404, "not_found", "Invitation not found", "lookup");
     }
 
+    logEvent("accept_invitation_invitation_loaded", {
+      invitationId: invitation.id,
+      userId: user.id,
+      invitationStatus: invitation.status,
+      previewOnly,
+    });
+
+    failureStage = "validation";
     const invitationEmail = invitation.email.toLowerCase();
     if (invitationEmail !== user.email.toLowerCase()) {
       logEvent("accept_invitation_email_mismatch", {
@@ -129,15 +146,15 @@ Deno.serve(async (req) => {
         accountEmail: user.email,
         invitationEmail: invitation.email,
       });
-      return errorResponse(req, 403, "forbidden", "This invitation does not match your account email");
+      return errorResponse(req, 403, "forbidden", "This invitation does not match your account email", "validation");
     }
 
     if (invitation.status === "expired") {
-      return errorResponse(req, 410, "expired", "This invitation has expired");
+      return errorResponse(req, 410, "expired", "This invitation has expired", "validation");
     }
 
     if (invitation.status === "pending" && new Date(invitation.expires_at) < new Date()) {
-      return errorResponse(req, 410, "expired", "This invitation has expired");
+      return errorResponse(req, 410, "expired", "This invitation has expired", "validation");
     }
 
     const invitationRole = isValidRole(invitation.role) ? invitation.role : "read_only";
@@ -180,31 +197,19 @@ Deno.serve(async (req) => {
             profileProvisioned,
           },
           alreadyAccepted: invitation.status === "accepted",
+          finalized: invitation.status === "accepted" && Boolean(existingProfile?.full_name?.trim()),
         },
         req
       );
     }
 
-    if (!fullName) {
-      return errorResponse(req, 400, "invalid_request", "Full name is required to complete invitation");
-    }
-
-    const { data: authUserRow, error: authUserError } = await supabaseAdmin
-      .schema("auth")
-      .from("users")
-      .select("email_confirmed_at")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (authUserError || !authUserRow) {
-      return errorResponse(req, 500, "internal_error", "Failed to verify account confirmation status");
-    }
-
-    if (!authUserRow.email_confirmed_at) {
-      return errorResponse(req, 409, "email_unconfirmed", "Please confirm your email before completing invitation");
+    const resolvedFullName = fullName ?? existingProfile?.full_name?.trim() ?? null;
+    if (!resolvedFullName) {
+      return errorResponse(req, 400, "invalid_request", "Full name is required to complete invitation", "validation");
     }
 
     let reconciled = false;
+    failureStage = "profile";
 
     if (!existingProfile) {
       const { error: insertProfileError } = await supabaseAdmin
@@ -213,11 +218,11 @@ Deno.serve(async (req) => {
           id: user.id,
           organization_id: invitation.organization_id,
           role: invitationRole,
-          full_name: fullName,
+          full_name: resolvedFullName,
         });
 
       if (insertProfileError) {
-        return errorResponse(req, 500, "internal_error", "Failed to create profile");
+        return errorResponse(req, 500, "internal_error", "Failed to create profile", "profile");
       }
       reconciled = true;
       logEvent("accept_invitation_profile_created", {
@@ -228,7 +233,7 @@ Deno.serve(async (req) => {
       const needsProfileUpdate =
         existingProfile.organization_id !== invitation.organization_id ||
         existingProfile.role !== invitationRole ||
-        existingProfile.full_name?.trim() !== fullName;
+        existingProfile.full_name?.trim() !== resolvedFullName;
 
       if (needsProfileUpdate) {
         const { error: updateProfileError } = await supabaseAdmin
@@ -236,21 +241,27 @@ Deno.serve(async (req) => {
           .update({
             organization_id: invitation.organization_id,
             role: invitationRole,
-            full_name: fullName,
+            full_name: resolvedFullName,
           })
           .eq("id", user.id);
 
         if (updateProfileError) {
-          return errorResponse(req, 500, "internal_error", "Failed to update profile");
+          return errorResponse(req, 500, "internal_error", "Failed to update profile", "profile");
         }
         reconciled = true;
         logEvent("accept_invitation_profile_updated", {
           invitationId: invitation.id,
           userId: user.id,
         });
+      } else {
+        logEvent("accept_invitation_profile_unchanged", {
+          invitationId: invitation.id,
+          userId: user.id,
+        });
       }
     }
 
+    failureStage = "invitation_update";
     if (invitation.status !== "accepted") {
       const { error: updateInvitationError } = await supabaseAdmin
         .from("organization_invitations")
@@ -261,10 +272,15 @@ Deno.serve(async (req) => {
         .eq("id", invitation.id);
 
       if (updateInvitationError) {
-        return errorResponse(req, 500, "internal_error", "Failed to mark invitation as accepted");
+        return errorResponse(req, 500, "internal_error", "Failed to mark invitation as accepted", "invitation_update");
       }
       reconciled = true;
       logEvent("accept_invitation_marked_accepted", {
+        invitationId: invitation.id,
+        userId: user.id,
+      });
+    } else {
+      logEvent("accept_invitation_already_accepted", {
         invitationId: invitation.id,
         userId: user.id,
       });
@@ -289,16 +305,21 @@ Deno.serve(async (req) => {
           organizationId: invitation.organization_id,
         },
         account: {
-          hasFullName: Boolean(fullName),
+          hasFullName: Boolean(resolvedFullName),
           profileProvisioned: true,
         },
         reconciled,
         alreadyAccepted: invitation.status === "accepted",
+        finalized: true,
       },
       req
     );
   } catch (error) {
     console.error("accept-invitation error:", error);
-    return errorResponse(req, 500, "internal_error", (error as Error).message);
+    logEvent("accept_invitation_error", {
+      stage: failureStage ?? "lookup",
+      error: (error as Error).message,
+    });
+    return errorResponse(req, 500, "internal_error", (error as Error).message, failureStage ?? "lookup");
   }
 });

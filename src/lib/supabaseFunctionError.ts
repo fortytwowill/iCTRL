@@ -1,6 +1,7 @@
 type ParsedFunctionError = {
   status?: number;
   code?: string;
+  stage?: string;
   message: string;
 };
 
@@ -9,8 +10,15 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 export async function parseFunctionInvokeError(error: unknown): Promise<ParsedFunctionError> {
+  const fallbackMessage =
+    error instanceof Error && error.message.toLowerCase().includes("non-2xx")
+      ? "Request failed"
+      : error instanceof Error
+        ? error.message
+        : "Request failed";
+
   const fallback: ParsedFunctionError = {
-    message: error instanceof Error ? error.message : "Request failed",
+    message: fallbackMessage,
   };
 
   if (!isObject(error)) {
@@ -30,14 +38,26 @@ export async function parseFunctionInvokeError(error: unknown): Promise<ParsedFu
       error?: string;
       message?: string;
       code?: string;
+      stage?: string;
     };
     return {
       status,
       code: body?.code,
+      stage: body?.stage,
       message: body?.error || body?.message || fallback.message,
     };
   } catch {
-    return { ...fallback, status };
+    try {
+      const rawText = (await response.clone().text()).trim();
+      const message =
+        rawText && !rawText.toLowerCase().includes("non-2xx")
+          ? rawText
+          : fallback.message;
+
+      return { ...fallback, status, message };
+    } catch {
+      return { ...fallback, status };
+    }
   }
 }
 
