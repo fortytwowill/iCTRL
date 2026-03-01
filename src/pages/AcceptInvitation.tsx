@@ -209,6 +209,7 @@ export default function AcceptInvitation() {
       token?: string | null;
       fullNameValue?: string;
       preview?: boolean;
+      accessTokenOverride?: string | null;
     }) => {
       const { data, error } = await invokeEdgeFunctionWithFreshSession<AcceptInvitationResponse>(
         "accept-invitation",
@@ -216,6 +217,9 @@ export default function AcceptInvitation() {
           ...(token ? { token } : {}),
           ...(fullNameValue ? { fullName: fullNameValue } : {}),
           ...(preview ? { preview: true } : {}),
+        },
+        {
+          accessTokenOverride,
         }
       );
 
@@ -535,13 +539,35 @@ export default function AcceptInvitation() {
       });
       if (userUpdateError) throw userUpdateError;
 
-      const refreshResult = await supabase.auth.refreshSession();
-      if (refreshResult.error) throw refreshResult.error;
+      let accessTokenOverride: string | null = null;
+
+      if (session.user.email) {
+        const signInResult = await supabase.auth.signInWithPassword({
+          email: session.user.email,
+          password,
+        });
+
+        if (signInResult.error) {
+          throw signInResult.error;
+        }
+
+        accessTokenOverride = signInResult.data.session?.access_token ?? null;
+      }
+
+      if (!accessTokenOverride) {
+        const refreshResult = await supabase.auth.refreshSession();
+        if (refreshResult.error) throw refreshResult.error;
+        accessTokenOverride = refreshResult.data.session?.access_token ?? null;
+      }
 
       const token = searchParams.get("token");
 
       try {
-        await callAcceptInvitation({ token, fullNameValue: fullName.trim() });
+        await callAcceptInvitation({
+          token,
+          fullNameValue: fullName.trim(),
+          accessTokenOverride,
+        });
         await finalizeSuccess();
         return;
       } catch (finalizeError) {

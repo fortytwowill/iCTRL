@@ -47,13 +47,11 @@ async function getFreshSession() {
 
 export async function invokeEdgeFunctionWithFreshSession<T = unknown>(
   functionName: string,
-  body: Record<string, unknown>
-): Promise<{ data: T | null; error: Error | null }> {
-  const firstSession = await getFreshSession();
-  if (firstSession.error || !firstSession.session) {
-    return { data: null, error: firstSession.error };
+  body: Record<string, unknown>,
+  options?: {
+    accessTokenOverride?: string | null;
   }
-
+): Promise<{ data: T | null; error: Error | null }> {
   const invokeWithToken = async (accessToken: string) =>
     supabase.functions.invoke(functionName, {
       body,
@@ -63,7 +61,18 @@ export async function invokeEdgeFunctionWithFreshSession<T = unknown>(
       },
     });
 
-  let result = await invokeWithToken(firstSession.session.access_token);
+  let firstAccessToken = options?.accessTokenOverride ?? null;
+
+  if (!firstAccessToken) {
+    const firstSession = await getFreshSession();
+    if (firstSession.error || !firstSession.session) {
+      return { data: null, error: firstSession.error };
+    }
+
+    firstAccessToken = firstSession.session.access_token;
+  }
+
+  let result = await invokeWithToken(firstAccessToken);
   if (!result.error) {
     return { data: result.data as T, error: null };
   }
