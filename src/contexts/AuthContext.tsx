@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
 import { User, Session, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
@@ -128,8 +128,11 @@ export interface AuthContextType {
   session: Session | null;
   profile: Profile | null;
   organizationName: string | null;
+  requiresInvitationCompletion: boolean;
+  pendingInvitationToken: string | null;
   role: UserRole;
   isLoading: boolean;
+  refreshProfile: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, fullName: string, organizationName: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
@@ -162,6 +165,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [organizationName, setOrganizationName] = useState<string | null>(null);
+  const [requiresInvitationCompletion, setRequiresInvitationCompletion] = useState(false);
+  const [pendingInvitationToken, setPendingInvitationToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -193,10 +198,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setIsLoading(false);
           return;
         }
-        fetchProfile(nextUser.id);
+        fetchProfile(nextUser.id, nextUser.email ?? null);
       } else {
         setProfile(null);
         setOrganizationName(null);
+        setRequiresInvitationCompletion(false);
+        setPendingInvitationToken(null);
         setIsLoading(false);
       }
     });
@@ -222,7 +229,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [user, profile]);
 
-  const fetchProfile = async (userId: string) => {
+  const syncInvitationCompletionState = async (
+    organizationId: string | null | undefined,
+    userEmail?: string | null
+  ) => {
+    const normalizedEmail = userEmail?.trim().toLowerCase() ?? "";
+
+    if (!organizationId || !normalizedEmail) {
+      setRequiresInvitationCompletion(false);
+      setPendingInvitationToken(null);
+      return;
+    }
+
+    try {
+      const { data: pendingInvitation, error: pendingInvitationError } = await supabase
+        .from("organization_invitations")
+        .select("token")
+        .eq("organization_id", organizationId)
+        .eq("email", normalizedEmail)
+        .eq("status", "pending")
+        .limit(1)
+        .maybeSingle();
+
+      if (pendingInvitationError) {
+        throw pendingInvitationError;
+      }
+
+      setRequiresInvitationCompletion(Boolean(pendingInvitation));
+      setPendingInvitationToken(pendingInvitation?.token ?? null);
+    } catch (error) {
+      console.error("Error checking invitation completion state:", error);
+      setRequiresInvitationCompletion(false);
+      setPendingInvitationToken(null);
+    }
+  };
+
+  const fetchProfile = async (userId: string, userEmail?: string | null) => {
     try {
       const { data, error } = await supabase
         .from("profiles")
@@ -246,13 +288,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setOrganizationName(null);
       }
+
+      await syncInvitationCompletionState(nextProfile.organization_id, userEmail ?? user?.email ?? null);
     } catch (error) {
       console.error("Error fetching profile:", error);
       setOrganizationName(null);
+      setRequiresInvitationCompletion(false);
+      setPendingInvitationToken(null);
     } finally {
       setIsLoading(false);
     }
   };
+
+  const refreshProfile = useCallback(async () => {
+    if (!user) {
+      return;
+    }
+
+    await fetchProfile(user.id, user.email ?? null);
+  }, [user]);
 
   const signIn = async (email: string, password: string) => {
     try {
@@ -298,6 +352,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
     setProfile(null);
     setOrganizationName(null);
+    setRequiresInvitationCompletion(false);
+    setPendingInvitationToken(null);
     setUser(null);
   };
 
@@ -339,7 +395,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (error) throw error;
 
-      await fetchProfile(user.id);
+      await fetchProfile(user.id, user.email ?? null);
       return { error: null };
     } catch (error) {
       return { error: error as Error };
@@ -396,7 +452,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Refresh current user's profile to get updated role
       if (user) {
-        await fetchProfile(user.id);
+        await fetchProfile(user.id, user.email ?? null);
       }
 
       return { error: null };
@@ -588,8 +644,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     profile,
     organizationName,
+    requiresInvitationCompletion,
+    pendingInvitationToken,
     role: profile?.role || "user",
     isLoading,
+    refreshProfile,
     signIn,
     signUp,
     signOut,

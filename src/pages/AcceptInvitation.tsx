@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 import { invokeEdgeFunctionWithFreshSession } from "@/lib/supabaseEdgeInvoke";
 import { isInvitationCompletionSuccessful } from "@/lib/acceptInvitationState";
+import { doesSessionMatchInvitation } from "@/lib/invitationSession";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -40,6 +42,7 @@ function isStrongPassword(value: string) {
 export default function AcceptInvitation() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { refreshProfile } = useAuth();
   const { toast } = useToast();
   const redirectTimerRef = useRef<number | null>(null);
 
@@ -56,6 +59,14 @@ export default function AcceptInvitation() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const clearAuthHash = useCallback(() => {
+    if (!window.location.hash) {
+      return;
+    }
+
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }, []);
+
   const completeSuccess = useCallback(() => {
     setStatus("success");
     if (redirectTimerRef.current !== null) {
@@ -63,6 +74,16 @@ export default function AcceptInvitation() {
     }
     redirectTimerRef.current = window.setTimeout(() => navigate("/", { replace: true }), 150);
   }, [navigate]);
+
+  const finalizeSuccess = useCallback(async () => {
+    try {
+      await refreshProfile();
+    } catch (error) {
+      console.error("Error refreshing profile after invitation completion:", error);
+    }
+
+    completeSuccess();
+  }, [completeSuccess, refreshProfile]);
 
   useEffect(() => {
     return () => {
@@ -89,6 +110,7 @@ export default function AcceptInvitation() {
       lowerMessage.includes("failed to send a request to the edge function") ||
       lowerMessage.includes("failed to fetch") ||
       lowerMessage.includes("network") ||
+      lowerMessage.includes("invalid jwt") ||
       lowerMessage.includes("non-2xx") ||
       lowerMessage.includes("request failed")
     ) {
@@ -213,31 +235,69 @@ export default function AcceptInvitation() {
       const accessToken = hashParams.get("access_token");
       const refreshToken = hashParams.get("refresh_token");
       const callbackType = hashParams.get("type");
+      const hasCallbackTokens = Boolean(accessToken && refreshToken);
 
-      if (accessToken && refreshToken) {
-        const { data, error } = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
+      let {
+        data: { session },
+      } = await supabase.auth.getSession();
 
-        if (error) throw error;
+      if (hasCallbackTokens) {
+        const isValidCallbackType =
+          callbackType === "invite" || callbackType === "signup" || callbackType === null;
 
-        if (!data.user) {
+        if (!isValidCallbackType && !token) {
+          setStatus("error");
+          setErrorMessage("Invalid invitation link. Please check your email for the correct link.");
+          return;
+        }
+
+        const shouldApplyCallbackSession = !doesSessionMatchInvitation(
+          session,
+          token,
+          accessToken
+        );
+
+        if (shouldApplyCallbackSession) {
+          const { data, error } = await supabase.auth.setSession({
+            access_token: accessToken!,
+            refresh_token: refreshToken!,
+          });
+
+          if (error) {
+            const recoveredSession = (await supabase.auth.getSession()).data.session;
+            if (!doesSessionMatchInvitation(recoveredSession, token, accessToken)) {
+              throw error;
+            }
+            session = recoveredSession;
+          } else {
+            session = data.session;
+          }
+        }
+
+        clearAuthHash();
+      }
+
+      if (!session?.user) {
+        if (!hasCallbackTokens) {
           setStatus("error");
           setErrorMessage("Session not found. Please click the link in your invitation email.");
           return;
         }
 
-        if (callbackType !== "invite" && callbackType !== "signup" && !token) {
+        const { data, error } = await supabase.auth.setSession({
+          access_token: accessToken!,
+          refresh_token: refreshToken!,
+        });
+
+        if (error || !data.session?.user) {
           setStatus("error");
-          setErrorMessage("Invalid invitation link. Please check your email for the correct link.");
+          setErrorMessage("Session not found. Please click the link in your invitation email.");
           return;
         }
+
+        session = data.session;
       }
 
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
       if (!session?.user) {
         setStatus("error");
         setErrorMessage("Session not found. Please click the link in your invitation email.");
@@ -271,7 +331,7 @@ export default function AcceptInvitation() {
           submittedFullName: profileState.fullName,
         })
       ) {
-        completeSuccess();
+        await finalizeSuccess();
         return;
       }
 
@@ -283,7 +343,7 @@ export default function AcceptInvitation() {
         });
 
         if (repaired) {
-          completeSuccess();
+          await finalizeSuccess();
           return;
         }
       }
@@ -299,10 +359,10 @@ export default function AcceptInvitation() {
     }
   }, [
     callAcceptInvitation,
-    completeSuccess,
+    clearAuthHash,
+    finalizeSuccess,
     getCurrentProfileState,
     getFriendlyAcceptInvitationError,
-    navigate,
     recoverInvitationCompletion,
     searchParams,
   ]);
@@ -380,7 +440,7 @@ export default function AcceptInvitation() {
 
       try {
         await callAcceptInvitation({ token, fullNameValue: fullName.trim() });
-        completeSuccess();
+        await finalizeSuccess();
         return;
       } catch (finalizeError) {
         const recovered = await recoverInvitationCompletion({
@@ -390,7 +450,7 @@ export default function AcceptInvitation() {
         });
 
         if (recovered) {
-          completeSuccess();
+          await finalizeSuccess();
           return;
         }
 

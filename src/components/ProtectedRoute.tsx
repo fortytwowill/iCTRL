@@ -16,7 +16,7 @@ interface RoleRouteProps {
 const ACTIVE_PLANS = ["trial", "starter", "business", "enterprise"];
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, requiresInvitationCompletion, pendingInvitationToken } = useAuth();
   const userId = user?.id ?? null;
   const location = useLocation();
 
@@ -29,6 +29,12 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     if (!userId) {
       lastCheckedUserIdRef.current = null;
       setSubStatus("checking");
+      return;
+    }
+
+    if (requiresInvitationCompletion) {
+      lastCheckedUserIdRef.current = userId;
+      setSubStatus("active");
       return;
     }
 
@@ -71,10 +77,10 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     return () => {
       isActive = false;
     };
-  }, [userId, location.pathname]);
+  }, [userId, location.pathname, requiresInvitationCompletion]);
 
   // ── Loading: auth still resolving ─────────────────────────────────────────
-  if (isLoading || (userId && subStatus === "checking")) {
+  if (isLoading || (userId && subStatus === "checking" && !requiresInvitationCompletion)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
@@ -88,6 +94,13 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   // ── Not authenticated ──────────────────────────────────────────────────────
   if (!userId) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (requiresInvitationCompletion && location.pathname !== "/accept-invitation") {
+    const redirectSearch = pendingInvitationToken
+      ? `?token=${encodeURIComponent(pendingInvitationToken)}`
+      : "";
+    return <Navigate to={`/accept-invitation${redirectSearch}`} replace />;
   }
 
   // ── Pending: user hasn't started trial or subscribed — redirect to /subscribe ──
