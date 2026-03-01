@@ -1,5 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
 import { getInvitationOwnerRepairPlan } from "./ownerRepair.ts";
+import {
+  buildConsumedInvitationMetadata,
+  hasInvitationMetadata,
+} from "./invitationMetadata.ts";
 
 type InviteRole = "read_only" | "user" | "admin" | "master_admin";
 
@@ -362,21 +366,22 @@ Deno.serve(async (req) => {
     }
 
     failureStage = "invitation_update";
-    if (invitation.status !== "accepted") {
-      const { data: updatedInvitations, error: updateInvitationError } = await supabaseAdmin
-        .from("organization_invitations")
-        .update({
-          status: "accepted",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("organization_id", invitation.organization_id)
-        .eq("status", "pending")
-        .ilike("email", invitation.email)
-        .select("id");
+    const { data: updatedInvitations, error: updateInvitationError } = await supabaseAdmin
+      .from("organization_invitations")
+      .update({
+        status: "accepted",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("organization_id", invitation.organization_id)
+      .eq("status", "pending")
+      .ilike("email", invitation.email)
+      .select("id");
 
-      if (updateInvitationError) {
-        return errorResponse(req, 500, "internal_error", "Failed to mark invitation as accepted", "invitation_update");
-      }
+    if (updateInvitationError) {
+      return errorResponse(req, 500, "internal_error", "Failed to mark invitation as accepted", "invitation_update");
+    }
+
+    if ((updatedInvitations?.length ?? 0) > 0) {
       reconciled = true;
       logEvent("accept_invitation_marked_accepted", {
         invitationId: invitation.id,
@@ -384,7 +389,32 @@ Deno.serve(async (req) => {
         updatedInvitationIds: (updatedInvitations ?? []).map((pendingInvitation) => pendingInvitation.id),
       });
     } else {
-      logEvent("accept_invitation_already_accepted", {
+      logEvent("accept_invitation_already_consumed", {
+        invitationId: invitation.id,
+        userId: user.id,
+      });
+    }
+
+    if (hasInvitationMetadata(user.user_metadata)) {
+      const { error: clearInvitationMetadataError } = await supabaseAdmin.auth.admin.updateUserById(
+        user.id,
+        {
+          user_metadata: buildConsumedInvitationMetadata(user.user_metadata, resolvedFullName),
+        }
+      );
+
+      if (clearInvitationMetadataError) {
+        return errorResponse(
+          req,
+          500,
+          "internal_error",
+          "Failed to clear invitation metadata after account creation",
+          "invitation_update"
+        );
+      }
+
+      reconciled = true;
+      logEvent("accept_invitation_metadata_cleared", {
         invitationId: invitation.id,
         userId: user.id,
       });

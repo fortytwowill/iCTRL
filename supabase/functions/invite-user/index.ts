@@ -49,6 +49,22 @@ function isAllowedLocalOrigin(value: string | undefined | null) {
     .some((candidate) => candidate === origin);
 }
 
+async function deleteInvitationRecord(
+  adminClient: ReturnType<typeof createClient>,
+  invitationId?: string
+) {
+  if (!invitationId) {
+    return null;
+  }
+
+  const { error } = await adminClient
+    .from("organization_invitations")
+    .delete()
+    .eq("id", invitationId);
+
+  return error;
+}
+
 function toInvitationUrl(baseUrl: string, invitationToken?: string) {
   const normalizedBase = normalizeCandidate(baseUrl).replace(/\/$/, "");
   const invitationUrl = new URL(`${normalizedBase}/accept-invitation`);
@@ -244,6 +260,7 @@ Deno.serve(async (req) => {
     }
 
     const token = inviteResult?.[0]?.token as string | undefined;
+    const invitationId = inviteResult?.[0]?.invitation_id as string | undefined;
 
     const redirectTo = chooseRedirectTo(requestOrigin, token);
     console.log(
@@ -286,6 +303,7 @@ Deno.serve(async (req) => {
         );
 
         if (existingUserError) {
+          await deleteInvitationRecord(adminClient, invitationId);
           return new Response(JSON.stringify({ error: existingUserError.message }), {
             status: 400,
             headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -319,10 +337,25 @@ Deno.serve(async (req) => {
           });
         }
 
-        // Confirmed users won't receive invite emails; keep DB invite row for audit.
-        return new Response(JSON.stringify({ success: true, token, userExists: true, redirectTo }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        const cleanupError = await deleteInvitationRecord(adminClient, invitationId);
+        if (cleanupError) {
+          return new Response(JSON.stringify({ error: cleanupError.message }), {
+            status: 500,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: "already_exists",
+            error: "A user with this email already exists. Please use a different email address.",
+          }),
+          {
+            status: 409,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          }
+        );
       }
 
       return new Response(JSON.stringify({ error: authInviteError.message }), {
