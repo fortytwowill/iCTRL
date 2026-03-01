@@ -137,6 +137,37 @@ export default function AcceptInvitation() {
     };
   }, []);
 
+  const waitForInvitationSession = useCallback(
+    async ({
+      token,
+      accessToken,
+      timeoutMs = 1500,
+      intervalMs = 100,
+    }: {
+      token?: string | null;
+      accessToken?: string | null;
+      timeoutMs?: number;
+      intervalMs?: number;
+    }) => {
+      const startedAt = Date.now();
+
+      while (Date.now() - startedAt < timeoutMs) {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (doesSessionMatchInvitation(session, token, accessToken)) {
+          return session;
+        }
+
+        await new Promise((resolve) => window.setTimeout(resolve, intervalMs));
+      }
+
+      return null;
+    },
+    []
+  );
+
   const callAcceptInvitation = useCallback(
     async ({
       token,
@@ -258,19 +289,35 @@ export default function AcceptInvitation() {
         );
 
         if (shouldApplyCallbackSession) {
-          const { data, error } = await supabase.auth.setSession({
-            access_token: accessToken!,
-            refresh_token: refreshToken!,
+          const autoInitializedSession = await waitForInvitationSession({
+            token,
+            accessToken,
           });
 
-          if (error) {
-            const recoveredSession = (await supabase.auth.getSession()).data.session;
-            if (!doesSessionMatchInvitation(recoveredSession, token, accessToken)) {
-              throw error;
-            }
-            session = recoveredSession;
+          if (autoInitializedSession) {
+            session = autoInitializedSession;
           } else {
-            session = data.session;
+            const { data, error } = await supabase.auth.setSession({
+              access_token: accessToken!,
+              refresh_token: refreshToken!,
+            });
+
+            if (error) {
+              const recoveredSession =
+                (await waitForInvitationSession({
+                  token,
+                  accessToken,
+                  timeoutMs: 1000,
+                })) ??
+                (await supabase.auth.getSession()).data.session;
+
+              if (!doesSessionMatchInvitation(recoveredSession, token, accessToken)) {
+                throw error;
+              }
+              session = recoveredSession;
+            } else {
+              session = data.session;
+            }
           }
         }
 
@@ -365,6 +412,7 @@ export default function AcceptInvitation() {
     getFriendlyAcceptInvitationError,
     recoverInvitationCompletion,
     searchParams,
+    waitForInvitationSession,
   ]);
 
   useEffect(() => {
