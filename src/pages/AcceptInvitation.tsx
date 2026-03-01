@@ -137,6 +137,38 @@ export default function AcceptInvitation() {
     };
   }, []);
 
+  const getFallbackInvitationData = useCallback(
+    (
+      sessionUser: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"]["user"] | null,
+      token?: string | null
+    ) => {
+      if (!sessionUser) {
+        return null;
+      }
+
+      const hasInvitationContext = Boolean(
+        token ||
+          sessionUser.user_metadata?.invitation_token ||
+          sessionUser.user_metadata?.invited_org_id ||
+          sessionUser.user_metadata?.invited_org_name
+      );
+
+      if (!hasInvitationContext) {
+        return null;
+      }
+
+      return {
+        email: sessionUser.email || "",
+        organizationName:
+          sessionUser.user_metadata?.invited_org_name ||
+          sessionUser.user_metadata?.organization_name ||
+          "Unknown Organization",
+        role: sessionUser.user_metadata?.invited_role || "read_only",
+      };
+    },
+    []
+  );
+
   const waitForInvitationSession = useCallback(
     async ({
       token,
@@ -351,7 +383,28 @@ export default function AcceptInvitation() {
         return;
       }
 
-      const acceptResult = await callAcceptInvitation({ token, preview: true });
+      let acceptResult: AcceptInvitationResponse | null = null;
+      try {
+        acceptResult = await callAcceptInvitation({ token, preview: true });
+      } catch (previewError) {
+        console.warn("Invitation preview failed, attempting fallback render:", previewError);
+
+        const fallbackInvitationData = getFallbackInvitationData(session.user, token);
+        if (!fallbackInvitationData) {
+          throw previewError;
+        }
+
+        setInvitationData(fallbackInvitationData);
+
+        const profileState = await getCurrentProfileState(session.user.id);
+        if (profileState.fullName) {
+          setFullName(profileState.fullName);
+        }
+
+        setStatus("form");
+        return;
+      }
+
       const invitation = acceptResult?.invitation;
 
       setInvitationData({
@@ -408,6 +461,7 @@ export default function AcceptInvitation() {
     callAcceptInvitation,
     clearAuthHash,
     finalizeSuccess,
+    getFallbackInvitationData,
     getCurrentProfileState,
     getFriendlyAcceptInvitationError,
     recoverInvitationCompletion,
