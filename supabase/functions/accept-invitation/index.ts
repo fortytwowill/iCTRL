@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
+import { getInvitationOwnerRepairPlan } from "./ownerRepair.ts";
 
 type InviteRole = "read_only" | "user" | "admin" | "master_admin";
 
@@ -209,7 +210,106 @@ Deno.serve(async (req) => {
     }
 
     let reconciled = false;
+    let provisionalOrganizationId: string | null = null;
     failureStage = "profile";
+
+    if (!user.email_confirmed_at) {
+      const { error: confirmUserError } = await supabaseAdmin.auth.admin.updateUserById(user.id, {
+        email_confirm: true,
+      });
+
+      if (confirmUserError) {
+        return errorResponse(req, 500, "internal_error", "Failed to confirm invited user", "profile");
+      }
+
+      reconciled = true;
+      logEvent("accept_invitation_user_confirmed", {
+        invitationId: invitation.id,
+        userId: user.id,
+      });
+    }
+
+    if (
+      existingProfile?.organization_id &&
+      existingProfile.organization_id !== invitation.organization_id
+    ) {
+      const [{ data: currentOrganization, error: currentOrganizationError }, { count: currentOrgProfileCount, error: currentOrgProfileCountError }] =
+        await Promise.all([
+          supabaseAdmin
+            .from("organizations")
+            .select("id, owner_user_id, subscription_status")
+            .eq("id", existingProfile.organization_id)
+            .maybeSingle(),
+          supabaseAdmin
+            .from("profiles")
+            .select("id", { count: "exact", head: true })
+            .eq("organization_id", existingProfile.organization_id),
+        ]);
+
+      if (currentOrganizationError || currentOrgProfileCountError) {
+        return errorResponse(
+          req,
+          500,
+          "internal_error",
+          "Failed to inspect current organization before completing invitation",
+          "profile"
+        );
+      }
+
+      const ownerRepairPlan = getInvitationOwnerRepairPlan({
+        currentOrganizationId: existingProfile.organization_id,
+        invitedOrganizationId: invitation.organization_id,
+        userId: user.id,
+        currentOrgOwnerUserId: currentOrganization?.owner_user_id ?? null,
+        currentOrgProfileCount,
+        currentOrgSubscriptionStatus: currentOrganization?.subscription_status ?? null,
+        currentProfileRole: existingProfile.role,
+      });
+
+      logEvent("accept_invitation_owner_repair_plan", {
+        invitationId: invitation.id,
+        userId: user.id,
+        currentOrganizationId: existingProfile.organization_id,
+        invitedOrganizationId: invitation.organization_id,
+        currentOrgProfileCount,
+        currentOrgOwnerUserId: currentOrganization?.owner_user_id ?? null,
+        currentOrgSubscriptionStatus: currentOrganization?.subscription_status ?? null,
+        currentProfileRole: existingProfile.role,
+        ...ownerRepairPlan,
+      });
+
+      if (ownerRepairPlan.blockingConflict) {
+        return errorResponse(
+          req,
+          409,
+          "conflict",
+          "This invited account is already attached to another organization and cannot be transferred automatically.",
+          "profile"
+        );
+      }
+
+      if (ownerRepairPlan.releaseOwner) {
+        const { error: releaseOwnerError } = await supabaseAdmin
+          .from("organizations")
+          .update({
+            owner_user_id: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", existingProfile.organization_id);
+
+        if (releaseOwnerError) {
+          return errorResponse(req, 500, "internal_error", "Failed to prepare account transfer", "profile");
+        }
+
+        provisionalOrganizationId = existingProfile.organization_id;
+        reconciled = true;
+        logEvent("accept_invitation_provisional_owner_released", {
+          invitationId: invitation.id,
+          userId: user.id,
+          organizationId: provisionalOrganizationId,
+        });
+      }
+    }
 
     if (!existingProfile) {
       const { error: insertProfileError } = await supabaseAdmin
@@ -263,13 +363,16 @@ Deno.serve(async (req) => {
 
     failureStage = "invitation_update";
     if (invitation.status !== "accepted") {
-      const { error: updateInvitationError } = await supabaseAdmin
+      const { data: updatedInvitations, error: updateInvitationError } = await supabaseAdmin
         .from("organization_invitations")
         .update({
           status: "accepted",
           updated_at: new Date().toISOString(),
         })
-        .eq("id", invitation.id);
+        .eq("organization_id", invitation.organization_id)
+        .eq("status", "pending")
+        .ilike("email", invitation.email)
+        .select("id");
 
       if (updateInvitationError) {
         return errorResponse(req, 500, "internal_error", "Failed to mark invitation as accepted", "invitation_update");
@@ -278,12 +381,50 @@ Deno.serve(async (req) => {
       logEvent("accept_invitation_marked_accepted", {
         invitationId: invitation.id,
         userId: user.id,
+        updatedInvitationIds: (updatedInvitations ?? []).map((pendingInvitation) => pendingInvitation.id),
       });
     } else {
       logEvent("accept_invitation_already_accepted", {
         invitationId: invitation.id,
         userId: user.id,
       });
+    }
+
+    if (provisionalOrganizationId) {
+      const { count: remainingProfiles, error: remainingProfilesError } = await supabaseAdmin
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", provisionalOrganizationId);
+
+      if (remainingProfilesError) {
+        logEvent("accept_invitation_provisional_org_cleanup_skipped", {
+          invitationId: invitation.id,
+          userId: user.id,
+          organizationId: provisionalOrganizationId,
+          reason: remainingProfilesError.message,
+        });
+      } else if ((remainingProfiles ?? 0) === 0) {
+        const { error: deleteOrganizationError } = await supabaseAdmin
+          .from("organizations")
+          .delete()
+          .eq("id", provisionalOrganizationId);
+
+        if (deleteOrganizationError) {
+          logEvent("accept_invitation_provisional_org_cleanup_failed", {
+            invitationId: invitation.id,
+            userId: user.id,
+            organizationId: provisionalOrganizationId,
+            error: deleteOrganizationError.message,
+          });
+        } else {
+          reconciled = true;
+          logEvent("accept_invitation_provisional_org_deleted", {
+            invitationId: invitation.id,
+            userId: user.id,
+            organizationId: provisionalOrganizationId,
+          });
+        }
+      }
     }
 
     logEvent("accept_invitation_success", {
