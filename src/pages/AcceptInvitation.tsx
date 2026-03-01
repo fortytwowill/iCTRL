@@ -39,6 +39,17 @@ function isStrongPassword(value: string) {
   return value.length >= 10 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value);
 }
 
+function isJwtSessionError(error: unknown) {
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+  return (
+    message.includes("invalid jwt") ||
+    message.includes("jwt expired") ||
+    message.includes("session expired") ||
+    message.includes("refresh token") ||
+    message.includes("401")
+  );
+}
+
 export default function AcceptInvitation() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -557,9 +568,8 @@ export default function AcceptInvitation() {
     isSubmittingRef.current = true;
 
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      const initialSessionResult = await supabase.auth.getSession();
+      let session = initialSessionResult.data.session;
 
       if (!session?.user) {
         setStatus("error");
@@ -567,17 +577,55 @@ export default function AcceptInvitation() {
         return;
       }
 
-      const { error: userUpdateError } = await supabase.auth.updateUser({
+      let refreshResult = await supabase.auth.refreshSession();
+      console.warn("[AcceptInv] refreshSession result:", { error: refreshResult.error, hasSession: Boolean(refreshResult.data.session), accessToken: refreshResult.data.session?.access_token?.slice(0, 20) });
+      if (!refreshResult.error && refreshResult.data.session) {
+        session = refreshResult.data.session;
+      }
+
+      let userUpdateResult = await supabase.auth.updateUser({
         password,
         data: {
           ...session.user.user_metadata,
           full_name: fullName.trim(),
         },
       });
-      if (userUpdateError) throw userUpdateError;
 
-      const refreshResult = await supabase.auth.refreshSession();
-      console.warn("[AcceptInv] refreshSession result:", { error: refreshResult.error, hasSession: Boolean(refreshResult.data.session), accessToken: refreshResult.data.session?.access_token?.slice(0, 20) });
+      if (userUpdateResult.error && isJwtSessionError(userUpdateResult.error)) {
+        refreshResult = await supabase.auth.refreshSession();
+        console.warn("[AcceptInv] retry refreshSession result:", {
+          error: refreshResult.error,
+          hasSession: Boolean(refreshResult.data.session),
+          accessToken: refreshResult.data.session?.access_token?.slice(0, 20),
+        });
+
+        if (refreshResult.error || !refreshResult.data.session) {
+          throw userUpdateResult.error;
+        }
+
+        session = refreshResult.data.session;
+        userUpdateResult = await supabase.auth.updateUser({
+          password,
+          data: {
+            ...session.user.user_metadata,
+            full_name: fullName.trim(),
+          },
+        });
+      }
+
+      if (userUpdateResult.error) {
+        throw userUpdateResult.error;
+      }
+
+      if (!refreshResult.data.session) {
+        refreshResult = await supabase.auth.refreshSession();
+        console.warn("[AcceptInv] post-update refreshSession result:", {
+          error: refreshResult.error,
+          hasSession: Boolean(refreshResult.data.session),
+          accessToken: refreshResult.data.session?.access_token?.slice(0, 20),
+        });
+      }
+
       if (refreshResult.error) throw refreshResult.error;
       const accessTokenOverride = refreshResult.data.session?.access_token ?? null;
 
@@ -596,10 +644,19 @@ export default function AcceptInvitation() {
       } catch (finalizeError) {
         console.error("[AcceptInv] callAcceptInvitation threw:", finalizeError);
         console.error("[AcceptInv] error name:", (finalizeError as Error)?.name, "message:", (finalizeError as Error)?.message);
-        const ctx = (finalizeError as any)?.context;
+        const ctx =
+          typeof finalizeError === "object" && finalizeError !== null
+            ? (finalizeError as { context?: { status?: number; clone?: () => { text: () => Promise<string> } } }).context
+            : undefined;
         if (ctx) {
           console.error("[AcceptInv] error context status:", ctx?.status);
-          try { ctx.clone().text().then((t: string) => console.error("[AcceptInv] error context body:", t)); } catch { }
+          try {
+            void ctx.clone?.()
+              .text()
+              .then((text: string) => console.error("[AcceptInv] error context body:", text));
+          } catch (contextError) {
+            console.error("[AcceptInv] failed to read error context body:", contextError);
+          }
         }
         const recovered = await recoverInvitationCompletion({
           token,
