@@ -151,7 +151,7 @@ Deno.serve(async (req) => {
 
     // 6. Build redirect URL
     const siteUrl = (
-      Deno.env.get("SITE_URL") ?? "https://im-stool.vercel.app"
+      Deno.env.get("SITE_URL") ?? "https://invctrl.vercel.app"
     ).replace(/\/+$/, "");
     const redirectTo = `${siteUrl}/accept-invitation?token=${token}`;
 
