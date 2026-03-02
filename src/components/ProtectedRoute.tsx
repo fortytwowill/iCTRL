@@ -16,7 +16,7 @@ interface RoleRouteProps {
 const ACTIVE_PLANS = ["trial", "starter", "business", "enterprise"];
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { user, isLoading, requiresInvitationCompletion, pendingInvitationToken } = useAuth();
+  const { user, isLoading, requiresInvitationCompletion, pendingInvitationToken, profile } = useAuth();
   const userId = user?.id ?? null;
   const location = useLocation();
 
