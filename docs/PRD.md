@@ -26,8 +26,8 @@ InventoryCTRL solves this by making **project-based inventory consumption** the 
 
 ### Primary Persona: Operations / Warehouse Manager
 
-- **Company type**: SMBs with 5–50 employees in construction, maintenance, field services, HVAC, electrical, plumbing, landscaping, or any trade/service business that allocates materials to jobs.
-- **Pain point**: Tracking which materials went to which job, how much was used vs. returned, and generating accurate cost reports for client invoicing.
+- **Company type**: SMBs with 5–100 employees in construction, maintenance, field services, HVAC, electrical, plumbing, landscaping, or any trade/service business that allocates materials to jobs.
+- **Pain point**: Restock before running out of critical materials, tracking which materials went to which job, how much was used vs. returned, and generating accurate cost reports for client invoicing.
 - **Current workflow**: Spreadsheets, paper logs, or generic inventory tools that require manual reconciliation.
 - **Decision criteria**: Affordable monthly pricing, fast onboarding (bulk import), mobile-friendly scanning for warehouse use, and exportable reports for accounting/billing.
 
@@ -148,7 +148,7 @@ The main landing page after login:
 - **QR code generation** — Click any item to generate its QR code; print individual or batch-select items for bulk QR printing.
 - **Export** — Export the current dashboard view to Excel.
 
-### 4.8 Setup Wizard
+### 4.8 Setup Wizard // (not implemented yet)
 
 *Admin-only, designed for first-time onboarding.*
 
@@ -179,7 +179,7 @@ Five distinct export functions are available throughout the app:
 | Custom Label Items | Manage | Entity names (categories, vendors, etc.) |
 | **Project Items** | Manage | Code, vendor, description, category, ABC, **qty used, returned, unit value, total value** |
 
-> **The Project Items Export is the key differentiator** — it produces the material consumption report per project that companies use to accurately bill clients.
+> **The Project Items Export is the key differentiator** (not implemented yet) — it produces the material consumption report per project that companies use to accurately bill clients.
 
 All exports are styled Excel files (.xlsx) with bold headers, grey fills, and auto-sized columns, generated via ExcelJS.
 
