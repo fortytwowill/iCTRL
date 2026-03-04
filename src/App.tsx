@@ -4,7 +4,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
-import { ProtectedRoute, AdminRoute, WriteAccessRoute } from "@/components/ProtectedRoute";
+import {
+  ProtectedRoute,
+  AdminRoute,
+  BillingSubscribeRoute,
+  MasterAdminBillingRoute,
+  WriteAccessRoute,
+} from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ThemeProvider } from "@/components/theme-provider";
 import Login from "./pages/Login";
@@ -54,7 +60,9 @@ const App = () => (
             path="/subscribe"
             element={
               <ProtectedRoute>
-                <Subscribe />
+                <BillingSubscribeRoute>
+                  <Subscribe />
+                </BillingSubscribeRoute>
               </ProtectedRoute>
             }
           />
@@ -80,7 +88,14 @@ const App = () => (
               }
             >
               <Route path="/" element={<Dashboard />} />
-              <Route path="/billing-plan" element={<BillingPlan />} />
+              <Route
+                path="/billing-plan"
+                element={
+                  <MasterAdminBillingRoute>
+                    <BillingPlan />
+                  </MasterAdminBillingRoute>
+                }
+              />
               <Route path="/profile-settings" element={<ProfileSettings />} />
               <Route
                 path="/scanner"

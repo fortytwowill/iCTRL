@@ -22,7 +22,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { getBillingRouteForPlan, getPlanDefinition, isPaidPlan } from "@/lib/planCatalog";
+import { getPlanDefinition, isPaidPlan } from "@/lib/planCatalog";
+import { shouldShowBillingNav, shouldShowBillingPlanCta } from "@/lib/billingAccess";
 import { fullWidthClassName } from "react-remove-scroll-bar";
 
 const mainNavItems = [
@@ -62,7 +63,15 @@ function usePlanStatus() {
 }
 
 // ─── Plan Banner (handles trial, expired, pending states) ─────────────────────
-function PlanBanner({ plan, daysLeft }: { plan: string; daysLeft: number | null }) {
+function PlanBanner({
+  plan,
+  daysLeft,
+  showBillingCta,
+}: {
+  plan: string;
+  daysLeft: number | null;
+  showBillingCta: boolean;
+}) {
   // Active trial with days remaining
   if (plan === "trial" && daysLeft !== null) {
     const urgent = daysLeft <= 3;
@@ -79,15 +88,17 @@ function PlanBanner({ plan, daysLeft }: { plan: string; daysLeft: number | null 
             {`Free trial — ${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining.`}
           </span>
         </div>
-        <Link
-          to="/subscribe"
-          className={cn(
-            "flex items-center gap-1 font-semibold ml-4 shrink-0 hover:underline",
-            urgent ? "text-destructive" : "text-amber-700 dark:text-amber-400"
-          )}
-        >
-          <Zap className="h-3 w-3" /> Upgrade now
-        </Link>
+        {showBillingCta && (
+          <Link
+            to="/subscribe"
+            className={cn(
+              "flex items-center gap-1 font-semibold ml-4 shrink-0 hover:underline",
+              urgent ? "text-destructive" : "text-amber-700 dark:text-amber-400"
+            )}
+          >
+            <Zap className="h-3 w-3" /> Upgrade now
+          </Link>
+        )}
       </div>
     );
   }
@@ -102,12 +113,14 @@ function PlanBanner({ plan, daysLeft }: { plan: string; daysLeft: number | null 
             <strong>Trial expired.</strong> Your data is safe — subscribe to restore full access and editing.
           </span>
         </div>
-        <Link
-          to="/subscribe"
-          className="flex items-center gap-1 font-semibold ml-4 shrink-0 hover:underline text-destructive"
-        >
-          Subscribe now →
-        </Link>
+        {showBillingCta && (
+          <Link
+            to="/subscribe"
+            className="flex items-center gap-1 font-semibold ml-4 shrink-0 hover:underline text-destructive"
+          >
+            Subscribe now →
+          </Link>
+        )}
       </div>
     );
   }
@@ -117,7 +130,7 @@ function PlanBanner({ plan, daysLeft }: { plan: string; daysLeft: number | null 
 
 export function AppLayout() {
   const location = useLocation();
-  const { signOut, user, profile, isAdmin, isReadOnly } = useAuth();
+  const { signOut, user, profile, isAdmin, isReadOnly, role } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { plan, daysLeft } = usePlanStatus();
   const visibleMainNavItems = isReadOnly
@@ -127,7 +140,8 @@ export function AppLayout() {
   const isLogsActive = location.pathname.startsWith("/logs");
   const isSettingsActive = location.pathname === "/manage" || location.pathname === "/configurations";
   const showPlanBanner = plan !== null && ["trial", "expired"].includes(plan);
-  const billingRoute = getBillingRouteForPlan(plan);
+  const canSeeBillingNav = shouldShowBillingNav(role);
+  const canSeeBillingCta = shouldShowBillingPlanCta(role);
   const billingBadgeLabel =
     plan === "trial"
       ? "Trial"
@@ -161,7 +175,9 @@ export function AppLayout() {
     <div className="min-h-screen bg-background industrial-grid">
       {/* Header */}
       <header className="sticky top-0 z-50 glass-card border-b" style={{ top: 0 }}>
-        {showPlanBanner && plan && <PlanBanner plan={plan} daysLeft={daysLeft} />}
+        {showPlanBanner && plan && (
+          <PlanBanner plan={plan} daysLeft={daysLeft} showBillingCta={canSeeBillingCta} />
+        )}
         <div className="container flex h-14 items-center justify-between px-4">
           <Link to="/" className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
@@ -266,16 +282,20 @@ export function AppLayout() {
                     Profile Settings
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link to={billingRoute} className="flex items-center gap-2">
-                    <CreditCard className="h-4 w-4" />
-                    Billing & Plan
-                    {billingBadgeLabel && (
-                      <span className="ml-auto text-xs text-amber-500 font-medium">{billingBadgeLabel}</span>
-                    )}
-                  </Link>
-                </DropdownMenuItem>
+                {canSeeBillingNav && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link to="/billing-plan" className="flex items-center gap-2">
+                        <CreditCard className="h-4 w-4" />
+                        Billing & Plan
+                        {billingBadgeLabel && (
+                          <span className="ml-auto text-xs text-amber-500 font-medium">{billingBadgeLabel}</span>
+                        )}
+                      </Link>
+                    </DropdownMenuItem>
+                  </>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-destructive" onClick={() => signOut()}>
                   <LogOut className="mr-2 h-4 w-4" />
@@ -335,12 +355,14 @@ export function AppLayout() {
                   icon={User}
                   onClick={() => setMobileMenuOpen(false)}
                 />
-                <NavLink
-                  path={billingRoute}
-                  label="Billing & Plan"
-                  icon={CreditCard}
-                  onClick={() => setMobileMenuOpen(false)}
-                />
+                {canSeeBillingNav && (
+                  <NavLink
+                    path="/billing-plan"
+                    label="Billing & Plan"
+                    icon={CreditCard}
+                    onClick={() => setMobileMenuOpen(false)}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => {

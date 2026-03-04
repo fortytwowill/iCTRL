@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Package, Loader2, ArrowLeft, ShieldAlert, Timer, KeyRound } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { shouldShowBillingPlanCta } from "@/lib/billingAccess";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +35,7 @@ export default function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const inviteTokenParam = searchParams.get("invite_token");
-  const { signIn, signUp, resetPassword, updatePassword, checkOrganizationNameExists } = useAuth();
+  const { signIn, signUp, resetPassword, updatePassword, checkOrganizationNameExists, role } = useAuth();
 
   const [view, setView] = useState<View>("signIn");
 
@@ -67,6 +68,8 @@ export default function Login() {
 
   const showCaptcha = failedAttempts >= MAX_ATTEMPTS_BEFORE_CAPTCHA && view === "signIn";
   const trialExpiredParam = searchParams.get("trial") === "expired";
+  const subscriptionPendingParam = searchParams.get("subscription") === "pending";
+  const showBillingLink = shouldShowBillingPlanCta(role);
 
   const clearAuthHash = useCallback(() => {
     if (!window.location.hash) return;
@@ -293,9 +296,19 @@ export default function Login() {
                 <ShieldAlert className="h-4 w-4 shrink-0" />
                 <span>Your free trial has expired. Your account is locked until you subscribe.</span>
               </div>
-              <Link to="/subscribe" className="inline-flex text-sm font-semibold underline">
-                Go to Subscription Page
-              </Link>
+              {showBillingLink ? (
+                <Link to="/subscribe" className="inline-flex text-sm font-semibold underline">
+                  Go to Subscription Page
+                </Link>
+              ) : (
+                <p className="text-xs">Contact your Master Admin to update billing.</p>
+              )}
+            </div>
+          )}
+
+          {view === "signIn" && subscriptionPendingParam && (
+            <div className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
+              Your organization has not started a trial or subscription yet. Contact your Master Admin to activate billing.
             </div>
           )}
 

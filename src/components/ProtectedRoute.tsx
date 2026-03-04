@@ -3,6 +3,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
+import {
+  canAccessBillingPlan,
+  canAccessSubscribePage,
+  getUnauthorizedBillingRedirect,
+} from "@/lib/billingAccess";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -12,13 +17,91 @@ interface RoleRouteProps {
   children: React.ReactNode;
 }
 
+type BillingRouteAccessState = {
+  isLoading: boolean;
+  subscriptionStatus: string | null;
+  isBillingOwner: boolean;
+};
+
 // Plans that have full read+write access
 const ACTIVE_PLANS = ["trial", "starter", "business", "enterprise"];
+
+function RouteLoadingScreen() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="flex flex-col items-center gap-4">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-muted-foreground">Loading...</p>
+      </div>
+    </div>
+  );
+}
+
+function useBillingRouteAccess(): BillingRouteAccessState {
+  const { user, profile, isLoading } = useAuth();
+  const [state, setState] = useState<BillingRouteAccessState>({
+    isLoading: true,
+    subscriptionStatus: null,
+    isBillingOwner: false,
+  });
+
+  useEffect(() => {
+    let isActive = true;
+
+    if (isLoading) {
+      setState((current) => ({ ...current, isLoading: true }));
+      return;
+    }
+
+    if (!user?.id || !profile?.organization_id) {
+      setState({
+        isLoading: false,
+        subscriptionStatus: null,
+        isBillingOwner: false,
+      });
+      return;
+    }
+
+    setState((current) => ({ ...current, isLoading: true }));
+
+    supabase
+      .from("organizations")
+      .select("subscription_status, billing_owner_user_id")
+      .eq("id", profile.organization_id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!isActive) return;
+
+        if (error) {
+          console.error("Error loading billing route access:", error);
+          setState({
+            isLoading: false,
+            subscriptionStatus: null,
+            isBillingOwner: false,
+          });
+          return;
+        }
+
+        setState({
+          isLoading: false,
+          subscriptionStatus: data?.subscription_status ?? null,
+          isBillingOwner: data?.billing_owner_user_id === user.id,
+        });
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [isLoading, profile?.organization_id, user?.id]);
+
+  return state;
+}
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { user, isLoading, requiresInvitationCompletion, pendingInvitationToken, profile } = useAuth();
   const userId = user?.id ?? null;
   const location = useLocation();
+  const billingRouteAccess = useBillingRouteAccess();
 
   const [subStatus, setSubStatus] = useState<"checking" | "active" | "expired" | "pending">("checking");
   const lastCheckedUserIdRef = useRef<string | null>(null);
@@ -80,15 +163,17 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   }, [userId, location.pathname, requiresInvitationCompletion]);
 
   // ── Loading: auth still resolving ─────────────────────────────────────────
-  if (isLoading || (userId && subStatus === "checking" && !requiresInvitationCompletion)) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-muted-foreground">Loading...</p>
-        </div>
-      </div>
-    );
+  const needsBillingDecision =
+    userId !== null &&
+    (subStatus === "pending" || subStatus === "expired") &&
+    !requiresInvitationCompletion;
+
+  if (
+    isLoading ||
+    (userId && subStatus === "checking" && !requiresInvitationCompletion) ||
+    (needsBillingDecision && billingRouteAccess.isLoading)
+  ) {
+    return <RouteLoadingScreen />;
   }
 
   // ── Not authenticated ──────────────────────────────────────────────────────
@@ -105,11 +190,29 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   // ── Pending: user hasn't started trial or subscribed — redirect to /subscribe ──
   if (subStatus === "pending" && location.pathname !== "/subscribe") {
-    return <Navigate to="/subscribe" replace />;
+    if (
+      canAccessSubscribePage({
+        role: profile?.role,
+        isBillingOwner: billingRouteAccess.isBillingOwner,
+        subscriptionStatus: billingRouteAccess.subscriptionStatus,
+      })
+    ) {
+      return <Navigate to="/subscribe" replace />;
+    }
+    return <Navigate to="/login?subscription=pending" replace />;
   }
 
   // ── Expired: lock app features and send user to login warning ───────────────
   if (subStatus === "expired" && location.pathname !== "/subscribe") {
+    if (
+      canAccessSubscribePage({
+        role: profile?.role,
+        isBillingOwner: billingRouteAccess.isBillingOwner,
+        subscriptionStatus: billingRouteAccess.subscriptionStatus,
+      })
+    ) {
+      return <Navigate to="/subscribe" replace />;
+    }
     return <Navigate to="/login?trial=expired" replace />;
   }
 
@@ -121,14 +224,7 @@ export function AdminRoute({ children }: RoleRouteProps) {
   const location = useLocation();
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-muted-foreground">Loading...</p>
-        </div>
-      </div>
-    );
+    return <RouteLoadingScreen />;
   }
 
   if (!user) {
@@ -147,14 +243,7 @@ export function WriteAccessRoute({ children }: RoleRouteProps) {
   const location = useLocation();
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-muted-foreground">Loading...</p>
-        </div>
-      </div>
-    );
+    return <RouteLoadingScreen />;
   }
 
   if (!user) {
@@ -163,6 +252,51 @@ export function WriteAccessRoute({ children }: RoleRouteProps) {
 
   if (isReadOnly) {
     return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+export function MasterAdminBillingRoute({ children }: RoleRouteProps) {
+  const { user, isLoading, role } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) {
+    return <RouteLoadingScreen />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (!canAccessBillingPlan(role)) {
+    return <Navigate to={getUnauthorizedBillingRedirect()} replace />;
+  }
+
+  return <>{children}</>;
+}
+
+export function BillingSubscribeRoute({ children }: RoleRouteProps) {
+  const { user, isLoading, role } = useAuth();
+  const location = useLocation();
+  const billingRouteAccess = useBillingRouteAccess();
+
+  if (isLoading || billingRouteAccess.isLoading) {
+    return <RouteLoadingScreen />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (
+    !canAccessSubscribePage({
+      role,
+      isBillingOwner: billingRouteAccess.isBillingOwner,
+      subscriptionStatus: billingRouteAccess.subscriptionStatus,
+    })
+  ) {
+    return <Navigate to={getUnauthorizedBillingRedirect()} replace />;
   }
 
   return <>{children}</>;

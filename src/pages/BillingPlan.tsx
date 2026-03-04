@@ -7,7 +7,6 @@ import {
   CreditCard,
   Loader2,
   Package,
-  ShieldAlert,
   Users,
   XCircle,
 } from "lucide-react";
@@ -15,7 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 import { getPlanLimitsSnapshot, type PlanLimitsSnapshot } from "@/lib/planLimits";
-import { canManageBilling, getBillingPermissionMessage } from "@/lib/billingAccess";
+import { canManageBilling } from "@/lib/billingAccess";
 import {
   getDowngradeTierComparison,
   getLowerTierOptions,
@@ -454,12 +453,6 @@ export default function BillingPlan() {
                   <strong>Items:</strong> {nextComparison.next.itemsLabel} ({nextComparison.gainedItems})
                 </p>
               </div>
-              {!canManageBilling(role) && (
-                <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
-                  <ShieldAlert className="h-4 w-4 shrink-0" />
-                  <span>{getBillingPermissionMessage(role)}</span>
-                </div>
-              )}
               {hasPendingChange && (
                 <p className="text-sm text-muted-foreground">
                   Clear pending downgrade/cancellation before upgrading.
@@ -500,7 +493,6 @@ export default function BillingPlan() {
                 <Select
                   value={selectedDowngradePlan ?? undefined}
                   onValueChange={(value) => setSelectedDowngradePlan(value as PaidPlanTier)}
-                  disabled={!canManageBilling(role)}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select target tier" />
@@ -537,13 +529,6 @@ export default function BillingPlan() {
                   {downgradeBlockers.map((blocker) => (
                     <p key={blocker}>{blocker}</p>
                   ))}
-                </div>
-              )}
-
-              {!canManageBilling(role) && (
-                <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
-                  <ShieldAlert className="h-4 w-4 shrink-0" />
-                  <span>{getBillingPermissionMessage(role)}</span>
                 </div>
               )}
 
@@ -587,13 +572,6 @@ export default function BillingPlan() {
             <p className="text-sm text-muted-foreground">
               Your plan will remain active until {formatDate(subscription?.current_period_end ?? null)}.
             </p>
-          )}
-
-          {!canManageBilling(role) && (
-            <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
-              <ShieldAlert className="h-4 w-4 shrink-0" />
-              <span>{getBillingPermissionMessage(role)}</span>
-            </div>
           )}
 
           <Button
