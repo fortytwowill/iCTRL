@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { trackPasswordResetRequested } from "@/lib/analytics";
 
 // ─── CAPTCHA helpers ──────────────────────────────────────────────────────────
 type CaptchaChallenge = { a: number; b: number; op: "+" | "-" | "×"; answer: number };
@@ -204,6 +205,7 @@ export default function Login() {
     if (error) {
       setError(error.message);
     } else {
+      trackPasswordResetRequested();
       setView("resetSent");
     }
   };

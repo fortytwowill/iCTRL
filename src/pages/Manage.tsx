@@ -93,6 +93,23 @@ import {
   PageNavigation,
   PageSizeSelector,
 } from "@/components/common/ListPaginationControls";
+import {
+  trackCategoryCreated,
+  trackExportRequested,
+  trackItemDeleted,
+  trackItemUpdated,
+  trackProjectCreated,
+  trackQRCodeGenerated,
+  trackSearchPerformed,
+  trackCategoryDeleted,
+  trackCategoryUpdated,
+  trackItemRestocked,
+  trackProjectDeleted,
+  trackProjectItemsExported,
+  trackProjectUpdated,
+  trackVendorCreated,
+  trackVendorUpdated,
+} from "@/lib/analytics";
 
 // Item Form - Full edit support for all item fields
 function ItemForm({
@@ -782,6 +799,20 @@ export default function Manage() {
   }, [search]);
 
   useEffect(() => {
+    const trimmedQuery = search.trim();
+    if (!trimmedQuery) return;
+
+    const timeoutId = window.setTimeout(() => {
+      trackSearchPerformed({
+        queryLength: trimmedQuery.length,
+        resultCount: filteredItems?.length ?? 0,
+      });
+    }, 350);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [search, filteredItems?.length]);
+
+  useEffect(() => {
     setItemsPage((prev) => Math.min(prev, totalItemPages));
   }, [totalItemPages]);
 
@@ -804,11 +835,23 @@ export default function Manage() {
   const handleDeleteConfirm = () => {
     if (!deleteConfirm) return;
     if (deleteConfirm.type === "item") {
-      deleteItem.mutate(deleteConfirm.id);
+      deleteItem.mutate(deleteConfirm.id, {
+        onSuccess: () => {
+          trackItemDeleted({ itemCount: 1 });
+        },
+      });
     } else if (deleteConfirm.type === "project") {
-      deleteProject.mutate(deleteConfirm.id);
+      deleteProject.mutate(deleteConfirm.id, {
+        onSuccess: () => {
+          trackProjectDeleted({ projectId: deleteConfirm.id });
+        },
+      });
     } else if (deleteConfirm.type === "category") {
-      deleteCategory.mutate(deleteConfirm.id);
+      deleteCategory.mutate(deleteConfirm.id, {
+        onSuccess: () => {
+          trackCategoryDeleted({ categoryId: deleteConfirm.id });
+        },
+      });
     } else if (deleteConfirm.type === "vendor") {
       deleteVendor.mutate(deleteConfirm.id);
     }
@@ -820,6 +863,13 @@ export default function Manage() {
       restockItem.mutate({
         item_code: restockingItem.item_code,
         quantity,
+      }, {
+        onSuccess: () => {
+          trackItemRestocked({
+            itemCode: restockingItem.item_code,
+            quantity,
+          });
+        },
       });
     }
   };
@@ -845,6 +895,16 @@ export default function Manage() {
       toast.error(`No items found for ${project.project_name}`);
       return;
     }
+
+    trackProjectItemsExported({
+      projectName: project.project_name,
+      itemCount: data.length,
+    });
+    trackExportRequested({
+      exportType: "excel",
+      recordCount: data.length,
+      sourcePage: "manage",
+    });
 
     await exportProjectItemsToExcel(
       data as Array<{
@@ -965,7 +1025,18 @@ export default function Manage() {
                           vendors={vendors}
                           onSubmit={(data) => {
                           if (editingItem) {
-                            updateItem.mutate({ ...data, original_item_code: editingItem.item_code });
+                            const updatedFieldCount = Object.entries(data).filter(([field, value]) => {
+                              const previousValue = editingItem[field as keyof Item];
+                              return previousValue !== value;
+                            }).length;
+                            updateItem.mutate(
+                              { ...data, original_item_code: editingItem.item_code },
+                              {
+                                onSuccess: () => {
+                                  trackItemUpdated({ fieldCount: Math.max(1, updatedFieldCount) });
+                                },
+                              }
+                            );
                             } else {
                               createItem.mutate(data);
                             }
@@ -1083,6 +1154,10 @@ export default function Manage() {
                                   onClick={() => {
                                     setQrItem(item);
                                     setQrDialogOpen(true);
+                                    trackQRCodeGenerated({
+                                      sourcePage: "manage",
+                                      itemCode: item.item_code,
+                                    });
                                   }}
                                   title="Generate QR Code"
                                 >
@@ -1188,9 +1263,20 @@ export default function Manage() {
                         category={editingCategory}
                         onSubmit={(name) => {
                           if (editingCategory) {
-                            updateCategory.mutate({ id: editingCategory.id, name });
+                            updateCategory.mutate(
+                              { id: editingCategory.id, name },
+                              {
+                                onSuccess: () => {
+                                  trackCategoryUpdated({ categoryId: editingCategory.id });
+                                },
+                              }
+                            );
                           } else {
-                            createCategory.mutate(name);
+                            createCategory.mutate(name, {
+                              onSuccess: () => {
+                                trackCategoryCreated();
+                              },
+                            });
                           }
                         }}
                         onClose={() => setCategoryDialogOpen(false)}
@@ -1318,9 +1404,20 @@ export default function Manage() {
                         projectLabel={projectLabel}
                         onSubmit={(data) => {
                           if (editingProject) {
-                            updateProject.mutate({ ...data, project_id: editingProject.project_id });
+                            updateProject.mutate(
+                              { ...data, project_id: editingProject.project_id },
+                              {
+                                onSuccess: () => {
+                                  trackProjectUpdated({ projectId: editingProject.project_id });
+                                },
+                              }
+                            );
                           } else {
-                            createProject.mutate(data);
+                            createProject.mutate(data, {
+                              onSuccess: () => {
+                                trackProjectCreated();
+                              },
+                            });
                           }
                         }}
                         onClose={() => setProjectDialogOpen(false)}
@@ -1482,9 +1579,20 @@ export default function Manage() {
                         vendor={editingVendor}
                         onSubmit={(data) => {
                           if (editingVendor) {
-                            updateVendor.mutate({ id: editingVendor.id, ...data });
+                            updateVendor.mutate(
+                              { id: editingVendor.id, ...data },
+                              {
+                                onSuccess: () => {
+                                  trackVendorUpdated({ vendorId: editingVendor.id });
+                                },
+                              }
+                            );
                           } else {
-                            createVendor.mutate(data);
+                            createVendor.mutate(data, {
+                              onSuccess: () => {
+                                trackVendorCreated({ vendorName: data.name });
+                              },
+                            });
                           }
                         }}
                         onClose={() => setVendorDialogOpen(false)}

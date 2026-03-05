@@ -37,6 +37,17 @@ import {
   PageSizeSelector,
 } from "@/components/common/ListPaginationControls";
 import { toast } from "sonner";
+import {
+  trackBulkOperation,
+  trackChartInteraction,
+  trackDashboardViewed,
+  trackExportRequested,
+  trackFilterApplied,
+  trackQRCodeGenerated,
+  trackSearchPerformed,
+} from "@/lib/analytics";
+
+const DASHBOARD_VIEWED_SESSION_KEY = "analytics_dashboard_viewed";
 
 export default function Dashboard() {
   const [search, setSearch] = useState("");
@@ -143,6 +154,40 @@ export default function Dashboard() {
   }, [search, categoryFilter, abcFilter, stockFilter]);
 
   useEffect(() => {
+    const hasTrackedInSession = window.sessionStorage.getItem(DASHBOARD_VIEWED_SESSION_KEY) === "1";
+    if (!hasTrackedInSession) {
+      trackDashboardViewed({ viewMode });
+      window.sessionStorage.setItem(DASHBOARD_VIEWED_SESSION_KEY, "1");
+    }
+  }, [viewMode]);
+
+  useEffect(() => {
+    const trimmedQuery = search.trim();
+    if (!trimmedQuery) return;
+
+    const timeoutId = window.setTimeout(() => {
+      trackSearchPerformed({
+        queryLength: trimmedQuery.length,
+        resultCount: filteredItems?.length ?? 0,
+      });
+    }, 350);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [search, filteredItems?.length]);
+
+  useEffect(() => {
+    const activeFilterCount = [categoryFilter, abcFilter, stockFilter].filter(
+      (value) => Boolean(value) && value !== "all"
+    ).length;
+    if (activeFilterCount === 0) return;
+
+    trackFilterApplied({
+      filterType: "dashboard",
+      filterCount: activeFilterCount,
+    });
+  }, [categoryFilter, abcFilter, stockFilter]);
+
+  useEffect(() => {
     setCurrentPage((prev) => Math.min(prev, totalPages));
   }, [totalPages]);
 
@@ -169,6 +214,11 @@ export default function Dashboard() {
 
   const handleExport = async () => {
     if (filteredItems) {
+      trackExportRequested({
+        exportType: "excel",
+        recordCount: filteredItems.length,
+        sourcePage: "dashboard",
+      });
       await exportDashboardInventoryToExcel(filteredItems, activeThresholds, "inventory_dashboard");
     }
   };
@@ -195,6 +245,10 @@ export default function Dashboard() {
 
   const handlePrintSelectedQRCodes = () => {
     if (selectedItems.length === 0) return;
+    trackBulkOperation({
+      operationType: "bulk_qr_print",
+      affectedCount: selectedItems.length,
+    });
 
     const escapeHtml = (value: string) =>
       value
@@ -629,7 +683,10 @@ export default function Dashboard() {
               variant={viewMode === "table" ? "secondary" : "ghost"}
               size="icon"
               className="rounded-r-none"
-              onClick={() => setViewMode("table")}
+              onClick={() => {
+                setViewMode("table");
+                trackChartInteraction({ chartType: "inventory_view_mode", action: "filter" });
+              }}
             >
               <List className="h-4 w-4" />
             </Button>
@@ -637,7 +694,10 @@ export default function Dashboard() {
               variant={viewMode === "grid" ? "secondary" : "ghost"}
               size="icon"
               className="rounded-l-none"
-              onClick={() => setViewMode("grid")}
+              onClick={() => {
+                setViewMode("grid");
+                trackChartInteraction({ chartType: "inventory_view_mode", action: "filter" });
+              }}
             >
               <LayoutGrid className="h-4 w-4" />
             </Button>
@@ -779,6 +839,10 @@ export default function Dashboard() {
                                 onClick={() => {
                                   setQrItem(item);
                                   setQrDialogOpen(true);
+                                  trackQRCodeGenerated({
+                                    sourcePage: "dashboard",
+                                    itemCode: item.item_code,
+                                  });
                                 }}
                                 title="Generate QR Code"
                               >
@@ -889,6 +953,10 @@ export default function Dashboard() {
                           onClick={() => {
                             setQrItem(item);
                             setQrDialogOpen(true);
+                            trackQRCodeGenerated({
+                              sourcePage: "dashboard",
+                              itemCode: item.item_code,
+                            });
                           }}
                           title="Generate QR Code"
                         >

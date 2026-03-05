@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Check, Zap, Building2, Rocket, Package,
@@ -17,7 +17,10 @@ import {
   trackSubscriptionViewed,
   trackPlanSelected,
   trackCheckoutStarted,
+  trackCheckoutCompleted,
   trackTrialStarted,
+  trackTrialConverted,
+  trackTrialExpired,
 } from "@/lib/analytics";
 import type { SubscriptionTier } from "@/lib/analytics";
 import { PLAN_DEFINITIONS } from "@/lib/planCatalog";
@@ -42,6 +45,8 @@ const SUPABASE_ANON_KEY =
   import.meta.env.VITE_SUPABASE_ANON_KEY ??
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const PENDING_CHECKOUT_SESSION_ID_KEY = "pendingCheckoutSessionId";
+const isSubscriptionTier = (plan: string | null): plan is SubscriptionTier =>
+  plan === "starter" || plan === "business" || plan === "enterprise";
 
 // ─── Plan Definitions ─────────────────────────────────────────────────────────
 const PLAN_ICONS: Record<PlanKey, React.ReactNode> = {
@@ -113,6 +118,8 @@ export default function Subscribe() {
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
   const [currentPlan, setCurrentPlan] = useState<string | null>(null);
+  const currentPlanRef = useRef<string | null>(null);
+  const hasTrackedTrialExpiredRef = useRef(false);
 
   const isSuccessRedirect = searchParams.get("success") === "true";
   const isCancelRedirect = searchParams.get("canceled") === "true";
@@ -130,6 +137,15 @@ export default function Subscribe() {
     // Track subscription page viewed
     trackSubscriptionViewed();
   }, [user]);
+
+  useEffect(() => {
+    currentPlanRef.current = currentPlan;
+
+    if (currentPlan === "expired" && !hasTrackedTrialExpiredRef.current) {
+      trackTrialExpired({ previousPlan: "trial" });
+      hasTrackedTrialExpiredRef.current = true;
+    }
+  }, [currentPlan]);
 
   // Handle Stripe redirect back
   useEffect(() => {
@@ -199,6 +215,22 @@ export default function Subscribe() {
 
           const { data: refreshedPlan } = await supabase.rpc("get_effective_plan");
           if (!cancelled && refreshedPlan) {
+            const nextPlan = refreshedPlan as string;
+            const previousPlan = currentPlanRef.current;
+
+            if (isSubscriptionTier(nextPlan)) {
+              const completedPlan = PLANS.find((plan) => plan.key === nextPlan);
+              trackCheckoutCompleted({
+                plan: nextPlan,
+                billingPeriod: "monthly",
+                amount: completedPlan?.price ?? 0,
+              });
+            }
+
+            if (previousPlan === "trial" && isSubscriptionTier(nextPlan)) {
+              trackTrialConverted({ convertedToPlan: nextPlan });
+            }
+
             setCurrentPlan(refreshedPlan as string);
           }
         } catch (syncError) {

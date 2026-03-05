@@ -10,6 +10,8 @@ import {
   trackLoginFailed,
   trackLogout,
   trackSignup,
+  trackUserRemoved,
+  trackUserRoleChanged,
 } from "@/lib/analytics";
 
 async function invokeEdgeFunction<T = any>(
@@ -424,12 +426,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updateUserRole = async (userId: string, newRole: UserRole) => {
     try {
+      const { data: previousProfile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", userId)
+        .maybeSingle();
+
       const { error } = await supabase.rpc("update_user_role", {
         target_user_id: userId,
         new_role: newRole,
       });
 
       if (error) throw error;
+
+      const previousRole = previousProfile?.role as UserRole | undefined;
+      if (previousRole && previousRole !== newRole) {
+        trackUserRoleChanged({
+          targetRole: newRole,
+          previousRole,
+        });
+      }
 
       // Refresh current user's profile to get updated role
       if (user) {
@@ -467,6 +483,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error(detail || error.message);
       }
 
+      trackUserRemoved({ targetUserId: userId });
       return { error: null };
     } catch (error) {
       return { error: error as Error };

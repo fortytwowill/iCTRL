@@ -16,6 +16,7 @@ export const initPostHog = () => {
   posthog.init(POSTHOG_API_KEY, {
     api_host: POSTHOG_HOST,
     capture_pageview: true,
+    capture_pageleave: true,
     persistence: 'localStorage',
   });
   hasInitialized = true;
@@ -41,10 +42,15 @@ export const resetAnalyticsIdentity = () => {
 export type ScanType = 'input' | 'output';
 
 export type SubscriptionTier = 'starter' | 'business' | 'enterprise';
+export type BillingPeriod = 'monthly' | 'yearly';
+export type ExportType = 'excel' | 'pdf' | 'csv';
+export type LogType = 'input' | 'output';
 
 export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled' | 'none';
 
-export type UserRole = 'master_admin' | 'admin' | 'manager' | 'user' | 'viewer';
+export type UserRole = 'master_admin' | 'admin' | 'user' | 'read_only';
+
+export type EffectivePlanTier = SubscriptionTier | 'trial' | 'pending' | 'expired' | 'none';
 
 // ============ ANALYTICS EVENTS ============
 
@@ -131,33 +137,33 @@ export const trackPlanSelected = (plan: SubscriptionTier) => {
 
 export const trackCheckoutStarted = (props: {
   plan: SubscriptionTier;
-  billingPeriod: 'monthly' | 'yearly';
+  billingPeriod: BillingPeriod;
 }) => {
   safeCapture('checkout_started', props);
 };
 
 export const trackCheckoutCompleted = (props: {
   plan: SubscriptionTier;
-  billingPeriod: 'monthly' | 'yearly';
+  billingPeriod: BillingPeriod;
   amount: number;
 }) => {
   safeCapture('checkout_completed', props);
 };
 
-export const trackTrialStarted = () => {
-  safeCapture('trial_started');
+export const trackTrialStarted = (props?: { source?: string }) => {
+  safeCapture('trial_started', props);
 };
 
-export const trackTrialConverted = () => {
-  safeCapture('trial_converted');
+export const trackTrialConverted = (props?: { convertedToPlan?: SubscriptionTier }) => {
+  safeCapture('trial_converted', props);
 };
 
-export const trackTrialExpired = () => {
-  safeCapture('trial_expired');
+export const trackTrialExpired = (props?: { previousPlan?: 'trial' | 'pending' }) => {
+  safeCapture('trial_expired', props);
 };
 
-export const trackSubscriptionCanceled = () => {
-  safeCapture('subscription_canceled');
+export const trackSubscriptionCanceled = (props?: { plan?: SubscriptionTier }) => {
+  safeCapture('subscription_canceled', props);
 };
 
 // --- Inventory Management Events ---
@@ -192,8 +198,11 @@ export const trackProjectCreated = () => {
   safeCapture('project_created');
 };
 
-export const trackQRCodeGenerated = () => {
-  safeCapture('qr_code_generated');
+export const trackQRCodeGenerated = (props?: {
+  sourcePage: 'dashboard' | 'manage';
+  itemCode?: string;
+}) => {
+  safeCapture('qr_code_generated', props);
 };
 
 export const trackBulkOperation = (props: {
@@ -223,7 +232,7 @@ export const trackSearchPerformed = (props: {
 };
 
 export const trackExportRequested = (props: {
-  exportType: 'excel' | 'pdf' | 'csv';
+  exportType: ExportType;
   recordCount: number;
   sourcePage: string;
 }) => {
@@ -231,8 +240,10 @@ export const trackExportRequested = (props: {
 };
 
 // --- Dashboard Events ---
-export const trackDashboardViewed = () => {
-  safeCapture('dashboard_viewed');
+export const trackDashboardViewed = (props?: {
+  viewMode?: 'table' | 'grid';
+}) => {
+  safeCapture('dashboard_viewed', props);
 };
 
 export const trackDateRangeChanged = (props: {
@@ -255,6 +266,131 @@ export const trackSettingsChanged = (props: {
   settingKey: string;
 }) => {
   safeCapture('settings_changed', props);
+};
+
+// --- Billing & Plan Management Events ---
+export const trackBillingPlanViewed = (props?: {
+  plan?: SubscriptionTier;
+  status?: string;
+}) => {
+  safeCapture('billing_plan_viewed', props);
+};
+
+export const trackPlanUpgradeStarted = (props: {
+  fromPlan: SubscriptionTier;
+  toPlan: SubscriptionTier;
+}) => {
+  safeCapture('plan_upgrade_started', props);
+};
+
+export const trackPlanDowngradeScheduled = (props: {
+  fromPlan: SubscriptionTier;
+  toPlan: SubscriptionTier;
+}) => {
+  safeCapture('plan_downgrade_scheduled', props);
+};
+
+export const trackPlanCancelInitiated = (props: {
+  fromPlan: SubscriptionTier;
+}) => {
+  safeCapture('plan_cancel_initiated', props);
+};
+
+// --- Inventory Management (Expanded) ---
+export const trackItemRestocked = (props: {
+  itemCode: string;
+  quantity: number;
+}) => {
+  safeCapture('item_restocked', props);
+};
+
+export const trackVendorCreated = (props: {
+  vendorName: string;
+}) => {
+  safeCapture('vendor_created', props);
+};
+
+export const trackVendorUpdated = (props: {
+  vendorId: string;
+}) => {
+  safeCapture('vendor_updated', props);
+};
+
+export const trackCategoryUpdated = (props: {
+  categoryId: string;
+}) => {
+  safeCapture('category_updated', props);
+};
+
+export const trackCategoryDeleted = (props: {
+  categoryId: string;
+}) => {
+  safeCapture('category_deleted', props);
+};
+
+export const trackProjectUpdated = (props: {
+  projectId: string;
+}) => {
+  safeCapture('project_updated', props);
+};
+
+export const trackProjectDeleted = (props: {
+  projectId: string;
+}) => {
+  safeCapture('project_deleted', props);
+};
+
+export const trackProjectItemsExported = (props: {
+  projectName: string;
+  itemCount: number;
+}) => {
+  safeCapture('project_items_exported', props);
+};
+
+// --- Organization & Team ---
+export const trackInvitationSent = (props: {
+  role: UserRole;
+}) => {
+  safeCapture('invitation_sent', props);
+};
+
+export const trackInvitationCanceled = (props: {
+  invitationId: string;
+}) => {
+  safeCapture('invitation_canceled', props);
+};
+
+export const trackInvitationAccepted = (props: {
+  invitationId?: string;
+  role?: UserRole;
+}) => {
+  safeCapture('invitation_accepted', props);
+};
+
+export const trackUserRoleChanged = (props: {
+  targetRole: UserRole;
+  previousRole: UserRole;
+}) => {
+  safeCapture('user_role_changed', props);
+};
+
+export const trackUserRemoved = (props: {
+  targetUserId: string;
+}) => {
+  safeCapture('user_removed', props);
+};
+
+// --- Profile & Security ---
+export const trackProfileNameUpdated = () => {
+  safeCapture('profile_name_updated');
+};
+
+export const trackPasswordChanged = () => {
+  safeCapture('password_changed');
+};
+
+export const trackPasswordResetRequested = () => {
+  safeCapture('password_reset_requested');
 };
 
 export default posthog;

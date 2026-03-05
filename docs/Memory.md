@@ -148,3 +148,71 @@ The `invite-user` edge function uses `Deno.env.get("SITE_URL")` with a fallback 
 4. **Password requirements**: 10 characters minimum, at least one uppercase letter, one lowercase letter, and one digit. These are enforced both client-side (AcceptInvitation.tsx, AuthContext.changePassword) and could be enforced server-side if needed.
 
 5. **The `invite_user` RPC handles plan limits** — no need to duplicate this check in the edge function. The RPC raises an exception with the message `Plan user limit reached (X users). Upgrade your plan to invite more users.`
+
+---
+
+## Memory — Master Admin Billing Restrictions (March 2026)
+
+### Goal
+
+Restrict normal billing UI/access to `master_admin` while preserving the recovery exception for a former billing owner to re-subscribe after plan end.
+
+### Final Behavior
+
+- `Billing & Plan` (`/billing-plan`) is **master_admin only**.
+- Non-master roles (`admin`, `user`, `read_only`) do **not** see Billing & Plan nav/buttons.
+- Non-master direct access to `/billing-plan` redirects to `/`.
+- `/subscribe` remains available for:
+  - `master_admin`
+  - preserved recovery exception user only.
+
+### Preserved Recovery Exception (kept as-is)
+
+A user can access subscribe recovery only when all are true:
+
+- `role === "read_only"`
+- `organization.billing_owner_user_id === user.id`
+- `organization.subscription_status` is `canceled` or `expired`
+
+This exception does **not** grant access to `/billing-plan`, only to `/subscribe` recovery flow.
+
+### Redirect Rules
+
+- `pending` plan state:
+  - allowed billing user -> `/subscribe`
+  - other non-master users -> `/login?subscription=pending`
+- `expired` plan state:
+  - allowed billing user -> `/subscribe`
+  - other non-master users -> `/login?trial=expired`
+
+### Files Involved (Frontend)
+
+- `src/lib/billingAccess.ts`
+  - centralized helpers for billing-plan visibility/access and subscribe exception checks.
+- `src/components/ProtectedRoute.tsx`
+  - `MasterAdminBillingRoute` for `/billing-plan`
+  - `BillingSubscribeRoute` for `/subscribe`
+  - pending/expired redirects made role-aware with exception support.
+- `src/App.tsx`
+  - `/billing-plan` wrapped with `MasterAdminBillingRoute`
+  - `/subscribe` wrapped with `BillingSubscribeRoute`
+- `src/components/layout/AppLayout.tsx`
+  - Billing nav hidden for non-master roles
+  - billing banner CTA links shown only for `master_admin`
+- `src/pages/Login.tsx`
+  - expired/pending messaging updated for non-master users
+  - no broad billing CTA exposure for non-master users
+- `src/pages/BillingPlan.tsx`
+  - non-master warning banners removed as page is now route-protected.
+
+### Backend Exception Status
+
+No exception tightening was applied. Existing recovery exception logic was intentionally preserved in:
+
+- `supabase/functions/create-checkout-session/index.ts`
+- `supabase/functions/sync-checkout-session/index.ts`
+
+### Notes
+
+- No schema/migration changes required.
+- No changes to unrelated features (inventory/logs/settings/invites).

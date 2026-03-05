@@ -23,6 +23,14 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { TransactionLog } from "@/types/inventory";
 import { TransactionLogEditDialog } from "@/components/transactions/TransactionLogEditDialog";
+import {
+  trackDateRangeChanged,
+  trackExportRequested,
+  trackFilterApplied,
+  trackLogsViewed,
+} from "@/lib/analytics";
+
+const OUTPUT_LOGS_VIEWED_SESSION_KEY = "analytics_logs_viewed_output";
 
 const MONTHS = [
   { value: "1", label: "January" },
@@ -107,11 +115,51 @@ export default function OutputLogs() {
   }, [category, projectId, month, year, entryTypeFilter]);
 
   useEffect(() => {
+    const hasTrackedInSession = window.sessionStorage.getItem(OUTPUT_LOGS_VIEWED_SESSION_KEY) === "1";
+    if (!hasTrackedInSession) {
+      trackLogsViewed("output");
+      window.sessionStorage.setItem(OUTPUT_LOGS_VIEWED_SESSION_KEY, "1");
+    }
+  }, []);
+
+  useEffect(() => {
+    const activeFilterCount = [category, projectId, month, year, entryTypeFilter !== "all" ? entryTypeFilter : ""]
+      .filter(Boolean)
+      .length;
+    if (activeFilterCount === 0) return;
+
+    trackFilterApplied({
+      filterType: "output_logs",
+      filterCount: activeFilterCount,
+    });
+  }, [category, projectId, month, year, entryTypeFilter]);
+
+  useEffect(() => {
+    if (!year || year === "all") return;
+
+    const parsedYear = parseInt(year, 10);
+    const parsedMonth = month && month !== "all" ? parseInt(month, 10) : 1;
+    const endMonth = month && month !== "all" ? parseInt(month, 10) : 12;
+    const startDate = new Date(parsedYear, parsedMonth - 1, 1);
+    const endDate = new Date(parsedYear, endMonth, 0, 23, 59, 59);
+
+    trackDateRangeChanged({
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+    });
+  }, [month, year]);
+
+  useEffect(() => {
     setCurrentPage((prev) => Math.min(prev, totalPages));
   }, [totalPages]);
 
   const handleExport = async () => {
     if (logs && logs.length > 0) {
+      trackExportRequested({
+        exportType: "excel",
+        recordCount: logs.length,
+        sourcePage: "output_logs",
+      });
       await exportLogsToExcel(logs, 'output_logs', projectLabel || undefined);
     }
   };

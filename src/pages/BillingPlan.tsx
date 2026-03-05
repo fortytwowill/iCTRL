@@ -24,6 +24,13 @@ import {
   isPaidPlan,
   type PaidPlanTier,
 } from "@/lib/planCatalog";
+import {
+  trackBillingPlanViewed,
+  trackPlanCancelInitiated,
+  trackPlanDowngradeScheduled,
+  trackPlanUpgradeStarted,
+  trackSubscriptionCanceled,
+} from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -135,6 +142,14 @@ export default function BillingPlan() {
     return null;
   }, [effectivePlan, subscription?.plan]);
 
+  useEffect(() => {
+    if (!activePaidPlan) return;
+    trackBillingPlanViewed({
+      plan: activePaidPlan,
+      status: subscription?.status ?? undefined,
+    });
+  }, [activePaidPlan, subscription?.status]);
+
   const lowerTierOptions = useMemo(
     () => (activePaidPlan ? getLowerTierOptions(activePaidPlan) : []),
     [activePaidPlan]
@@ -201,6 +216,13 @@ export default function BillingPlan() {
     setSuccess(null);
 
     try {
+      if (activePaidPlan) {
+        trackPlanUpgradeStarted({
+          fromPlan: activePaidPlan,
+          toPlan: nextTier,
+        });
+      }
+
       const accessToken = await getAccessToken();
       const response = await supabase.functions.invoke("upgrade-subscription-plan", {
         body: { targetPlan: nextTier },
@@ -251,6 +273,12 @@ export default function BillingPlan() {
           subscription?.current_period_end ?? null
         )}.`
       );
+      if (activePaidPlan) {
+        trackPlanDowngradeScheduled({
+          fromPlan: activePaidPlan,
+          toPlan: selectedDowngradePlan,
+        });
+      }
       await loadBillingData();
     } catch (downgradeError) {
       setError((downgradeError as Error).message || "Failed to schedule downgrade.");
@@ -267,6 +295,10 @@ export default function BillingPlan() {
     setSuccess(null);
 
     try {
+      if (activePaidPlan) {
+        trackPlanCancelInitiated({ fromPlan: activePaidPlan });
+      }
+
       const accessToken = await getAccessToken();
       const response = await supabase.functions.invoke("cancel-subscription", {
         headers: {
@@ -281,6 +313,7 @@ export default function BillingPlan() {
       }
 
       setSuccess("Cancellation scheduled for period end.");
+      trackSubscriptionCanceled({ plan: activePaidPlan ?? undefined });
       await loadBillingData();
     } catch (cancelError) {
       setError((cancelError as Error).message || "Failed to schedule cancellation.");

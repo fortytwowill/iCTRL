@@ -12,6 +12,7 @@ import { useABCThresholds, useUpdateABCThresholds, useProjectLabel, useUpdatePro
 import { ABCThresholds } from "@/types/inventory";
 import { cn } from "@/lib/utils";
 import UserManagement from "@/components/UserManagement";
+import { trackSettingsChanged } from "@/lib/analytics";
 
 export default function Configurations() {
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
@@ -41,11 +42,25 @@ export default function Configurations() {
   }, [projectLabel]);
 
   const handleSaveThresholds = () => {
-    updateThresholds.mutate(formData);
+    updateThresholds.mutate(formData, {
+      onSuccess: () => {
+        trackSettingsChanged({
+          settingCategory: "abc_thresholds",
+          settingKey: "abc_thresholds",
+        });
+      },
+    });
   };
   
   const handleSaveLabel = () => {
-    updateProjectLabel.mutate(labelValue);
+    updateProjectLabel.mutate(labelValue, {
+      onSuccess: () => {
+        trackSettingsChanged({
+          settingCategory: "custom_labels",
+          settingKey: "project_label",
+        });
+      },
+    });
   };
 
   const abcInfo = [

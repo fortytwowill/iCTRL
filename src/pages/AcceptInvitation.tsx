@@ -22,6 +22,7 @@ import {
   Building2,
   Shield,
 } from "lucide-react";
+import { trackInvitationAccepted } from "@/lib/analytics";
 
 type InvitationPreview = {
   id: string;
@@ -256,9 +257,18 @@ export default function AcceptInvitation() {
 
       // 3. Accept the invitation via edge function
       const token = searchParams.get("token");
-      await callAcceptInvitation({
+      const acceptanceResult = await callAcceptInvitation({
         ...(token ? { token } : {}),
         fullName: fullName.trim(),
+      });
+      trackInvitationAccepted({
+        invitationId: acceptanceResult.invitation?.id ?? invitationData?.id,
+        role: (acceptanceResult.invitation?.role ?? invitationData?.role) as
+          | "master_admin"
+          | "admin"
+          | "user"
+          | "read_only"
+          | undefined,
       });
 
       // 4. Refresh profile and redirect to dashboard

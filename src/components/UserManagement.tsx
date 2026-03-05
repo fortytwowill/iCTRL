@@ -22,6 +22,11 @@ import {
   PageNavigation,
   PageSizeSelector,
 } from "@/components/common/ListPaginationControls";
+import {
+  trackInvitationCanceled,
+  trackInvitationSent,
+  trackPersonnelAdded,
+} from "@/lib/analytics";
 
 const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color: string }> = {
   master_admin: { label: "Master Admin", icon: <Crown className="h-3 w-3" />, color: "bg-amber-500" },
@@ -193,6 +198,8 @@ export default function UserManagement() {
         title: "Invitation Sent",
         description: `Invitation email sent to ${inviteEmail}. In development mode, check Supabase Dashboard → Email → Inbucket to view the email.`,
       });
+      trackPersonnelAdded();
+      trackInvitationSent({ role: inviteRole });
       setInviteEmail("");
       setInviteRole("read_only");
       setInviteDialogOpen(false);
@@ -216,6 +223,7 @@ export default function UserManagement() {
         title: "Success",
         description: "Invitation cancelled successfully",
       });
+      trackInvitationCanceled({ invitationId });
       await loadInvitations();
       await refreshUserLimit();
     }
