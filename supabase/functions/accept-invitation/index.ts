@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
+import { captureServerEvent } from "../_shared/posthog.ts";
 
 type InviteRole = "read_only" | "user" | "admin";
 
@@ -276,6 +277,19 @@ Deno.serve(async (req) => {
 
     await adminClient.auth.admin.updateUserById(user.id, {
       user_metadata: cleanedMetadata,
+    });
+
+    await captureServerEvent({
+      event: "invitation_accepted",
+      distinctId: user.id,
+      actorUserId: user.id,
+      organizationId: invitation.organization_id,
+      functionName: "accept-invitation",
+      dedupeKey: `accept-invitation:${invitation.id}:invitation_accepted`,
+      properties: {
+        invitationId: invitation.id,
+        role: invitationRole,
+      },
     });
 
     return jsonResponse(

@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
+import { captureServerEvent } from "../_shared/posthog.ts";
 
 type InviteRole = "admin" | "user" | "read_only";
 
@@ -200,6 +201,20 @@ Deno.serve(async (req) => {
             return jsonResponse({ error: retryError.message }, cors, 400);
           }
 
+          await captureServerEvent({
+            event: "invitation_sent",
+            distinctId: authData.user.id,
+            actorUserId: authData.user.id,
+            organizationId: profile.organization_id,
+            functionName: "invite-user",
+            dedupeKey: `invite-user:${invitationId ?? normalizedEmail}:invitation_sent`,
+            properties: {
+              role: normalizedRole,
+              invitationId: invitationId ?? null,
+              resent: true,
+            },
+          });
+
           return jsonResponse(
             { success: true, token, resent: true },
             cors,
@@ -228,6 +243,20 @@ Deno.serve(async (req) => {
 
       return jsonResponse({ error: authInviteError.message }, cors, 400);
     }
+
+    await captureServerEvent({
+      event: "invitation_sent",
+      distinctId: authData.user.id,
+      actorUserId: authData.user.id,
+      organizationId: profile.organization_id,
+      functionName: "invite-user",
+      dedupeKey: `invite-user:${invitationId ?? normalizedEmail}:invitation_sent`,
+      properties: {
+        role: normalizedRole,
+        invitationId: invitationId ?? null,
+        resent: false,
+      },
+    });
 
     return jsonResponse({ success: true, token }, cors);
   } catch (error) {

@@ -22,10 +22,33 @@
 
 - `VITE_POSTHOG_API_KEY`
 - `VITE_POSTHOG_HOST` (defaults to `https://app.posthog.com`)
+- `POSTHOG_PROJECT_API_KEY` (Supabase Edge Function secret)
+- `POSTHOG_HOST` (Supabase Edge Function secret, defaults to `https://us.i.posthog.com`)
+- `POSTHOG_SERVER_ENABLED` (Supabase Edge Function secret kill switch, `true|false`)
 
 ## Single entry point pattern
 
 - `posthog-js` is imported only in `src/lib/analytics.ts`.
+
+## Server capture utility
+
+- File: `supabase/functions/_shared/posthog.ts`
+- Entry point: `captureServerEvent(...)`
+- Behavior:
+  - No-op when `POSTHOG_SERVER_ENABLED` is false or key/host are missing
+  - Best-effort/non-throwing capture to PostHog `/capture/`
+  - 3s timeout protection
+  - Standard server properties:
+    - `event_source: "server"`
+    - `runtime: "supabase_edge"`
+    - `function_name`
+    - optional `organization_id`
+    - optional `actor_user_id`
+    - optional `dedupe_key`
+    - optional `$groups.organization`
+- Dedupe storage:
+  - Table: `public.analytics_event_dedupe`
+  - Migration: `supabase/migrations/20260705000000_create_analytics_event_dedupe.sql`
 
 ## Identity strategy
 
@@ -41,15 +64,13 @@ Current person properties set:
 - `role`
 - `organization_id`
 
-## Event emission points
+## Event emission points (client)
 
 ### `src/contexts/AuthContext.tsx`
 - `user_logged_in`
 - `user_login_failed`
 - `user_logged_out`
 - `user_signed_up`
-- `user_role_changed`
-- `user_removed`
 
 ### `src/components/UserManagement.tsx`
 - `personnel_added`
@@ -136,6 +157,49 @@ Current person properties set:
 
 ### `src/pages/AcceptInvitation.tsx`
 - `invitation_accepted`
+
+## Event emission points (server / Supabase Edge Functions)
+
+### `supabase/functions/sync-checkout-session/index.ts`
+- `checkout_completed`
+- `trial_converted`
+
+### `supabase/functions/stripe-webhook/index.ts`
+- `checkout_completed`
+- `trial_converted`
+- `subscription_canceled`
+
+### `supabase/functions/trial-lifecycle-notifier/index.ts`
+- `trial_expired`
+
+### `supabase/functions/invite-user/index.ts`
+- `invitation_sent`
+
+### `supabase/functions/accept-invitation/index.ts`
+- `invitation_accepted`
+
+### `supabase/functions/cancel-invitation/index.ts`
+- `invitation_canceled`
+
+### `supabase/functions/update-user-role/index.ts`
+- `user_role_changed`
+
+### `supabase/functions/delete-user/index.ts`
+- `user_removed`
+
+### `supabase/functions/upgrade-subscription-plan/index.ts`
+- `plan_upgrade_started`
+
+### `supabase/functions/schedule-subscription-downgrade/index.ts`
+- `plan_downgrade_scheduled`
+
+### `supabase/functions/cancel-subscription/index.ts`
+- `subscription_canceled`
+
+## Ownership notes
+
+- Canonical server-owned events now emit from Edge Functions with `event_source: "server"`.
+- Some equivalent client-side events still exist during rollout for continuity; filter by `event_source = server` for backend-truth reporting.
 
 ## Declared but unused helpers
 

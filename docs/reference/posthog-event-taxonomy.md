@@ -6,6 +6,16 @@
 - Properties use typed, explicit keys (no untyped bags at call sites).
 - Capture always goes through `safeCapture()` in `src/lib/analytics.ts`.
 
+## Server event envelope (Edge Functions)
+
+Server-emitted events include these standardized properties when present:
+- `event_source: "server"`
+- `runtime: "supabase_edge"`
+- `function_name: string`
+- `organization_id?: string`
+- `actor_user_id?: string`
+- `dedupe_key?: string`
+
 ## Canonical value sets
 
 - `SubscriptionTier`: `starter | business | enterprise`
@@ -86,18 +96,21 @@
 - Required: `plan: starter | business | enterprise`
 - Required: `billingPeriod: monthly | yearly`
 - Required: `amount: number`
+- Optional (server): `stripeEventType: string`
 
 ### `trial_started`
 - Optional: `source: string`
 
 ### `trial_converted`
 - Optional: `convertedToPlan: starter | business | enterprise`
+- Optional (server): `stripeEventType: string`
 
 ### `trial_expired`
 - Optional: `previousPlan: trial | pending`
 
 ### `subscription_canceled`
 - Optional: `plan: starter | business | enterprise`
+- Optional (server): `stripeEventType: string`
 
 ## Billing events
 
@@ -204,9 +217,12 @@
 
 ### `invitation_sent`
 - Required: `role: master_admin | admin | user | read_only`
+- Optional (server): `invitationId: string`
+- Optional (server): `resent: boolean`
 
 ### `invitation_canceled`
 - Required: `invitationId: string`
+- Optional (server): `role: admin | user | read_only`
 
 ### `invitation_accepted`
 - Optional: `invitationId: string`
@@ -215,6 +231,7 @@
 ### `user_role_changed`
 - Required: `targetRole: master_admin | admin | user | read_only`
 - Required: `previousRole: master_admin | admin | user | read_only`
+- Optional (server): `targetUserId: string`
 
 ### `user_removed`
 - Required: `targetUserId: string`

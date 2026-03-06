@@ -1,5 +1,6 @@
 import Stripe from "npm:stripe@17.7.0";
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
+import { captureServerEvent } from "../_shared/posthog.ts";
 
 type PaidPlan = "starter" | "business" | "enterprise";
 type DowngradeTargetPlan = "starter" | "business";
@@ -375,6 +376,19 @@ Deno.serve(async (req) => {
     if (orgUpdateError) {
       throw new Error(`Failed to sync organization billing owner: ${orgUpdateError.message}`);
     }
+
+    await captureServerEvent({
+      event: "plan_downgrade_scheduled",
+      distinctId: user.id,
+      actorUserId: user.id,
+      organizationId: profile.organization_id,
+      functionName: "schedule-subscription-downgrade",
+      dedupeKey: `schedule-subscription-downgrade:${profile.organization_id}:${schedule.id}`,
+      properties: {
+        fromPlan: currentPlan,
+        toPlan: targetPlan,
+      },
+    });
 
     return json(req, 200, {
       success: true,

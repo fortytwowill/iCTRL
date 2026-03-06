@@ -10,8 +10,6 @@ import {
   trackLoginFailed,
   trackLogout,
   trackSignup,
-  trackUserRemoved,
-  trackUserRoleChanged,
 } from "@/lib/analytics";
 
 async function invokeEdgeFunction<T = any>(
@@ -426,25 +424,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updateUserRole = async (userId: string, newRole: UserRole) => {
     try {
-      const { data: previousProfile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", userId)
-        .maybeSingle();
-
-      const { error } = await supabase.rpc("update_user_role", {
-        target_user_id: userId,
-        new_role: newRole,
+      const { data, error } = await invokeEdgeFunction<{
+        success: boolean;
+        error?: string;
+      }>("update-user-role", {
+        targetUserId: userId,
+        newRole,
       });
 
-      if (error) throw error;
-
-      const previousRole = previousProfile?.role as UserRole | undefined;
-      if (previousRole && previousRole !== newRole) {
-        trackUserRoleChanged({
-          targetRole: newRole,
-          previousRole,
-        });
+      if (error) {
+        throw error;
+      }
+      if (!data?.success) {
+        throw new Error(data?.error || "Failed to update user role");
       }
 
       // Refresh current user's profile to get updated role
@@ -483,7 +475,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error(detail || error.message);
       }
 
-      trackUserRemoved({ targetUserId: userId });
       return { error: null };
     } catch (error) {
       return { error: error as Error };
@@ -610,10 +601,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const deleteInvitation = async (invitationId: string) => {
     try {
-      const { error } = await (supabase.rpc as any)("delete_invitation", {
-        p_invitation_id: invitationId,
+      const { data, error } = await invokeEdgeFunction<{
+        success: boolean;
+        error?: string;
+      }>("cancel-invitation", {
+        invitationId,
       });
-      if (error) throw error;
+
+      if (error) {
+        throw error;
+      }
+      if (!data?.success) {
+        throw new Error(data?.error || "Failed to cancel invitation");
+      }
+
       return { error: null };
     } catch (error) {
       return { error: error as Error };

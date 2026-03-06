@@ -1,5 +1,6 @@
 import Stripe from "npm:stripe@17.7.0";
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
+import { captureServerEvent } from "../_shared/posthog.ts";
 
 type PlanKey = "starter" | "business" | "enterprise";
 type UpgradeTargetPlan = "business" | "enterprise";
@@ -338,6 +339,19 @@ Deno.serve(async (req) => {
     if (orgUpdateError) {
       throw new Error(`Failed to sync organization status: ${orgUpdateError.message}`);
     }
+
+    await captureServerEvent({
+      event: "plan_upgrade_started",
+      distinctId: user.id,
+      actorUserId: user.id,
+      organizationId: profile.organization_id,
+      functionName: "upgrade-subscription-plan",
+      dedupeKey: `upgrade-subscription-plan:${profile.organization_id}:${updatedSub.id}:${targetPlan}`,
+      properties: {
+        fromPlan: currentPlan,
+        toPlan: targetPlan,
+      },
+    });
 
     return new Response(
       JSON.stringify({

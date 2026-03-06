@@ -21,6 +21,7 @@
 
 import Stripe from "npm:stripe@17.7.0";
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
+import { captureServerEvent } from "../_shared/posthog.ts";
 
 type PlanKey = "starter" | "business" | "enterprise";
 type OrgStatus = "active" | "trialing" | "past_due" | "canceled";
@@ -96,6 +97,25 @@ Deno.serve(async (req) => {
         // Promote the billing owner (or fallback org owner) to master_admin.
         await promoteOrgMasterAdmin(syncResult.organizationId, preferredBillingUserId);
 
+        const checkoutAmount =
+          typeof session.amount_total === "number" ? session.amount_total / 100 : null;
+        const distinctId = preferredBillingUserId ?? `org:${syncResult.organizationId}`;
+
+        await captureServerEvent({
+          event: "checkout_completed",
+          distinctId,
+          actorUserId: preferredBillingUserId,
+          organizationId: syncResult.organizationId,
+          functionName: "stripe-webhook",
+          dedupeKey: `checkout-completed:${session.id}`,
+          properties: {
+            plan: syncResult.plan,
+            billingPeriod: "monthly",
+            amount: checkoutAmount,
+            stripeEventType: event.type,
+          },
+        });
+
         break;
       }
 
@@ -103,9 +123,28 @@ Deno.serve(async (req) => {
       case "customer.subscription.created":
       case "customer.subscription.updated": {
         const sub = event.data.object as Stripe.Subscription;
-        await syncFromStripeSubscription(sub, {
+        const syncResult = await syncFromStripeSubscription(sub, {
           billingOwnerUserIdHint: sub.metadata?.supabase_user_id ?? null,
         });
+
+        const previousStatus =
+          event.type === "customer.subscription.updated"
+            ? (event.data as { previous_attributes?: { status?: string } }).previous_attributes?.status
+            : undefined;
+        if (previousStatus === "trialing" && sub.status === "active") {
+          await captureServerEvent({
+            event: "trial_converted",
+            distinctId: sub.metadata?.supabase_user_id ?? `org:${syncResult.organizationId}`,
+            actorUserId: sub.metadata?.supabase_user_id ?? null,
+            organizationId: syncResult.organizationId,
+            functionName: "stripe-webhook",
+            dedupeKey: `trial-converted:${syncResult.organizationId}:${sub.id}`,
+            properties: {
+              convertedToPlan: syncResult.plan,
+              stripeEventType: event.type,
+            },
+          });
+        }
         break;
       }
 
@@ -167,6 +206,19 @@ Deno.serve(async (req) => {
 
         // End-of-period cancellation: lock organization users to read_only.
         await demoteOrgUsersToReadOnly(organizationId);
+
+        await captureServerEvent({
+          event: "subscription_canceled",
+          distinctId: billingOwnerUserId ?? `org:${organizationId}`,
+          actorUserId: billingOwnerUserId ?? null,
+          organizationId,
+          functionName: "stripe-webhook",
+          dedupeKey: `subscription-canceled:${sub.id}`,
+          properties: {
+            plan: normalizePlanFromStripe(sub),
+            stripeEventType: event.type,
+          },
+        });
         break;
       }
 

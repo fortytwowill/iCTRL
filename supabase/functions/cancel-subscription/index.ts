@@ -1,5 +1,6 @@
 import Stripe from "npm:stripe@17.7.0";
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
+import { captureServerEvent } from "../_shared/posthog.ts";
 
 type PaidPlan = "starter" | "business" | "enterprise";
 type OrgStatus = "active" | "trialing" | "past_due" | "canceled";
@@ -225,6 +226,18 @@ Deno.serve(async (req) => {
     if (orgUpdateError) {
       throw new Error(`Failed to sync organization subscription state: ${orgUpdateError.message}`);
     }
+
+    await captureServerEvent({
+      event: "subscription_canceled",
+      distinctId: user.id,
+      actorUserId: user.id,
+      organizationId: profile.organization_id,
+      functionName: "cancel-subscription",
+      dedupeKey: `cancel-subscription:${profile.organization_id}:${updatedSub.id}`,
+      properties: {
+        plan: effectivePlan,
+      },
+    });
 
     return json(req, 200, {
       success: true,

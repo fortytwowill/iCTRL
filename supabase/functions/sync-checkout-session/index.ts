@@ -1,5 +1,6 @@
 import Stripe from "npm:stripe@17.7.0";
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
+import { captureServerEvent } from "../_shared/posthog.ts";
 
 type PlanKey = "starter" | "business" | "enterprise";
 type OrgStatus = "active" | "trialing" | "past_due" | "canceled";
@@ -29,6 +30,11 @@ const PRICE_TO_PLAN: Record<string, PlanKey> = {
   [PRICE_IDS.starter]: "starter",
   [PRICE_IDS.business]: "business",
   [PRICE_IDS.enterprise]: "enterprise",
+};
+const PLAN_PRICES: Record<PlanKey, number> = {
+  starter: 59.99,
+  business: 99.99,
+  enterprise: 149.99,
 };
 
 const supabaseAdmin = createClient(
@@ -303,9 +309,9 @@ Deno.serve(async (req) => {
 
     const { data: organization, error: orgError } = await supabaseAdmin
       .from("organizations")
-      .select("billing_owner_user_id")
+      .select("billing_owner_user_id, subscription_status")
       .eq("id", organizationId)
-      .single<{ billing_owner_user_id: string | null }>();
+      .single<{ billing_owner_user_id: string | null; subscription_status: OrgStatus | null }>();
     if (orgError) {
       return new Response(JSON.stringify({ error: `Unable to load organization: ${orgError.message}` }), {
         status: 400,
@@ -368,6 +374,37 @@ Deno.serve(async (req) => {
       .eq("organization_id", organizationId);
     if (promoteError) {
       throw new Error(`Failed to promote billing user to master_admin: ${promoteError.message}`);
+    }
+
+    const checkoutAmount =
+      typeof session.amount_total === "number" ? session.amount_total / 100 : PLAN_PRICES[plan];
+
+    await captureServerEvent({
+      event: "checkout_completed",
+      distinctId: user.id,
+      actorUserId: user.id,
+      organizationId,
+      functionName: "sync-checkout-session",
+      dedupeKey: `checkout-completed:${sessionId}`,
+      properties: {
+        plan,
+        billingPeriod: "monthly",
+        amount: checkoutAmount,
+      },
+    });
+
+    if (organization.subscription_status === "trialing" && orgStatus === "active") {
+      await captureServerEvent({
+        event: "trial_converted",
+        distinctId: user.id,
+        actorUserId: user.id,
+        organizationId,
+        functionName: "sync-checkout-session",
+        dedupeKey: `trial-converted:${organizationId}:${sessionId}`,
+        properties: {
+          convertedToPlan: plan,
+        },
+      });
     }
 
     return new Response(
