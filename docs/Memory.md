@@ -216,3 +216,109 @@ No exception tightening was applied. Existing recovery exception logic was inten
 
 - No schema/migration changes required.
 - No changes to unrelated features (inventory/logs/settings/invites).
+
+---
+
+## Memory — PostHog Server Analytics Rollout (March 6, 2026)
+
+### Goal
+
+Connect Supabase Edge Functions to PostHog for server-authoritative analytics events, while keeping existing client analytics intact during rollout.
+
+### What Was Implemented
+
+#### Shared Server Analytics Utility
+
+- Added `supabase/functions/_shared/posthog.ts`
+- Added `captureServerEvent(...)` with:
+  - env guard (`POSTHOG_SERVER_ENABLED`, `POSTHOG_PROJECT_API_KEY`, `POSTHOG_HOST`)
+  - standardized server properties:
+    - `event_source: "server"`
+    - `runtime: "supabase_edge"`
+    - `function_name`
+    - optional `organization_id`, `actor_user_id`, `dedupe_key`, `$groups.organization`
+  - timeout-protected, best-effort non-throwing capture to PostHog `/capture/`
+
+#### Dedupe Storage
+
+- Added migration: `supabase/migrations/20260705000000_create_analytics_event_dedupe.sql`
+- Creates `public.analytics_event_dedupe` with:
+  - `dedupe_key text primary key`
+  - `created_at timestamptz default now()`
+- RLS enabled and anon/authenticated revoked.
+
+#### Edge Functions Instrumented (Server Events)
+
+- `sync-checkout-session`: `checkout_completed`, `trial_converted`
+- `stripe-webhook`: `checkout_completed`, `trial_converted`, `subscription_canceled`
+- `trial-lifecycle-notifier`: `trial_expired`
+- `invite-user`: `invitation_sent`
+- `accept-invitation`: `invitation_accepted`
+- `delete-user`: `user_removed`
+- `upgrade-subscription-plan`: `plan_upgrade_started`
+- `schedule-subscription-downgrade`: `plan_downgrade_scheduled`
+- `cancel-subscription`: `subscription_canceled`
+
+#### New Edge Wrappers Added
+
+- `supabase/functions/update-user-role/index.ts`
+  - wraps `update_user_role` RPC
+  - emits `user_role_changed`
+- `supabase/functions/cancel-invitation/index.ts`
+  - wraps `delete_invitation` RPC
+  - emits `invitation_canceled`
+
+#### Frontend Integration Update
+
+- Updated `src/contexts/AuthContext.tsx`:
+  - `updateUserRole(...)` now calls edge function `update-user-role` (not direct RPC)
+  - `deleteInvitation(...)` now calls edge function `cancel-invitation` (not direct RPC)
+  - removed client-side emission for `user_role_changed` and `user_removed` from AuthContext path
+
+#### Documentation Synced
+
+- Updated:
+  - `docs/reference/posthog-implementation.md`
+  - `docs/reference/posthog-event-taxonomy.md`
+  - `docs/runbooks/posthog-validation.md`
+- Added server emission points, server property envelope, dedupe/kill-switch checks, and updated QA expectations.
+
+### Remote Supabase Changes Applied
+
+#### Secrets Set
+
+- `POSTHOG_PROJECT_API_KEY`
+- `POSTHOG_HOST=https://us.i.posthog.com`
+- `POSTHOG_SERVER_ENABLED=true`
+
+#### Migration Applied
+
+- `20260705000000_create_analytics_event_dedupe.sql` pushed to remote
+- Confirmed `Local == Remote` in `npx supabase migration list`
+
+#### Functions Deployed
+
+- `stripe-webhook` (v12)
+- `sync-checkout-session` (v5)
+- `trial-lifecycle-notifier` (v1)
+- `invite-user` (v42)
+- `accept-invitation` (v17)
+- `delete-user` (v20)
+- `upgrade-subscription-plan` (v5)
+- `schedule-subscription-downgrade` (v4)
+- `cancel-subscription` (v4)
+- `update-user-role` (v1)
+- `cancel-invitation` (v1)
+
+### Validation Status
+
+- Local app checks:
+  - `npm run build` passed
+  - `npm test` passed (required elevated run due sandbox `spawn EPERM`)
+- Remote checks:
+  - PostHog secrets present in Supabase (`supabase secrets list`)
+  - new functions active in Supabase (`supabase functions list`)
+- Manual PostHog UI verification still required:
+  - filter Live Events by `event_source = "server"`
+  - trigger canonical flows and confirm expected event names/properties
+  - replay one Stripe webhook/session retry and confirm dedupe behavior
