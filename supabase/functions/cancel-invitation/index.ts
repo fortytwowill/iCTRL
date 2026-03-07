@@ -41,7 +41,11 @@ Deno.serve(async (req) => {
   try {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      return jsonResponse({ error: "Missing authorization header" }, cors, 401);
+      return jsonResponse(
+        { success: false, code: "unauthorized", error: "Missing authorization header" },
+        cors,
+        401,
+      );
     }
 
     const userClient = createClient(
@@ -56,7 +60,11 @@ Deno.serve(async (req) => {
 
     const { data: authData, error: authError } = await userClient.auth.getUser();
     if (authError || !authData.user) {
-      return jsonResponse({ error: "Unauthorized" }, cors, 401);
+      return jsonResponse(
+        { success: false, code: "unauthorized", error: "Unauthorized" },
+        cors,
+        401,
+      );
     }
 
     const { invitationId } = (await req.json()) as {

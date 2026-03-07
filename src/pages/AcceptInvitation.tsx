@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { invokeEdgeFunctionWithFreshSession } from "@/lib/supabaseEdgeInvoke";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -86,10 +87,11 @@ export default function AcceptInvitation() {
 
   const callAcceptInvitation = useCallback(
     async (body: Record<string, unknown>) => {
-      const { data, error } = await supabase.functions.invoke<AcceptInvitationResponse>(
-        "accept-invitation",
-        { body },
-      );
+      const { data, error } =
+        await invokeEdgeFunctionWithFreshSession<AcceptInvitationResponse>(
+          "accept-invitation",
+          body,
+        );
 
       if (error) throw error;
       if (!data?.success) {

@@ -58,9 +58,10 @@ Invited User clicks email link → /accept-invitation?token=xxx#access_token=...
 
 ### Edge Function JWT Configuration
 
-> **CRITICAL**: Both `invite-user` and `accept-invitation` are deployed with `verify_jwt: false`.
+> **CRITICAL**: Membership-management functions must be deployed with `verify_jwt: false`:
+> `invite-user`, `accept-invitation`, `delete-user`, `cancel-invitation`, `update-user-role`.
 
-The Supabase gateway's built-in JWT verification was rejecting valid user tokens (returning 401 "Invalid JWT" before our code ran). Both functions verify auth **inside the code** via `userClient.auth.getUser()`, so they remain secure.
+The Supabase gateway's built-in JWT verification was rejecting valid user tokens (returning 401 "Invalid JWT" before our code ran). These functions verify auth **inside the code** via `userClient.auth.getUser()`, so they remain secure.
 
 This was a pre-existing issue since v37 of `invite-user`. Setting `verify_jwt: false` bypasses the gateway check while keeping in-code auth verification.
 
@@ -132,7 +133,9 @@ The `invite-user` edge function uses `Deno.env.get("SITE_URL")` with a fallback 
 |---|---|---|---|
 | `invite-user` | v39 | `false` | Active |
 | `accept-invitation` | v14 | `false` | Active |
-| `delete-user` | v17 | — | Active (not touched) |
+| `delete-user` | v17 | `false` | Active |
+| `cancel-invitation` | v1 | `false` | Active |
+| `update-user-role` | v1 | `false` | Active |
 | `send-invitation` | — | — | Source deleted, still deployed on Supabase |
 
 ---

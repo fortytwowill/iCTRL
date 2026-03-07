@@ -452,27 +452,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const removeUser = async (userId: string) => {
     try {
-      const { error } = await supabase.functions.invoke("delete-user", {
-        body: { targetUserId: userId },
+      const { data, error } = await invokeEdgeFunction<{
+        success: boolean;
+        error?: string;
+        code?: string;
+      }>("delete-user", {
+        targetUserId: userId,
       });
 
       if (error) {
-        let detail = "";
-        const ctx = (error as any).context;
-        if (ctx?.text) {
-          try {
-            const raw = await ctx.text();
-            try {
-              const parsed = JSON.parse(raw);
-              detail = parsed?.error || parsed?.message || raw;
-            } catch {
-              detail = raw;
-            }
-          } catch {
-            // Ignore body parse failures and keep fallback message
-          }
-        }
-        throw new Error(detail || error.message);
+        const parsed = await parseFunctionInvokeError(error);
+        const normalizedMessage = (parsed.message || "").toLowerCase();
+        const userMessage =
+          parsed.code === "unauthorized" ||
+          normalizedMessage.includes("unauthorized") ||
+          normalizedMessage.includes("invalid jwt")
+            ? "Your session expired. Please sign in again."
+            : parsed.message || "Failed to remove user";
+        throw new Error(userMessage);
+      }
+
+      if (!data?.success) {
+        const userMessage =
+          data?.code === "unauthorized"
+            ? "Your session expired. Please sign in again."
+            : data?.error || "Failed to remove user";
+        throw new Error(userMessage);
       }
 
       return { error: null };

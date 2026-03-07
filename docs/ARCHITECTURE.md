@@ -39,6 +39,10 @@ InventoryCTRL is a React SPA backed by Supabase:
 
 - `create-checkout-session`: authenticated call (JWT required).
 - `stripe-webhook`: public callback endpoint, JWT verification disabled in config, signature verified with `STRIPE_WEBHOOK_SECRET`.
+- Membership functions (`invite-user`, `accept-invitation`, `delete-user`, `cancel-invitation`, `update-user-role`):
+  - Supabase gateway JWT verification must stay disabled (`verify_jwt = false`).
+  - Each function authenticates inside the handler with `userClient.auth.getUser()`.
+  - This avoids edge gateway `Invalid JWT` regressions while preserving authorization checks in function code.
 
 ## Analytics architecture
 
