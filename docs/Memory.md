@@ -4,6 +4,8 @@
 
 The organization user invitation system was completely **rewritten from scratch**, simplifying an over-engineered implementation into a clean, predictable flow.
 
+See `JWT Guardrails Lock (March 7, 2026)` for mandatory deploy/auth rules.
+
 ### Files Rewritten
 
 | File | Before | After | Purpose |
@@ -325,3 +327,52 @@ Connect Supabase Edge Functions to PostHog for server-authoritative analytics ev
   - filter Live Events by `event_source = "server"`
   - trigger canonical flows and confirm expected event names/properties
   - replay one Stripe webhook/session retry and confirm dedupe behavior
+
+---
+
+## Memory — JWT Guardrails Lock (March 7, 2026)
+
+### Why this exists
+
+This lock exists because invitation and user-management regressions reappeared when function redeploys omitted explicit JWT gateway configuration. These rules are mandatory for all future membership-auth changes.
+
+### Locked Invariants
+
+- `invite-user`, `accept-invitation`, `delete-user`, `cancel-invitation`, and `update-user-role` must run with `verify_jwt = false`.
+- Each of those functions must authenticate requests in-code via `userClient.auth.getUser()`.
+- Frontend membership actions must use session refresh/retry wrappers (no fragile direct invoke path for user removal).
+
+### Exact Deploy Commands (copy/paste)
+
+```bash
+supabase functions deploy invite-user --no-verify-jwt
+supabase functions deploy accept-invitation --no-verify-jwt
+supabase functions deploy delete-user --no-verify-jwt
+supabase functions deploy cancel-invitation --no-verify-jwt
+supabase functions deploy update-user-role --no-verify-jwt
+```
+
+### Post-Deploy Verification
+
+1. Run:
+
+```bash
+npx supabase functions list
+```
+
+2. Expected minimum versions:
+   - `invite-user` `v43`
+   - `accept-invitation` `v18`
+   - `delete-user` `v21`
+   - `cancel-invitation` `v2`
+   - `update-user-role` `v2`
+3. Run an invalid-token probe against the five membership functions.
+4. Expected response behavior:
+   - Response body comes from function code, e.g. `{"success":false,"code":"unauthorized",...}`.
+   - Response must **not** be a gateway-level `"Invalid JWT"` error.
+
+### Drift Prevention Checklist
+
+- If any of the five membership functions are touched, redeploy with `--no-verify-jwt`.
+- If frontend auth invocation paths are changed, verify refresh/retry behavior before release.
+- After every related deploy, update this lock section with the new versions and deployment date.
