@@ -8,6 +8,13 @@ import {
 
 const useAuthMock = vi.fn();
 const maybeSingleMock = vi.fn();
+const acceptedTerms = {
+  isLoading: false,
+  needsAcceptance: false,
+  acceptedAt: "2026-03-08T00:00:00.000Z",
+  error: null,
+  document: null,
+};
 
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => useAuthMock(),
@@ -32,6 +39,7 @@ describe("billing route guards", () => {
       user: { id: "user-1" },
       isLoading: false,
       role: "master_admin",
+      termsStatus: acceptedTerms,
     });
 
     render(
@@ -57,6 +65,7 @@ describe("billing route guards", () => {
       user: { id: "user-2" },
       isLoading: false,
       role: "admin",
+      termsStatus: acceptedTerms,
     });
 
     render(
@@ -85,6 +94,7 @@ describe("billing route guards", () => {
       isLoading: false,
       role: "read_only",
       profile: { organization_id: "org-1" },
+      termsStatus: acceptedTerms,
     });
     maybeSingleMock.mockResolvedValue({
       data: {
@@ -121,6 +131,7 @@ describe("billing route guards", () => {
       isLoading: false,
       role: "user",
       profile: { organization_id: "org-2" },
+      termsStatus: acceptedTerms,
     });
     maybeSingleMock.mockResolvedValue({
       data: {

@@ -3,6 +3,11 @@ import { User, Session, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 import {
+  createDefaultTermsStatus,
+  normalizeTermsStatus,
+  type TermsStatus,
+} from "@/lib/legalTerms";
+import {
   identifyUser,
   resetAnalyticsIdentity,
   setUserProperties,
@@ -108,12 +113,14 @@ export interface AuthContextType {
   user: User | null;
   session: Session | null;
   profile: Profile | null;
+  termsStatus: TermsStatus;
   organizationName: string | null;
   requiresInvitationCompletion: boolean;
   pendingInvitationToken: string | null;
   role: UserRole;
   isLoading: boolean;
   refreshProfile: () => Promise<void>;
+  refreshTermsStatus: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, fullName: string, organizationName: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
@@ -145,6 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [termsStatus, setTermsStatus] = useState<TermsStatus>(createDefaultTermsStatus);
   const [organizationName, setOrganizationName] = useState<string | null>(null);
   const [requiresInvitationCompletion, setRequiresInvitationCompletion] = useState(false);
   const [pendingInvitationToken, setPendingInvitationToken] = useState<string | null>(null);
@@ -179,9 +187,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setIsLoading(false);
           return;
         }
+        setTermsStatus((current) => ({
+          ...current,
+          isLoading: true,
+          error: null,
+        }));
         fetchProfile(nextUser.id, nextUser.email ?? null);
       } else {
         setProfile(null);
+        setTermsStatus(createDefaultTermsStatus());
         setOrganizationName(null);
         setRequiresInvitationCompletion(false);
         setPendingInvitationToken(null);
@@ -245,6 +259,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const fetchTermsStatus = useCallback(async () => {
+    setTermsStatus((current) => ({
+      ...current,
+      isLoading: true,
+      error: null,
+    }));
+
+    try {
+      const { data, error } = await supabase.rpc("get_required_terms_status");
+
+      if (error) {
+        throw error;
+      }
+
+      const statusRow = Array.isArray(data) ? data[0] : data;
+      const normalizedStatus = normalizeTermsStatus(statusRow ?? null);
+
+      setTermsStatus({
+        ...normalizedStatus,
+        isLoading: false,
+        error: null,
+      });
+    } catch (error) {
+      console.error("Error fetching legal terms status:", error);
+      setTermsStatus({
+        isLoading: false,
+        needsAcceptance: true,
+        acceptedAt: null,
+        document: null,
+        error: "The active Platform Terms and Risk Disclosure could not be verified.",
+      });
+    }
+  }, []);
+
   const fetchProfile = async (userId: string, userEmail?: string | null) => {
     try {
       const { data, error } = await supabase
@@ -271,11 +319,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       await syncInvitationCompletionState(nextProfile.organization_id, userEmail ?? user?.email ?? null);
+      await fetchTermsStatus();
     } catch (error) {
       console.error("Error fetching profile:", error);
       setOrganizationName(null);
       setRequiresInvitationCompletion(false);
       setPendingInvitationToken(null);
+      setTermsStatus({
+        isLoading: false,
+        needsAcceptance: true,
+        acceptedAt: null,
+        document: null,
+        error: "Your account could not be prepared for access. Please sign in again.",
+      });
     } finally {
       setIsLoading(false);
     }
@@ -287,7 +343,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     await fetchProfile(user.id, user.email ?? null);
-  }, [user]);
+  }, [user, fetchTermsStatus]);
 
   const signIn = async (email: string, password: string) => {
     try {
@@ -332,6 +388,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     trackLogout();
     await supabase.auth.signOut();
     setProfile(null);
+    setTermsStatus(createDefaultTermsStatus());
     setOrganizationName(null);
     setRequiresInvitationCompletion(false);
     setPendingInvitationToken(null);
@@ -647,12 +704,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     session,
     profile,
+    termsStatus,
     organizationName,
     requiresInvitationCompletion,
     pendingInvitationToken,
     role: profile?.role || "user",
     isLoading,
     refreshProfile,
+    refreshTermsStatus: fetchTermsStatus,
     signIn,
     signUp,
     signOut,

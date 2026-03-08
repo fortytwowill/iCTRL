@@ -22,6 +22,7 @@ import {
   trackTrialConverted,
   trackTrialExpired,
 } from "@/lib/analytics";
+import { getPaidPlanParam } from "@/lib/authNavigation";
 import type { SubscriptionTier } from "@/lib/analytics";
 import { PLAN_DEFINITIONS } from "@/lib/planCatalog";
 
@@ -124,6 +125,13 @@ export default function Subscribe() {
   const isSuccessRedirect = searchParams.get("success") === "true";
   const isCancelRedirect = searchParams.get("canceled") === "true";
   const checkoutSessionId = searchParams.get("session_id");
+  const requestedPlan = getPaidPlanParam(searchParams.get("plan"));
+
+  useEffect(() => {
+    if (requestedPlan) {
+      setSelectedPlan(requestedPlan);
+    }
+  }, [requestedPlan]);
 
   // Fetch current plan + trial info and track page view
   useEffect(() => {

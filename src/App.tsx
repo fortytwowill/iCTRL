@@ -18,7 +18,9 @@ import AcceptInvitation from "./pages/AcceptInvitation";
 import Subscribe from "./pages/Subscribe";
 import BillingPlan from "./pages/BillingPlan";
 import SetupWizard from "./pages/SetupWizard";
-import Dashboard from "./pages/Dashboard";
+import Home from "./pages/Home";
+import LegalAccept from "./pages/LegalAccept";
+import LegalTerms from "./pages/LegalTerms";
 import Scanner from "./pages/Scanner";
 import OutputLogs from "./pages/OutputLogs";
 import InputLogs from "./pages/InputLogs";
@@ -52,8 +54,18 @@ const App = () => (
           <AuthProvider>
             <Routes>
           {/* Public routes */}
+          <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/accept-invitation" element={<AcceptInvitation />} />
+          <Route path="/legal/terms" element={<LegalTerms />} />
+          <Route
+            path="/legal/accept"
+            element={
+              <ProtectedRoute>
+                <LegalAccept />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Subscription page — auth required, but NOT subscription-gated */}
           <Route
@@ -87,7 +99,6 @@ const App = () => (
                 </ProtectedRoute>
               }
             >
-              <Route path="/" element={<Dashboard />} />
               <Route
                 path="/billing-plan"
                 element={

@@ -1,8 +1,15 @@
-import { useState, useEffect, useCallback } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Package, Loader2, ArrowLeft, ShieldAlert, Timer, KeyRound } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  appendPlanToSubscribePath,
+  getLoginMode,
+  getPaidPlanParam,
+  getSafeInternalPath,
+  getSafePathFromLocation,
+} from "@/lib/authNavigation";
 import { shouldShowBillingPlanCta } from "@/lib/billingAccess";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,11 +41,14 @@ type View = "signIn" | "signUp" | "forgotPassword" | "resetSent" | "setNewPasswo
 
 export default function Login() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const inviteTokenParam = searchParams.get("invite_token");
+  const requestedMode = getLoginMode(searchParams.get("mode"));
+  const requestedPlan = getPaidPlanParam(searchParams.get("plan"));
   const { signIn, signUp, resetPassword, updatePassword, checkOrganizationNameExists, role } = useAuth();
 
-  const [view, setView] = useState<View>("signIn");
+  const [view, setView] = useState<View>(requestedMode === "signup" ? "signUp" : "signIn");
 
   // ── Form fields
   const [email, setEmail] = useState("");
@@ -71,11 +81,28 @@ export default function Login() {
   const trialExpiredParam = searchParams.get("trial") === "expired";
   const subscriptionPendingParam = searchParams.get("subscription") === "pending";
   const showBillingLink = shouldShowBillingPlanCta(role);
+  const nextPathFromQuery = getSafeInternalPath(searchParams.get("next"));
+  const nextPathFromState = useMemo(
+    () => getSafePathFromLocation((location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from),
+    [location.state],
+  );
+  const redirectAfterSignIn = nextPathFromQuery ?? nextPathFromState ?? "/";
 
   const clearAuthHash = useCallback(() => {
     if (!window.location.hash) return;
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }, []);
+
+  const syncModeParam = useCallback(
+    (mode: "signin" | "signup") => {
+      setSearchParams((currentParams) => {
+        const nextParams = new URLSearchParams(currentParams);
+        nextParams.set("mode", mode);
+        return nextParams;
+      }, { replace: true });
+    },
+    [setSearchParams],
+  );
 
   // ── Detect password recovery session on mount
   // Supabase appends #access_token=...&type=recovery to the redirect URL
@@ -157,7 +184,7 @@ export default function Login() {
         setError(error.message);
       }
     } else {
-      navigate("/");
+      navigate(appendPlanToSubscribePath(redirectAfterSignIn, requestedPlan), { replace: true });
     }
   };
 
@@ -193,6 +220,7 @@ export default function Login() {
       setConfirmPassword("");
       setSuccessMessage("Check your email to confirm your account, then sign in.");
       setView("signIn");
+      syncModeParam("signin");
     }
   };
 
@@ -251,7 +279,18 @@ export default function Login() {
     setError(null);
     setSuccessMessage(null);
     setConfirmPassword("");
+    if (next === "signIn") syncModeParam("signin");
+    if (next === "signUp") syncModeParam("signup");
   };
+
+  useEffect(() => {
+    if (view === "signIn" || view === "signUp") {
+      const nextView = requestedMode === "signup" ? "signUp" : "signIn";
+      if (view !== nextView) {
+        setView(nextView);
+      }
+    }
+  }, [requestedMode, view]);
 
   // ── Titles & descriptions per view
   const titles: Record<View, string> = {

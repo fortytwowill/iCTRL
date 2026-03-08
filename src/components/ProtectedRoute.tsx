@@ -8,6 +8,7 @@ import {
   canAccessSubscribePage,
   getUnauthorizedBillingRedirect,
 } from "@/lib/billingAccess";
+import { buildTermsAcceptanceHref, getSafePathFromLocation } from "@/lib/authNavigation";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -98,10 +99,11 @@ function useBillingRouteAccess(): BillingRouteAccessState {
 }
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { user, isLoading, requiresInvitationCompletion, pendingInvitationToken, profile } = useAuth();
+  const { user, isLoading, requiresInvitationCompletion, pendingInvitationToken, profile, termsStatus } = useAuth();
   const userId = user?.id ?? null;
   const location = useLocation();
   const billingRouteAccess = useBillingRouteAccess();
+  const isTermsAcceptanceRoute = location.pathname === "/legal/accept";
 
   const [subStatus, setSubStatus] = useState<"checking" | "active" | "expired" | "pending">("checking");
   const lastCheckedUserIdRef = useRef<string | null>(null);
@@ -122,7 +124,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     }
 
     // The subscription page must always remain reachable for upgrades.
-    if (location.pathname === "/subscribe") {
+    if (location.pathname === "/subscribe" || isTermsAcceptanceRoute) {
       lastCheckedUserIdRef.current = userId;
       setSubStatus("active");
       return;
@@ -160,7 +162,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     return () => {
       isActive = false;
     };
-  }, [userId, location.pathname, requiresInvitationCompletion]);
+  }, [userId, location.pathname, requiresInvitationCompletion, isTermsAcceptanceRoute]);
 
   // ── Loading: auth still resolving ─────────────────────────────────────────
   const needsBillingDecision =
@@ -170,6 +172,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (
     isLoading ||
+    (userId && termsStatus.isLoading && !requiresInvitationCompletion) ||
     (userId && subStatus === "checking" && !requiresInvitationCompletion) ||
     (needsBillingDecision && billingRouteAccess.isLoading)
   ) {
@@ -186,6 +189,19 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
       ? `?token=${encodeURIComponent(pendingInvitationToken)}`
       : "";
     return <Navigate to={`/accept-invitation${redirectSearch}`} replace />;
+  }
+
+  if (!requiresInvitationCompletion && termsStatus.needsAcceptance) {
+    if (isTermsAcceptanceRoute) {
+      return <>{children}</>;
+    }
+
+    return (
+      <Navigate
+        to={buildTermsAcceptanceHref(getSafePathFromLocation(location))}
+        replace
+      />
+    );
   }
 
   // ── Pending: user hasn't started trial or subscribed — redirect to /subscribe ──

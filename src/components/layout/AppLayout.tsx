@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   Package, ScanLine, ClipboardList, Settings,
@@ -128,7 +128,7 @@ function PlanBanner({
   return null;
 }
 
-export function AppLayout() {
+export function AppLayout({ children }: { children?: ReactNode }) {
   const location = useLocation();
   const { signOut, user, profile, isAdmin, isReadOnly, role } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -382,7 +382,7 @@ export function AppLayout() {
 
       {/* Main Content */}
       <main className="container px-4 sm:px-6 py-6 pb-24 md:pb-6 overflow-x-hidden page-enter">
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
 
       {/* Mobile Bottom Nav */}

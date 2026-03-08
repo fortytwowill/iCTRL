@@ -91,6 +91,45 @@ export type Database = {
           }
         ]
       }
+      legal_document_versions: {
+        Row: {
+          body_markdown: string
+          created_at: string
+          document_key: string
+          effective_at: string
+          id: string
+          is_active: boolean
+          summary_bullets: Json
+          title: string
+          updated_at: string
+          version: string
+        }
+        Insert: {
+          body_markdown: string
+          created_at?: string
+          document_key: string
+          effective_at?: string
+          id?: string
+          is_active?: boolean
+          summary_bullets?: Json
+          title: string
+          updated_at?: string
+          version: string
+        }
+        Update: {
+          body_markdown?: string
+          created_at?: string
+          document_key?: string
+          effective_at?: string
+          id?: string
+          is_active?: boolean
+          summary_bullets?: Json
+          title?: string
+          updated_at?: string
+          version?: string
+        }
+        Relationships: []
+      }
       vendors: {
         Row: {
           contact_info: string | null
@@ -250,6 +289,70 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      user_legal_acceptances: {
+        Row: {
+          acceptance_source: string
+          accepted_at: string
+          created_at: string
+          document_version_id: string
+          email_snapshot: string | null
+          id: string
+          ip_address: string | null
+          organization_id_snapshot: string | null
+          role_snapshot: Database["public"]["Enums"]["user_role"] | null
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          acceptance_source?: string
+          accepted_at?: string
+          created_at?: string
+          document_version_id: string
+          email_snapshot?: string | null
+          id?: string
+          ip_address?: string | null
+          organization_id_snapshot?: string | null
+          role_snapshot?: Database["public"]["Enums"]["user_role"] | null
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          acceptance_source?: string
+          accepted_at?: string
+          created_at?: string
+          document_version_id?: string
+          email_snapshot?: string | null
+          id?: string
+          ip_address?: string | null
+          organization_id_snapshot?: string | null
+          role_snapshot?: Database["public"]["Enums"]["user_role"] | null
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_legal_acceptances_document_version_id_fkey"
+            columns: ["document_version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_document_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_legal_acceptances_organization_id_snapshot_fkey"
+            columns: ["organization_id_snapshot"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_legal_acceptances_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           }
         ]
@@ -495,6 +598,20 @@ export type Database = {
       get_effective_plan: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      get_required_terms_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          accepted_at: string | null
+          body_markdown: string | null
+          document_id: string | null
+          document_key: string | null
+          effective_at: string | null
+          needs_acceptance: boolean
+          summary_bullets: Json
+          title: string | null
+          version: string | null
+        }[]
       }
       get_limit_enforcement_plan: {
         Args: Record<PropertyKey, never>
