@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 import {
   createDefaultTermsStatus,
+  getFallbackTermsStatus,
   normalizeTermsStatus,
   type TermsStatus,
 } from "@/lib/legalTerms";
@@ -283,12 +284,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     } catch (error) {
       console.error("Error fetching legal terms status:", error);
+      const fallbackStatus = getFallbackTermsStatus();
       setTermsStatus({
+        ...fallbackStatus,
         isLoading: false,
-        needsAcceptance: true,
-        acceptedAt: null,
-        document: null,
-        error: "The active Platform Terms and Risk Disclosure could not be verified.",
+        error: null,
       });
     }
   }, []);

@@ -154,13 +154,13 @@ INSERT INTO public.legal_document_versions (
 VALUES (
   'platform_terms',
   '2026-03-08',
-  'InventoryCTRL Platform Terms and Risk Disclosure',
-  $$# InventoryCTRL Platform Terms and Risk Disclosure
+  'InventoryCTRL Terms and Conditions',
+  $$# Terms and Conditions
 
 Effective date: March 8, 2026
 Version: 2026-03-08
 
-These Platform Terms and Risk Disclosure (the "Terms") are a binding agreement between you and [[Legal Entity Name]] ("InventoryCTRL", "we", "our", or "us") for access to and use of the InventoryCTRL software, website, APIs, and related services (collectively, the "Service"). By clicking "I Agree and Continue" or by otherwise accessing or using the Service after acceptance is required, you agree to these Terms.
+These Terms and Conditions (the "Terms") are a binding agreement between you and [[Legal Entity Name]] ("InventoryCTRL", "we", "our", or "us") for access to and use of the InventoryCTRL software, website, APIs, and related services (collectively, the "Service"). By clicking "Accept Terms and Continue" or by otherwise accessing or using the Service after acceptance is required, you agree to these Terms.
 
 ## 1. Authority to Accept
 

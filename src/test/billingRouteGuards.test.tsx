@@ -13,6 +13,7 @@ const acceptedTerms = {
   needsAcceptance: false,
   acceptedAt: "2026-03-08T00:00:00.000Z",
   error: null,
+  source: "remote",
   document: null,
 };
 

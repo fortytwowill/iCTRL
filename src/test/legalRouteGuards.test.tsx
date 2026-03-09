@@ -47,6 +47,7 @@ describe("legal route guards", () => {
         needsAcceptance: true,
         acceptedAt: null,
         error: null,
+        source: "remote",
         document: {
           id: "doc-1",
           documentKey: "platform_terms",
@@ -100,6 +101,7 @@ describe("legal route guards", () => {
         needsAcceptance: true,
         acceptedAt: null,
         error: null,
+        source: "remote",
         document: {
           id: "doc-1",
           documentKey: "platform_terms",
@@ -144,6 +146,7 @@ describe("legal route guards", () => {
         needsAcceptance: true,
         acceptedAt: null,
         error: null,
+        source: "fallback",
         document: null,
       },
     });
