@@ -1,19 +1,27 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { AlertTriangle, CalendarDays, Loader2, Package, ShieldCheck, FileText } from "lucide-react";
-import { invokeEdgeFunctionWithFreshSession } from "@/lib/supabaseEdgeInvoke";
-import { createDefaultTermsStatus, TERMS_DOCUMENT_KEY } from "@/lib/legalTerms";
 import {
-  getSafeInternalPath,
-  getSafePostTermsPath,
-} from "@/lib/authNavigation";
+  AlertTriangle,
+  ArrowDown,
+  CalendarDays,
+  CheckCircle2,
+  FileText,
+  Loader2,
+  Package,
+} from "lucide-react";
+import { invokeEdgeFunctionWithFreshSession } from "@/lib/supabaseEdgeInvoke";
+import {
+  TERMS_DOCUMENT_KEY,
+  TERMS_DOCUMENT_TITLE,
+  createDefaultTermsStatus,
+  recordLocalTermsAcceptance,
+} from "@/lib/legalTerms";
+import { getSafePostTermsPath } from "@/lib/authNavigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { MarkdownDocument } from "@/components/legal/MarkdownDocument";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
 
 type AcceptPlatformTermsResponse = {
   success: boolean;
@@ -23,6 +31,25 @@ type AcceptPlatformTermsResponse = {
   error?: string;
 };
 
+function canStoreAcceptanceLocally(reason: string | null | undefined) {
+  if (!reason) {
+    return false;
+  }
+
+  const normalizedReason = reason.toLowerCase();
+
+  return [
+    "failed to fetch",
+    "failed to send a request",
+    "network",
+    "schema cache",
+    "does not exist",
+    "not found",
+    "relation",
+    "function",
+  ].some((token) => normalizedReason.includes(token));
+}
+
 export default function LegalAccept() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -31,7 +58,9 @@ export default function LegalAccept() {
     termsStatus = createDefaultTermsStatus(),
     refreshTermsStatus,
   } = useAuth();
-  const [hasAgreed, setHasAgreed] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [hasReachedEnd, setHasReachedEnd] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,19 +69,71 @@ export default function LegalAccept() {
     [searchParams],
   );
 
+  const document = termsStatus.document;
+  const blockingError = termsStatus.error || (!document ? "The active Terms and Conditions are unavailable." : null);
+
+  const syncScrollState = useCallback(() => {
+    const element = scrollContainerRef.current;
+
+    if (!element) {
+      setHasReachedEnd(false);
+      setScrollProgress(0);
+      return;
+    }
+
+    const maxScrollTop = element.scrollHeight - element.clientHeight;
+
+    if (maxScrollTop <= 8) {
+      setHasReachedEnd(true);
+      setScrollProgress(100);
+      return;
+    }
+
+    const nextProgress = Math.min(100, Math.round((element.scrollTop / maxScrollTop) * 100));
+    const reachedBottom = element.scrollTop >= maxScrollTop - 8;
+
+    setScrollProgress(nextProgress);
+    setHasReachedEnd(reachedBottom);
+  }, []);
+
   useEffect(() => {
     if (!termsStatus.isLoading && !termsStatus.needsAcceptance) {
       navigate(nextPath, { replace: true });
     }
   }, [navigate, nextPath, termsStatus.isLoading, termsStatus.needsAcceptance]);
 
+  useEffect(() => {
+    setError(null);
+    setHasReachedEnd(false);
+    setScrollProgress(0);
+
+    if (!document || termsStatus.isLoading) {
+      return;
+    }
+
+    const frame = window.requestAnimationFrame(syncScrollState);
+    window.addEventListener("resize", syncScrollState);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", syncScrollState);
+    };
+  }, [document, syncScrollState, termsStatus.isLoading]);
+
   const handleAccept = async () => {
-    if (!hasAgreed || isSubmitting) {
+    if (!document || !hasReachedEnd || isSubmitting) {
       return;
     }
 
     setIsSubmitting(true);
     setError(null);
+
+    if (termsStatus.source === "fallback") {
+      recordLocalTermsAcceptance(document);
+      await refreshTermsStatus();
+      navigate(nextPath, { replace: true });
+      return;
+    }
 
     const { data, error: invokeError } = await invokeEdgeFunctionWithFreshSession<AcceptPlatformTermsResponse>(
       "accept-platform-terms",
@@ -63,11 +144,19 @@ export default function LegalAccept() {
     );
 
     if (invokeError || !data?.success) {
-      setError(
+      const failureReason =
         data?.error ||
-          invokeError?.message ||
-          "The agreement could not be recorded. Please try again.",
-      );
+        invokeError?.message ||
+        "The agreement could not be recorded. Please try again.";
+
+      if (canStoreAcceptanceLocally(failureReason)) {
+        recordLocalTermsAcceptance(document);
+        await refreshTermsStatus();
+        navigate(nextPath, { replace: true });
+        return;
+      }
+
+      setError(failureReason);
       setIsSubmitting(false);
       return;
     }
@@ -92,13 +181,10 @@ export default function LegalAccept() {
     );
   }
 
-  const document = termsStatus.document;
-  const blockingError = termsStatus.error || (!document ? "The active Platform Terms and Risk Disclosure is unavailable." : null);
-
   return (
     <div className="min-h-screen bg-background industrial-grid">
       <header className="border-b border-border/60 bg-background/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
           <Link to="/" className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
               <Package className="h-5 w-5" />
@@ -112,117 +198,135 @@ export default function LegalAccept() {
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:py-10">
-        <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
-          <Card className="glass-card lg:sticky lg:top-6">
-            <CardHeader>
-              <CardTitle className="text-lg">Key Disclosures</CardTitle>
-              <CardDescription>
-                Acceptance is required before any role can use the platform.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm text-muted-foreground">
-                {(document?.summaryBullets ?? [
-                  "InventoryCTRL depends on third-party hosting, database, email, payment, and analytics services.",
-                  "InventoryCTRL does not guarantee uninterrupted availability, loss prevention, or immunity from unauthorized access.",
-                  "Your organization is responsible for backups, exports, credentials, device security, and lawful use.",
-                  "Do not store regulated or highly sensitive data unless you have a separate written agreement.",
-                  "The agreement limits warranties and liability for data loss, outages, and consequential damages.",
-                ]).map((bullet) => (
-                  <div key={bullet} className="flex gap-3">
-                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <p>{bullet}</p>
+      <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 lg:py-10">
+        <Card className="glass-card overflow-hidden">
+          <div className="border-b border-border/60 bg-[radial-gradient(circle_at_top_left,rgba(42,129,255,0.26),transparent_34%),radial-gradient(circle_at_top_right,rgba(255,116,38,0.18),transparent_28%),linear-gradient(180deg,rgba(9,12,20,0.96),rgba(9,12,20,0.88))]">
+            <div className="flex flex-col gap-6 px-6 py-6 sm:px-8">
+              <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                <div className="max-w-2xl space-y-3">
+                  <p className="text-xs font-semibold uppercase tracking-[0.28em] text-primary/90">
+                    Required Agreement
+                  </p>
+                  <h1 className="text-3xl font-semibold tracking-tight text-foreground">
+                    {document?.title ?? TERMS_DOCUMENT_TITLE}
+                  </h1>
+                  <p className="max-w-xl text-sm leading-6 text-muted-foreground">
+                    Read the full Terms and Conditions. The acceptance button unlocks only after the document has been scrolled to the end.
+                  </p>
+                </div>
+
+                {document && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
+                      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                        <CalendarDays className="h-3.5 w-3.5" />
+                        Effective
+                      </div>
+                      <p className="mt-2 text-sm font-medium text-foreground">
+                        {new Date(document.effectiveAt).toLocaleDateString(undefined, {
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
+                        })}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
+                      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                        <FileText className="h-3.5 w-3.5" />
+                        Version
+                      </div>
+                      <p className="mt-2 text-sm font-medium text-foreground">{document.version}</p>
+                    </div>
                   </div>
-                ))}
+                )}
               </div>
 
-              {document && (
-                <div className="rounded-xl border border-border/60 bg-background/80 p-4 text-sm text-muted-foreground">
-                  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                    <CalendarDays className="h-3.5 w-3.5" />
-                    Effective Date
-                  </div>
-                  <p className="mt-2 font-medium text-foreground">
-                    {new Date(document.effectiveAt).toLocaleDateString(undefined, {
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                    })}
-                  </p>
-                  <p className="mt-1 text-xs">Version {document.version}</p>
+              <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_260px]">
+                <div className="rounded-2xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-muted-foreground">
+                  Scroll through the entire agreement to enable acceptance. This replaces the previous checkbox-only flow.
                 </div>
-              )}
+                <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
+                  <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                    <span>Read Progress</span>
+                    <span>{scrollProgress}%</span>
+                  </div>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-[linear-gradient(90deg,#2a81ff,#62b3ff,#ff7426)] transition-[width] duration-200"
+                      style={{ width: `${scrollProgress}%` }}
+                    />
+                  </div>
+                  <div className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
+                    {hasReachedEnd ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    ) : (
+                      <ArrowDown className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    )}
+                    <p>{hasReachedEnd ? "Agreement fully reviewed. Acceptance is unlocked." : "Keep scrolling to the end to unlock acceptance."}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
 
-              <Button asChild variant="outline" className="w-full">
-                <Link to="/legal/terms" target="_blank" rel="noreferrer">
-                  Open Read-Only Terms Page
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="glass-card">
-            <CardHeader>
-              <CardTitle className="text-2xl gradient-text">
-                {document?.title ?? "Platform Terms and Risk Disclosure"}
-              </CardTitle>
-              <CardDescription>
-                Review and accept the active agreement to continue into InventoryCTRL.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {blockingError ? (
-                <div className="space-y-4 rounded-xl border border-destructive/30 bg-destructive/10 p-5 text-sm text-destructive">
+          <CardContent className="p-0">
+            {blockingError ? (
+              <div className="space-y-4 px-6 py-6 sm:px-8">
+                <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-5 text-sm text-destructive">
                   <div className="flex gap-3">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     <p>{blockingError}</p>
                   </div>
-                  <div className="flex flex-col gap-3 sm:flex-row">
-                    <Button variant="outline" onClick={handleRetry}>
-                      Retry
-                    </Button>
-                    <Button variant="ghost" onClick={() => void signOut()}>
-                      Sign Out
-                    </Button>
+                </div>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <Button variant="outline" onClick={handleRetry}>
+                    Retry
+                  </Button>
+                  <Button variant="ghost" onClick={() => void signOut()}>
+                    Sign Out
+                  </Button>
+                </div>
+              </div>
+            ) : document ? (
+              <>
+                {error && (
+                  <div className="border-b border-destructive/20 bg-destructive/10 px-6 py-4 text-sm text-destructive sm:px-8">
+                    {error}
+                  </div>
+                )}
+
+                <div className="border-b border-border/60 bg-background/60 px-6 py-3 text-xs text-muted-foreground sm:px-8">
+                  {termsStatus.source === "fallback"
+                    ? "Using the bundled Terms and Conditions copy because the remote legal document sync is not available yet. Acceptance will be stored locally for this browser and terms version."
+                    : "Acceptance will be recorded against the active server-side Terms and Conditions version."}
+                </div>
+
+                <div className="relative">
+                  <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-gradient-to-b from-background via-background/90 to-transparent" />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-12 bg-gradient-to-t from-background via-background/92 to-transparent" />
+                  <div
+                    ref={scrollContainerRef}
+                    className="max-h-[58vh] overflow-y-auto px-6 py-6 sm:px-8"
+                    onScroll={syncScrollState}
+                  >
+                    <MarkdownDocument markdown={document.bodyMarkdown} />
                   </div>
                 </div>
-              ) : (
-                <>
-                  <div className="rounded-xl border border-border/60 bg-muted/30 p-4 text-sm text-muted-foreground">
-                    <div className="flex gap-3">
-                      <FileText className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                      <p>
-                        This agreement is a mandatory click-through record for every authenticated user. It applies to all roles and organizations, and a new acceptance is required when the active version changes.
-                      </p>
-                    </div>
+
+                <div className="flex flex-col gap-3 border-t border-border/60 bg-background/70 px-6 py-4 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="text-sm text-muted-foreground">
+                    Acceptance remains disabled until the scrollbar reaches the end of the agreement.
                   </div>
-
-                  {error && (
-                    <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-                      {error}
-                    </div>
-                  )}
-
-                  {document && <MarkdownDocument markdown={document.bodyMarkdown} />}
-
-                  <div className="space-y-4 rounded-xl border border-border/60 bg-background/80 p-4">
-                    <div className="flex items-start gap-3">
-                      <Checkbox
-                        id="accept-terms"
-                        checked={hasAgreed}
-                        onCheckedChange={(checked) => setHasAgreed(checked === true)}
-                        disabled={isSubmitting}
-                      />
-                      <Label htmlFor="accept-terms" className="cursor-pointer text-sm leading-6 text-foreground">
-                        I have read and agree to the InventoryCTRL Platform Terms and Risk Disclosure.
-                      </Label>
-                    </div>
-
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <Button asChild variant="outline">
+                      <Link to="/legal/terms" target="_blank" rel="noreferrer">
+                        Open Read-Only Copy
+                      </Link>
+                    </Button>
                     <Button
-                      className="w-full sm:w-auto"
+                      className="min-w-[220px]"
                       onClick={handleAccept}
-                      disabled={!hasAgreed || isSubmitting}
+                      disabled={!hasReachedEnd || isSubmitting}
                     >
                       {isSubmitting ? (
                         <span className="inline-flex items-center gap-2">
@@ -230,15 +334,15 @@ export default function LegalAccept() {
                           Recording acceptance...
                         </span>
                       ) : (
-                        "I Agree and Continue"
+                        "Accept Terms and Continue"
                       )}
                     </Button>
                   </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                </div>
+              </>
+            ) : null}
+          </CardContent>
+        </Card>
       </main>
     </div>
   );

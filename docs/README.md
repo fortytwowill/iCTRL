@@ -12,6 +12,7 @@
 ## Explanations
 
 - `docs/ARCHITECTURE.md`
+- `docs/PROJECT_CONTEXT_SUMMARY.md`
 - `docs/SUBSCRIPTION_STRATEGY.md`
 
 ## Reference
