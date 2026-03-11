@@ -9,7 +9,7 @@ type UserRole = "master_admin" | "admin" | "user" | "read_only";
 const stripeSecretKey = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
 const stripe = stripeSecretKey
   ? new Stripe(stripeSecretKey, {
-      // @ts-ignore apiVersion is runtime-validated by Stripe
+      // @ts-expect-error apiVersion is runtime-validated by Stripe
       apiVersion: "2024-11-20.acacia",
     })
   : null;
