@@ -9,6 +9,7 @@ import {
   getUnauthorizedBillingRedirect,
 } from "@/lib/billingAccess";
 import { buildTermsAcceptanceHref, getSafePathFromLocation } from "@/lib/authNavigation";
+import { usePlanStatus } from "@/hooks/usePlanStatus";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -218,19 +219,8 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     return <Navigate to="/login?subscription=pending" replace />;
   }
 
-  // ── Expired: lock app features and send user to login warning ───────────────
-  if (subStatus === "expired" && location.pathname !== "/subscribe") {
-    if (
-      canAccessSubscribePage({
-        role: profile?.role,
-        isBillingOwner: billingRouteAccess.isBillingOwner,
-        subscriptionStatus: billingRouteAccess.subscriptionStatus,
-      })
-    ) {
-      return <Navigate to="/subscribe" replace />;
-    }
-    return <Navigate to="/login?trial=expired" replace />;
-  }
+  // NOTE: Expired users are intentionally allowed to proceed to standard routes (AppLayout)
+  // in read-only mode, so we DO NOT enforce a redirect here.
 
   return <>{children}</>;
 }
@@ -255,10 +245,11 @@ export function AdminRoute({ children }: RoleRouteProps) {
 }
 
 export function WriteAccessRoute({ children }: RoleRouteProps) {
-  const { user, isLoading, isReadOnly } = useAuth();
+  const { user, isLoading: isAuthLoading, isReadOnly } = useAuth();
+  const { plan, isLoading: isPlanLoading } = usePlanStatus();
   const location = useLocation();
 
-  if (isLoading) {
+  if (isAuthLoading || isPlanLoading) {
     return <RouteLoadingScreen />;
   }
 
@@ -266,7 +257,7 @@ export function WriteAccessRoute({ children }: RoleRouteProps) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (isReadOnly) {
+  if (isReadOnly || plan === "expired") {
     return <Navigate to="/" replace />;
   }
 

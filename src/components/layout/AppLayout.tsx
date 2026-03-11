@@ -25,6 +25,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { getPlanDefinition, isPaidPlan } from "@/lib/planCatalog";
 import { shouldShowBillingNav, shouldShowBillingPlanCta } from "@/lib/billingAccess";
 import { fullWidthClassName } from "react-remove-scroll-bar";
+import { usePlanStatus } from "@/hooks/usePlanStatus";
 
 const mainNavItems = [
   { path: "/", label: "Inventory", icon: Package },
@@ -40,27 +41,6 @@ const settingsSubItems = [
   { path: "/manage", label: "Management", icon: Package },
   { path: "/configurations", label: "Configurations", icon: Settings },
 ];
-
-// ─── Trial / plan banner hook ────────────────────────────────────────────────
-function usePlanStatus() {
-  const [plan, setPlan]               = useState<string | null>(null);
-  const [trialEndsAt, setTrialEndsAt] = useState<Date | null>(null);
-
-  useEffect(() => {
-    supabase.rpc("get_effective_plan").then(({ data }) => {
-      if (data) setPlan(data as string);
-    });
-    supabase.rpc("get_trial_ends_at").then(({ data }) => {
-      if (data) setTrialEndsAt(new Date(data as string));
-    });
-  }, []);
-
-  const daysLeft = trialEndsAt
-    ? Math.max(0, Math.ceil((trialEndsAt.getTime() - Date.now()) / 86_400_000))
-    : null;
-
-  return { plan, daysLeft };
-}
 
 // ─── Plan Banner (handles trial, expired, pending states) ─────────────────────
 function PlanBanner({
@@ -133,7 +113,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   const { signOut, user, profile, isAdmin, isReadOnly, role } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { plan, daysLeft } = usePlanStatus();
-  const visibleMainNavItems = isReadOnly
+  const visibleMainNavItems = isReadOnly || plan === "expired"
     ? mainNavItems.filter((item) => item.path !== "/scanner")
     : mainNavItems;
 
@@ -390,7 +370,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         <div className="flex items-center justify-around py-2">
           {[
             { path: "/", label: "Inventory", icon: Package },
-            ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: ScanLine }]),
+            ...(isReadOnly || plan === "expired" ? [] : [{ path: "/scanner", label: "Scanner", icon: ScanLine }]),
             { path: "/logs/output", label: "Logs", icon: ClipboardList },
             ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: Settings }] : []),
           ].map((item) => {
