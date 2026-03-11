@@ -191,7 +191,7 @@ export default function LegalAccept() {
             </div>
             <div>
               <p className="text-sm font-medium text-muted-foreground">InventoryCTRL</p>
-              <p className="text-lg font-semibold text-foreground">First-Use Agreement</p>
+              <p className="text-lg font-semibold text-foreground">User Agreement</p>
             </div>
           </Link>
           <ThemeToggle />
@@ -200,7 +200,7 @@ export default function LegalAccept() {
 
       <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 lg:py-10">
         <Card className="glass-card overflow-hidden">
-          <div className="border-b border-border/60 bg-[radial-gradient(circle_at_top_left,rgba(42,129,255,0.26),transparent_34%),radial-gradient(circle_at_top_right,rgba(255,116,38,0.18),transparent_28%),linear-gradient(180deg,rgba(9,12,20,0.96),rgba(9,12,20,0.88))]">
+          <div className="border-b border-border/60 bg-muted/60 dark:bg-[radial-gradient(circle_at_top_left,rgba(42,129,255,0.26),transparent_34%),radial-gradient(circle_at_top_right,rgba(255,116,38,0.18),transparent_28%),linear-gradient(180deg,rgba(9,12,20,0.96),rgba(9,12,20,0.88))]">
             <div className="flex flex-col gap-6 px-6 py-6 sm:px-8">
               <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                 <div className="max-w-2xl space-y-3">
@@ -217,7 +217,7 @@ export default function LegalAccept() {
 
                 {document && (
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
+                    <div className="rounded-2xl border border-border dark:border-white/10 bg-muted/50 dark:bg-black/20 px-4 py-3">
                       <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                         <CalendarDays className="h-3.5 w-3.5" />
                         Effective
@@ -230,7 +230,7 @@ export default function LegalAccept() {
                         })}
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
+                    <div className="rounded-2xl border border-border dark:border-white/10 bg-muted/50 dark:bg-black/20 px-4 py-3">
                       <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                         <FileText className="h-3.5 w-3.5" />
                         Version
@@ -241,16 +241,13 @@ export default function LegalAccept() {
                 )}
               </div>
 
-              <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_260px]">
-                <div className="rounded-2xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-muted-foreground">
-                  Scroll through the entire agreement to enable acceptance. This replaces the previous checkbox-only flow.
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
+              <div>
+                <div className="rounded-2xl border border-border dark:border-white/10 bg-muted/50 dark:bg-black/20 px-4 py-3">
                   <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                     <span>Read Progress</span>
                     <span>{scrollProgress}%</span>
                   </div>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted dark:bg-white/10">
                     <div
                       className="h-full rounded-full bg-[linear-gradient(90deg,#2a81ff,#62b3ff,#ff7426)] transition-[width] duration-200"
                       style={{ width: `${scrollProgress}%` }}
