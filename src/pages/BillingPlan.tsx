@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowDownLeft,
   ArrowUpRight,
   Check,
   CreditCard,
+  FileText,
   Loader2,
   Package,
   Users,
@@ -622,6 +623,15 @@ export default function BillingPlan() {
           </Button>
         </CardContent>
       </Card>
+      <div className="flex items-center justify-center pt-2 pb-4">
+        <Link
+          to="/legal/terms"
+          className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <FileText className="h-4 w-4" />
+          Terms and Conditions
+        </Link>
+      </div>
     </div>
   );
 }

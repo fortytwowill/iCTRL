@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
   BarChart3,
   CheckCircle2,
   ClipboardList,
+  FileText,
   Instagram,
   Linkedin,
+  Menu,
   Package,
   ScanLine,
   ShieldCheck,
@@ -21,6 +24,11 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { buildLoginHref } from "@/lib/authNavigation";
 import { PLAN_DEFINITIONS } from "@/lib/planCatalog";
 import { ContactSection } from "@/components/landing/ContactSection";
+import {
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 
 const implementedFeatures = [
   {
@@ -69,6 +77,8 @@ const faqs = [
 ];
 
 export default function LandingPage() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   return (
     <div className="min-h-screen bg-background industrial-grid text-foreground">
       <header className="sticky top-0 z-50 border-b border-border/80 bg-background/90 backdrop-blur">
@@ -87,17 +97,44 @@ export default function LandingPage() {
             <a href="#contact" className="transition-colors hover:text-foreground">Contact</a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
-          </div>
+            <div className="hidden items-center gap-2 lg:flex">
+              <Button asChild variant="ghost">
+                <Link to={buildLoginHref({ mode: "signin" })}>Sign In</Link>
+              </Button>
+              <Button asChild>
+                <Link to={buildLoginHref({ mode: "signup" })}>Start Free Trial</Link>
+              </Button>
+            </div>
 
-          <div className="hidden items-center gap-2 lg:flex">
-            <Button asChild variant="ghost">
-              <Link to={buildLoginHref({ mode: "signin" })}>Sign In</Link>
-            </Button>
-            <Button asChild>
-              <Link to={buildLoginHref({ mode: "signup" })}>Start Free Trial</Link>
-            </Button>
+            {/* Mobile Menu */}
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <SheetTrigger asChild className="lg:hidden">
+                <Button variant="ghost" size="icon">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-64">
+                <nav className="flex flex-col gap-2 mt-6">
+                  <div className="flex items-center justify-between px-4 pb-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Theme</span>
+                    <ThemeToggle />
+                  </div>
+
+                  <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Navigation</span>
+                  <a href="#features" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">Features</a>
+                  <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">Subscriptions</a>
+                  <a href="#faq" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">FAQ</a>
+                  <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">Contact</a>
+
+                  <div className="border-t my-2" />
+                  <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Account</span>
+                  <Link to={buildLoginHref({ mode: "signin" })} onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">Sign In</Link>
+                  <Link to={buildLoginHref({ mode: "signup" })} onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-primary hover:bg-primary/10 transition-all">Start Free Trial</Link>
+                </nav>
+              </SheetContent>
+            </Sheet>
           </div>
         </div>
       </header>
@@ -281,7 +318,10 @@ export default function LandingPage() {
       <footer id="site-footer" className="border-t border-border/80 bg-background/90">
         <div className="container px-4 py-8">
           <div className="flex flex-col gap-2 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between">
-            <p>&copy; 2026 CapyCo. All rights reserved.</p>
+            <div className="flex items-center gap-4">
+              <p>&copy; 2026 CapyCo. All rights reserved.</p>
+              <Link to="/legal/terms" className="transition-colors hover:text-foreground">Terms and Conditions</Link>
+            </div>
             <div className="flex items-center gap-1 md:justify-end">
               <Button asChild variant="ghost" size="icon">
                 <a href="https://instagram.com" target="_blank" rel="noreferrer" aria-label="Instagram">

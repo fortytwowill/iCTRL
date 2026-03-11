@@ -86,7 +86,7 @@ export default function LegalTerms() {
 
       <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 lg:py-10">
         <Card className="glass-card overflow-hidden">
-          <div className="border-b border-border/60 bg-[linear-gradient(135deg,rgba(42,129,255,0.16),rgba(9,12,20,0.96)_52%,rgba(255,116,38,0.14))]">
+          <div className="border-b border-border/60 bg-muted/60 dark:bg-[linear-gradient(135deg,rgba(42,129,255,0.16),rgba(9,12,20,0.96)_52%,rgba(255,116,38,0.14))]">
             <div className="flex flex-col gap-6 px-6 py-6 sm:px-8 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl space-y-3">
                 <p className="text-xs font-semibold uppercase tracking-[0.28em] text-primary/90">
@@ -102,7 +102,7 @@ export default function LegalTerms() {
 
               {document && (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
+                  <div className="rounded-2xl border border-border dark:border-white/10 bg-muted/50 dark:bg-black/20 px-4 py-3">
                     <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                       <CalendarDays className="h-3.5 w-3.5" />
                       Effective
@@ -115,7 +115,7 @@ export default function LegalTerms() {
                       })}
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
+                  <div className="rounded-2xl border border-border dark:border-white/10 bg-muted/50 dark:bg-black/20 px-4 py-3">
                     <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                       <FileText className="h-3.5 w-3.5" />
                       Version

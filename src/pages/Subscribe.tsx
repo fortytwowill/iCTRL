@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Check, Zap, Building2, Rocket, Package,
   Loader2, ArrowRight, Star, Shield, Users,
-  AlertTriangle, CheckCircle2, Crown, Gift, Clock, X
+  AlertTriangle, CheckCircle2, Crown, Gift, Clock, X, FileText
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -569,12 +569,20 @@ export default function Subscribe() {
         </Card>
 
         {/* ── Navigation links ── */}
-        <div className="text-center space-y-2">
+        <div className="flex flex-col items-center justify-center gap-4 pt-4 pb-8">
           {(isMasterAdmin || currentPlan === "expired") && (
-            <Button variant="ghost" onClick={() => navigate("/")}>
+            <Button variant="ghost" onClick={() => navigate("/")} className="text-muted-foreground hover:text-foreground">
               ← Back to Dashboard
             </Button>
           )}
+          
+          <Link
+            to="/legal/terms"
+            className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <FileText className="h-4 w-4" />
+            Terms and Conditions
+          </Link>
         </div>
       </div>
     </div>
