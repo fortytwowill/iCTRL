@@ -87,6 +87,7 @@ import { cn } from "@/lib/utils";
 import { exportProjectItemsToExcel } from "@/lib/exportExcel";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useCanWrite } from "@/hooks/useCanWrite";
 import { getPlanLimitsSnapshot, isItemLimitReached } from "@/lib/planLimits";
 import {
   DEFAULT_PAGE_SIZE,
@@ -663,6 +664,7 @@ function QRCodeDialog({
 }
 
 export default function Manage() {
+  const { canWrite } = useCanWrite();
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
   const [restockDialogOpen, setRestockDialogOpen] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
@@ -1000,7 +1002,7 @@ export default function Manage() {
                       <Button
                         size="sm"
                         className="w-full sm:w-auto"
-                        disabled={itemLimitReached}
+                        disabled={itemLimitReached || !canWrite}
                         onClick={() => {
                           if (itemLimitReached) {
                             toast.error(itemLimitMessage || "Plan item limit reached. Upgrade to add more items.");
@@ -1163,43 +1165,47 @@ export default function Manage() {
                                 >
                                   <QrCode className="h-4 w-4" />
                                 </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-green-500 hover:text-green-600 hover:bg-green-500/10"
-                                  onClick={() => {
-                                    setRestockingItem(item);
-                                    setRestockDialogOpen(true);
-                                  }}
-                                  title="Restock"
-                                >
-                                  <RefreshCw className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => {
-                                    setEditingItem(item);
-                                    setItemDialogOpen(true);
-                                  }}
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-destructive"
-                                  onClick={() =>
-                                    setDeleteConfirm({
-                                      type: "item",
-                                      id: item.item_code,
-                                      name: item.description,
-                                    })
-                                  }
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
+                                {canWrite && (
+                                  <>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-green-500 hover:text-green-600 hover:bg-green-500/10"
+                                      onClick={() => {
+                                        setRestockingItem(item);
+                                        setRestockDialogOpen(true);
+                                      }}
+                                      title="Restock"
+                                    >
+                                      <RefreshCw className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8"
+                                      onClick={() => {
+                                        setEditingItem(item);
+                                        setItemDialogOpen(true);
+                                      }}
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-destructive"
+                                      onClick={() =>
+                                        setDeleteConfirm({
+                                          type: "item",
+                                          id: item.item_code,
+                                          name: item.description,
+                                        })
+                                      }
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </>
+                                )}
                               </div>
                             </TableCell>
                           </TableRow>
@@ -1246,6 +1252,7 @@ export default function Manage() {
                       <Button
                         size="sm"
                         className="w-full sm:w-auto"
+                        disabled={!canWrite}
                         onClick={() => {
                           setEditingCategory(undefined);
                           setCategoryDialogOpen(true);
@@ -1312,33 +1319,35 @@ export default function Manage() {
                             <TableRow key={cat.id}>
                               <TableCell className="font-medium">{cat.name}</TableCell>
                               <TableCell>
-                                <div className="flex gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8"
-                                    onClick={() => {
-                                      setEditingCategory(cat);
-                                      setCategoryDialogOpen(true);
-                                    }}
-                                  >
-                                    <Pencil className="h-4 w-4" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-destructive"
-                                    onClick={() =>
-                                      setDeleteConfirm({
-                                        type: "category",
-                                        id: cat.id,
-                                        name: cat.name,
-                                      })
-                                    }
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </div>
+                                {canWrite && (
+                                  <div className="flex gap-1">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8"
+                                      onClick={() => {
+                                        setEditingCategory(cat);
+                                        setCategoryDialogOpen(true);
+                                      }}
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-destructive"
+                                      onClick={() =>
+                                        setDeleteConfirm({
+                                          type: "category",
+                                          id: cat.id,
+                                          name: cat.name,
+                                        })
+                                      }
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                )}
                               </TableCell>
                             </TableRow>
                           ))
@@ -1384,6 +1393,7 @@ export default function Manage() {
                       <Button
                         size="sm"
                         className="w-full sm:w-auto"
+                        disabled={!canWrite}
                         onClick={() => {
                           setEditingProject(undefined);
                           setProjectDialogOpen(true);
@@ -1482,17 +1492,19 @@ export default function Manage() {
                               </TableCell>
                               <TableCell>
                                 <div className="flex gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8"
-                                    onClick={() => {
-                                      setEditingProject(project);
-                                      setProjectDialogOpen(true);
-                                    }}
-                                  >
-                                    <Pencil className="h-4 w-4" />
-                                  </Button>
+                                  {canWrite && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8"
+                                      onClick={() => {
+                                        setEditingProject(project);
+                                        setProjectDialogOpen(true);
+                                      }}
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                    </Button>
+                                  )}
                                   <Button
                                     variant="ghost"
                                     size="icon"
@@ -1502,20 +1514,22 @@ export default function Manage() {
                                   >
                                     <Download className="h-4 w-4" />
                                   </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-destructive"
-                                    onClick={() =>
-                                      setDeleteConfirm({
-                                        type: "project",
-                                        id: project.project_id,
-                                        name: project.project_name,
-                                      })
-                                    }
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
+                                  {canWrite && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-destructive"
+                                      onClick={() =>
+                                        setDeleteConfirm({
+                                          type: "project",
+                                          id: project.project_id,
+                                          name: project.project_name,
+                                        })
+                                      }
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  )}
                                 </div>
                               </TableCell>
                             </TableRow>
@@ -1562,6 +1576,7 @@ export default function Manage() {
                       <Button
                         size="sm"
                         className="w-full sm:w-auto"
+                        disabled={!canWrite}
                         onClick={() => {
                           setEditingVendor(undefined);
                           setVendorDialogOpen(true);
@@ -1638,33 +1653,35 @@ export default function Manage() {
                                 {vendorUsageCounts.get(vendor.id) || 0}
                               </TableCell>
                               <TableCell>
-                                <div className="flex gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8"
-                                    onClick={() => {
-                                      setEditingVendor(vendor);
-                                      setVendorDialogOpen(true);
-                                    }}
-                                  >
-                                    <Pencil className="h-4 w-4" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-destructive"
-                                    onClick={() =>
-                                      setDeleteConfirm({
-                                        type: "vendor",
-                                        id: vendor.id,
-                                        name: vendor.name,
-                                      })
-                                    }
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </div>
+                                {canWrite && (
+                                  <div className="flex gap-1">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8"
+                                      onClick={() => {
+                                        setEditingVendor(vendor);
+                                        setVendorDialogOpen(true);
+                                      }}
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-destructive"
+                                      onClick={() =>
+                                        setDeleteConfirm({
+                                          type: "vendor",
+                                          id: vendor.id,
+                                          name: vendor.name,
+                                        })
+                                      }
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                )}
                               </TableCell>
                             </TableRow>
                           ))

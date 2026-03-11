@@ -22,6 +22,7 @@ import {
   PageSizeSelector,
 } from "@/components/common/ListPaginationControls";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCanWrite } from "@/hooks/useCanWrite";
 import { TransactionLogEditDialog } from "@/components/transactions/TransactionLogEditDialog";
 import {
   trackDateRangeChanged,
@@ -79,6 +80,7 @@ export default function InputLogs() {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [editingLog, setEditingLog] = useState<TransactionLog | null>(null);
   const { isAdmin } = useAuth();
+  const { canWrite } = useCanWrite();
 
   // Convert "all" or empty string to undefined for proper filtering
   const filters = useMemo(() => ({
@@ -317,7 +319,7 @@ export default function InputLogs() {
                         <span className="text-xs text-muted-foreground">
                           {format(new Date(log.created_at), "MMM d, yyyy h:mm a")}
                         </span>
-                        {isAdmin && (
+                        {isAdmin && canWrite && (
                           <Button variant="outline" size="sm" onClick={() => setEditingLog(log)}>
                             <Pencil className="h-3.5 w-3.5 mr-1" />
                             Edit

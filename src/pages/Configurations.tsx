@@ -12,9 +12,11 @@ import { useABCThresholds, useUpdateABCThresholds, useProjectLabel, useUpdatePro
 import { ABCThresholds } from "@/types/inventory";
 import { cn } from "@/lib/utils";
 import UserManagement from "@/components/UserManagement";
+import { useCanWrite } from "@/hooks/useCanWrite";
 import { trackSettingsChanged } from "@/lib/analytics";
 
 export default function Configurations() {
+  const { canWrite } = useCanWrite();
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
   const { data: projectLabel, isLoading: labelLoading } = useProjectLabel();
   const updateThresholds = useUpdateABCThresholds();
@@ -158,6 +160,7 @@ export default function Configurations() {
                               }))
                             }
                             className="w-16 h-8 text-center"
+                            disabled={!canWrite}
                           />
                           <span className="text-muted-foreground text-sm">%</span>
                         </div>
@@ -168,7 +171,7 @@ export default function Configurations() {
               )}
               
               <div className="flex justify-end pt-2">
-                <Button onClick={handleSaveThresholds} disabled={updateThresholds.isPending} size="sm">
+                <Button onClick={handleSaveThresholds} disabled={updateThresholds.isPending || !canWrite} size="sm">
                   <Save className="h-4 w-4 mr-2" />
                   {updateThresholds.isPending ? "Saving..." : "Save Thresholds"}
                 </Button>
@@ -238,11 +241,12 @@ export default function Configurations() {
                         onChange={(e) => setLabelValue(e.target.value)}
                         placeholder="Projects"
                         className="w-full sm:max-w-xs"
+                        disabled={!canWrite}
                       />
                       <Button 
                         onClick={handleSaveLabel} 
                         className="w-full sm:w-auto"
-                        disabled={updateProjectLabel.isPending || labelValue === projectLabel}
+                        disabled={updateProjectLabel.isPending || labelValue === projectLabel || !canWrite}
                       >
                         <Save className="h-4 w-4 mr-2" />
                         {updateProjectLabel.isPending ? "Saving..." : "Save"}

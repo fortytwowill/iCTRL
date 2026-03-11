@@ -21,6 +21,7 @@ import {
   PageSizeSelector,
 } from "@/components/common/ListPaginationControls";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCanWrite } from "@/hooks/useCanWrite";
 import { TransactionLog } from "@/types/inventory";
 import { TransactionLogEditDialog } from "@/components/transactions/TransactionLogEditDialog";
 import {
@@ -69,6 +70,7 @@ export default function OutputLogs() {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [editingLog, setEditingLog] = useState<TransactionLog | null>(null);
   const { isAdmin } = useAuth();
+  const { canWrite } = useCanWrite();
 
   const entryTypes = useMemo((): ('checkout' | 'return')[] => {
     if (entryTypeFilter === "checkout") return ["checkout"];
@@ -363,7 +365,7 @@ export default function OutputLogs() {
                           <span className="text-xs text-muted-foreground">
                             {format(new Date(log.created_at), "MMM d, yyyy h:mm a")}
                           </span>
-                          {isAdmin && (
+                          {isAdmin && canWrite && (
                             <Button variant="outline" size="sm" onClick={() => setEditingLog(log)}>
                               <Pencil className="h-3.5 w-3.5 mr-1" />
                               Edit
