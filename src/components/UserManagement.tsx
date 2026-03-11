@@ -27,6 +27,7 @@ import {
   trackInvitationSent,
   trackPersonnelAdded,
 } from "@/lib/analytics";
+import { useCanWrite } from "@/hooks/useCanWrite";
 
 const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color: string }> = {
   master_admin: { label: "Master Admin", icon: <Crown className="h-3 w-3" />, color: "bg-amber-500" },
@@ -49,6 +50,7 @@ interface Invitation {
 
 export default function UserManagement() {
   const { fetchOrganizationUsers, updateUserRole, removeUser, user, isMasterAdmin, inviteUser, fetchOrganizationInvitations, deleteInvitation } = useAuth();
+  const { canWrite } = useCanWrite();
   const { toast } = useToast();
   const [users, setUsers] = useState<OrganizationUser[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -327,7 +329,7 @@ export default function UserManagement() {
           </div>
           <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
             <DialogTrigger asChild>
-              <Button size="sm" className="w-full sm:w-auto" disabled={userLimitReached}>
+              <Button size="sm" className="w-full sm:w-auto" disabled={userLimitReached || !canWrite}>
                 <Mail className="h-4 w-4 mr-2" />
                 Invite User
               </Button>
@@ -451,6 +453,7 @@ export default function UserManagement() {
                   className="self-end sm:self-auto"
                   onClick={() => handleCancelInvitation(invitation.id)}
                   title="Cancel invitation"
+                  disabled={!canWrite}
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -538,7 +541,7 @@ export default function UserManagement() {
                           <Select
                             value={orgUser.role}
                             onValueChange={(value) => handleRoleChange(orgUser.id, value as UserRole)}
-                            disabled={updatingId === orgUser.id || removingId === orgUser.id}
+                            disabled={updatingId === orgUser.id || removingId === orgUser.id || !canWrite}
                           >
                             <SelectTrigger className="w-full sm:w-32">
                               {updatingId === orgUser.id ? (
@@ -567,7 +570,7 @@ export default function UserManagement() {
                             size="sm"
                             className="w-full sm:w-auto"
                             onClick={() => handleRemoveUser(orgUser)}
-                            disabled={removingId === orgUser.id || updatingId === orgUser.id}
+                            disabled={removingId === orgUser.id || updatingId === orgUser.id || !canWrite}
                           >
                             {removingId === orgUser.id ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
