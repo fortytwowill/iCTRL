@@ -18,7 +18,7 @@ type PlanKey = "starter" | "business" | "enterprise";
 const stripeSecretKey = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
 const stripe = stripeSecretKey
   ? new Stripe(stripeSecretKey, {
-      // @ts-ignore — apiVersion is validated by Stripe at runtime; type is SDK-version-locked
+      // @ts-expect-error — apiVersion is validated by Stripe at runtime; type is SDK-version-locked
       apiVersion: "2024-11-20.acacia",
     })
   : null;
