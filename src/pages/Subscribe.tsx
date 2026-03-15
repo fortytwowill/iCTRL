@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Check, Zap, Building2, Rocket, Package,
   Loader2, ArrowRight, Star, Shield, Users,
-  AlertTriangle, CheckCircle2, Crown, Gift, Clock, X
+  AlertTriangle, CheckCircle2, Crown, Gift, Clock, X, Sparkles
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -122,9 +122,9 @@ function SuccessBanner() {
   return (
     <div className="w-full max-w-5xl mx-auto mb-6">
       <div className="flex items-center gap-3 rounded-lg border border-green-500/40 bg-green-500/10 px-4 py-3 text-sm text-green-700 dark:text-green-400">
-        <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <Sparkles className="h-4 w-4 shrink-0" />
         <span>
-          🎉 <strong>Subscription activated!</strong> Your account has been upgraded. Welcome aboard!
+          <strong>Subscription activated!</strong> Your account has been upgraded. Welcome aboard!
         </span>
       </div>
     </div>

@@ -838,7 +838,7 @@ export default function Dashboard() {
             paginatedItems.map((item) => {
               const status = getStockStatus(item);
               return (
-                <Card key={item.item_code} className="glass-card relative hover:border-primary/30 transition-colors">
+                <Card key={item.item_code} className="glass-card relative hover:border-primary/30 transition-colors cursor-pointer">
                   <CardContent className="p-4 space-y-3">
                     {selectionMode && (
                       <div className="absolute right-3 top-3">

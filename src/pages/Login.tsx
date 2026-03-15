@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { User } from "@supabase/supabase-js";
-import { Package, Loader2, ArrowLeft, ShieldAlert, Timer, KeyRound, Mail, Building2, UserCircle2 } from "lucide-react";
+import { Package, Loader2, ArrowLeft, ShieldAlert, Timer, KeyRound, Mail, Building2, UserCircle2, CheckCircle2, Check, X, PartyPopper } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -475,7 +475,8 @@ export default function Login() {
           {view === "resetSent" && (
             <div className="space-y-4 text-center">
               <div className="text-sm text-muted-foreground bg-muted p-4 rounded-md">
-                ✅ A password reset link has been sent to <strong>{email}</strong>. Please check your inbox (and spam folder).
+                <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400 mx-auto mb-2" />
+                A password reset link has been sent to <strong>{email}</strong>. Please check your inbox (and spam folder).
               </div>
               <Button variant="outline" className="w-full" onClick={() => switchView("signIn")}>
                 Back to Sign In
@@ -487,7 +488,8 @@ export default function Login() {
           {view === "passwordChanged" && (
             <div className="space-y-4 text-center">
               <div className="text-sm text-green-700 bg-green-100 dark:bg-green-900/30 dark:text-green-400 p-4 rounded-md">
-                🎉 Your password has been updated successfully! You can now sign in with your new password.
+                <PartyPopper className="h-5 w-5 mx-auto mb-2" />
+                Your password has been updated successfully! You can now sign in with your new password.
               </div>
               <Button className="w-full" onClick={() => switchView("signIn")}>
                 Sign In
@@ -571,9 +573,8 @@ export default function Login() {
                     {view === "signIn" && (
                       <button
                         type="button"
-                        className="text-xs text-primary hover:underline"
+                        className="text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm"
                         onClick={() => switchView("forgotPassword")}
-                        tabIndex={-1}
                       >
                         Forgot password?
                       </button>
@@ -608,8 +609,9 @@ export default function Login() {
                   />
                   {/* Live match indicator */}
                   {confirmPassword && (
-                    <p className={`text-xs ${password === confirmPassword ? "text-green-600 dark:text-green-400" : "text-destructive"}`}>
-                      {password === confirmPassword ? "✓ Passwords match" : "✗ Passwords do not match"}
+                    <p className={`text-xs flex items-center gap-1 ${password === confirmPassword ? "text-green-600 dark:text-green-400" : "text-destructive"}`}>
+                      {password === confirmPassword ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                      {password === confirmPassword ? "Passwords match" : "Passwords do not match"}
                     </p>
                   )}
                 </div>
@@ -648,8 +650,9 @@ export default function Login() {
                     />
                     {/* Live match indicator */}
                     {confirmPassword && (
-                      <p className={`text-xs ${newPassword === confirmPassword ? "text-green-600 dark:text-green-400" : "text-destructive"}`}>
-                        {newPassword === confirmPassword ? "✓ Passwords match" : "✗ Passwords do not match"}
+                      <p className={`text-xs flex items-center gap-1 ${newPassword === confirmPassword ? "text-green-600 dark:text-green-400" : "text-destructive"}`}>
+                        {newPassword === confirmPassword ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                        {newPassword === confirmPassword ? "Passwords match" : "Passwords do not match"}
                       </p>
                     )}
                   </div>
@@ -805,7 +808,7 @@ export default function Login() {
               <span className="text-muted-foreground">Don't have an account?</span>{" "}
               <button
                 type="button"
-                className="text-primary hover:underline font-medium"
+                className="text-primary hover:underline font-medium cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm"
                 onClick={() => switchView("signUp")}
                 disabled={isLoading}
               >
@@ -819,7 +822,7 @@ export default function Login() {
               <span className="text-muted-foreground">Already have an account?</span>{" "}
               <button
                 type="button"
-                className="text-primary hover:underline font-medium"
+                className="text-primary hover:underline font-medium cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm"
                 onClick={() => switchView("signIn")}
                 disabled={isLoading}
               >
