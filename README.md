@@ -1,4 +1,4 @@
-# InventoryCTRL (IMStool)
+# InventoryCTRL (iCTRL)
 
 ![React](https://img.shields.io/badge/React-18.3-blue)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue)

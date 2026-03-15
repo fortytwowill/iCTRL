@@ -16,9 +16,22 @@ import { useTransactionLogs, useProjectLabel } from "@/hooks/useInventory";
 import { exportLogsToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
 import { EntryType, TransactionLog } from "@/types/inventory";
-import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
+import {
+  DEFAULT_PAGE_SIZE,
+  PageNavigation,
+  PageSizeSelector,
+} from "@/components/common/ListPaginationControls";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCanWrite } from "@/hooks/useCanWrite";
 import { TransactionLogEditDialog } from "@/components/transactions/TransactionLogEditDialog";
+import {
+  trackDateRangeChanged,
+  trackExportRequested,
+  trackFilterApplied,
+  trackLogsViewed,
+} from "@/lib/analytics";
+
+const INPUT_LOGS_VIEWED_SESSION_KEY = "analytics_logs_viewed_input";
 
 const MONTHS = [
   { value: "1", label: "January" },
@@ -67,6 +80,7 @@ export default function InputLogs() {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [editingLog, setEditingLog] = useState<TransactionLog | null>(null);
   const { isAdmin } = useAuth();
+  const { canWrite } = useCanWrite();
 
   // Convert "all" or empty string to undefined for proper filtering
   const filters = useMemo(() => ({
@@ -99,11 +113,49 @@ export default function InputLogs() {
   }, [month, year, entryType]);
 
   useEffect(() => {
+    const hasTrackedInSession = window.sessionStorage.getItem(INPUT_LOGS_VIEWED_SESSION_KEY) === "1";
+    if (!hasTrackedInSession) {
+      trackLogsViewed("input");
+      window.sessionStorage.setItem(INPUT_LOGS_VIEWED_SESSION_KEY, "1");
+    }
+  }, []);
+
+  useEffect(() => {
+    const activeFilterCount = [month, year, entryType !== "all" ? entryType : ""].filter(Boolean).length;
+    if (activeFilterCount === 0) return;
+
+    trackFilterApplied({
+      filterType: "input_logs",
+      filterCount: activeFilterCount,
+    });
+  }, [month, year, entryType]);
+
+  useEffect(() => {
+    if (!year || year === "all") return;
+
+    const parsedYear = parseInt(year, 10);
+    const parsedMonth = month && month !== "all" ? parseInt(month, 10) : 1;
+    const endMonth = month && month !== "all" ? parseInt(month, 10) : 12;
+    const startDate = new Date(parsedYear, parsedMonth - 1, 1);
+    const endDate = new Date(parsedYear, endMonth, 0, 23, 59, 59);
+
+    trackDateRangeChanged({
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+    });
+  }, [month, year]);
+
+  useEffect(() => {
     setCurrentPage((prev) => Math.min(prev, totalPages));
   }, [totalPages]);
 
   const handleExport = async () => {
     if (logs && logs.length > 0) {
+      trackExportRequested({
+        exportType: "excel",
+        recordCount: logs.length,
+        sourcePage: "input_logs",
+      });
       await exportLogsToExcel(logs, 'input_logs', projectLabel || undefined);
     }
   };
@@ -185,9 +237,19 @@ export default function InputLogs() {
 
       {/* Results count */}
       {!isLoading && logs && (
-        <p className="text-sm text-muted-foreground">
-          Showing {logs.length} entr{logs.length !== 1 ? 'ies' : 'y'}
-        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground">
+            Showing {logs.length} entr{logs.length !== 1 ? "ies" : "y"}
+          </p>
+          <PageSizeSelector
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+            className="justify-end"
+          />
+        </div>
       )}
 
       {/* Logs List */}
@@ -257,7 +319,7 @@ export default function InputLogs() {
                         <span className="text-xs text-muted-foreground">
                           {format(new Date(log.created_at), "MMM d, yyyy h:mm a")}
                         </span>
-                        {isAdmin && (
+                        {isAdmin && canWrite && (
                           <Button variant="outline" size="sm" onClick={() => setEditingLog(log)}>
                             <Pencil className="h-3.5 w-3.5 mr-1" />
                             Edit
@@ -295,15 +357,11 @@ export default function InputLogs() {
       </div>
 
       {!isLoading && logs && (
-        <ListPaginationControls
+        <PageNavigation
           totalItems={totalLogs}
           page={currentPage}
           pageSize={pageSize}
           onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => {
-            setPageSize(size);
-            setCurrentPage(1);
-          }}
           itemLabel="entries"
         />
       )}

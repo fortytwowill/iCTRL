@@ -17,7 +17,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
+import {
+  DEFAULT_PAGE_SIZE,
+  PageNavigation,
+  PageSizeSelector,
+} from "@/components/common/ListPaginationControls";
+import {
+  trackInvitationCanceled,
+  trackInvitationSent,
+  trackPersonnelAdded,
+} from "@/lib/analytics";
+import { useCanWrite } from "@/hooks/useCanWrite";
 
 const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color: string }> = {
   master_admin: { label: "Master Admin", icon: <Crown className="h-3 w-3" />, color: "bg-amber-500" },
@@ -25,6 +35,8 @@ const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color
   user: { label: "User", icon: <User className="h-3 w-3" />, color: "bg-green-500" },
   read_only: { label: "Read Only", icon: <Clock className="h-3 w-3" />, color: "bg-gray-500" },
 };
+
+const editableRoles: UserRole[] = ["admin", "user", "read_only"];
 
 interface Invitation {
   id: string;
@@ -38,6 +50,7 @@ interface Invitation {
 
 export default function UserManagement() {
   const { fetchOrganizationUsers, updateUserRole, removeUser, user, isMasterAdmin, inviteUser, fetchOrganizationInvitations, deleteInvitation } = useAuth();
+  const { canWrite } = useCanWrite();
   const { toast } = useToast();
   const [users, setUsers] = useState<OrganizationUser[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -187,6 +200,8 @@ export default function UserManagement() {
         title: "Invitation Sent",
         description: `Invitation email sent to ${inviteEmail}. In development mode, check Supabase Dashboard → Email → Inbucket to view the email.`,
       });
+      trackPersonnelAdded();
+      trackInvitationSent({ role: inviteRole });
       setInviteEmail("");
       setInviteRole("read_only");
       setInviteDialogOpen(false);
@@ -210,6 +225,7 @@ export default function UserManagement() {
         title: "Success",
         description: "Invitation cancelled successfully",
       });
+      trackInvitationCanceled({ invitationId });
       await loadInvitations();
       await refreshUserLimit();
     }
@@ -313,7 +329,7 @@ export default function UserManagement() {
           </div>
           <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
             <DialogTrigger asChild>
-              <Button size="sm" className="w-full sm:w-auto" disabled={userLimitReached}>
+              <Button size="sm" className="w-full sm:w-auto" disabled={userLimitReached || !canWrite}>
                 <Mail className="h-4 w-4 mr-2" />
                 Invite User
               </Button>
@@ -387,7 +403,7 @@ export default function UserManagement() {
           </Dialog>
         </div>
         <CardDescription>
-          Manage users in your organization. Only Master Admins can change user roles.
+          Manage users in your organization. Master Admin is reserved for the organization owner and cannot be reassigned.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -401,9 +417,19 @@ export default function UserManagement() {
         {/* Pending Invitations Section */}
         {invitations.length > 0 && (
           <div className="space-y-3">
-            <h3 className="text-sm font-medium text-muted-foreground">
-              Pending Invitations
-            </h3>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <h3 className="text-sm font-medium text-muted-foreground">
+                Pending Invitations
+              </h3>
+              <PageSizeSelector
+                pageSize={invitationsPageSize}
+                onPageSizeChange={(size) => {
+                  setInvitationsPageSize(size);
+                  setInvitationsPage(1);
+                }}
+                className="justify-end"
+              />
+            </div>
             {paginatedInvitations.map((invitation) => (
               <div
                 key={invitation.id}
@@ -427,20 +453,17 @@ export default function UserManagement() {
                   className="self-end sm:self-auto"
                   onClick={() => handleCancelInvitation(invitation.id)}
                   title="Cancel invitation"
+                  disabled={!canWrite}
                 >
                   <X className="h-4 w-4" />
                 </Button>
               </div>
             ))}
-            <ListPaginationControls
+            <PageNavigation
               totalItems={totalInvitations}
               page={invitationsPage}
               pageSize={invitationsPageSize}
               onPageChange={setInvitationsPage}
-              onPageSizeChange={(size) => {
-                setInvitationsPageSize(size);
-                setInvitationsPage(1);
-              }}
               itemLabel="invitations"
             />
           </div>
@@ -448,9 +471,19 @@ export default function UserManagement() {
         
         {/* Users List Section */}
         <div className="space-y-3">
-          <h3 className="text-sm font-medium text-muted-foreground">
-            Organization Users
-          </h3>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h3 className="text-sm font-medium text-muted-foreground">
+              Organization Users
+            </h3>
+            <PageSizeSelector
+              pageSize={usersPageSize}
+              onPageSizeChange={(size) => {
+                setUsersPageSize(size);
+                setUsersPage(1);
+              }}
+              className="justify-end"
+            />
+          </div>
           {isLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
@@ -466,6 +499,7 @@ export default function UserManagement() {
               {paginatedUsers.map((orgUser) => {
                 const isCurrentUser = orgUser.id === user?.id;
                 const roleInfo = roleLabels[orgUser.role];
+                const canEditRole = !isCurrentUser && orgUser.role !== "master_admin";
                 
                 return (
                   <div
@@ -502,12 +536,12 @@ export default function UserManagement() {
                         <span className="ml-1">{roleInfo.label}</span>
                       </Badge>
                       
-                      {!isCurrentUser && (
+                      {canEditRole && (
                         <>
                           <Select
                             value={orgUser.role}
                             onValueChange={(value) => handleRoleChange(orgUser.id, value as UserRole)}
-                            disabled={updatingId === orgUser.id || removingId === orgUser.id}
+                            disabled={updatingId === orgUser.id || removingId === orgUser.id || !canWrite}
                           >
                             <SelectTrigger className="w-full sm:w-32">
                               {updatingId === orgUser.id ? (
@@ -517,30 +551,18 @@ export default function UserManagement() {
                               )}
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="master_admin">
-                                <div className="flex items-center gap-2">
-                                  <Crown className="h-3 w-3" />
-                                  Master Admin
-                                </div>
-                              </SelectItem>
-                              <SelectItem value="admin">
-                                <div className="flex items-center gap-2">
-                                  <Shield className="h-3 w-3" />
-                                  Admin
-                                </div>
-                              </SelectItem>
-                              <SelectItem value="user">
-                                <div className="flex items-center gap-2">
-                                  <User className="h-3 w-3" />
-                                  User
-                                </div>
-                              </SelectItem>
-                              <SelectItem value="read_only">
-                                <div className="flex items-center gap-2">
-                                  <Clock className="h-3 w-3" />
-                                  Read Only
-                                </div>
-                              </SelectItem>
+                              {editableRoles.map((role) => {
+                                const option = roleLabels[role];
+
+                                return (
+                                  <SelectItem key={role} value={role}>
+                                    <div className="flex items-center gap-2">
+                                      {option.icon}
+                                      {option.label}
+                                    </div>
+                                  </SelectItem>
+                                );
+                              })}
                             </SelectContent>
                           </Select>
                           <Button
@@ -548,7 +570,7 @@ export default function UserManagement() {
                             size="sm"
                             className="w-full sm:w-auto"
                             onClick={() => handleRemoveUser(orgUser)}
-                            disabled={removingId === orgUser.id || updatingId === orgUser.id}
+                            disabled={removingId === orgUser.id || updatingId === orgUser.id || !canWrite}
                           >
                             {removingId === orgUser.id ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
@@ -563,15 +585,11 @@ export default function UserManagement() {
                   </div>
                 );
               })}
-              <ListPaginationControls
+              <PageNavigation
                 totalItems={totalUsers}
                 page={usersPage}
                 pageSize={usersPageSize}
                 onPageChange={setUsersPage}
-                onPageSizeChange={(size) => {
-                  setUsersPageSize(size);
-                  setUsersPage(1);
-                }}
                 itemLabel="users"
               />
             </div>

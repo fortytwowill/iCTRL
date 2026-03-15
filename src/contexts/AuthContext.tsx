@@ -1,7 +1,13 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
 import { User, Session, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
+import {
+  createDefaultTermsStatus,
+  getFallbackTermsStatus,
+  normalizeTermsStatus,
+  type TermsStatus,
+} from "@/lib/legalTerms";
 import {
   identifyUser,
   resetAnalyticsIdentity,
@@ -12,52 +18,42 @@ import {
   trackSignup,
 } from "@/lib/analytics";
 
-// Get the anon key for edge function calls
-const SUPABASE_ANON_KEY =
-  import.meta.env.VITE_SUPABASE_ANON_KEY ??
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-
-/**
- * Helper function to invoke edge functions with proper headers.
- * This ensures both the apikey and authorization headers are sent correctly.
- */
 async function invokeEdgeFunction<T = any>(
   functionName: string,
   body: Record<string, unknown>
 ): Promise<{ data: T | null; error: Error | null }> {
   // First, ensure we have a valid session by getting the current session
   const { data: sessionData } = await supabase.auth.getSession();
-  
-  if (!sessionData.session) {
-    return { 
-      data: null, 
-      error: new Error("No active session. Please sign in again.") 
+  let currentSession = sessionData.session;
+
+  if (!currentSession) {
+    return {
+      data: null,
+      error: new Error("No active session. Please sign in again.")
     };
   }
 
   // Check if token needs refresh (expires within 60 seconds)
-  const expiresAt = sessionData.session.expires_at;
+  const expiresAt = currentSession.expires_at;
   const now = Math.floor(Date.now() / 1000);
   const shouldRefresh = expiresAt && (expiresAt - now < 60);
-  
+
   if (shouldRefresh) {
     console.log(`Token expiring soon, refreshing before ${functionName} call...`);
-    await supabase.auth.refreshSession();
+    const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+
+    if (refreshError || !refreshData.session) {
+      return {
+        data: null,
+        error: refreshError ?? new Error("Session expired. Please sign in again."),
+      };
+    }
+
+    currentSession = refreshData.session;
   }
 
-  // Get the fresh access token
-  const accessToken = sessionData.session.access_token;
-
-  // Invoke the function with explicit headers
-  const result = await supabase.functions.invoke(functionName, { 
-    body,
-    headers: {
-      // Explicitly set the apikey header - this is REQUIRED for edge functions
-      apikey: SUPABASE_ANON_KEY,
-      // Authorization header with the user's access token
-      Authorization: `Bearer ${accessToken}`,
-    }
-  });
+  // Let the Supabase client attach the active session token to Edge Function requests.
+  const result = await supabase.functions.invoke(functionName, { body });
   
   // Check for 401 Unauthorized - might indicate stale token
   if (result.error) {
@@ -80,17 +76,8 @@ async function invokeEdgeFunction<T = any>(
         };
       }
       
-      // Get fresh token after refresh
-      const freshAccessToken = refreshData.session.access_token;
-      
-      // Retry the function call with fresh token
-      const retryResult = await supabase.functions.invoke(functionName, { 
-        body,
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${freshAccessToken}`,
-        }
-      });
+      // Retry with the client session state updated by refreshSession().
+      const retryResult = await supabase.functions.invoke(functionName, { body });
       
       if (retryResult.error) {
         return { data: null, error: retryResult.error as Error };
@@ -127,13 +114,21 @@ export interface AuthContextType {
   user: User | null;
   session: Session | null;
   profile: Profile | null;
+  termsStatus: TermsStatus;
+  organizationName: string | null;
+  requiresInvitationCompletion: boolean;
+  pendingInvitationToken: string | null;
   role: UserRole;
   isLoading: boolean;
+  refreshProfile: () => Promise<void>;
+  refreshTermsStatus: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, fullName: string, organizationName: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: Error | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: Error | null }>;
+  updateProfileName: (fullName: string) => Promise<{ error: Error | null }>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<{ error: Error | null }>;
   isAdmin: boolean;
   isMasterAdmin: boolean;
   isReadOnly: boolean;
@@ -158,6 +153,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [termsStatus, setTermsStatus] = useState<TermsStatus>(createDefaultTermsStatus);
+  const [organizationName, setOrganizationName] = useState<string | null>(null);
+  const [requiresInvitationCompletion, setRequiresInvitationCompletion] = useState(false);
+  const [pendingInvitationToken, setPendingInvitationToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -189,9 +188,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setIsLoading(false);
           return;
         }
-        fetchProfile(nextUser.id);
+        setTermsStatus((current) => ({
+          ...current,
+          isLoading: true,
+          error: null,
+        }));
+        fetchProfile(nextUser.id, nextUser.email ?? null);
       } else {
         setProfile(null);
+        setTermsStatus(createDefaultTermsStatus());
+        setOrganizationName(null);
+        setRequiresInvitationCompletion(false);
+        setPendingInvitationToken(null);
         setIsLoading(false);
       }
     });
@@ -217,7 +225,75 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [user, profile]);
 
-  const fetchProfile = async (userId: string) => {
+  const syncInvitationCompletionState = async (
+    organizationId: string | null | undefined,
+    userEmail?: string | null
+  ) => {
+    const normalizedEmail = userEmail?.trim().toLowerCase() ?? "";
+
+    if (!organizationId || !normalizedEmail) {
+      setRequiresInvitationCompletion(false);
+      setPendingInvitationToken(null);
+      return;
+    }
+
+    try {
+      const { data: pendingInvitation, error: pendingInvitationError } = await supabase
+        .from("organization_invitations")
+        .select("token")
+        .eq("organization_id", organizationId)
+        .eq("email", normalizedEmail)
+        .eq("status", "pending")
+        .limit(1)
+        .maybeSingle();
+
+      if (pendingInvitationError) {
+        throw pendingInvitationError;
+      }
+
+      setRequiresInvitationCompletion(Boolean(pendingInvitation));
+      setPendingInvitationToken(pendingInvitation?.token ?? null);
+    } catch (error) {
+      console.error("Error checking invitation completion state:", error);
+      setRequiresInvitationCompletion(false);
+      setPendingInvitationToken(null);
+    }
+  };
+
+  const fetchTermsStatus = useCallback(async () => {
+    setTermsStatus((current) => ({
+      ...current,
+      isLoading: true,
+      error: null,
+    }));
+
+    try {
+      const { data, error } = await supabase.rpc("get_required_terms_status");
+
+      if (error) {
+        throw error;
+      }
+
+      const statusRow = Array.isArray(data) ? data[0] : data;
+      const normalizedStatus = normalizeTermsStatus(statusRow ?? null);
+
+      setTermsStatus({
+        ...normalizedStatus,
+        isLoading: false,
+        error: null,
+      });
+    } catch (error) {
+      console.error("Error fetching legal terms status:", error);
+      const fallbackStatus = getFallbackTermsStatus();
+      setTermsStatus({
+        ...fallbackStatus,
+        isLoading: false,
+        error: null,
+      });
+    }
+  }, []);
+
+  const fetchProfile = async (userId: string, userEmail?: string | null) => {
     try {
       const { data, error } = await supabase
         .from("profiles")
@@ -226,13 +302,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .single();
 
       if (error) throw error;
-      setProfile(data as Profile);
+      const nextProfile = data as Profile;
+      setProfile(nextProfile);
+
+      if (nextProfile.organization_id) {
+        const { data: organizationData, error: organizationError } = await supabase
+          .from("organizations")
+          .select("name")
+          .eq("id", nextProfile.organization_id)
+          .single();
+
+        if (organizationError) throw organizationError;
+        setOrganizationName(organizationData?.name || null);
+      } else {
+        setOrganizationName(null);
+      }
+
+      await syncInvitationCompletionState(nextProfile.organization_id, userEmail ?? user?.email ?? null);
+      await fetchTermsStatus();
     } catch (error) {
       console.error("Error fetching profile:", error);
+      setOrganizationName(null);
+      setRequiresInvitationCompletion(false);
+      setPendingInvitationToken(null);
+      setTermsStatus({
+        isLoading: false,
+        needsAcceptance: true,
+        acceptedAt: null,
+        document: null,
+        error: "Your account could not be prepared for access. Please sign in again.",
+      });
     } finally {
       setIsLoading(false);
     }
   };
+
+  const refreshProfile = useCallback(async () => {
+    if (!user) {
+      return;
+    }
+
+    await fetchProfile(user.id, user.email ?? null);
+  }, [user, fetchTermsStatus]);
 
   const signIn = async (email: string, password: string) => {
     try {
@@ -277,6 +388,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     trackLogout();
     await supabase.auth.signOut();
     setProfile(null);
+    setTermsStatus(createDefaultTermsStatus());
+    setOrganizationName(null);
+    setRequiresInvitationCompletion(false);
+    setPendingInvitationToken(null);
     setUser(null);
   };
 
@@ -300,18 +415,90 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const updateUserRole = async (userId: string, newRole: UserRole) => {
+  const updateProfileName = async (fullName: string) => {
     try {
-      const { error } = await supabase.rpc("update_user_role", {
-        target_user_id: userId,
-        new_role: newRole,
-      });
+      if (!user) {
+        return { error: new Error("No active user session.") };
+      }
+
+      const trimmedName = fullName.trim();
+      if (!trimmedName) {
+        return { error: new Error("User name is required.") };
+      }
+
+      const { error } = await supabase
+        .from("profiles")
+        .update({ full_name: trimmedName })
+        .eq("id", user.id);
 
       if (error) throw error;
 
+      await fetchProfile(user.id, user.email ?? null);
+      return { error: null };
+    } catch (error) {
+      return { error: error as Error };
+    }
+  };
+
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    try {
+      const current = currentPassword.trim();
+      if (!user?.email) {
+        return { error: new Error("No active user session.") };
+      }
+      if (!current) {
+        return { error: new Error("Current password is required.") };
+      }
+      if (newPassword.length < 10) {
+        return { error: new Error("Password must be at least 10 characters.") };
+      }
+      if (!/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
+        return {
+          error: new Error(
+            "Password must include at least one uppercase letter, one lowercase letter, and one number."
+          ),
+        };
+      }
+      if (currentPassword === newPassword) {
+        return { error: new Error("New password must be different from current password.") };
+      }
+
+      const { error: verifyError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      });
+
+      if (verifyError) {
+        return { error: new Error("Current password is incorrect.") };
+      }
+
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      return { error };
+    } catch (error) {
+      return { error: error as Error };
+    }
+  };
+
+  const updateUserRole = async (userId: string, newRole: UserRole) => {
+    try {
+      const { data, error } = await invokeEdgeFunction<{
+        success: boolean;
+        error?: string;
+      }>("update-user-role", {
+        targetUserId: userId,
+        newRole,
+      });
+
+      if (error) {
+        throw error;
+      }
+      if (!data?.success) {
+        throw new Error(data?.error || "Failed to update user role");
+      }
+
       // Refresh current user's profile to get updated role
       if (user) {
-        await fetchProfile(user.id);
+        await fetchProfile(user.id, user.email ?? null);
       }
 
       return { error: null };
@@ -322,27 +509,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const removeUser = async (userId: string) => {
     try {
-      const { error } = await supabase.functions.invoke("delete-user", {
-        body: { targetUserId: userId },
+      const { data, error } = await invokeEdgeFunction<{
+        success: boolean;
+        error?: string;
+        code?: string;
+      }>("delete-user", {
+        targetUserId: userId,
       });
 
       if (error) {
-        let detail = "";
-        const ctx = (error as any).context;
-        if (ctx?.text) {
-          try {
-            const raw = await ctx.text();
-            try {
-              const parsed = JSON.parse(raw);
-              detail = parsed?.error || parsed?.message || raw;
-            } catch {
-              detail = raw;
-            }
-          } catch {
-            // Ignore body parse failures and keep fallback message
-          }
-        }
-        throw new Error(detail || error.message);
+        const parsed = await parseFunctionInvokeError(error);
+        const normalizedMessage = (parsed.message || "").toLowerCase();
+        const userMessage =
+          parsed.code === "unauthorized" ||
+          normalizedMessage.includes("unauthorized") ||
+          normalizedMessage.includes("invalid jwt")
+            ? "Your session expired. Please sign in again."
+            : parsed.message || "Failed to remove user";
+        throw new Error(userMessage);
+      }
+
+      if (!data?.success) {
+        const userMessage =
+          data?.code === "unauthorized"
+            ? "Your session expired. Please sign in again."
+            : data?.error || "Failed to remove user";
+        throw new Error(userMessage);
       }
 
       return { error: null };
@@ -471,10 +663,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const deleteInvitation = async (invitationId: string) => {
     try {
-      const { error } = await (supabase.rpc as any)("delete_invitation", {
-        p_invitation_id: invitationId,
+      const { data, error } = await invokeEdgeFunction<{
+        success: boolean;
+        error?: string;
+      }>("cancel-invitation", {
+        invitationId,
       });
-      if (error) throw error;
+
+      if (error) {
+        throw error;
+      }
+      if (!data?.success) {
+        throw new Error(data?.error || "Failed to cancel invitation");
+      }
+
       return { error: null };
     } catch (error) {
       return { error: error as Error };
@@ -502,13 +704,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     session,
     profile,
+    termsStatus,
+    organizationName,
+    requiresInvitationCompletion,
+    pendingInvitationToken,
     role: profile?.role || "user",
     isLoading,
+    refreshProfile,
+    refreshTermsStatus: fetchTermsStatus,
     signIn,
     signUp,
     signOut,
     resetPassword,
     updatePassword,
+    updateProfileName,
+    changePassword,
     isAdmin,
     isMasterAdmin,
     isReadOnly,

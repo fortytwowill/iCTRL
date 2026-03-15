@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
+import { captureServerEvent } from "../_shared/posthog.ts";
 
 const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
 
@@ -23,7 +24,11 @@ Deno.serve(async (req) => {
   try {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Missing authorization header" }), {
+      return new Response(JSON.stringify({
+        success: false,
+        code: "unauthorized",
+        error: "Missing authorization header",
+      }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -42,7 +47,11 @@ Deno.serve(async (req) => {
 
     const { data: authData, error: authError } = await userClient.auth.getUser();
     if (authError || !authData.user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      return new Response(JSON.stringify({
+        success: false,
+        code: "unauthorized",
+        error: "Unauthorized",
+      }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -129,6 +138,18 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    await captureServerEvent({
+      event: "user_removed",
+      distinctId: authData.user.id,
+      actorUserId: authData.user.id,
+      organizationId: actorProfile.organization_id,
+      functionName: "delete-user",
+      dedupeKey: `delete-user:${targetUserId}:user_removed`,
+      properties: {
+        targetUserId,
+      },
+    });
 
     return new Response(JSON.stringify({ success: true, removedUserId: targetUserId, removedEmail: targetEmail }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -31,8 +31,23 @@ import { useItems, useABCThresholds, useCategories } from "@/hooks/useInventory"
 import { isLowStock, getLowStockThreshold, isOverstock, ABCThresholds, Item } from "@/types/inventory";
 import { exportDashboardInventoryToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
-import { DEFAULT_PAGE_SIZE, ListPaginationControls } from "@/components/common/ListPaginationControls";
+import {
+  DEFAULT_PAGE_SIZE,
+  PageNavigation,
+  PageSizeSelector,
+} from "@/components/common/ListPaginationControls";
 import { toast } from "sonner";
+import {
+  trackBulkOperation,
+  trackChartInteraction,
+  trackDashboardViewed,
+  trackExportRequested,
+  trackFilterApplied,
+  trackQRCodeGenerated,
+  trackSearchPerformed,
+} from "@/lib/analytics";
+
+const DASHBOARD_VIEWED_SESSION_KEY = "analytics_dashboard_viewed";
 
 export default function Dashboard() {
   const [search, setSearch] = useState("");
@@ -139,6 +154,40 @@ export default function Dashboard() {
   }, [search, categoryFilter, abcFilter, stockFilter]);
 
   useEffect(() => {
+    const hasTrackedInSession = window.sessionStorage.getItem(DASHBOARD_VIEWED_SESSION_KEY) === "1";
+    if (!hasTrackedInSession) {
+      trackDashboardViewed({ viewMode });
+      window.sessionStorage.setItem(DASHBOARD_VIEWED_SESSION_KEY, "1");
+    }
+  }, [viewMode]);
+
+  useEffect(() => {
+    const trimmedQuery = search.trim();
+    if (!trimmedQuery) return;
+
+    const timeoutId = window.setTimeout(() => {
+      trackSearchPerformed({
+        queryLength: trimmedQuery.length,
+        resultCount: filteredItems?.length ?? 0,
+      });
+    }, 350);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [search, filteredItems?.length]);
+
+  useEffect(() => {
+    const activeFilterCount = [categoryFilter, abcFilter, stockFilter].filter(
+      (value) => Boolean(value) && value !== "all"
+    ).length;
+    if (activeFilterCount === 0) return;
+
+    trackFilterApplied({
+      filterType: "dashboard",
+      filterCount: activeFilterCount,
+    });
+  }, [categoryFilter, abcFilter, stockFilter]);
+
+  useEffect(() => {
     setCurrentPage((prev) => Math.min(prev, totalPages));
   }, [totalPages]);
 
@@ -165,6 +214,11 @@ export default function Dashboard() {
 
   const handleExport = async () => {
     if (filteredItems) {
+      trackExportRequested({
+        exportType: "excel",
+        recordCount: filteredItems.length,
+        sourcePage: "dashboard",
+      });
       await exportDashboardInventoryToExcel(filteredItems, activeThresholds, "inventory_dashboard");
     }
   };
@@ -191,6 +245,10 @@ export default function Dashboard() {
 
   const handlePrintSelectedQRCodes = () => {
     if (selectedItems.length === 0) return;
+    trackBulkOperation({
+      operationType: "bulk_qr_print",
+      affectedCount: selectedItems.length,
+    });
 
     const escapeHtml = (value: string) =>
       value
@@ -257,8 +315,9 @@ export default function Dashboard() {
             }
             .grid {
               display: grid;
-              grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-              gap: 10mm 6mm;
+              grid-template-columns: repeat(auto-fill, minmax(36mm, 1fr));
+              gap: 4mm;
+              justify-items: start;
             }
             .label {
               display: flex;
@@ -267,24 +326,32 @@ export default function Dashboard() {
               justify-content: flex-start;
               page-break-inside: avoid;
               text-align: center;
+              width: 32mm;
+              min-height: 32mm;
+              padding: 3mm 2.5mm;
+              border: 1px solid #d4d4d8;
+              border-radius: 2mm;
+              background: #ffffff;
             }
             .label img {
-              width: 150px;
-              height: 150px;
-              margin-bottom: 4mm;
+              width: 18mm;
+              height: 18mm;
+              margin-bottom: 2mm;
             }
             .name {
-              font-size: 12px;
+              font-size: 8px;
               font-weight: 600;
               line-height: 1.2;
-              margin-bottom: 1mm;
-              max-width: 180px;
+              margin-bottom: 0.5mm;
+              max-width: 100%;
               word-break: break-word;
             }
             .code {
-              font-size: 11px;
-              font-family: monospace;
+              font-size: 7px;
               color: #4b5563;
+              line-height: 1.2;
+              max-width: 100%;
+              word-break: break-word;
             }
             @page {
               margin: 10mm;
@@ -480,7 +547,7 @@ export default function Dashboard() {
             className="shrink-0 self-start sm:self-auto"
           >
             <CheckSquare className="h-4 w-4 mr-2" />
-            {selectionMode ? "Exit Selection" : "Select Items"}
+            {selectionMode ? "Exit Selection" : "Bulk QR Print"}
           </Button>
           {selectionMode && selectedItems.length > 0 && (
             <Button onClick={handlePrintSelectedQRCodes} className="shrink-0 self-start sm:self-auto">
@@ -616,7 +683,10 @@ export default function Dashboard() {
               variant={viewMode === "table" ? "secondary" : "ghost"}
               size="icon"
               className="rounded-r-none"
-              onClick={() => setViewMode("table")}
+              onClick={() => {
+                setViewMode("table");
+                trackChartInteraction({ chartType: "inventory_view_mode", action: "filter" });
+              }}
             >
               <List className="h-4 w-4" />
             </Button>
@@ -624,7 +694,10 @@ export default function Dashboard() {
               variant={viewMode === "grid" ? "secondary" : "ghost"}
               size="icon"
               className="rounded-l-none"
-              onClick={() => setViewMode("grid")}
+              onClick={() => {
+                setViewMode("grid");
+                trackChartInteraction({ chartType: "inventory_view_mode", action: "filter" });
+              }}
             >
               <LayoutGrid className="h-4 w-4" />
             </Button>
@@ -633,23 +706,39 @@ export default function Dashboard() {
       </div>
 
       {/* Results count */}
-      {!isLoading && filteredItems && (
-        <p className="text-sm text-muted-foreground">
-          Showing {filteredItems.length} of {items?.length ?? 0} items
-        </p>
-      )}
-      {selectionMode && (
-        <p className="text-sm text-muted-foreground">
-          Selected {selectedItems.length} item{selectedItems.length === 1 ? "" : "s"} for bulk QR printing
-        </p>
-      )}
+      {(!isLoading && filteredItems) || selectionMode ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-1">
+            {!isLoading && filteredItems && (
+              <p className="text-sm text-muted-foreground">
+                Showing {filteredItems.length} of {items?.length ?? 0} items
+              </p>
+            )}
+            {selectionMode && (
+              <p className="text-sm text-muted-foreground">
+                Selected {selectedItems.length} item{selectedItems.length === 1 ? "" : "s"} for bulk QR printing
+              </p>
+            )}
+          </div>
+          {!isLoading && filteredItems && (
+            <PageSizeSelector
+              pageSize={pageSize}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
+              className="justify-end"
+            />
+          )}
+        </div>
+      ) : null}
 
       {/* Items Display */}
       {viewMode === "table" ? (
         <Card className="glass-card">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <Table className="min-w-[1120px]">
+              <Table className="min-w-[1100px]">
                 <TableHeader className="bg-muted/60">
                   <TableRow className="border-b-2 border-border">
                     {selectionMode && (
@@ -662,16 +751,15 @@ export default function Dashboard() {
                       </TableHead>
                     )}
                     <TableHead className="w-[140px] font-bold text-foreground">Code</TableHead>
-                    <TableHead className="w-[160px] font-bold text-foreground">Vendor</TableHead>
                     <TableHead className="w-[80px] font-bold text-foreground">Vendor Code</TableHead>
-                    <TableHead className="font-bold text-foreground">Description</TableHead>
-                    <TableHead className="w-[120px] font-bold text-foreground">Category</TableHead>
+                    <TableHead className="min-w-[340px] font-bold text-foreground">Description</TableHead>
+                    <TableHead className="w-[110px] font-bold text-foreground">Category</TableHead>
+                    <TableHead className="w-[90px] font-bold text-foreground">Vendor</TableHead>
                     <TableHead className="w-[40px] text-center font-bold text-foreground">ABC</TableHead>
                     <TableHead className="w-[50px] text-center font-bold text-foreground">Qty</TableHead>
-                    <TableHead className="w-[50px] text-center font-bold text-foreground">Initial</TableHead>
                     <TableHead className="w-[55px] text-center font-bold text-foreground">Optimal</TableHead>
                     <TableHead className="w-[75px] text-center font-bold text-foreground">TT Value</TableHead>
-                    <TableHead className="w-[160px] text-center font-bold text-foreground">Status</TableHead>
+                    <TableHead className="w-[190px] text-center font-bold text-foreground">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -690,9 +778,6 @@ export default function Dashboard() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Skeleton className="h-4 w-24" />
-                        </TableCell>
-                        <TableCell>
                           <Skeleton className="h-4 w-20" />
                         </TableCell>
                         <TableCell>
@@ -701,11 +786,11 @@ export default function Dashboard() {
                         <TableCell>
                           <Skeleton className="h-4 w-16" />
                         </TableCell>
-                        <TableCell className="text-center">
-                          <Skeleton className="h-6 w-8 mx-auto" />
+                        <TableCell>
+                          <Skeleton className="h-4 w-24" />
                         </TableCell>
                         <TableCell className="text-center">
-                          <Skeleton className="h-4 w-10 mx-auto" />
+                          <Skeleton className="h-6 w-8 mx-auto" />
                         </TableCell>
                         <TableCell className="text-center">
                           <Skeleton className="h-4 w-10 mx-auto" />
@@ -723,7 +808,7 @@ export default function Dashboard() {
                     ))
                   ) : totalFilteredItems === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={selectionMode ? 12 : 11} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={selectionMode ? 11 : 10} className="text-center py-8 text-muted-foreground">
                         {search || categoryFilter || abcFilter || stockFilter
                           ? "No items match your filters"
                           : "No items in inventory"}
@@ -754,6 +839,10 @@ export default function Dashboard() {
                                 onClick={() => {
                                   setQrItem(item);
                                   setQrDialogOpen(true);
+                                  trackQRCodeGenerated({
+                                    sourcePage: "dashboard",
+                                    itemCode: item.item_code,
+                                  });
                                 }}
                                 title="Generate QR Code"
                               >
@@ -762,10 +851,7 @@ export default function Dashboard() {
                               <span className="font-mono font-medium text-sm truncate">{item.item_code}</span>
                             </div>
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground truncate max-w-[160px]" title={item.vendors?.name || "-"}>
-                            {item.vendors?.name || "-"}
-                          </TableCell>
-                          <TableCell className="font-mono text-muted-foreground text-xs truncate max-w-[80px]" title={item.vendor_code || "-"}>
+                          <TableCell className="font-mono text-muted-foreground text-xs truncate max-w-[90px]" title={item.vendor_code || "-"}>
                             {item.vendor_code || "-"}
                           </TableCell>
                           <TableCell className="truncate max-w-0" title={item.description}>
@@ -773,6 +859,9 @@ export default function Dashboard() {
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground truncate max-w-[100px]" title={item.category || "-"}>
                             {item.category || "-"}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground truncate max-w-[110px]" title={item.vendors?.name || "-"}>
+                            {item.vendors?.name || "-"}
                           </TableCell>
                           <TableCell className="text-center">
                             <ABCBadge curve={item.abc_curve} />
@@ -788,9 +877,6 @@ export default function Dashboard() {
                             {item.amount}
                           </TableCell>
                           <TableCell className="text-center text-muted-foreground tabular-nums">
-                            {item.initial_quantity ?? 0}
-                          </TableCell>
-                          <TableCell className="text-center text-muted-foreground tabular-nums">
                             {item.optimal_inventory}
                           </TableCell>
                           <TableCell className="text-center tabular-nums">
@@ -800,7 +886,7 @@ export default function Dashboard() {
                             <Badge
                               variant={status.variant === "warning" ? "outline" : status.variant}
                               className={cn(
-                                "text-xs",
+                                "whitespace-nowrap px-2 text-[11px] sm:text-xs",
                                 status.variant === "warning" && "border-warning text-warning bg-warning/10",
                               )}
                             >
@@ -867,6 +953,10 @@ export default function Dashboard() {
                           onClick={() => {
                             setQrItem(item);
                             setQrDialogOpen(true);
+                            trackQRCodeGenerated({
+                              sourcePage: "dashboard",
+                              itemCode: item.item_code,
+                            });
                           }}
                           title="Generate QR Code"
                         >
@@ -900,7 +990,7 @@ export default function Dashboard() {
                     <Badge
                       variant={status.variant === "warning" ? "outline" : status.variant}
                       className={cn(
-                        "w-full justify-center",
+                        "w-full justify-center whitespace-nowrap px-2 text-[11px] sm:text-xs",
                         status.variant === "warning" && "border-warning text-warning bg-warning/10",
                       )}
                     >
@@ -915,15 +1005,11 @@ export default function Dashboard() {
       )}
 
       {!isLoading && filteredItems && (
-        <ListPaginationControls
+        <PageNavigation
           totalItems={totalFilteredItems}
           page={currentPage}
           pageSize={pageSize}
           onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => {
-            setPageSize(size);
-            setCurrentPage(1);
-          }}
           itemLabel="items"
         />
       )}
@@ -948,7 +1034,7 @@ export default function Dashboard() {
               bulkQrRefs.current[item.item_code] = node;
             }}
             value={`Item code: ${item.item_code}`}
-            size={220}
+            size={144}
             level="M"
             includeMargin={false}
           />

@@ -1,5 +1,6 @@
 import nodemailer from "npm:nodemailer@6.9.16";
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
+import { captureServerEvent } from "../_shared/posthog.ts";
 
 type NotificationKind = "warning_3d" | "warning_2d" | "warning_1d" | "expired";
 
@@ -173,7 +174,19 @@ Deno.serve(async (req) => {
         .eq("id", org.id)
         .eq("subscription_status", "trialing");
 
-      if (!expireError) summary.expiredOrgsMarked += 1;
+      if (!expireError) {
+        summary.expiredOrgsMarked += 1;
+        await captureServerEvent({
+          event: "trial_expired",
+          distinctId: `org:${org.id}`,
+          organizationId: org.id,
+          functionName: "trial-lifecycle-notifier",
+          dedupeKey: `trial-lifecycle-notifier:${org.id}:trial_expired:${new Date().toISOString().slice(0, 10)}`,
+          properties: {
+            previousPlan: "trial",
+          },
+        });
+      }
     }
   }
 

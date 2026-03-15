@@ -1,9 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   Package, ScanLine, ClipboardList, Settings,
   ArrowDownLeft, ArrowUpRight, ChevronDown, Menu, LogOut,
-  CreditCard, Zap, Clock,
+  CreditCard, Zap, Clock, User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -22,6 +22,10 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { getPlanDefinition, isPaidPlan } from "@/lib/planCatalog";
+import { shouldShowBillingNav, shouldShowBillingPlanCta } from "@/lib/billingAccess";
+import { fullWidthClassName } from "react-remove-scroll-bar";
+import { usePlanStatus } from "@/hooks/usePlanStatus";
 
 const mainNavItems = [
   { path: "/", label: "Inventory", icon: Package },
@@ -34,33 +38,20 @@ const logSubItems = [
 ];
 
 const settingsSubItems = [
-  { path: "/manage", label: "Manage Items", icon: Package },
+  { path: "/manage", label: "Management", icon: Package },
   { path: "/configurations", label: "Configurations", icon: Settings },
 ];
 
-// ─── Trial / plan banner hook ────────────────────────────────────────────────
-function usePlanStatus() {
-  const [plan, setPlan]               = useState<string | null>(null);
-  const [trialEndsAt, setTrialEndsAt] = useState<Date | null>(null);
-
-  useEffect(() => {
-    supabase.rpc("get_effective_plan").then(({ data }) => {
-      if (data) setPlan(data as string);
-    });
-    supabase.rpc("get_trial_ends_at").then(({ data }) => {
-      if (data) setTrialEndsAt(new Date(data as string));
-    });
-  }, []);
-
-  const daysLeft = trialEndsAt
-    ? Math.max(0, Math.ceil((trialEndsAt.getTime() - Date.now()) / 86_400_000))
-    : null;
-
-  return { plan, daysLeft };
-}
-
 // ─── Plan Banner (handles trial, expired, pending states) ─────────────────────
-function PlanBanner({ plan, daysLeft }: { plan: string; daysLeft: number | null }) {
+function PlanBanner({
+  plan,
+  daysLeft,
+  showBillingCta,
+}: {
+  plan: string;
+  daysLeft: number | null;
+  showBillingCta: boolean;
+}) {
   // Active trial with days remaining
   if (plan === "trial" && daysLeft !== null) {
     const urgent = daysLeft <= 3;
@@ -77,15 +68,17 @@ function PlanBanner({ plan, daysLeft }: { plan: string; daysLeft: number | null 
             {`Free trial — ${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining.`}
           </span>
         </div>
-        <Link
-          to="/subscribe"
-          className={cn(
-            "flex items-center gap-1 font-semibold ml-4 shrink-0 hover:underline",
-            urgent ? "text-destructive" : "text-amber-700 dark:text-amber-400"
-          )}
-        >
-          <Zap className="h-3 w-3" /> Upgrade now
-        </Link>
+        {showBillingCta && (
+          <Link
+            to="/subscribe"
+            className={cn(
+              "flex items-center gap-1 font-semibold ml-4 shrink-0 hover:underline",
+              urgent ? "text-destructive" : "text-amber-700 dark:text-amber-400"
+            )}
+          >
+            <Zap className="h-3 w-3" /> Upgrade now
+          </Link>
+        )}
       </div>
     );
   }
@@ -100,12 +93,14 @@ function PlanBanner({ plan, daysLeft }: { plan: string; daysLeft: number | null 
             <strong>Trial expired.</strong> Your data is safe — subscribe to restore full access and editing.
           </span>
         </div>
-        <Link
-          to="/subscribe"
-          className="flex items-center gap-1 font-semibold ml-4 shrink-0 hover:underline text-destructive"
-        >
-          Subscribe now →
-        </Link>
+        {showBillingCta && (
+          <Link
+            to="/subscribe"
+            className="flex items-center gap-1 font-semibold ml-4 shrink-0 hover:underline text-destructive"
+          >
+            Subscribe now →
+          </Link>
+        )}
       </div>
     );
   }
@@ -113,18 +108,29 @@ function PlanBanner({ plan, daysLeft }: { plan: string; daysLeft: number | null 
   return null;
 }
 
-export function AppLayout() {
+export function AppLayout({ children }: { children?: ReactNode }) {
   const location = useLocation();
-  const { signOut, user, isAdmin, isReadOnly } = useAuth();
+  const { signOut, user, profile, isAdmin, isReadOnly, role } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { plan, daysLeft } = usePlanStatus();
-  const visibleMainNavItems = isReadOnly
+  const visibleMainNavItems = isReadOnly || plan === "expired"
     ? mainNavItems.filter((item) => item.path !== "/scanner")
     : mainNavItems;
 
   const isLogsActive = location.pathname.startsWith("/logs");
   const isSettingsActive = location.pathname === "/manage" || location.pathname === "/configurations";
   const showPlanBanner = plan !== null && ["trial", "expired"].includes(plan);
+  const canSeeBillingNav = shouldShowBillingNav(role);
+  const canSeeBillingCta = shouldShowBillingPlanCta(role);
+  const billingBadgeLabel =
+    plan === "trial"
+      ? "Trial"
+      : plan === "expired"
+        ? "Expired"
+        : isPaidPlan(plan)
+          ? getPlanDefinition(plan)?.name ?? null
+          : null;
+  const userDisplayName = profile?.full_name?.trim() || user?.email?.split("@")[0] || "User";
 
   const NavLink = ({ path, label, icon: Icon, onClick }: { path: string; label: string; icon: React.ElementType; onClick?: () => void }) => {
     const isActive = location.pathname === path;
@@ -149,7 +155,9 @@ export function AppLayout() {
     <div className="min-h-screen bg-background industrial-grid">
       {/* Header */}
       <header className="sticky top-0 z-50 glass-card border-b" style={{ top: 0 }}>
-        {showPlanBanner && plan && <PlanBanner plan={plan} daysLeft={daysLeft} />}
+        {showPlanBanner && plan && (
+          <PlanBanner plan={plan} daysLeft={daysLeft} showBillingCta={canSeeBillingCta} />
+        )}
         <div className="container flex h-14 items-center justify-between px-4">
           <Link to="/" className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
@@ -239,7 +247,7 @@ export function AppLayout() {
                   <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center text-xs font-medium">
                     {user?.email?.charAt(0).toUpperCase() || "U"}
                   </div>
-                  <span className="hidden lg:inline">{user?.email?.split('@')[0] || "User"}</span>
+                  <span className="hidden lg:inline">{userDisplayName}</span>
                   <ChevronDown className="h-3 w-3" />
                 </Button>
               </DropdownMenuTrigger>
@@ -249,14 +257,25 @@ export function AppLayout() {
                 </div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link to="/subscribe" className="flex items-center gap-2">
-                    <CreditCard className="h-4 w-4" />
-                    Billing & Plan
-                    {plan === "trial" && (
-                      <span className="ml-auto text-xs text-amber-500 font-medium">Trial</span>
-                    )}
+                  <Link to="/profile-settings" className="flex items-center gap-2">
+                    <User className="h-4 w-4" />
+                    Profile Settings
                   </Link>
                 </DropdownMenuItem>
+                {canSeeBillingNav && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link to="/billing-plan" className="flex items-center gap-2">
+                        <CreditCard className="h-4 w-4" />
+                        Billing & Plan
+                        {billingBadgeLabel && (
+                          <span className="ml-auto text-xs text-amber-500 font-medium">{billingBadgeLabel}</span>
+                        )}
+                      </Link>
+                    </DropdownMenuItem>
+                  </>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-destructive" onClick={() => signOut()}>
                   <LogOut className="mr-2 h-4 w-4" />
@@ -307,6 +326,23 @@ export function AppLayout() {
                 )}
                 
                 <div className="border-t my-2" />
+                <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Account
+                </span>
+                <NavLink
+                  path="/profile-settings"
+                  label="Profile Settings"
+                  icon={User}
+                  onClick={() => setMobileMenuOpen(false)}
+                />
+                {canSeeBillingNav && (
+                  <NavLink
+                    path="/billing-plan"
+                    label="Billing & Plan"
+                    icon={CreditCard}
+                    onClick={() => setMobileMenuOpen(false)}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -326,15 +362,15 @@ export function AppLayout() {
 
       {/* Main Content */}
       <main className="container px-4 sm:px-6 py-6 pb-24 md:pb-6 overflow-x-hidden page-enter">
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
 
       {/* Mobile Bottom Nav */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 glass-card border-t md:hidden">
+      <nav className={cn("fixed bottom-0 left-0 right-0 z-50 glass-card border-t md:hidden", fullWidthClassName)}>
         <div className="flex items-center justify-around py-2">
           {[
             { path: "/", label: "Inventory", icon: Package },
-            ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: ScanLine }]),
+            ...(isReadOnly || plan === "expired" ? [] : [{ path: "/scanner", label: "Scanner", icon: ScanLine }]),
             { path: "/logs/output", label: "Logs", icon: ClipboardList },
             ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: Settings }] : []),
           ].map((item) => {

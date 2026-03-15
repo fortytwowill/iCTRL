@@ -4,20 +4,29 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
-import { ProtectedRoute, AdminRoute, WriteAccessRoute } from "@/components/ProtectedRoute";
+import {
+  ProtectedRoute,
+  AdminRoute,
+  BillingSubscribeRoute,
+  MasterAdminBillingRoute,
+  WriteAccessRoute,
+} from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ThemeProvider } from "@/components/theme-provider";
 import Login from "./pages/Login";
 import AcceptInvitation from "./pages/AcceptInvitation";
 import Subscribe from "./pages/Subscribe";
+import BillingPlan from "./pages/BillingPlan";
 import SetupWizard from "./pages/SetupWizard";
-import Dashboard from "./pages/Dashboard";
+import Home from "./pages/Home";
+import LegalAccept from "./pages/LegalAccept";
+import LegalTerms from "./pages/LegalTerms";
 import Scanner from "./pages/Scanner";
 import OutputLogs from "./pages/OutputLogs";
 import InputLogs from "./pages/InputLogs";
 import Manage from "./pages/Manage";
-import Settings from "./pages/Settings";
 import Configurations from "./pages/Configurations";
+import ProfileSettings from "./pages/ProfileSettings";
 import NotFound from "./pages/NotFound";
 import { initPostHog } from "./lib/analytics";
 
@@ -45,15 +54,27 @@ const App = () => (
           <AuthProvider>
             <Routes>
           {/* Public routes */}
+          <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/accept-invitation" element={<AcceptInvitation />} />
+          <Route path="/legal/terms" element={<LegalTerms />} />
+          <Route
+            path="/legal/accept"
+            element={
+              <ProtectedRoute>
+                <LegalAccept />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Subscription page — auth required, but NOT subscription-gated */}
           <Route
             path="/subscribe"
             element={
               <ProtectedRoute>
-                <Subscribe />
+                <BillingSubscribeRoute>
+                  <Subscribe />
+                </BillingSubscribeRoute>
               </ProtectedRoute>
             }
           />
@@ -78,7 +99,15 @@ const App = () => (
                 </ProtectedRoute>
               }
             >
-              <Route path="/" element={<Dashboard />} />
+              <Route
+                path="/billing-plan"
+                element={
+                  <MasterAdminBillingRoute>
+                    <BillingPlan />
+                  </MasterAdminBillingRoute>
+                }
+              />
+              <Route path="/profile-settings" element={<ProfileSettings />} />
               <Route
                 path="/scanner"
                 element={

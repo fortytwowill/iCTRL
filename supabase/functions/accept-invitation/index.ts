@@ -1,217 +1,318 @@
 import { createClient } from "npm:@supabase/supabase-js@2.93.3";
+import { captureServerEvent } from "../_shared/posthog.ts";
 
-type InviteRole = "read_only" | "user" | "admin" | "master_admin";
+type InviteRole = "read_only" | "user" | "admin";
 
-const configuredOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
-const allowedOrigins = configuredOrigin
-  .split(",")
-  .map((value) => value.trim().replace(/\/+$/, ""))
-  .filter(Boolean);
+const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
 
-function resolveAllowedOrigin(req: Request) {
-  if (allowedOrigins.includes("*")) return "*";
-  const origin = (req.headers.get("origin") ?? "").trim().replace(/\/+$/, "");
-  if (!origin) return "";
-  return allowedOrigins.includes(origin) ? origin : "";
-}
-
-function corsHeaders(req: Request) {
-  const allowOrigin = resolveAllowedOrigin(req);
+function buildCorsHeaders(origin: string | null) {
   return {
-    ...(allowOrigin ? { "Access-Control-Allow-Origin": allowOrigin } : {}),
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Origin": origin || allowedOrigin || "*",
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
 }
 
-function jsonResponse(payload: Record<string, unknown>, req: Request, status = 200) {
+function jsonResponse(
+  payload: Record<string, unknown>,
+  corsHeaders: Record<string, string>,
+  status = 200,
+) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 }
 
-function errorResponse(req: Request, status: number, code: string, error: string) {
-  return jsonResponse({ success: false, code, error }, req, status);
-}
-
 function isValidRole(role: string): role is InviteRole {
-  return role === "read_only" || role === "user" || role === "admin" || role === "master_admin";
+  return role === "read_only" || role === "user" || role === "admin";
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders(req) });
-  }
+  const origin = req.headers.get("origin");
+  const cors = buildCorsHeaders(origin);
 
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: cors });
+  }
   if (req.method !== "POST") {
-    return errorResponse(req, 405, "invalid_request", "Method not allowed");
+    return jsonResponse({ success: false, error: "Method not allowed" }, cors, 405);
   }
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-    if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
-      return errorResponse(req, 500, "internal_error", "Missing Supabase environment variables");
-    }
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      return errorResponse(req, 401, "unauthorized", "Missing authorization header");
+      return jsonResponse(
+        { success: false, code: "unauthorized", error: "Missing authorization header" },
+        cors,
+        401,
+      );
     }
 
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
     });
-    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+    const adminClient = createClient(supabaseUrl, supabaseServiceKey);
 
-    const { data: userData, error: userError } = await supabase.auth.getUser();
+    // 1. Authenticate user
+    const { data: userData, error: userError } = await userClient.auth.getUser();
     const user = userData.user;
 
     if (userError || !user || !user.email) {
-      return errorResponse(req, 401, "unauthorized", "Unauthorized - please log in again");
+      return jsonResponse(
+        { success: false, code: "unauthorized", error: "Unauthorized - please log in again" },
+        cors,
+        401,
+      );
     }
 
-    const body = await req.json().catch(() => ({})) as { token?: string; fullName?: string; preview?: boolean };
+    // 2. Parse request body
+    const body = (await req.json().catch(() => ({}))) as {
+      token?: string;
+      fullName?: string;
+      preview?: boolean;
+    };
     const token = body.token?.trim() || user.user_metadata?.invitation_token;
     const fullName = body.fullName?.trim() || null;
     const previewOnly = body.preview === true;
 
     if (!token) {
-      return errorResponse(req, 400, "invalid_request", "Invitation token is required");
+      return jsonResponse(
+        { success: false, code: "invalid_request", error: "Invitation token is required" },
+        cors,
+        400,
+      );
     }
 
-    const { data: invitation, error: invitationError } = await supabaseAdmin
+    // 3. Look up invitation
+    const { data: invitation, error: invitationError } = await adminClient
       .from("organization_invitations")
-      .select("id, organization_id, email, role, status, expires_at, organizations(name)")
+      .select(
+        "id, organization_id, email, role, status, expires_at, invited_by, organizations(name)",
+      )
       .eq("token", token)
       .single();
 
     if (invitationError || !invitation) {
-      return errorResponse(req, 404, "not_found", "Invitation not found");
+      return jsonResponse(
+        { success: false, code: "not_found", error: "Invitation not found" },
+        cors,
+        404,
+      );
     }
 
-    const invitationEmail = invitation.email.toLowerCase();
-    if (invitationEmail !== user.email.toLowerCase()) {
-      return errorResponse(req, 403, "forbidden", "This invitation does not match your account email");
+    // 4. Validate email match
+    if (invitation.email.toLowerCase() !== user.email.toLowerCase()) {
+      return jsonResponse(
+        {
+          success: false,
+          code: "forbidden",
+          error: "This invitation does not match your account email",
+        },
+        cors,
+        403,
+      );
     }
 
-    if (invitation.status === "expired") {
-      return errorResponse(req, 410, "expired", "This invitation has expired");
+    // 5. Check expiration
+    if (
+      invitation.status === "expired" ||
+      (invitation.status === "pending" &&
+        new Date(invitation.expires_at) < new Date())
+    ) {
+      return jsonResponse(
+        { success: false, code: "expired", error: "This invitation has expired" },
+        cors,
+        410,
+      );
     }
 
-    if (invitation.status === "pending" && new Date(invitation.expires_at) < new Date()) {
-      return errorResponse(req, 410, "expired", "This invitation has expired");
-    }
+    const invitationRole: InviteRole = isValidRole(invitation.role)
+      ? invitation.role
+      : "read_only";
+    const organizationName =
+      (invitation.organizations as { name?: string } | null)?.name ??
+      "Unknown Organization";
 
-    const invitationRole = isValidRole(invitation.role) ? invitation.role : "read_only";
-    const organizationName = (invitation.organizations as { name?: string } | null)?.name ?? "Unknown Organization";
-
-    if (previewOnly) {
-      const { data: existingProfile } = await supabaseAdmin
+    // Resolve inviter name
+    let invitedByName = "Organization Admin";
+    if (invitation.invited_by) {
+      const { data: inviterProfile } = await adminClient
         .from("profiles")
         .select("full_name")
-        .eq("id", user.id)
+        .eq("id", invitation.invited_by)
         .maybeSingle();
+      if (inviterProfile?.full_name?.trim()) {
+        invitedByName = inviterProfile.full_name.trim();
+      }
+    }
 
-      return jsonResponse({
-        success: true,
-        invitation: {
-          id: invitation.id,
-          email: invitation.email,
-          role: invitationRole,
-          status: invitation.status,
-          organizationName,
+    // 6. Preview mode — return invitation details without accepting
+    if (previewOnly) {
+      return jsonResponse(
+        {
+          success: true,
+          invitation: {
+            id: invitation.id,
+            email: invitation.email,
+            role: invitationRole,
+            status: invitation.status,
+            organizationName,
+            organizationId: invitation.organization_id,
+            invitedByName,
+          },
         },
-        account: {
-          hasFullName: Boolean(existingProfile?.full_name?.trim()),
+        cors,
+      );
+    }
+
+    // 7. Accept flow — fullName is required
+    const resolvedFullName = fullName || null;
+    if (!resolvedFullName) {
+      return jsonResponse(
+        {
+          success: false,
+          code: "invalid_request",
+          error: "Full name is required to complete invitation",
         },
-      }, req);
+        cors,
+        400,
+      );
     }
 
-    if (!fullName) {
-      return errorResponse(req, 400, "invalid_request", "Full name is required to complete invitation");
+    // 8. Confirm user email if not yet confirmed
+    if (!user.email_confirmed_at) {
+      const { error: confirmError } =
+        await adminClient.auth.admin.updateUserById(user.id, {
+          email_confirm: true,
+        });
+      if (confirmError) {
+        console.error("Failed to confirm user email:", confirmError);
+        return jsonResponse(
+          { success: false, code: "internal_error", error: "Failed to confirm user email" },
+          cors,
+          500,
+        );
+      }
     }
 
-    const { data: authUserRow, error: authUserError } = await supabaseAdmin
-      .schema("auth")
-      .from("users")
-      .select("email_confirmed_at")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (authUserError || !authUserRow) {
-      return errorResponse(req, 500, "internal_error", "Failed to verify account confirmation status");
-    }
-
-    if (!authUserRow.email_confirmed_at) {
-      return errorResponse(req, 409, "email_unconfirmed", "Please confirm your email before completing invitation");
-    }
-
-    const { data: existingProfile } = await supabaseAdmin
+    // 9. Create or update profile
+    const { data: existingProfile } = await adminClient
       .from("profiles")
-      .select("id, organization_id, role")
+      .select("id, organization_id, role, full_name")
       .eq("id", user.id)
       .maybeSingle();
 
     if (!existingProfile) {
-      const { error: insertProfileError } = await supabaseAdmin
+      const { error: insertError } = await adminClient
         .from("profiles")
         .insert({
           id: user.id,
           organization_id: invitation.organization_id,
           role: invitationRole,
-          full_name: fullName.trim(),
+          full_name: resolvedFullName,
         });
 
-      if (insertProfileError) {
-        return errorResponse(req, 500, "internal_error", "Failed to create profile");
+      if (insertError) {
+        console.error("Failed to create profile:", insertError);
+        return jsonResponse(
+          { success: false, code: "internal_error", error: "Failed to create profile" },
+          cors,
+          500,
+        );
       }
     } else {
-      const { error: updateProfileError } = await supabaseAdmin
+      const { error: updateError } = await adminClient
         .from("profiles")
         .update({
           organization_id: invitation.organization_id,
           role: invitationRole,
-          full_name: fullName.trim(),
+          full_name: resolvedFullName,
         })
         .eq("id", user.id);
 
-      if (updateProfileError) {
-        return errorResponse(req, 500, "internal_error", "Failed to update profile");
+      if (updateError) {
+        console.error("Failed to update profile:", updateError);
+        return jsonResponse(
+          { success: false, code: "internal_error", error: "Failed to update profile" },
+          cors,
+          500,
+        );
       }
     }
 
-    if (invitation.status === "pending") {
-      const { error: updateInvitationError } = await supabaseAdmin
-        .from("organization_invitations")
-        .update({
-          status: "accepted",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", invitation.id);
+    // 10. Mark all pending invitations for this email+org as accepted
+    const { error: updateInvError } = await adminClient
+      .from("organization_invitations")
+      .update({ status: "accepted", updated_at: new Date().toISOString() })
+      .eq("organization_id", invitation.organization_id)
+      .eq("status", "pending")
+      .ilike("email", invitation.email);
 
-      if (updateInvitationError) {
-        return errorResponse(req, 500, "internal_error", "Failed to mark invitation as accepted");
-      }
+    if (updateInvError) {
+      console.error("Failed to mark invitation as accepted:", updateInvError);
+      return jsonResponse(
+        { success: false, code: "internal_error", error: "Failed to mark invitation as accepted" },
+        cors,
+        500,
+      );
     }
 
-    return jsonResponse({
-      success: true,
-      invitation: {
-        id: invitation.id,
-        email: invitation.email,
+    // 11. Clear invitation metadata from auth user
+    const metadata = user.user_metadata ?? {};
+    const cleanedMetadata = { ...metadata };
+    delete cleanedMetadata.invited_org_id;
+    delete cleanedMetadata.invited_org_name;
+    delete cleanedMetadata.invited_role;
+    delete cleanedMetadata.invitation_token;
+    delete cleanedMetadata.invited_by_user_id;
+    delete cleanedMetadata.invited_by_name;
+    cleanedMetadata.full_name = resolvedFullName;
+
+    await adminClient.auth.admin.updateUserById(user.id, {
+      user_metadata: cleanedMetadata,
+    });
+
+    await captureServerEvent({
+      event: "invitation_accepted",
+      distinctId: user.id,
+      actorUserId: user.id,
+      organizationId: invitation.organization_id,
+      functionName: "accept-invitation",
+      dedupeKey: `accept-invitation:${invitation.id}:invitation_accepted`,
+      properties: {
+        invitationId: invitation.id,
         role: invitationRole,
-        status: "accepted",
-        organizationName,
       },
-    }, req);
+    });
+
+    return jsonResponse(
+      {
+        success: true,
+        invitation: {
+          id: invitation.id,
+          email: invitation.email,
+          role: invitationRole,
+          status: "accepted",
+          organizationName,
+          organizationId: invitation.organization_id,
+          invitedByName,
+        },
+      },
+      cors,
+    );
   } catch (error) {
     console.error("accept-invitation error:", error);
-    return errorResponse(req, 500, "internal_error", (error as Error).message);
+    return jsonResponse(
+      { success: false, code: "internal_error", error: (error as Error).message },
+      buildCorsHeaders(req.headers.get("origin")),
+      500,
+    );
   }
 });

@@ -1,163 +1,212 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
+import { useAuth } from "@/contexts/AuthContext";
+import { invokeEdgeFunctionWithFreshSession } from "@/lib/supabaseEdgeInvoke";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
-import { Loader2, CheckCircle, XCircle, Mail } from "lucide-react";
+import {
+  Loader2,
+  CheckCircle,
+  XCircle,
+  Mail,
+  UserCircle,
+  Building2,
+  Shield,
+} from "lucide-react";
+import { trackInvitationAccepted } from "@/lib/analytics";
+
+type InvitationPreview = {
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+  organizationName: string;
+  organizationId: string;
+  invitedByName: string;
+};
+
+type AcceptInvitationResponse = {
+  success: boolean;
+  invitation?: InvitationPreview;
+  code?: string;
+  error?: string;
+};
+
+function isStrongPassword(value: string) {
+  return (
+    value.length >= 10 &&
+    /[a-z]/.test(value) &&
+    /[A-Z]/.test(value) &&
+    /\d/.test(value)
+  );
+}
+
+const roleDisplayNames: Record<string, string> = {
+  admin: "Admin",
+  user: "User",
+  read_only: "Read Only",
+  master_admin: "Master Admin",
+};
 
 export default function AcceptInvitation() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { refreshProfile } = useAuth();
   const { toast } = useToast();
-  
-  const [status, setStatus] = useState<"loading" | "form" | "success" | "error">("loading");
+  const redirectTimerRef = useRef<number | null>(null);
+
+  const [status, setStatus] = useState<
+    "loading" | "form" | "submitting" | "success" | "error"
+  >("loading");
   const [errorMessage, setErrorMessage] = useState("");
-  const [invitationData, setInvitationData] = useState<{
-    email: string;
-    organizationName: string;
-    role: string;
-  } | null>(null);
-  
+  const [invitationData, setInvitationData] =
+    useState<InvitationPreview | null>(null);
+
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const callAcceptInvitation = useCallback(async ({
-    token,
-    fullNameValue,
-    preview = false,
-  }: {
-    token?: string | null;
-    fullNameValue?: string;
-    preview?: boolean;
-  }) => {
-    const { data, error } = await supabase.functions.invoke("accept-invitation", {
-      body: {
-        ...(token ? { token } : {}),
-        ...(fullNameValue ? { fullName: fullNameValue } : {}),
-        ...(preview ? { preview: true } : {}),
-      },
-    });
-
-    if (error) {
-      const parsed = await parseFunctionInvokeError(error);
-      const errorMessage =
-        parsed.code === "expired"
-          ? "This invitation has expired. Please request a new invitation."
-          : parsed.code === "email_unconfirmed"
-            ? "Please confirm your email before completing account setup."
-          : parsed.code === "forbidden"
-            ? "This invitation does not belong to your account email."
-            : parsed.code === "not_found"
-              ? "Invitation not found. Please use the latest invite email."
-              : parsed.message || "Failed to accept invitation";
-      throw new Error(errorMessage);
-    }
-
-    if (!data?.success) {
-      const code = data?.code;
-      const errorMessage =
-        code === "expired"
-          ? "This invitation has expired. Please request a new invitation."
-          : code === "email_unconfirmed"
-            ? "Please confirm your email before completing account setup."
-          : code === "forbidden"
-            ? "This invitation does not belong to your account email."
-            : code === "not_found"
-              ? "Invitation not found. Please use the latest invite email."
-              : data?.error || "Failed to accept invitation";
-      throw new Error(errorMessage);
-    }
-
-    return data;
+  // Cleanup redirect timer on unmount
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
   }, []);
 
-  const verifyInvitation = useCallback(async () => {
-    try {
-      const token = searchParams.get("token");
+  const callAcceptInvitation = useCallback(
+    async (body: Record<string, unknown>) => {
+      const { data, error } =
+        await invokeEdgeFunctionWithFreshSession<AcceptInvitationResponse>(
+          "accept-invitation",
+          body,
+        );
 
-      // If we have access/refresh tokens in hash, this is a Supabase email callback.
-      const hashParams = new URLSearchParams(window.location.hash.substring(1));
-      const accessToken = hashParams.get("access_token");
-      const refreshToken = hashParams.get("refresh_token");
-      const callbackType = hashParams.get("type");
+      if (error) throw error;
+      if (!data?.success) {
+        const code = data?.code;
+        const message =
+          code === "expired"
+            ? "This invitation has expired. Please request a new invitation."
+            : code === "forbidden"
+              ? "This invitation does not belong to your account email."
+              : code === "not_found"
+                ? "Invitation not found. Please use the latest invite email."
+                : data?.error || "Failed to accept invitation";
+        throw new Error(message);
+      }
 
-      if (accessToken && refreshToken) {
-        const { data, error } = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
+      return data;
+    },
+    [],
+  );
+
+  // On mount: establish session and load invitation preview
+  useEffect(() => {
+    let cancelled = false;
+
+    const verifyInvitation = async () => {
+      try {
+        const token = searchParams.get("token");
+
+        // Handle Supabase auth callback hash (from email link)
+        const hashParams = new URLSearchParams(
+          window.location.hash.substring(1),
+        );
+        const accessToken = hashParams.get("access_token");
+        const refreshToken = hashParams.get("refresh_token");
+
+        if (accessToken && refreshToken) {
+          const { error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (error) {
+            console.warn("Failed to set session from hash tokens:", error);
+          }
+          // Clean the hash from URL
+          window.history.replaceState(
+            null,
+            "",
+            window.location.pathname + window.location.search,
+          );
+        }
+
+        // Get current session
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!session?.user) {
+          setStatus("error");
+          setErrorMessage(
+            "Session not found. Please click the link in your invitation email.",
+          );
+          return;
+        }
+
+        if (cancelled) return;
+
+        // Load invitation preview from edge function
+        const preview = await callAcceptInvitation({
+          ...(token ? { token } : {}),
+          preview: true,
         });
 
-        if (error) throw error;
+        if (cancelled) return;
 
-        if (!data.user) {
-          setStatus("error");
-          setErrorMessage("Session not found. Please click the link in your invitation email.");
+        if (preview.invitation) {
+          setInvitationData(preview.invitation);
+        }
+
+        // If already accepted, redirect straight to dashboard
+        if (preview.invitation?.status === "accepted") {
+          try {
+            await refreshProfile();
+          } catch {
+            // ignore
+          }
+          setStatus("success");
+          redirectTimerRef.current = window.setTimeout(
+            () => navigate("/", { replace: true }),
+            150,
+          );
           return;
         }
 
-        if (callbackType !== "invite" && callbackType !== "signup" && !token) {
-          setStatus("error");
-          setErrorMessage("Invalid invitation link. Please check your email for the correct link.");
-          return;
-        }
-
-      }
-
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) {
-        setStatus("error");
-        setErrorMessage("Session not found. Please click the link in your invitation email.");
-        return;
-      }
-
-      const acceptResult = await callAcceptInvitation({ token, preview: true });
-      const invitation = acceptResult?.invitation;
-
-      setInvitationData({
-        email: invitation?.email || session.user.email || "",
-        organizationName:
-          invitation?.organizationName
-          || session.user.user_metadata?.invited_org_name
-          || session.user.user_metadata?.organization_name
-          || "Unknown Organization",
-        role: invitation?.role || session.user.user_metadata?.invited_role || "read_only",
-      });
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("full_name")
-        .eq("id", session.user.id)
-        .maybeSingle();
-
-      const profileHasName = Boolean(profile?.full_name?.trim());
-      const invitationAccepted = invitation?.status === "accepted";
-
-      if (invitationAccepted && profileHasName) {
-        setStatus("success");
-        setTimeout(() => navigate("/"), 2000);
-      } else {
         setStatus("form");
+      } catch (error) {
+        console.error("Error verifying invitation:", error);
+        if (!cancelled) {
+          setStatus("error");
+          setErrorMessage(
+            (error as Error).message ||
+            "Failed to verify invitation. Please try again.",
+          );
+        }
       }
-    } catch (error) {
-      console.error("Error verifying invitation:", error);
-      setStatus("error");
-      setErrorMessage((error as Error).message || "Failed to verify invitation. Please try again.");
-    }
-  }, [callAcceptInvitation, navigate, searchParams]);
+    };
 
-  useEffect(() => {
     verifyInvitation();
-  }, [verifyInvitation]);
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, callAcceptInvitation, refreshProfile, navigate]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+
     if (!fullName.trim()) {
       toast({
         variant: "destructive",
@@ -166,16 +215,17 @@ export default function AcceptInvitation() {
       });
       return;
     }
-    
-    if (password.length < 6) {
+
+    if (!isStrongPassword(password)) {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Password must be at least 6 characters",
+        description:
+          "Password must be at least 10 characters with uppercase, lowercase, and a number.",
       });
       return;
     }
-    
+
     if (password !== confirmPassword) {
       toast({
         variant: "destructive",
@@ -184,57 +234,91 @@ export default function AcceptInvitation() {
       });
       return;
     }
-    
-    setIsSubmitting(true);
-    
+
+    setStatus("submitting");
+
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      if (!session?.user) {
-        setStatus("error");
-        setErrorMessage("Session not found. Please click the link in your invitation email.");
-        return;
+      // 1. Refresh session to ensure fresh token
+      const { data: refreshData } = await supabase.auth.refreshSession();
+      if (!refreshData.session?.user) {
+        throw new Error(
+          "Session not found. Please click the link in your invitation email.",
+        );
       }
 
-      const { error: userUpdateError } = await supabase.auth.updateUser({
+      // 2. Set the user's password
+      const { error: updateError } = await supabase.auth.updateUser({
         password,
         data: {
-          ...session.user.user_metadata,
-          full_name: fullName,
+          ...refreshData.session.user.user_metadata,
+          full_name: fullName.trim(),
         },
       });
-      if (userUpdateError) throw userUpdateError;
 
+      if (updateError) throw updateError;
+
+      // 3. Accept the invitation via edge function
       const token = searchParams.get("token");
-      await callAcceptInvitation({ token, fullNameValue: fullName });
+      const acceptanceResult = await callAcceptInvitation({
+        ...(token ? { token } : {}),
+        fullName: fullName.trim(),
+      });
+      trackInvitationAccepted({
+        invitationId: acceptanceResult.invitation?.id ?? invitationData?.id,
+        role: (acceptanceResult.invitation?.role ?? invitationData?.role) as
+          | "master_admin"
+          | "admin"
+          | "user"
+          | "read_only"
+          | undefined,
+      });
+
+      // 4. Refresh profile and redirect to dashboard
+      try {
+        await refreshProfile();
+      } catch {
+        // ignore
+      }
 
       setStatus("success");
-      setTimeout(() => navigate("/"), 2000);
+      redirectTimerRef.current = window.setTimeout(
+        () => navigate("/", { replace: true }),
+        150,
+      );
     } catch (error) {
       console.error("Error completing registration:", error);
+      setStatus("form");
       toast({
         variant: "destructive",
         title: "Error",
-        description: (error as Error).message || "Failed to complete registration. Please try again.",
+        description:
+          (error as Error).message ||
+          "Failed to complete registration. Please try again.",
       });
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
+  // Password match indicator
+  const showMatchIndicator = confirmPassword.length > 0;
+  const passwordsMatch = password === confirmPassword;
+
+  // ─── Loading ───────────────────────────────────────────────────────────
   if (status === "loading") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Card className="w-full max-w-md">
           <CardContent className="pt-6 flex flex-col items-center">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <p className="mt-4 text-muted-foreground">Verifying invitation...</p>
+            <p className="mt-4 text-muted-foreground">
+              Verifying invitation...
+            </p>
           </CardContent>
         </Card>
       </div>
     );
   }
 
+  // ─── Error ─────────────────────────────────────────────────────────────
   if (status === "error") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -247,7 +331,10 @@ export default function AcceptInvitation() {
           </CardHeader>
           <CardContent>
             <p className="text-muted-foreground">{errorMessage}</p>
-            <Button className="mt-4 w-full" onClick={() => navigate("/login")}>
+            <Button
+              className="mt-4 w-full"
+              onClick={() => navigate("/login")}
+            >
               Go to Login
             </Button>
           </CardContent>
@@ -256,6 +343,7 @@ export default function AcceptInvitation() {
     );
   }
 
+  // ─── Success ───────────────────────────────────────────────────────────
   if (status === "success") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -264,7 +352,8 @@ export default function AcceptInvitation() {
             <CheckCircle className="h-12 w-12 text-green-500" />
             <CardTitle className="mt-4">Welcome!</CardTitle>
             <p className="mt-2 text-muted-foreground text-center">
-              Your account has been set up successfully. Redirecting to dashboard...
+              Your account has been set up successfully. Redirecting to
+              dashboard...
             </p>
           </CardContent>
         </Card>
@@ -272,28 +361,49 @@ export default function AcceptInvitation() {
     );
   }
 
+  // ─── Form (status === "form" or "submitting") ──────────────────────────
+  const isSubmitting = status === "submitting";
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
           <div className="flex items-center gap-2">
             <Mail className="h-5 w-5 text-primary" />
-            <CardTitle>Accept Invitation</CardTitle>
+            <CardTitle>Create Your Account</CardTitle>
           </div>
           <CardDescription>
-            You've been invited to join {invitationData?.organizationName}
+            You've been invited to join an organization
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="mb-4 p-3 bg-muted rounded-lg">
-            <p className="text-sm text-muted-foreground">
-              <strong>Email:</strong> {invitationData?.email}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              <strong>Role:</strong> {invitationData?.role}
-            </p>
+          {/* Read-only invitation info */}
+          <div className="mb-6 rounded-lg bg-muted p-4 space-y-2">
+            <div className="flex items-center gap-2 text-sm">
+              <UserCircle className="h-4 w-4 text-muted-foreground shrink-0" />
+              <span className="text-muted-foreground">Invited by:</span>
+              <span className="font-medium">
+                {invitationData?.invitedByName || "Organization Admin"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+              <span className="text-muted-foreground">Organization:</span>
+              <span className="font-medium">
+                {invitationData?.organizationName || "Unknown"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              <Shield className="h-4 w-4 text-muted-foreground shrink-0" />
+              <span className="text-muted-foreground">Role:</span>
+              <span className="font-medium">
+                {roleDisplayNames[invitationData?.role || ""] ||
+                  invitationData?.role ||
+                  "Unknown"}
+              </span>
+            </div>
           </div>
-          
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="fullName">Full Name</Label>
@@ -302,23 +412,27 @@ export default function AcceptInvitation() {
                 type="text"
                 placeholder="Your full name"
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(event) => setFullName(event.target.value)}
                 disabled={isSubmitting}
               />
             </div>
-            
+
             <div className="space-y-2">
-              <Label htmlFor="password">Set Password</Label>
+              <Label htmlFor="password">Password</Label>
               <Input
                 id="password"
                 type="password"
                 placeholder="Create a password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(event) => setPassword(event.target.value)}
                 disabled={isSubmitting}
               />
+              <p className="text-xs text-muted-foreground">
+                Minimum 10 characters with at least one uppercase, one
+                lowercase, and one number.
+              </p>
             </div>
-            
+
             <div className="space-y-2">
               <Label htmlFor="confirmPassword">Confirm Password</Label>
               <Input
@@ -326,13 +440,33 @@ export default function AcceptInvitation() {
                 type="password"
                 placeholder="Confirm your password"
                 value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
+                onChange={(event) => setConfirmPassword(event.target.value)}
                 disabled={isSubmitting}
               />
+              {showMatchIndicator && (
+                <div
+                  className={`flex items-center gap-1.5 text-xs ${passwordsMatch ? "text-green-600" : "text-destructive"
+                    }`}
+                >
+                  {passwordsMatch ? (
+                    <>
+                      <CheckCircle className="h-3 w-3" />
+                      <span>Passwords match</span>
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="h-3 w-3" />
+                      <span>Passwords do not match</span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
-            
+
             <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {isSubmitting && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
               Complete Registration
             </Button>
           </form>

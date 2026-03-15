@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 interface BarcodeScannerProps {
   onScan: (code: string) => void;
   isActive: boolean;
+  onCameraActivated?: () => void;
   placeholder?: string;
   className?: string;
 }
@@ -22,7 +23,15 @@ function makeScannerId() {
  * IMPORTANT: `html5-qrcode` mutates the DOM inside the target element (it can clear/replace children).
  * To avoid React DOM reconciliation errors, React must NOT render any children inside that target element.
  */
-function ScannerContainer({ onScan, onError }: { onScan: (code: string) => void; onError: (error: string) => void }) {
+function ScannerContainer({
+  onScan,
+  onError,
+  onStarted,
+}: {
+  onScan: (code: string) => void;
+  onError: (error: string) => void;
+  onStarted?: () => void;
+}) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const targetIdRef = useRef(makeScannerId());
   const [isScanning, setIsScanning] = useState(false);
@@ -30,8 +39,10 @@ function ScannerContainer({ onScan, onError }: { onScan: (code: string) => void;
   // Use refs for callbacks so the effect doesn't re-run when they change
   const onScanRef = useRef(onScan);
   const onErrorRef = useRef(onError);
+  const onStartedRef = useRef(onStarted);
   useEffect(() => { onScanRef.current = onScan; }, [onScan]);
   useEffect(() => { onErrorRef.current = onError; }, [onError]);
+  useEffect(() => { onStartedRef.current = onStarted; }, [onStarted]);
 
   useEffect(() => {
     let alive = true;
@@ -69,7 +80,10 @@ function ScannerContainer({ onScan, onError }: { onScan: (code: string) => void;
           () => {},
         );
 
-        if (alive) setIsScanning(true);
+        if (alive) {
+          setIsScanning(true);
+          onStartedRef.current?.();
+        }
       } catch (error) {
         console.error("Scanner error:", error);
         if (alive) onErrorRef.current("Camera access denied or unavailable");
@@ -142,6 +156,7 @@ function ScannerContainer({ onScan, onError }: { onScan: (code: string) => void;
 export function BarcodeScanner({
   onScan,
   isActive,
+  onCameraActivated,
   placeholder = "Scan or enter code...",
   className,
 }: BarcodeScannerProps) {
@@ -191,7 +206,12 @@ export function BarcodeScanner({
 
       {/* Scanner View */}
       {useCamera && isActive && !scannerError ? (
-        <ScannerContainer key={scannerKey} onScan={onScan} onError={handleScannerError} />
+        <ScannerContainer
+          key={scannerKey}
+          onScan={onScan}
+          onError={handleScannerError}
+          onStarted={onCameraActivated}
+        />
       ) : null}
 
       {/* Scanner Error */}

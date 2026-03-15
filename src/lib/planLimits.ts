@@ -4,6 +4,7 @@ export type EffectivePlan = "pending" | "trial" | "expired" | "starter" | "busin
 
 export interface PlanLimitsSnapshot {
   plan: EffectivePlan;
+  enforcementPlan: EffectivePlan;
   maxUsers: number | null;
   maxItems: number | null;
   currentUsers: number;
@@ -12,10 +13,16 @@ export interface PlanLimitsSnapshot {
 }
 
 export async function getPlanLimitsSnapshot(): Promise<PlanLimitsSnapshot> {
-  const { data: planData, error: planError } = await supabase.rpc("get_effective_plan");
+  const [{ data: planData, error: planError }, { data: enforcementPlanData, error: enforcementPlanError }] =
+    await Promise.all([
+      supabase.rpc("get_effective_plan"),
+      supabase.rpc("get_limit_enforcement_plan"),
+    ]);
   if (planError) throw planError;
+  if (enforcementPlanError) throw enforcementPlanError;
 
   const plan = (planData as EffectivePlan) ?? "expired";
+  const enforcementPlan = (enforcementPlanData as EffectivePlan) ?? plan;
 
   const { data: orgIdData, error: orgIdError } = await supabase.rpc("get_current_organization_id");
   if (orgIdError) throw orgIdError;
@@ -51,11 +58,11 @@ export async function getPlanLimitsSnapshot(): Promise<PlanLimitsSnapshot> {
   let maxUsers: number | null = null;
   let maxItems: number | null = null;
 
-  if (plan !== "pending" && plan !== "expired") {
+  if (enforcementPlan !== "pending" && enforcementPlan !== "expired") {
     const { data: limitsRow, error: limitsError } = await supabase
       .from("plan_limits")
       .select("max_users, max_items")
-      .eq("plan", plan)
+      .eq("plan", enforcementPlan)
       .maybeSingle();
     if (limitsError) throw limitsError;
     maxUsers = limitsRow?.max_users ?? null;
@@ -64,6 +71,7 @@ export async function getPlanLimitsSnapshot(): Promise<PlanLimitsSnapshot> {
 
   return {
     plan,
+    enforcementPlan,
     maxUsers,
     maxItems,
     currentUsers: activeUsersCount,

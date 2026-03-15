@@ -1,8 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  BatchCheckoutInputItem,
   Item,
   Project,
+  ScannedCheckoutItem,
   TransactionLog,
   Settings,
   ABCThresholds,
@@ -308,6 +310,7 @@ export function useDeleteProject() {
 export function useTransactionLogs(filters?: {
   type?: 'checkout' | 'restock';
   entryType?: string;
+  entryTypes?: ('added_item' | 'restock' | 'checkout' | 'return')[];
   category?: string;
   projectId?: string;
   month?: number;
@@ -326,13 +329,16 @@ export function useTransactionLogs(filters?: {
         `)
         .order("created_at", { ascending: false });
 
-      if (filters?.type) {
-        query = query.eq("transaction_type", filters.type);
-      }
+      if (filters?.entryTypes && filters.entryTypes.length > 0) {
+        query = query.in("entry_type", filters.entryTypes as readonly ("added_item" | "restock" | "checkout" | "return")[]);
+      } else {
+        if (filters?.type) {
+          query = query.eq("transaction_type", filters.type);
+        }
 
-      // Filter by entry_type if set and not "all"
-      if (filters?.entryType && filters.entryType !== "all") {
-        query = query.eq("entry_type", filters.entryType as "added_item" | "restock" | "checkout" | "return");
+        if (filters?.entryType && filters.entryType !== "all") {
+          query = query.eq("entry_type", filters.entryType as "added_item" | "restock" | "checkout" | "return");
+        }
       }
 
       // Only filter by projectId if it's set and not empty
@@ -429,8 +435,8 @@ export function useCheckoutItem() {
       // decrements, and writes the transaction_log — all in one Postgres transaction.
       // auth.uid() is captured server-side for user_id.
       const { data, error } = await supabase.rpc("checkout_item", {
-        p_item_code:  item_code,
-        p_quantity:   quantity,
+        p_item_code: item_code,
+        p_quantity: quantity,
         p_project_id: project_id,
       });
 
@@ -440,6 +446,44 @@ export function useCheckoutItem() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
+    },
+    onError: (error) => toast.error(`Checkout failed: ${error.message}`),
+  });
+}
+
+export function useCheckoutItemsBatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      project_id,
+      items,
+    }: {
+      project_id: string;
+      items: BatchCheckoutInputItem[] | ScannedCheckoutItem[];
+    }) => {
+      const payload = items.map((entry) => ({
+        item_code: "item" in entry ? entry.item.item_code : entry.item_code,
+        quantity: entry.quantity,
+      }));
+
+      const { data, error } = await supabase.rpc("checkout_items_batch", {
+        p_project_id: project_id,
+        p_items: payload,
+      });
+
+      if (error) throw new Error(error.message);
+      return data as {
+        success: boolean;
+        project_id: string;
+        total_unique_items: number;
+        total_quantity: number;
+        results: { item_code: string; quantity: number; new_amount: number; log_id: string }[];
+      };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
+      queryClient.invalidateQueries({ queryKey: ["item_return_allocations"] });
     },
     onError: (error) => toast.error(`Checkout failed: ${error.message}`),
   });

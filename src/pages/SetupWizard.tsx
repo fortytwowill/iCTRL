@@ -21,6 +21,7 @@ import { getPlanLimitsSnapshot } from "@/lib/planLimits";
 import {
   trackWizardStepStarted,
   trackWizardStepCompleted,
+  trackWizardAbandoned,
   trackWizardCompleted,
   trackItemCreated,
 } from "@/lib/analytics";
@@ -187,9 +188,16 @@ export default function SetupWizard() {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const wizardStartTimeRef = useRef<number>(Date.now());
+  const currentStepRef = useRef<WizardStep>("upload");
+  const hasCompletedWizardRef = useRef(false);
+  const hasTrackedAbandonmentRef = useRef(false);
 
   // Step
   const [step, setStep] = useState<WizardStep>("upload");
+
+  useEffect(() => {
+    currentStepRef.current = step;
+  }, [step]);
 
   // Upload
   const [fileName, setFileName] = useState<string | null>(null);
@@ -231,6 +239,7 @@ export default function SetupWizard() {
     if (importResult) {
       const totalTime = Date.now() - wizardStartTimeRef.current;
       if (importResult.success > 0) {
+        hasCompletedWizardRef.current = true;
         trackWizardCompleted({
           totalSteps: STEPS.length,
           totalTimeSpentMs: totalTime,
@@ -243,6 +252,29 @@ export default function SetupWizard() {
       }
     }
   }, [importResult]);
+
+  useEffect(() => {
+    const captureWizardAbandonment = () => {
+      if (hasCompletedWizardRef.current || hasTrackedAbandonmentRef.current) return;
+      hasTrackedAbandonmentRef.current = true;
+
+      const stepIndex = STEPS.findIndex((currentStep) => currentStep.key === currentStepRef.current);
+      trackWizardAbandoned({
+        lastCompletedStep: Math.max(0, stepIndex),
+        totalTimeSpentMs: Date.now() - wizardStartTimeRef.current,
+      });
+    };
+
+    const handleBeforeUnload = () => {
+      captureWizardAbandonment();
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      captureWizardAbandonment();
+    };
+  }, []);
 
   // ── File parsing ──────────────────────────────────────────────────────────
   const parseFile = useCallback((file: File) => {

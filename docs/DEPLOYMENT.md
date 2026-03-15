@@ -61,15 +61,24 @@ Configure in `supabase/config.toml` and dashboard:
 - `site_url`: production app URL
 - `additional_redirect_urls`: include production and local callback patterns
 - `functions.stripe-webhook.verify_jwt = false` (public Stripe callback endpoint)
-- `functions.create-checkout-session.verify_jwt = true` (authenticated app call)
+- Membership management functions must keep gateway JWT verification disabled:
+  - `functions.invite-user.verify_jwt = false`
+  - `functions.accept-invitation.verify_jwt = false`
+  - `functions.delete-user.verify_jwt = false`
+  - `functions.cancel-invitation.verify_jwt = false`
+  - `functions.update-user-role.verify_jwt = false`
+  - These functions verify auth in-code via `userClient.auth.getUser()`.
 
 ## Deploy functions
 
 ```bash
 supabase functions deploy create-checkout-session
 supabase functions deploy stripe-webhook
-supabase functions deploy invite-user
-supabase functions deploy delete-user
+supabase functions deploy invite-user --no-verify-jwt
+supabase functions deploy accept-invitation --no-verify-jwt
+supabase functions deploy delete-user --no-verify-jwt
+supabase functions deploy cancel-invitation --no-verify-jwt
+supabase functions deploy update-user-role --no-verify-jwt
 supabase functions deploy trial-lifecycle-notifier
 ```
 

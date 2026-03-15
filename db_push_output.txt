@@ -1,9 +1,0 @@
-Initialising login role...
-Connecting to remote database...
-Do you want to push these migrations to the remote database?
- ΓÇó 20260229000000_fix_profiles_rls.sql
-
- [Y/n] y
-Applying migration 20260229000000_fix_profiles_rls.sql...
-NOTICE (00000): policy "Users can insert own profile" for relation "public.profiles" does not exist, skipping
-Finished supabase db push.
