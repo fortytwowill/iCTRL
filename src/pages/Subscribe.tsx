@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Check, Zap, Building2, Rocket, Package,
   Loader2, ArrowRight, Star, Shield, Users,
-  AlertTriangle, CheckCircle2, Crown, Gift, Clock, X, Sparkles
+  AlertTriangle, CheckCircle2, Crown, Gift, Clock, X, Sparkles, FileText
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
