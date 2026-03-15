@@ -377,7 +377,7 @@ export default function Scanner() {
                 onScan={handleScan}
                 isActive={!isProcessing}
                 onCameraActivated={trackScanStarted}
-                placeholder="Scan item or enter code..."
+                placeholder="Type description or code..."
               />
             </CardContent>
           </Card>
@@ -457,96 +457,127 @@ export default function Scanner() {
               onScan={handleScan}
               isActive={!isProcessing}
               onCameraActivated={trackScanStarted}
-              placeholder="Scan item or enter code..."
+              placeholder="Type description or code..."
             />
           </CardContent>
         </Card>
       ) : (
-        <Card className="glass-card">
-          <CardHeader className="pb-2.5">
-            <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-              <Undo2 className="h-4 w-4 text-primary" />
-              Return Details
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2.5 pt-0">
-            <div className="space-y-1 rounded-lg bg-secondary/30 p-3">
-              <p className="font-medium">{scannedItem.description}</p>
-              <p className="text-sm text-muted-foreground font-mono">{scannedItem.item_code}</p>
-              <p className="text-sm text-muted-foreground">
-                Current inventory: <strong>{scannedItem.amount}</strong> units
-              </p>
-            </div>
+        <div className="space-y-4 sm:space-y-5">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold sm:text-lg">Return Details</h2>
+            <p className="text-sm text-muted-foreground">
+              Review the scanned item, choose the allocation, and confirm the quantity to return.
+            </p>
+          </div>
 
-            {allocationsLoading ? (
-              <p className="text-sm text-muted-foreground">Loading allocated projects...</p>
-            ) : !returnAllocations || returnAllocations.length === 0 ? (
-              <div className="rounded-lg border border-orange-500/30 bg-orange-500/10 p-3 text-sm text-orange-700 dark:text-orange-300">
-                No active allocations found for this item. It cannot be returned yet.
+          <Card className="glass-card">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+                <Package className="h-4 w-4 text-primary" />
+                Item Summary
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 pt-0">
+              <div className="rounded-xl bg-secondary/30 p-4">
+                <p className="text-base font-semibold">{scannedItem.description}</p>
+                <p className="mt-1 font-mono text-sm text-muted-foreground">{scannedItem.item_code}</p>
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Current inventory: <strong>{scannedItem.amount}</strong> units
+                </p>
+                <p className="mt-1 text-xs font-medium uppercase tracking-wide text-primary">
+                  Ready to return
+                </p>
               </div>
-            ) : (
-              <>
-                <div className="space-y-1.5">
-                  <Label htmlFor="return-project-select">{projectLabel || "Project"} *</Label>
-                  <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-                    <SelectTrigger id="return-project-select">
-                      <SelectValue
-                        placeholder={`Select ${(projectLabel || "project").toLowerCase()} allocation...`}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {returnAllocations.map((project) => (
-                        <SelectItem key={project.project_id} value={project.project_id}>
-                          {project.project_name} ({project.allocated_quantity} allocated)
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+            </CardContent>
+          </Card>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="return-qty">Return Quantity</Label>
-                  <Input
-                    id="return-qty"
-                    type="number"
-                    min={1}
-                    max={selectedReturnAllocation?.allocated_quantity || 1}
-                    value={quantity}
-                    onChange={(e) => {
-                      const maxQty = selectedReturnAllocation?.allocated_quantity || 1;
-                      setQuantity(Math.min(maxQty, Math.max(1, parseInt(e.target.value, 10) || 1)));
-                    }}
-                  />
-                  {selectedReturnAllocation && (
-                    <p className="text-xs text-muted-foreground">
-                      Allocated to this {projectLabel || "project"}: {selectedReturnAllocation.allocated_quantity}
-                    </p>
-                  )}
+          <Card className="glass-card">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+                <Undo2 className="h-4 w-4 text-primary" />
+                Return Setup
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-0">
+              {allocationsLoading ? (
+                <p className="text-sm text-muted-foreground">Loading allocated projects...</p>
+              ) : !returnAllocations || returnAllocations.length === 0 ? (
+                <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-4 text-sm text-orange-700 dark:text-orange-300">
+                  No active allocations found for this item. It cannot be returned yet.
                 </div>
-              </>
-            )}
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="return-project-select">{projectLabel || "Project"} *</Label>
+                    <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
+                      <SelectTrigger id="return-project-select" className="h-10">
+                        <SelectValue
+                          placeholder={`Select ${(projectLabel || "project").toLowerCase()} allocation...`}
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {returnAllocations.map((project) => (
+                          <SelectItem key={project.project_id} value={project.project_id}>
+                            {project.project_name} ({project.allocated_quantity} allocated)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-            <div className="flex gap-2 pt-1">
-              <Button variant="outline" className="h-8.5 flex-1 text-xs sm:text-sm" onClick={handleReset} disabled={isProcessing}>
-                Cancel
-              </Button>
-              <Button
-                className="h-8.5 flex-1 text-xs sm:text-sm"
-                onClick={handleConfirmReturn}
-                disabled={
-                  isProcessing ||
-                  !selectedProjectId ||
-                  !selectedReturnAllocation ||
-                  quantity < 1 ||
-                  quantity > selectedReturnAllocation.allocated_quantity
-                }
-              >
-                <Undo2 className="h-4 w-4 mr-2" />
-                Confirm Return
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+                  <div className="space-y-2">
+                    <Label htmlFor="return-qty">Return Quantity</Label>
+                    <Input
+                      id="return-qty"
+                      type="number"
+                      min={1}
+                      max={selectedReturnAllocation?.allocated_quantity || 1}
+                      value={quantity}
+                      onChange={(e) => {
+                        const maxQty = selectedReturnAllocation?.allocated_quantity || 1;
+                        setQuantity(Math.min(maxQty, Math.max(1, parseInt(e.target.value, 10) || 1)));
+                      }}
+                    />
+                    {selectedReturnAllocation && (
+                      <p className="text-xs text-muted-foreground">
+                        Allocated to this {projectLabel || "project"}: {selectedReturnAllocation.allocated_quantity}
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card">
+            <CardContent className="pt-6">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  variant="outline"
+                  className="h-10 flex-1 text-sm"
+                  onClick={handleReset}
+                  disabled={isProcessing}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  className="h-10 flex-1 text-sm"
+                  onClick={handleConfirmReturn}
+                  disabled={
+                    isProcessing ||
+                    !selectedProjectId ||
+                    !selectedReturnAllocation ||
+                    quantity < 1 ||
+                    quantity > selectedReturnAllocation.allocated_quantity
+                  }
+                >
+                  <Undo2 className="h-4 w-4 mr-2" />
+                  Confirm Return
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );
