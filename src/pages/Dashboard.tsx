@@ -46,6 +46,8 @@ import {
   trackQRCodeGenerated,
   trackSearchPerformed,
 } from "@/lib/analytics";
+import { useAuth } from "@/contexts/AuthContext";
+import { PREDEFINED_FORMATS } from "@/components/profile/LabelFormatSettings";
 
 const DASHBOARD_VIEWED_SESSION_KEY = "analytics_dashboard_viewed";
 
@@ -62,6 +64,8 @@ export default function Dashboard() {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedItemCodes, setSelectedItemCodes] = useState<string[]>([]);
   const bulkQrRefs = useRef<Record<string, HTMLCanvasElement | null>>({});
+
+  const { profile } = useAuth();
 
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
@@ -250,6 +254,47 @@ export default function Dashboard() {
       affectedCount: selectedItems.length,
     });
 
+    const format = profile?.label_format || PREDEFINED_FORMATS[0];
+    const u = format.unit;
+
+    let qrHeight = "85%";
+    let qrMaxWidth = "50%";
+    let codeFontSize = "11px";
+    let nameFontSize = "9px";
+    let nameLineClamp = "3";
+    let gapSize = "2.5mm";
+
+    switch(format.id) {
+      case "5163": // 4 x 2 inches
+        codeFontSize = "18px";
+        nameFontSize = "14px";
+        nameLineClamp = "4";
+        gapSize = "4mm";
+        break;
+      case "5167": // 1.75 x 0.5 inches
+        qrHeight = "95%";
+        qrMaxWidth = "65%";
+        codeFontSize = "9px";
+        nameFontSize = "7px";
+        nameLineClamp = "2";
+        gapSize = "1.5mm";
+        break;
+      case "5164": // 4 x 3.33 inches
+        codeFontSize = "26px";
+        nameFontSize = "20px";
+        nameLineClamp = "6";
+        gapSize = "6mm";
+        break;
+      case "L7160": // 63.5 x 38.1 mm
+        codeFontSize = "16px";
+        nameFontSize = "12px";
+        nameLineClamp = "4";
+        gapSize = "3.5mm";
+        break;
+      default: // Includes "5160" and "custom"
+        break;
+    }
+
     const escapeHtml = (value: string) =>
       value
         .replaceAll("&", "&amp;")
@@ -291,9 +336,11 @@ export default function Dashboard() {
       .map(
         ({ item, dataUrl }) => `
           <div class="label">
-            <img src="${dataUrl}" alt="QR for ${escapeHtml(item.item_code)}" />
-            <div class="name">${escapeHtml(item.description)}</div>
-            <div class="code">${escapeHtml(item.item_code)}</div>
+            <img class="qr" src="${dataUrl}" alt="QR" />
+            <div class="info">
+              <div class="code">${escapeHtml(item.item_code)}</div>
+              <div class="name">${escapeHtml(item.description)}</div>
+            </div>
           </div>
         `
       )
@@ -309,52 +356,74 @@ export default function Dashboard() {
             * { box-sizing: border-box; }
             body {
               margin: 0;
-              padding: 12mm;
+              padding: 0;
               font-family: Arial, sans-serif;
               color: #111827;
+              width: ${format.sheet.width}${u};
             }
             .grid {
               display: grid;
-              grid-template-columns: repeat(auto-fill, minmax(36mm, 1fr));
-              gap: 4mm;
-              justify-items: start;
+              grid-template-columns: repeat(${format.grid.columns}, ${format.label.width}${u});
+              grid-auto-rows: ${format.label.height}${u};
+              column-gap: ${format.gap.horizontal}${u};
+              row-gap: ${format.gap.vertical}${u};
+              padding-top: ${format.margins.top}${u};
+              padding-bottom: ${format.margins.bottom}${u};
+              padding-left: ${format.margins.left}${u};
+              padding-right: ${format.margins.right}${u};
+              justify-content: start;
             }
             .label {
               display: flex;
+              flex-direction: row;
+              align-items: center;
+              justify-content: flex-start; /* QR on the left */
+              page-break-inside: avoid;
+              width: ${format.label.width}${u};
+              height: ${format.label.height}${u};
+              padding: 2mm;
+              overflow: hidden;
+              gap: ${gapSize};
+            }
+            .label img.qr {
+              width: auto;
+              height: ${qrHeight}; /* Use more vertical area */
+              max-width: ${qrMaxWidth}; /* Prevent it from overtaking the text too much */
+              max-height: 40mm;
+              object-fit: contain;
+              flex-shrink: 0;
+            }
+            .info {
+              display: flex;
               flex-direction: column;
               align-items: center;
-              justify-content: flex-start;
-              page-break-inside: avoid;
-              text-align: center;
-              width: 32mm;
-              min-height: 32mm;
-              padding: 3mm 2.5mm;
-              border: 1px solid #d4d4d8;
-              border-radius: 2mm;
-              background: #ffffff;
-            }
-            .label img {
-              width: 18mm;
-              height: 18mm;
-              margin-bottom: 2mm;
-            }
-            .name {
-              font-size: 8px;
-              font-weight: 600;
-              line-height: 1.2;
-              margin-bottom: 0.5mm;
-              max-width: 100%;
-              word-break: break-word;
+              justify-content: center;
+              flex: 1;
+              min-width: 0;
             }
             .code {
-              font-size: 7px;
-              color: #4b5563;
+              font-size: ${codeFontSize};
+              font-weight: 700;
+              color: #111827;
               line-height: 1.2;
-              max-width: 100%;
+              margin-bottom: 1.5mm;
+              text-align: center;
               word-break: break-word;
             }
+            .name {
+              font-size: ${nameFontSize};
+              color: #4b5563;
+              line-height: 1.2;
+              text-align: center;
+              word-break: break-word;
+              display: -webkit-box;
+              -webkit-line-clamp: ${nameLineClamp};
+              -webkit-box-orient: vertical;
+              overflow: hidden;
+            }
             @page {
-              margin: 10mm;
+              size: ${format.sheet.width}${u} ${format.sheet.height}${u};
+              margin: 0;
             }
           </style>
         </head>

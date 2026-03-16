@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -78,26 +78,75 @@ const faqs = [
 
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>("");
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setActiveSection(entry.target.id);
+          }
+        });
+      },
+      { rootMargin: "-80px 0px -70% 0px" }
+    );
+
+    const sections = ["hero", "features", "pricing", "faq", "contact"];
+    const elements = sections.map((id) => document.getElementById(id));
+
+    elements.forEach((el) => {
+      if (el) observer.observe(el);
+    });
+
+    return () => {
+      elements.forEach((el) => {
+        if (el) observer.unobserve(el);
+      });
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-background industrial-grid text-foreground">
       <header className="sticky top-0 z-50 border-b border-border/80 bg-background/90 backdrop-blur">
-        <div className="container flex h-16 items-center justify-between px-4">
-          <a href="#hero" className="flex items-center gap-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-[0_12px_24px_hsl(var(--primary)/0.25)]">
-              <Package className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <span className="text-lg font-bold gradient-text">InventoryCTRL</span>
-          </a>
+        <div className="container flex h-16 items-center px-4">
+          <div className="flex flex-1 items-center justify-start">
+            <a href="#hero" className="flex items-center gap-2">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-[0_12px_24px_hsl(var(--primary)/0.25)]">
+                <Package className="h-5 w-5 text-primary-foreground" />
+              </div>
+              <span className="text-lg font-bold gradient-text">InventoryCTRL</span>
+            </a>
+          </div>
 
-          <nav className="hidden items-center gap-6 text-sm font-medium text-muted-foreground md:flex">
-            <a href="#features" className="transition-colors hover:text-foreground">Features</a>
-            <a href="#pricing" className="transition-colors hover:text-foreground">Subscriptions</a>
-            <a href="#faq" className="transition-colors hover:text-foreground">FAQ</a>
-            <a href="#contact" className="transition-colors hover:text-foreground">Contact</a>
+          <nav className="hidden items-center justify-center gap-6 text-sm font-medium md:flex">
+            <a 
+              href="#features" 
+              className={`transition-colors hover:text-primary ${activeSection === "features" ? "text-primary font-semibold" : "text-muted-foreground"}`}
+            >
+              Features
+            </a>
+            <a 
+              href="#pricing" 
+              className={`transition-colors hover:text-primary ${activeSection === "pricing" ? "text-primary font-semibold" : "text-muted-foreground"}`}
+            >
+              Subscriptions
+            </a>
+            <a 
+              href="#faq" 
+              className={`transition-colors hover:text-primary ${activeSection === "faq" ? "text-primary font-semibold" : "text-muted-foreground"}`}
+            >
+              FAQ
+            </a>
+            <a 
+              href="#contact" 
+              className={`transition-colors hover:text-primary ${activeSection === "contact" ? "text-primary font-semibold" : "text-muted-foreground"}`}
+            >
+              Contact
+            </a>
           </nav>
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="flex flex-1 items-center justify-end gap-2">
             <ThemeToggle />
             <div className="hidden items-center gap-2 lg:flex">
               <Button asChild variant="ghost">
@@ -123,10 +172,10 @@ export default function LandingPage() {
                   </div>
 
                   <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Navigation</span>
-                  <a href="#features" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">Features</a>
-                  <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">Subscriptions</a>
-                  <a href="#faq" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">FAQ</a>
-                  <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">Contact</a>
+                  <a href="#features" onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeSection === "features" ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground hover:bg-secondary"}`}>Features</a>
+                  <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeSection === "pricing" ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground hover:bg-secondary"}`}>Subscriptions</a>
+                  <a href="#faq" onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeSection === "faq" ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground hover:bg-secondary"}`}>FAQ</a>
+                  <a href="#contact" onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeSection === "contact" ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground hover:bg-secondary"}`}>Contact</a>
 
                   <div className="border-t my-2" />
                   <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Account</span>

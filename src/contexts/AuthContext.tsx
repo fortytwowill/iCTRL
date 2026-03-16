@@ -94,11 +94,40 @@ async function invokeEdgeFunction<T = any>(
 
 export type UserRole = "admin" | "user" | "master_admin" | "read_only";
 
+export interface LabelFormatConfig {
+  id: string; // "5160", "custom", etc.
+  name: string;
+  unit: "mm" | "in";
+  sheet: {
+    width: number;
+    height: number;
+  };
+  label: {
+    width: number;
+    height: number;
+  };
+  grid: {
+    columns: number;
+    rows: number;
+  };
+  margins: {
+    top: number;
+    bottom: number;
+    left: number;
+    right: number;
+  };
+  gap: {
+    horizontal: number;
+    vertical: number;
+  };
+}
+
 export interface Profile {
   id: string;
   organization_id: string;
   role: UserRole;
   full_name: string | null;
+  label_format?: LabelFormatConfig | null;
 }
 
 export interface OrganizationUser {
@@ -128,6 +157,7 @@ export interface AuthContextType {
   resetPassword: (email: string) => Promise<{ error: Error | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: Error | null }>;
   updateProfileName: (fullName: string) => Promise<{ error: Error | null }>;
+  updateLabelFormat: (format: LabelFormatConfig) => Promise<{ error: Error | null }>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<{ error: Error | null }>;
   isAdmin: boolean;
   isMasterAdmin: boolean;
@@ -440,6 +470,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const updateLabelFormat = async (format: LabelFormatConfig) => {
+    try {
+      if (!user) {
+        return { error: new Error("No active user session.") };
+      }
+
+      const { error } = await supabase
+        .from("profiles")
+        .update({ label_format: format as any })
+        .eq("id", user.id);
+
+      if (error) throw error;
+
+      await fetchProfile(user.id, user.email ?? null);
+      return { error: null };
+    } catch (error) {
+      return { error: error as Error };
+    }
+  };
+
   const changePassword = async (currentPassword: string, newPassword: string) => {
     try {
       const current = currentPassword.trim();
@@ -718,6 +768,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     resetPassword,
     updatePassword,
     updateProfileName,
+    updateLabelFormat,
     changePassword,
     isAdmin,
     isMasterAdmin,
