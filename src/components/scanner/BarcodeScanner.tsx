@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Camera, CameraOff, Keyboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useItems } from "@/hooks/useInventory";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 interface BarcodeScannerProps {
   onScan: (code: string) => void;
@@ -164,6 +166,32 @@ export function BarcodeScanner({
   const [manualCode, setManualCode] = useState("");
   const [scannerError, setScannerError] = useState<string | null>(null);
   const [scannerKey, setScannerKey] = useState(0);
+  const [isFocused, setIsFocused] = useState(false);
+
+  // We check for isMobile to restrict the dropdown results count (desktop: 5, mobile: 3)
+  const isMobile = useMediaQuery("(max-width: 640px)");
+  const { data: items } = useItems();
+
+  const filteredItems = useMemo(() => {
+    if (!manualCode.trim() || !items) return [];
+
+    const searchTerms = manualCode.toLowerCase().trim().split(/\s+/);
+    
+    return items
+      .filter((item) => {
+        const itemCodeMatch = item.item_code.toLowerCase();
+        const vendorCodeMatch = (item.vendor_code || "").toLowerCase();
+        const descriptionMatch = (item.description || "").toLowerCase();
+        
+        // Return true if ALL search terms find a match in at least one field
+        return searchTerms.every(term => 
+          itemCodeMatch.includes(term) || 
+          vendorCodeMatch.includes(term) || 
+          descriptionMatch.includes(term)
+        );
+      })
+      .slice(0, isMobile ? 3 : 5); // Slice down the list size to not drown the UI
+  }, [items, manualCode, isMobile]);
 
   const handleScannerError = useCallback((error: string) => {
     setScannerError(error);
@@ -234,15 +262,55 @@ export function BarcodeScanner({
 
       {/* Manual Entry */}
       {(!useCamera || !isActive) && (
-        <form onSubmit={handleManualSubmit} className="flex flex-col gap-2 sm:flex-row">
-          <Input
-            type="text"
-            value={manualCode}
-            onChange={(e) => setManualCode(e.target.value)}
-            placeholder={placeholder}
-            className="w-full sm:flex-1"
-            autoFocus
-          />
+        <form onSubmit={handleManualSubmit} className="flex flex-col gap-2 sm:flex-row relative">
+          <div className="relative w-full sm:flex-1">
+            <Input
+              type="text"
+              value={manualCode}
+              onChange={(e) => setManualCode(e.target.value)}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => {
+                // Delay hiding dropdown so clicks can register on the <li> elements
+                setTimeout(() => setIsFocused(false), 150);
+              }}
+              placeholder={placeholder}
+              className="w-full"
+              autoFocus
+            />
+            {/* Auto-complete Dropdown */}
+            {isFocused && filteredItems.length > 0 && (
+              <ul className="absolute left-0 mt-1 w-full max-h-[300px] overflow-auto rounded-md border border-border bg-popover shadow-md z-50">
+                {filteredItems.map((item) => (
+                  <li
+                    key={item.item_code}
+                    className="cursor-pointer px-3 py-2 text-sm text-popover-foreground hover:bg-muted"
+                    onMouseDown={(e) => {
+                      e.preventDefault(); // Prevents input from losing focus immediately BEFORE the click fires
+                      setManualCode("");
+                      onScan(item.item_code);
+                    }}
+                  >
+                    <div className="font-semibold flex items-center gap-2">
+                      <span>{item.item_code}</span>
+                      {item.vendor_code && (
+                        <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground overflow-hidden text-ellipsis whitespace-nowrap max-w-[120px]">
+                          {item.vendor_code}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-muted-foreground truncate">{item.description}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            
+            {/* No items found visual cue */}
+            {isFocused && manualCode.trim().length > 0 && filteredItems.length === 0 && items && (
+              <div className="absolute left-0 mt-1 w-full rounded-md border border-border bg-popover shadow-md z-50 p-3 text-sm text-muted-foreground text-center">
+                No items found
+              </div>
+            )}
+          </div>
           <Button type="submit" className="w-full sm:w-auto" disabled={!manualCode.trim()}>
             Enter
           </Button>

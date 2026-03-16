@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { trackPasswordChanged, trackProfileNameUpdated } from "@/lib/analytics";
+import LabelFormatSettings from "@/components/profile/LabelFormatSettings";
 
 function meetsPasswordRequirements(value: string) {
   return (
@@ -236,6 +237,8 @@ export default function ProfileSettings() {
           </div>
         </CardContent>
       </Card>
+
+      <LabelFormatSettings />
     </div>
   );
 }
