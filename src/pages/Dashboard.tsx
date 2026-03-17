@@ -212,7 +212,7 @@ export default function Dashboard() {
       const threshold = getLowStockThreshold(item, activeThresholds);
       return { label: `Low Stock (≤${threshold})`, variant: "warning" as const };
     }
-    if (isOverstock(item)) return { label: "Overstock", variant: "destructive" as const };
+    if (isOverstock(item)) return { label: "Overstock", variant: "warning" as const };
     return { label: "In Stock", variant: "default" as const };
   };
 
@@ -645,31 +645,31 @@ export default function Dashboard() {
 
         <Card className="glass-card">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Low Stock</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Stock Warnings</CardTitle>
             <TrendingDown className="h-4 w-4 text-warning" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-warning">{stats.lowStock}</div>
+            <div className="flex items-center gap-6">
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Low Stock</p>
+                <div className="text-2xl font-bold text-warning">{stats.lowStock}</div>
+              </div>
+              <div className="h-8 w-px bg-border" />
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Overstock</p>
+                <div className="text-2xl font-bold text-warning">{stats.overstock}</div>
+              </div>
+            </div>
           </CardContent>
         </Card>
 
         <Card className="glass-card">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Stock Alerts</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Out of Stock</CardTitle>
             <AlertTriangle className="h-4 w-4 text-destructive" />
           </CardHeader>
           <CardContent>
-            <div className="flex items-center gap-6">
-              <div>
-                <p className="text-xs text-muted-foreground mb-1">Out of Stock</p>
-                <div className="text-2xl font-bold text-destructive">{stats.outOfStock}</div>
-              </div>
-              <div className="h-8 w-px bg-border" />
-              <div>
-                <p className="text-xs text-muted-foreground mb-1">Overstock</p>
-                <div className="text-2xl font-bold text-destructive">{stats.overstock}</div>
-              </div>
-            </div>
+            <div className="text-2xl font-bold text-destructive">{stats.outOfStock}</div>
           </CardContent>
         </Card>
 
@@ -940,7 +940,7 @@ export default function Dashboard() {
                               "text-center font-bold tabular-nums",
                               item.amount === 0 && "text-destructive",
                               isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning",
-                              isOverstock(item) && "text-destructive",
+                              isOverstock(item) && "text-warning",
                             )}
                           >
                             {item.amount}
@@ -1044,7 +1044,7 @@ export default function Dashboard() {
                           "text-2xl font-bold",
                           item.amount === 0 && "text-destructive",
                           isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning",
-                          isOverstock(item) && "text-destructive",
+                          isOverstock(item) && "text-warning",
                         )}
                       >
                         {item.amount}
