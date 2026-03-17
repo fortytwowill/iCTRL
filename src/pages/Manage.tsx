@@ -132,12 +132,12 @@ function ItemForm({
     vendor_id: item?.vendor_id || null,
     category: item?.category || "General",
     description: item?.description || "",
-    amount: item?.amount || 0,
-    initial_quantity: item?.initial_quantity || 0,
+    amount: item !== undefined && item.amount !== null ? String(item.amount) : "",
+    initial_quantity: item !== undefined && item.initial_quantity !== null ? String(item.initial_quantity) : "",
     restock_level: item?.restock_level || 0,
     abc_curve: item?.abc_curve || "C" as ABCClassification,
-    optimal_inventory: item?.optimal_inventory || 10,
-    unit_value: item?.unit_value || 0,
+    optimal_inventory: item !== undefined && item.optimal_inventory !== null ? String(item.optimal_inventory) : "",
+    unit_value: item !== undefined && item.unit_value !== null ? Number(item.unit_value).toFixed(2) : "",
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -150,7 +150,10 @@ function ItemForm({
       vendor_id: formData.vendor_id || null,
       description: formData.description.trim(),
       // For new items, amount = initial_quantity
-      amount: item ? formData.amount : formData.initial_quantity,
+      amount: Number(item ? formData.amount : formData.initial_quantity) || 0,
+      initial_quantity: Number(formData.initial_quantity) || 0,
+      optimal_inventory: Number(formData.optimal_inventory) || 0,
+      unit_value: Number(formData.unit_value) || 0,
     });
     onClose();
   };
@@ -251,10 +254,14 @@ function ItemForm({
             <Label htmlFor="amount">Current Quantity</Label>
             <Input
               id="amount"
-              type="number"
-              min="0"
+              type="text"
+              inputMode="numeric"
+              placeholder="0"
               value={formData.amount}
-              onChange={(e) => setFormData((f) => ({ ...f, amount: parseInt(e.target.value) || 0 }))}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, "");
+                setFormData((f) => ({ ...f, amount: digits }));
+              }}
             />
           </div>
         ) : (
@@ -262,10 +269,14 @@ function ItemForm({
             <Label htmlFor="initial_quantity">Initial Quantity *</Label>
             <Input
               id="initial_quantity"
-              type="number"
-              min="0"
+              type="text"
+              inputMode="numeric"
+              placeholder="0"
               value={formData.initial_quantity}
-              onChange={(e) => setFormData((f) => ({ ...f, initial_quantity: parseInt(e.target.value) || 0 }))}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, "");
+                setFormData((f) => ({ ...f, initial_quantity: digits }));
+              }}
               required
             />
           </div>
@@ -274,10 +285,14 @@ function ItemForm({
           <Label htmlFor="optimal_inventory">Optimal Inventory</Label>
           <Input
             id="optimal_inventory"
-            type="number"
-            min="0"
+            type="text"
+            inputMode="numeric"
+            placeholder="0"
             value={formData.optimal_inventory}
-            onChange={(e) => setFormData((f) => ({ ...f, optimal_inventory: parseInt(e.target.value) || 0 }))}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, "");
+              setFormData((f) => ({ ...f, optimal_inventory: digits }));
+            }}
           />
         </div>
       </div>
@@ -288,10 +303,14 @@ function ItemForm({
             <Label htmlFor="initial_quantity">Initial Quantity</Label>
             <Input
               id="initial_quantity"
-              type="number"
-              min="0"
+              type="text"
+              inputMode="numeric"
+              placeholder="0"
               value={formData.initial_quantity}
-              onChange={(e) => setFormData((f) => ({ ...f, initial_quantity: parseInt(e.target.value) || 0 }))}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, "");
+                setFormData((f) => ({ ...f, initial_quantity: digits }));
+              }}
             />
           </div>
         ) : null}
@@ -299,11 +318,18 @@ function ItemForm({
           <Label htmlFor="unit_value">Unit Value ($)</Label>
           <Input
             id="unit_value"
-            type="number"
-            min="0"
-            step="0.01"
+            type="text"
+            inputMode="numeric"
+            placeholder="$0.00"
             value={formData.unit_value}
-            onChange={(e) => setFormData((f) => ({ ...f, unit_value: parseFloat(e.target.value) || 0 }))}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, "");
+              if (!digits) {
+                setFormData((f) => ({ ...f, unit_value: "" }));
+              } else {
+                setFormData((f) => ({ ...f, unit_value: (parseInt(digits, 10) / 100).toFixed(2) }));
+              }
+            }}
           />
         </div>
       </div>
