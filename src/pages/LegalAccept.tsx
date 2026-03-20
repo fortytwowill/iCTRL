@@ -14,6 +14,7 @@ import {
   TERMS_DOCUMENT_KEY,
   TERMS_DOCUMENT_TITLE,
   createDefaultTermsStatus,
+  isLocalTermsFallbackEnabled,
   recordLocalTermsAcceptance,
 } from "@/lib/legalTerms";
 import { getSafePostTermsPath } from "@/lib/authNavigation";
@@ -129,6 +130,12 @@ export default function LegalAccept() {
     setError(null);
 
     if (termsStatus.source === "fallback") {
+      if (!isLocalTermsFallbackEnabled()) {
+        setError("The agreement could not be recorded because the server-side Terms and Conditions flow is unavailable. Please retry once the backend setup is restored.");
+        setIsSubmitting(false);
+        return;
+      }
+
       recordLocalTermsAcceptance(document);
       await refreshTermsStatus();
       navigate(nextPath, { replace: true });
@@ -149,7 +156,7 @@ export default function LegalAccept() {
         invokeError?.message ||
         "The agreement could not be recorded. Please try again.";
 
-      if (canStoreAcceptanceLocally(failureReason)) {
+      if (isLocalTermsFallbackEnabled() && canStoreAcceptanceLocally(failureReason)) {
         recordLocalTermsAcceptance(document);
         await refreshTermsStatus();
         navigate(nextPath, { replace: true });
@@ -344,3 +351,4 @@ export default function LegalAccept() {
     </div>
   );
 }
+
