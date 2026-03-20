@@ -3,6 +3,7 @@ import { User, Session, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 import {
+  TERMS_DOCUMENT_KEY,
   createDefaultTermsStatus,
   getFallbackTermsStatus,
   isLocalTermsFallbackEnabled,
@@ -256,6 +257,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [user, profile]);
 
+  const fetchTermsStatusDirect = useCallback(async () => {
+    const { data: documentRow, error: documentError } = await supabase
+      .from("legal_document_versions")
+      .select("id, document_key, version, title, body_markdown, summary_bullets, effective_at")
+      .eq("document_key", TERMS_DOCUMENT_KEY)
+      .eq("is_active", true)
+      .order("effective_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (documentError) {
+      throw documentError;
+    }
+
+    if (!documentRow) {
+      return normalizeTermsStatus(null);
+    }
+
+    const { data: acceptanceRow, error: acceptanceError } = await supabase
+      .from("user_legal_acceptances")
+      .select("accepted_at")
+      .eq("document_version_id", documentRow.id)
+      .order("accepted_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (acceptanceError) {
+      throw acceptanceError;
+    }
+
+    return normalizeTermsStatus({
+      ...documentRow,
+      accepted_at: acceptanceRow?.accepted_at ?? null,
+    });
+  }, []);
   const syncInvitationCompletionState = async (
     organizationId: string | null | undefined,
     userEmail?: string | null
@@ -306,7 +342,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const statusRow = Array.isArray(data) ? data[0] : data;
-      const normalizedStatus = normalizeTermsStatus(statusRow ?? null);
+      let normalizedStatus = normalizeTermsStatus(statusRow ?? null);
+
+      if (normalizedStatus.source === "fallback" && !isLocalTermsFallbackEnabled()) {
+        normalizedStatus = await fetchTermsStatusDirect();
+      }
 
       if (normalizedStatus.source === "fallback" && !isLocalTermsFallbackEnabled()) {
         throw new Error("The active Terms and Conditions could not be loaded from the server.");
@@ -319,6 +359,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     } catch (error) {
       console.error("Error fetching legal terms status:", error);
+
+      try {
+        const directStatus = await fetchTermsStatusDirect();
+
+        if (directStatus.source !== "fallback" || isLocalTermsFallbackEnabled()) {
+          setTermsStatus({
+            ...directStatus,
+            isLoading: false,
+            error: null,
+          });
+          return;
+        }
+      } catch (directError) {
+        console.error("Error fetching legal terms status directly:", directError);
+      }
 
       if (isLocalTermsFallbackEnabled()) {
         const fallbackStatus = getFallbackTermsStatus();
@@ -339,7 +394,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         error: "We could not verify your Terms and Conditions status right now. Please retry in a moment. If the problem continues, the server-side legal terms setup may be missing.",
       });
     }
-  }, []);
+  }, [fetchTermsStatusDirect]);
 
   const fetchProfile = async (userId: string, userEmail?: string | null) => {
     try {
@@ -810,4 +865,6 @@ export function useAuth() {
   }
   return context;
 }
+
+
 
