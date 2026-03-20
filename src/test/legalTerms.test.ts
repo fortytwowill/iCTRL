@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   TERMS_DOCUMENT_TITLE,
   getFallbackTermsStatus,
+  isLocalTermsFallbackEnabled,
   normalizeLegalDocument,
   normalizeTermsStatus,
   recordLocalTermsAcceptance,
@@ -54,6 +55,10 @@ describe("legalTerms", () => {
     expect(acceptedStatus.needsAcceptance).toBe(false);
   });
 
+  it("enables local fallback during tests only", () => {
+    expect(isLocalTermsFallbackEnabled()).toBe(true);
+  });
+
   it("rebrands remote platform terms documents to Terms and Conditions", () => {
     const document = normalizeLegalDocument({
       id: "doc-1",
@@ -68,3 +73,4 @@ describe("legalTerms", () => {
     expect(document?.title).toBe(TERMS_DOCUMENT_TITLE);
   });
 });
+

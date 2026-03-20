@@ -132,6 +132,14 @@ type LocalTermsAcceptance = {
   acceptedAt: string;
 };
 
+export function isLocalTermsFallbackEnabled() {
+  const configuredValue = (import.meta.env.VITE_ENABLE_LOCAL_TERMS_FALLBACK ?? "")
+    .trim()
+    .toLowerCase();
+
+  return import.meta.env.DEV || import.meta.env.MODE === "test" || configuredValue === "true";
+}
+
 function canUseStorage() {
   return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
 }
@@ -294,3 +302,4 @@ export function recordLocalTermsAcceptance(document: Pick<LegalDocument, "docume
 
   return acceptedAt;
 }
+

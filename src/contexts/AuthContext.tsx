@@ -5,6 +5,7 @@ import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 import {
   createDefaultTermsStatus,
   getFallbackTermsStatus,
+  isLocalTermsFallbackEnabled,
   normalizeTermsStatus,
   type TermsStatus,
 } from "@/lib/legalTerms";
@@ -307,6 +308,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const statusRow = Array.isArray(data) ? data[0] : data;
       const normalizedStatus = normalizeTermsStatus(statusRow ?? null);
 
+      if (normalizedStatus.source === "fallback" && !isLocalTermsFallbackEnabled()) {
+        throw new Error("The active Terms and Conditions could not be loaded from the server.");
+      }
+
       setTermsStatus({
         ...normalizedStatus,
         isLoading: false,
@@ -314,11 +319,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     } catch (error) {
       console.error("Error fetching legal terms status:", error);
-      const fallbackStatus = getFallbackTermsStatus();
+
+      if (isLocalTermsFallbackEnabled()) {
+        const fallbackStatus = getFallbackTermsStatus();
+        setTermsStatus({
+          ...fallbackStatus,
+          isLoading: false,
+          error: null,
+        });
+        return;
+      }
+
       setTermsStatus({
-        ...fallbackStatus,
         isLoading: false,
-        error: null,
+        needsAcceptance: true,
+        acceptedAt: null,
+        document: null,
+        source: "remote",
+        error: "We could not verify your Terms and Conditions status right now. Please retry in a moment. If the problem continues, the server-side legal terms setup may be missing.",
       });
     }
   }, []);
@@ -792,3 +810,4 @@ export function useAuth() {
   }
   return context;
 }
+
