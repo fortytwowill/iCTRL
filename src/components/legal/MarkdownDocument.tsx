@@ -14,6 +14,8 @@ type InlineToken =
   | { type: "code"; text: string }
   | { type: "link"; text: string; href: string };
 
+const EMAIL_PATTERN = /(^|[\s(])([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})(?=$|[\s),.;:!?])/gi;
+
 function parseMarkdown(markdown: string): Block[] {
   const lines = markdown.replace(/\r/g, "").split("\n");
   const blocks: Block[] = [];
@@ -190,7 +192,46 @@ function parseInlineMarkdown(text: string): InlineToken[] {
     });
   }
 
-  return tokens.length ? tokens : [{ type: "text", text }];
+  const normalizedTokens = tokens.length ? tokens : [{ type: "text", text }];
+
+  return normalizedTokens.flatMap((token) => {
+    if (token.type !== "text") {
+      return [token];
+    }
+
+    const splitTokens: InlineToken[] = [];
+    let lastEmailIndex = 0;
+
+    for (const match of token.text.matchAll(EMAIL_PATTERN)) {
+      const [matchedText, prefix, email] = match;
+      const startIndex = match.index ?? 0;
+      const emailOffset = startIndex + prefix.length;
+
+      if (emailOffset > lastEmailIndex) {
+        splitTokens.push({
+          type: "text",
+          text: token.text.slice(lastEmailIndex, emailOffset),
+        });
+      }
+
+      splitTokens.push({
+        type: "link",
+        text: email,
+        href: normalizeHref(email),
+      });
+
+      lastEmailIndex = startIndex + matchedText.length;
+    }
+
+    if (lastEmailIndex < token.text.length) {
+      splitTokens.push({
+        type: "text",
+        text: token.text.slice(lastEmailIndex),
+      });
+    }
+
+    return splitTokens.length ? splitTokens : [token];
+  });
 }
 
 function renderInlineMarkdown(text: string): ReactNode[] {
