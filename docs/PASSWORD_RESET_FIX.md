@@ -6,7 +6,9 @@ When users click the password reset link from their email, they are redirected t
 
 ## Root Cause
 
-The Supabase authentication configuration had incorrect redirect URLs that didn't match the actual application URL.
+The password recovery flow was using mixed public app URLs (`ictrl.app`, `www.ictrl.app`, and the legacy
+`invctrl.vercel.app`). That mismatch allowed recovery sessions to land on a non-login route, where the app
+would treat the user as normally signed in and render the dashboard before the password reset form appeared.
 
 ## Fixes Applied
 
@@ -19,7 +21,7 @@ Updated the auth configuration:
 ```toml
 [auth]
 site_url = "http://localhost:5173"
-additional_redirect_urls = ["http://localhost:5173"]
+additional_redirect_urls = ["http://localhost:5173", "https://ictrl.app", "https://www.ictrl.app", "https://invctrl.vercel.app"]
 ```
 
 ### 2. Production (Manual Dashboard Update Required)
@@ -32,48 +34,48 @@ additional_redirect_urls = ["http://localhost:5173"]
 2. Navigate to **Authentication** → **Providers**
 3. Find the **Email** provider settings
 4. Update:
-   - **Site URL**: `https://your-production-domain.com` (replace with your actual domain)
-   - **Redirect URLs**: Add your production URL
+   - **Site URL**: `https://ictrl.app`
+   - **Redirect URLs**: Add `https://ictrl.app`, `https://www.ictrl.app`, `https://invctrl.vercel.app`, and `http://localhost:5173`
 5. Click **Save**
 
 ## Code Verification
 
 The application code correctly handles password recovery:
 
-**AuthContext.tsx (lines 501-510):**
+**AuthContext.tsx:**
 
 ```typescript
 const resetPassword = async (email: string) => {
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${window.location.origin}/login`,
+    redirectTo: buildPublicAppUrl("/login"),
   });
   return { error };
 };
 ```
 
-**Login.tsx (lines 155-166):**
+**Login.tsx:**
 
 ```typescript
 useEffect(() => {
-  const hash = window.location.hash;
-  const hashParams = new URLSearchParams(hash.replace(/^#/, ""));
-  const hashType = hashParams.get("type");
+  const hashType = getAuthCallbackType(location.hash);
+  const isRecoveryCallback = hashType === "recovery" || recoveryParam;
 
-  if (hashType === "recovery") {
+  if (isRecoveryCallback) {
     setView("setNewPassword");
-    clearAuthHash();
-    return;
+    clearAuthCallbackState();
   }
   // ...
-}, []);
+}, [clearAuthCallbackState, location.hash, recoveryParam]);
 ```
 
 When a user clicks the recovery link:
 
 1. Supabase redirects to `/login` with `#access_token=xxx&type=recovery`
-2. Login.tsx detects `type=recovery` and switches to "setNewPassword" view
-3. User can enter new password
-4. After success, shows "passwordChanged" confirmation
+2. `AuthCallbackRedirector` routes recovery callbacks back to `/login?recovery=1` if they land anywhere else
+3. Login.tsx detects either `type=recovery` or `?recovery=1` and switches to "setNewPassword"
+4. The callback markers are cleared from the URL after the reset form is shown
+5. User can enter new password
+6. After success, shows "passwordChanged" confirmation
 
 ## Testing
 
@@ -93,4 +95,5 @@ After updating dashboard settings:
 
 1. Deploy the app to production
 2. Test forgot password from the live site
-3. Verify recovery link goes to password reset form, not dashboard
+3. Verify the recovery link goes to `https://ictrl.app/login`
+4. Verify the user sees the password reset form instead of the dashboard

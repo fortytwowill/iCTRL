@@ -40,6 +40,9 @@ VITE_SUPABASE_ANON_KEY=your_anon_key
 Optional:
 
 ```env
+# Canonical public URL used in auth redirects and emails
+VITE_PUBLIC_APP_URL=https://ictrl.app
+
 # Compatibility fallback if needed
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
 

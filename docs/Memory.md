@@ -86,7 +86,7 @@ This was a pre-existing issue since v37 of `invite-user`. Setting `verify_jwt: f
 
 ### SITE_URL
 
-The `invite-user` edge function uses `Deno.env.get("SITE_URL")` with a fallback to `https://invctrl.vercel.app` to build the redirect URL in invitation emails. If the deployment URL changes, update the `SITE_URL` env var in Supabase Edge Function secrets.
+The `invite-user` edge function uses `Deno.env.get("SITE_URL")` with a fallback to `https://ictrl.app` to build the redirect URL in invitation emails. If the deployment URL changes, update the `SITE_URL` env var in Supabase Edge Function secrets.
 
 ---
 
@@ -168,7 +168,7 @@ The `invite-user` edge function uses `Deno.env.get("SITE_URL")` with a fallback 
 
 - **URL**: `https://katrzxlydbvuabyhuliq.supabase.co`
 
-- **Deployed URL**: `https://invctrl.vercel.app`
+- **Deployed URL**: `https://ictrl.app`
 
 - **Anon Key**: Standard JWT key set in `.env` as `VITE_SUPABASE_ANON_KEY`
 
