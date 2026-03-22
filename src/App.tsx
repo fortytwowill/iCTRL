@@ -21,6 +21,7 @@ import SetupWizard from "./pages/SetupWizard";
 import Home from "./pages/Home";
 import LegalAccept from "./pages/LegalAccept";
 import LegalTerms from "./pages/LegalTerms";
+import LegalPrivacy from "./pages/LegalPrivacy";
 import Scanner from "./pages/Scanner";
 import OutputLogs from "./pages/OutputLogs";
 import InputLogs from "./pages/InputLogs";
@@ -58,6 +59,7 @@ const App = () => (
           <Route path="/login" element={<Login />} />
           <Route path="/accept-invitation" element={<AcceptInvitation />} />
           <Route path="/legal/terms" element={<LegalTerms />} />
+          <Route path="/legal/privacy" element={<LegalPrivacy />} />
           <Route
             path="/legal/accept"
             element={
