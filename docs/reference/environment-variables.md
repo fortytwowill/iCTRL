@@ -44,3 +44,9 @@ Trial notifier SMTP (if enabled):
 - `SMTP_USER`
 - `SMTP_PASS`
 - `TRIAL_EMAIL_FROM`
+
+Contact form email (Resend):
+
+- `RESEND_API_KEY` — Resend API key for sending contact form emails
+- `CONTACT_TO_EMAIL` — Destination email address (e.g. `contact@capyco.ca`)
+- `CONTACT_FROM_EMAIL` — Optional sender address (defaults to `InventoryCTRL Contact <onboarding@resend.dev>`)
