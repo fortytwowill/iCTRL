@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
 
 const contactFormSchema = z.object({
   name: z.string().trim().min(2, "Name must have at least 2 characters.").max(80, "Name is too long."),
@@ -43,41 +44,29 @@ export function ContactSection() {
     setSubmitState("loading");
     setSubmitMessage("");
 
-    try {
-      const payload = {
-        ...values,
-        loadTime,
-      };
+    const payload = {
+      ...values,
+      loadTime,
+    };
 
-      const response = await fetch("/api/contact", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
+    const { data, error } = await supabase.functions.invoke("contact", { body: payload });
 
-      const data = await response.json().catch(() => ({ ok: false, error: "Unexpected response." }));
-      if (!response.ok || !data.ok) {
-        setSubmitState("error");
-        setSubmitMessage(data.error || "Could not send your message. Please try again.");
-        return;
-      }
-
-      setSubmitState("success");
-      setSubmitMessage("Message sent. We will get back to you shortly.");
-      form.reset({
-        name: "",
-        email: "",
-        company: "",
-        message: "",
-        website: "",
-        loadTime: Date.now(),
-      });
-    } catch {
+    if (error || !data?.ok) {
       setSubmitState("error");
-      setSubmitMessage("Network error. Please try again.");
+      setSubmitMessage((error?.message || (data as { error?: string })?.error) || "Could not send your message. Please try again.");
+      return;
     }
+
+    setSubmitState("success");
+    setSubmitMessage("Message sent. We will get back to you shortly.");
+    form.reset({
+      name: "",
+      email: "",
+      company: "",
+      message: "",
+      website: "",
+      loadTime: Date.now(),
+    });
   };
 
   return (
