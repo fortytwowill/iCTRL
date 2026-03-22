@@ -7,6 +7,8 @@ import { AuthCallbackRedirector } from "@/components/AuthCallbackRedirector";
 const useAuthMock = vi.fn();
 const onAuthStateChangeMock = vi.fn();
 const getUserMock = vi.fn();
+const getSessionMock = vi.fn();
+const setSessionMock = vi.fn();
 
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => useAuthMock(),
@@ -17,6 +19,8 @@ vi.mock("@/integrations/supabase/client", () => ({
     auth: {
       onAuthStateChange: (...args: unknown[]) => onAuthStateChangeMock(...args),
       getUser: (...args: unknown[]) => getUserMock(...args),
+      getSession: (...args: unknown[]) => getSessionMock(...args),
+      setSession: (...args: unknown[]) => setSessionMock(...args),
     },
   },
 }));
@@ -43,6 +47,14 @@ describe("password recovery routing", () => {
       checkOrganizationNameExists: vi.fn(),
     });
     getUserMock.mockResolvedValue({ data: { user: null } });
+    getSessionMock.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "active-token",
+        },
+      },
+    });
+    setSessionMock.mockResolvedValue({ error: null });
     onAuthStateChangeMock.mockReturnValue({
       data: {
         subscription: {
@@ -54,13 +66,17 @@ describe("password recovery routing", () => {
 
   it("shows the password reset form for hash-based recovery links", async () => {
     render(
-      <MemoryRouter initialEntries={["/login#type=recovery"]}>
+      <MemoryRouter initialEntries={["/login#access_token=token&refresh_token=refresh&type=recovery"]}>
         <Login />
       </MemoryRouter>,
     );
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Set New Password" })).toBeInTheDocument();
+    });
+    expect(setSessionMock).toHaveBeenCalledWith({
+      access_token: "token",
+      refresh_token: "refresh",
     });
   });
 
@@ -83,5 +99,9 @@ describe("password recovery routing", () => {
       expect(screen.getByRole("button", { name: "Set New Password" })).toBeInTheDocument();
     });
     expect(screen.queryByText("Dashboard")).not.toBeInTheDocument();
+    expect(setSessionMock).toHaveBeenCalledWith({
+      access_token: "token",
+      refresh_token: "refresh",
+    });
   });
 });
