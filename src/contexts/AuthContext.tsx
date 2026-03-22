@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
 import { User, Session, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { buildPublicAppUrl } from "@/lib/authUrls";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 import {
   TERMS_DOCUMENT_KEY,
@@ -500,15 +501,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const resetPassword = async (email: string) => {
     try {
-      // Use production URL for password reset redirects
-      // window.location.origin may be localhost or an unregistered domain
-      // which Supabase will reject as an invalid redirect URL
-      const redirectOrigin = window.location.hostname === "localhost"
-        ? "https://ictrl.app"
-        : window.location.origin;
-
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${redirectOrigin}/login`,
+        redirectTo: buildPublicAppUrl("/login"),
       });
       return { error };
     } catch (error) {
@@ -881,6 +875,5 @@ export function useAuth() {
   }
   return context;
 }
-
 
 

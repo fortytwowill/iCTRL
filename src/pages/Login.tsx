@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { User } from "@supabase/supabase-js";
 import { Package, Loader2, ArrowLeft, ShieldAlert, Timer, KeyRound, Mail, Building2, UserCircle2, CheckCircle2, Check, X, PartyPopper } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { getAuthCallbackType } from "@/lib/authUrls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,9 +46,11 @@ function readMetadataString(
 }
 
 export default function Login() {
+  const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const inviteTokenParam = searchParams.get("invite_token");
+  const recoveryParam = searchParams.get("recovery") === "1";
   const { signIn, signUp, resetPassword, updatePassword, checkOrganizationNameExists } = useAuth();
 
   // ── View state - extended for invitation
@@ -92,10 +95,25 @@ export default function Login() {
   const showCaptcha = failedAttempts >= MAX_ATTEMPTS_BEFORE_CAPTCHA && view === "signIn";
   const trialExpiredParam = searchParams.get("trial") === "expired";
 
-  const clearAuthHash = useCallback(() => {
-    if (!window.location.hash) return;
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
-  }, []);
+  const clearAuthCallbackState = useCallback(() => {
+    const nextSearchParams = new URLSearchParams(location.search);
+    const removedRecoveryParam = nextSearchParams.delete("recovery");
+
+    if (!location.hash && !removedRecoveryParam) {
+      return;
+    }
+
+    const nextSearch = nextSearchParams.toString();
+
+    navigate(
+      {
+        pathname: location.pathname,
+        search: nextSearch ? `?${nextSearch}` : "",
+        hash: "",
+      },
+      { replace: true },
+    );
+  }, [location.hash, location.pathname, location.search, navigate]);
 
   const hydrateInviteContext = useCallback(
     async (userFromSession?: User | null) => {
@@ -152,20 +170,19 @@ export default function Login() {
     []
   );
 
-  // ── Detect password recovery session on mount
-  // Supabase appends #access_token=...&type=recovery to the redirect URL
+  // ── Detect password recovery or invitation callbacks on mount
   useEffect(() => {
-    const hash = window.location.hash;
-    const hashParams = new URLSearchParams(hash.replace(/^#/, ""));
-    const hashType = hashParams.get("type");
+    const hashType = getAuthCallbackType(location.hash);
+    const isRecoveryCallback = hashType === "recovery" || recoveryParam;
 
-    if (hashType === "recovery") {
+    if (isRecoveryCallback) {
       setView("setNewPassword");
-      clearAuthHash();
-      return;
+      clearAuthCallbackState();
     }
 
-    const isInviteCallback = hashType === "invite" || hashType === "signup";
+    const isInviteCallback =
+      !isRecoveryCallback && (hashType === "invite" || hashType === "signup");
+
     if (isInviteCallback && inviteTokenParam) {
       setIsInvitationSession(true);
       setView("acceptInvitation");
@@ -183,7 +200,7 @@ export default function Login() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") {
         setView("setNewPassword");
-        clearAuthHash();
+        clearAuthCallbackState();
       }
       if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && isInviteCallback && session?.user) {
         void (async () => {
@@ -191,13 +208,13 @@ export default function Login() {
           if (hasInviteContext) {
             setView("acceptInvitation");
           }
-          clearAuthHash();
+          clearAuthCallbackState();
         })();
       }
     });
 
     return () => subscription.unsubscribe();
-  }, [clearAuthHash, hydrateInviteContext, inviteTokenParam]);
+  }, [clearAuthCallbackState, hydrateInviteContext, inviteTokenParam, location.hash, recoveryParam]);
 
   // ── Lockout countdown
   useEffect(() => {

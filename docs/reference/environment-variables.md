@@ -9,6 +9,7 @@ Required:
 
 Optional:
 
+- `VITE_PUBLIC_APP_URL` (canonical app URL for auth redirects; production default is `https://ictrl.app`)
 - `VITE_SUPABASE_PUBLISHABLE_KEY` (fallback compatibility)
 - `VITE_POSTHOG_API_KEY` (analytics enablement)
 - `VITE_POSTHOG_HOST` (defaults to `https://app.posthog.com`)
