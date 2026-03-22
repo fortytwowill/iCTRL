@@ -17,7 +17,7 @@ iCTRL is a project-based inventory and materials tracking platform designed for 
 
 ## 3. Account Registration and Security
 
-You must provide accurate and complete information when creating an account. You are solely responsible for maintaining the confidentiality of your login credentials and for all activity that occurs under your account. You must notify us promptly at contact@capyco.ca if you become aware of any unauthorized use of your account. We are not liable for any loss arising from unauthorized access to your account that results from your failure to safeguard your credentials.
+You must provide accurate and complete information when creating an account. You are solely responsible for maintaining the confidentiality of your login credentials and for all activity that occurs under your account. You must notify us promptly at <<contact@capyco.ca>> if you become aware of any unauthorized use of your account. We are not liable for any loss arising from unauthorized access to your account that results from your failure to safeguard your credentials.
 
 ## 4. Customer Data and Limited License
 
@@ -149,7 +149,7 @@ We may suspend or restrict your access to the Service, in whole or in part, imme
 
 We may terminate your access for material breach of these Terms, unlawful use, or continued misuse after written notice and a reasonable opportunity to cure (except where the breach is not capable of cure, in which case termination may be immediate).
 
-You may stop using the Service and close your account at any time by contacting us at contact@capyco.ca.
+You may stop using the Service and close your account at any time by contacting us at <contact@capyco.ca>.
 
 Upon termination for any reason, your right to access and use the Service ceases immediately. We will make reasonable efforts to allow you to export your Customer Data for a period of thirty (30) days following termination. After that period, we may delete your Customer Data, and we will have no obligation to retain or provide access to it. Deletion of data held by third-party providers is subject to those providers' data retention and deletion policies.
 
@@ -167,7 +167,7 @@ These Terms are governed by and construed in accordance with the laws of the Pro
 
 ### 18.2 Informal Resolution
 
-Before initiating any formal dispute resolution, you agree to first contact us at contact@capyco.ca and attempt to resolve the dispute informally for a period of at least thirty (30) days.
+Before initiating any formal dispute resolution, you agree to first contact us at <contact@capyco.ca> and attempt to resolve the dispute informally for a period of at least thirty (30) days.
 
 ### 18.3 Jurisdiction
 
@@ -181,7 +181,7 @@ Neither party will be liable for any delay or failure to perform its obligations
 
 Operational or legal notices to you may be provided through the Service, by email to the address associated with your account, or by posting an updated version of these Terms. Notices are deemed received on the date sent by email, on the date posted within the Service, or on the date of posting of updated Terms.
 
-Notices to iCTRL must be sent by email to contact@capyco.ca and will be deemed received on the first business day following delivery.
+Notices to iCTRL must be sent by email to <contact@capyco.ca> and will be deemed received on the first business day following delivery.
 
 ## 21. General Provisions
 

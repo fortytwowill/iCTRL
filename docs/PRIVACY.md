@@ -55,7 +55,7 @@ We do not use your personal information for marketing, advertising, or profiling
 
 By creating an account and using the Service, you consent to the collection, use, and disclosure of your personal information as described in this Privacy Policy. Where we rely on implied consent, we do so only for purposes that a reasonable person would consider appropriate in the circumstances.
 
-You may withdraw your consent at any time by contacting us at contact@capyco.ca or by closing your account, subject to legal or contractual restrictions and reasonable notice. Withdrawal of consent may affect our ability to provide the Service to you.
+You may withdraw your consent at any time by contacting us at <<contact@capyco.ca>> or by closing your account, subject to legal or contractual restrictions and reasonable notice. Withdrawal of consent may affect our ability to provide the Service to you.
 
 Where the Service is used by an organization, the organization is responsible for obtaining any necessary consents from individuals whose personal information is submitted to the Service.
 
@@ -89,7 +89,7 @@ If Capybara Corporation is involved in a merger, acquisition, asset sale, or ban
 
 ## 6. Data Retention
 
-We retain your personal information for as long as your account is active or as needed to provide the Service and fulfill the purposes described in this Policy. You may request deletion of your account and associated data by contacting us at contact@capyco.ca.
+We retain your personal information for as long as your account is active or as needed to provide the Service and fulfill the purposes described in this Policy. You may request deletion of your account and associated data by contacting us at <contact@capyco.ca>.
 
 We retain certain information for longer periods where necessary for legal, regulatory, or legitimate business purposes, including:
 
@@ -165,18 +165,18 @@ Under Canadian privacy legislation, you have the following rights regarding your
 - **Withdrawal of consent**: You may withdraw consent to the collection, use, or disclosure of your personal information, subject to legal or contractual restrictions (see Section 4).
 - **Complaint**: You may file a complaint with the Office of the Privacy Commissioner of Canada or the applicable provincial privacy commissioner if you believe your privacy rights have been violated.
 
-To exercise any of these rights, contact us at contact@capyco.ca. We will respond within thirty (30) days. We may verify your identity before fulfilling your request. We will not charge a fee for access requests except in limited circumstances permitted by law.
+To exercise any of these rights, contact us at <contact@capyco.ca>. We will respond within thirty (30) days. We may verify your identity before fulfilling your request. We will not charge a fee for access requests except in limited circumstances permitted by law.
 
 ## 12. Privacy Officer
 
 Capybara Corporation has designated a privacy officer responsible for compliance with this Policy and applicable privacy legislation. All inquiries, requests, or complaints regarding privacy should be directed to:
 
-- **Email**: contact@capyco.ca
+- **Email**: <contact@capyco.ca>
 - **Subject line**: Privacy Inquiry
 
 ## 13. Children's Privacy
 
-The Service is not intended for individuals under the age of majority in their jurisdiction (eighteen (18) years of age in Alberta). We do not knowingly collect personal information from children. If you believe a child has provided us with personal information, contact us immediately at contact@capyco.ca and we will take steps to delete that information.
+The Service is not intended for individuals under the age of majority in their jurisdiction (eighteen (18) years of age in Alberta). We do not knowingly collect personal information from children. If you believe a child has provided us with personal information, contact us immediately at <contact@capyco.ca> and we will take steps to delete that information.
 
 ## 14. Third-Party Services and Links
 
@@ -200,7 +200,7 @@ Continued use of the Service after changes take effect constitutes acceptance of
 
 If you have questions, concerns, or requests regarding this Privacy Policy or our data practices, contact us at:
 
-- **Email**: contact@capyco.ca
+- **Email**: <contact@capyco.ca>
 - **Website**: [https://ictrl.app](https://ictrl.app)
 
 ---

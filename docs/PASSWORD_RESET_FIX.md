@@ -1,17 +1,21 @@
 # Password Reset Redirect Fix
 
 ## Issue
+
 When users click the password reset link from their email, they are redirected to the dashboard instead of the password reset page.
 
 ## Root Cause
+
 The Supabase authentication configuration had incorrect redirect URLs that didn't match the actual application URL.
 
 ## Fixes Applied
 
 ### 1. Local Development (config.toml)
+
 **File:** `supabase/config.toml`
 
 Updated the auth configuration:
+
 ```toml
 [auth]
 site_url = "http://localhost:5173"
@@ -20,11 +24,11 @@ additional_redirect_urls = ["http://localhost:5173"]
 
 ### 2. Production (Manual Dashboard Update Required)
 
-**Project:** https://katrzxlydbvuabyhuliq.supabase.co
+**Project:** `https://katrzxlydbvuabyhuliq.supabase.co`
 
 **Steps to fix:**
 
-1. Go to **Supabase Dashboard** → https://supabase.com/dashboard/project/katrixzxlydbvuabyhuliq
+1. Go to **Supabase Dashboard** → <https://supabase.com/dashboard/project/katrixzxlydbvuabyhuliq>
 2. Navigate to **Authentication** → **Providers**
 3. Find the **Email** provider settings
 4. Update:
@@ -37,6 +41,7 @@ additional_redirect_urls = ["http://localhost:5173"]
 The application code correctly handles password recovery:
 
 **AuthContext.tsx (lines 501-510):**
+
 ```typescript
 const resetPassword = async (email: string) => {
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -47,6 +52,7 @@ const resetPassword = async (email: string) => {
 ```
 
 **Login.tsx (lines 155-166):**
+
 ```typescript
 useEffect(() => {
   const hash = window.location.hash;
@@ -63,6 +69,7 @@ useEffect(() => {
 ```
 
 When a user clicks the recovery link:
+
 1. Supabase redirects to `/login` with `#access_token=xxx&type=recovery`
 2. Login.tsx detects `type=recovery` and switches to "setNewPassword" view
 3. User can enter new password
@@ -70,7 +77,8 @@ When a user clicks the recovery link:
 
 ## Testing
 
-### Local (requires Docker):
+### Local Testing (requires Docker)
+
 ```bash
 supabase start
 npm run dev
@@ -79,8 +87,10 @@ npm run dev
 # Check Inbucket at http://localhost:54324
 ```
 
-### Production:
+### Production Testing
+
 After updating dashboard settings:
+
 1. Deploy the app to production
 2. Test forgot password from the live site
 3. Verify recovery link goes to password reset form, not dashboard
