@@ -115,6 +115,31 @@ export default function Login() {
     );
   }, [location.hash, location.pathname, location.search, navigate]);
 
+  const establishRecoverySession = useCallback(async () => {
+    const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const accessToken = hashParams.get("access_token");
+    const refreshToken = hashParams.get("refresh_token");
+
+    if (accessToken && refreshToken) {
+      const { error: setSessionError } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+
+      if (setSessionError) {
+        throw new Error("Recovery session could not be established. Please open the reset link again.");
+      }
+    }
+
+    const {
+      data: { session: activeSession },
+    } = await supabase.auth.getSession();
+
+    if (!activeSession) {
+      throw new Error("Recovery session could not be established. Please open the reset link again.");
+    }
+  }, [location.hash]);
+
   const hydrateInviteContext = useCallback(
     async (userFromSession?: User | null) => {
       setIsInviteContextLoading(true);
@@ -172,12 +197,28 @@ export default function Login() {
 
   // ── Detect password recovery or invitation callbacks on mount
   useEffect(() => {
+    let cancelled = false;
     const hashType = getAuthCallbackType(location.hash);
     const isRecoveryCallback = hashType === "recovery" || recoveryParam;
 
     if (isRecoveryCallback) {
-      setView("setNewPassword");
-      clearAuthCallbackState();
+      void (async () => {
+        try {
+          await establishRecoverySession();
+          if (cancelled) {
+            return;
+          }
+          setError(null);
+          setView("setNewPassword");
+          clearAuthCallbackState();
+        } catch (recoveryError) {
+          if (cancelled) {
+            return;
+          }
+          setView("signIn");
+          setError((recoveryError as Error).message);
+        }
+      })();
     }
 
     const isInviteCallback =
@@ -213,8 +254,11 @@ export default function Login() {
       }
     });
 
-    return () => subscription.unsubscribe();
-  }, [clearAuthCallbackState, hydrateInviteContext, inviteTokenParam, location.hash, recoveryParam]);
+    return () => {
+      cancelled = true;
+      subscription.unsubscribe();
+    };
+  }, [clearAuthCallbackState, establishRecoverySession, hydrateInviteContext, inviteTokenParam, location.hash, recoveryParam]);
 
   // ── Lockout countdown
   useEffect(() => {

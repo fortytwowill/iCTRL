@@ -512,12 +512,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updatePassword = async (newPassword: string) => {
     try {
-      // Ensure we have a fresh session before updating password
-      // This is critical for password recovery flows where the session
-      // may be in a transitional state after redirect
-      const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+      const { data: sessionData } = await supabase.auth.getSession();
 
-      if (refreshError || !refreshData.session) {
+      if (!sessionData.session) {
         return { error: new Error("Session expired. Please sign in again.") };
       }
 
@@ -875,5 +872,4 @@ export function useAuth() {
   }
   return context;
 }
-
 
