@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, FileText, Loader2, Package } from "lucide-react";
+import { Loader2, Package } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, CardContent } from "@/components/ui/card";
@@ -100,30 +100,6 @@ export default function LegalTerms() {
                 </p>
               </div>
 
-              {document && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-border dark:border-white/10 bg-muted/50 dark:bg-black/20 px-4 py-3">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                      <CalendarDays className="h-3.5 w-3.5" />
-                      Effective
-                    </div>
-                    <p className="mt-2 text-sm font-medium text-foreground">
-                      {new Date(document.effectiveAt).toLocaleDateString(undefined, {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-border dark:border-white/10 bg-muted/50 dark:bg-black/20 px-4 py-3">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                      <FileText className="h-3.5 w-3.5" />
-                      Version
-                    </div>
-                    <p className="mt-2 text-sm font-medium text-foreground">{document.version}</p>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
