@@ -12,12 +12,10 @@ import {
   getFallbackTermsDocument,
   normalizeLegalDocument,
   type LegalDocument,
-  type TermsSource,
 } from "@/lib/legalTerms";
 
 export default function LegalTerms() {
   const [document, setDocument] = useState<LegalDocument | null>(null);
-  const [source, setSource] = useState<TermsSource>("remote");
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -42,7 +40,6 @@ export default function LegalTerms() {
       if (requestError) {
         console.error("Error loading legal terms:", requestError);
         setDocument(getFallbackTermsDocument());
-        setSource("fallback");
         setIsLoading(false);
         return;
       }
@@ -50,13 +47,11 @@ export default function LegalTerms() {
       const nextDocument = normalizeLegalDocument(data);
       if (!nextDocument) {
         setDocument(getFallbackTermsDocument());
-        setSource("fallback");
         setIsLoading(false);
         return;
       }
 
       setDocument(nextDocument);
-      setSource("remote");
       setIsLoading(false);
     };
 
@@ -111,11 +106,6 @@ export default function LegalTerms() {
               </div>
             ) : document ? (
               <>
-                <div className="border-b border-border/60 bg-background/60 px-6 py-3 text-xs text-muted-foreground sm:px-8">
-                  {source === "fallback"
-                    ? "Showing the bundled Terms and Conditions copy while the remote legal document sync completes."
-                    : "Showing the active Terms and Conditions currently published in InventoryCTRL."}
-                </div>
                 <div className="relative">
                   <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-gradient-to-b from-background via-background/92 to-transparent" />
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-gradient-to-t from-background via-background/92 to-transparent" />
