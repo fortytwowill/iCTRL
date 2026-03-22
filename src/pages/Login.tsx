@@ -225,6 +225,7 @@ export default function Login() {
   }, []);
 
   const handleSignIn = async () => {
+    if (view !== "signIn") return;
     // CAPTCHA check
     if (showCaptcha) {
       if (parseInt(captchaInput, 10) !== captcha.answer) {
@@ -830,6 +831,17 @@ export default function Login() {
               </button>
             </div>
           )}
+
+          {/* ── Legal links */}
+          <div className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <Link to="/legal/terms" className="hover:text-foreground transition-colors">
+              Terms and Conditions
+            </Link>
+            <span aria-hidden="true">&middot;</span>
+            <Link to="/legal/privacy" className="hover:text-foreground transition-colors">
+              Privacy Policy
+            </Link>
+          </div>
         </CardContent>
       </Card>
     </div>
