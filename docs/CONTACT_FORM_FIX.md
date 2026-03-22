@@ -30,15 +30,18 @@ Configured the following secrets in Supabase Dashboard → Edge Functions → Se
 3. Submit form
 4. Expected: Success message "Message sent. We will get back to you shortly."
 5. Check `contact@capyco.ca` inbox for received email
-6. Verify in Resend dashboard at https://resend.com
+6. Verify in Resend dashboard at <https://resend.com>
 
 ## Notes
 
 - No code changes required - fix was configuration only
 - Edge Function secrets are managed in Supabase Dashboard or via CLI:
+
   ```bash
   supabase secrets set RESEND_API_KEY=... --project-ref katzrxlydbvuabyhuliq
   supabase secrets set CONTACT_TO_EMAIL=... --project-ref katzrxlydbvuabyhuliq
   ```
+
 - Rate limiting: 5 requests per hour per IP
 - Bot detection: Submissions with `website` field or < 3 second load time are silently accepted
+- Resend dashboard: <https://resend.com>
