@@ -631,6 +631,14 @@ export default function BillingPlan() {
           <FileText className="h-4 w-4" />
           Terms and Conditions
         </Link>
+        <span aria-hidden="true" className="text-muted-foreground">&middot;</span>
+        <Link
+          to="/legal/privacy"
+          className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <FileText className="h-4 w-4" />
+          Privacy Policy
+        </Link>
       </div>
     </div>
   );
