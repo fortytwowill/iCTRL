@@ -3,6 +3,7 @@
 ## Current Status
 - The core application (InventoryCTRL) is fully functional as a React (Vite) + Supabase application.
 - **All 6 Remotion marketing videos have been generated** and are available in `remotion-video/out/`.
+- The root-repo marketing video work has been pushed for review on branch `codex/add-remotion-marketing-videos` in PR #28.
 
 ## Recent Changes
 - **Generated 6 Remotion promotional videos** (March 29, 2026) following the specifications in `remotion-video-prompts.md`:
@@ -24,6 +25,16 @@
 - `remotion-video/src/Video6.tsx` - Manage page with 3 scenes
 - `remotion-video/src/index.tsx` - Registered all 6 compositions
 - `remotion-video/package.json` - Added build scripts for all videos
+- `remotion-video/out/` - Generated MP4 outputs for all 6 videos
+- `remotion-video-prompts.md` - Source prompts/specifications for the marketing videos
+- `docs/CONTEXT.md` - Updated to document the Remotion asset work and current repo state
+- `HANDOFF.md` - Added project handoff notes for the Remotion deliverable
+
+## Branch And PR
+- Branch: `codex/add-remotion-marketing-videos`
+- Commit: `f3bcc9a` - `Add Remotion marketing video assets`
+- Pull Request: `https://github.com/rickadipa/InventoryCtrl/pull/28`
+- Scope note: the dirty `landing_page` submodule/repo was intentionally excluded from this PR and still requires separate handling if those changes should ship.
 
 ## Next Steps for Developers
 - **Video Updates:** If changes are needed, edit the source files in `remotion-video/src/` and run `npm run build:all` to regenerate
@@ -36,3 +47,4 @@
 - Remotion Source: `remotion-video/src/`
 - Video Outputs: `remotion-video/out/`
 - Architecture & Context: `docs/CONTEXT.md`
+- Pull Request: `https://github.com/rickadipa/InventoryCtrl/pull/28`

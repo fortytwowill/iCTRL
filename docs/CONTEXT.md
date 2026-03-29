@@ -112,3 +112,10 @@ All plans include: unlimited transactions, QR scanning, ABC classification, tran
 | Date | Decision | Context |
 |------|----------|---------|
 | 2026-03-29 | Generated 6 Remotion marketing videos | Created promotional videos using Remotion following the scene breakdowns in `remotion-video-prompts.md`. Videos match actual app UI with proper Tailwind colors (Slate-900 background, Blue-500 primary, ABC classification colors). Videos are 30-60s each covering Hero, Scanner, Dashboard, Team Management, Billing, and Manage workflows.
+
+## Repo State Notes
+
+- The Remotion marketing video work is currently on branch `codex/add-remotion-marketing-videos`.
+- Commit `f3bcc9a` (`Add Remotion marketing video assets`) contains the root-repo Remotion project, generated videos, prompt doc, and handoff/context updates.
+- PR #28 targets `main`: `https://github.com/rickadipa/InventoryCtrl/pull/28`
+- The `landing_page` directory is a separate git repo/submodule and may have uncommitted changes that are intentionally not part of the root-repo PR unless explicitly committed in that repo and then updated here.
