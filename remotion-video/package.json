@@ -1,0 +1,30 @@
+{
+  "name": "remotion-video",
+  "version": "1.0.0",
+  "description": "InventoryCTRL Hero Video - Remotion Project",
+  "main": "src/index.ts",
+  "scripts": {
+    "start": "remotion studio",
+    "build": "npm run build:all",
+    "build:all": "npm run build:1 && npm run build:2 && npm run build:3 && npm run build:4 && npm run build:5 && npm run build:6",
+    "build:1": "remotion render src/index.tsx Video1 out/video1.mp4",
+    "build:2": "remotion render src/index.tsx Video2 out/video2.mp4",
+    "build:3": "remotion render src/index.tsx Video3 out/video3.mp4",
+    "build:4": "remotion render src/index.tsx Video4 out/video4.mp4",
+    "build:5": "remotion render src/index.tsx Video5 out/video5.mp4",
+    "build:6": "remotion render src/index.tsx Video6 out/video6.mp4",
+    "preview": "remotion preview"
+  },
+  "keywords": ["remotion", "video", "inventoryctrl"],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@remotion/bundler": "^4.0.441",
+    "@remotion/cli": "^4.0.441",
+    "@remotion/renderer": "^4.0.441",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.9.3"
+  }
+}
