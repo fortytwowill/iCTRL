@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Loader2, ArrowRight, Shield,
+  Loader2, ArrowRight, Shield, Package, CheckCircle2,
   AlertTriangle, Crown, Gift, Clock, X, Sparkles, Zap, Building2, Rocket
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -100,42 +100,82 @@ export default function Subscribe() {
 
   // Handle Stripe redirect back
   useEffect(() => {
-    if (isSuccessRedirect && user) {
-      setIsSuccess(true);
-      
-      // Actively poll the database for subscription activation
+    if (!isSuccessRedirect || !user) return;
+    setIsSuccess(true);
+
+    const sessionId = searchParams.get("session_id");
+    let cancelled = false;
+
+    // ── Primary path: call sync-checkout-session for instant activation ──
+    async function syncAndRedirect() {
+      if (sessionId) {
+        try {
+          const { data, error } = await supabase.functions.invoke("sync-checkout-session", {
+            body: { sessionId },
+          });
+
+          if (!error && data?.success && !cancelled) {
+            await refreshProfile();
+            navigate("/");
+            return; // Done — no need to poll
+          }
+
+          if (!cancelled) {
+            console.warn("sync-checkout-session did not succeed, falling back to polling:", error || data);
+          }
+        } catch (err) {
+          if (!cancelled) {
+            console.warn("sync-checkout-session call failed, falling back to polling:", err);
+          }
+        }
+      }
+
+      // ── Fallback path: poll the database for webhook-driven activation ──
+      if (cancelled) return;
+
       const pollInterval = setInterval(async () => {
+        if (cancelled) { clearInterval(pollInterval); return; }
         try {
           const { data, error } = await supabase
             .from("organizations")
             .select("subscription_status")
             .single();
-            
-          // If the webhook has flipped the status to active, trigger the redirect
+
           if (!error && (data?.subscription_status === "active" || data?.subscription_status === "trialing")) {
             clearInterval(pollInterval);
-            // Refresh the AuthContext so ProtectedRoute immediately recognizes the new state
-            await refreshProfile();
-            navigate("/");
+            if (!cancelled) {
+              await refreshProfile();
+              navigate("/");
+            }
           }
         } catch (e) {
           console.error("Polling error:", e);
         }
-      }, 2000); // Check every 2 seconds
-      
-      // Fallback timeout inside useEffect just in case Stripe takes unusually long
+      }, 2000);
+
+      // Hard timeout: redirect after 15s regardless
       const fallbackTimer = setTimeout(async () => {
         clearInterval(pollInterval);
-        await refreshProfile();
-        navigate("/");
+        if (!cancelled) {
+          await refreshProfile();
+          navigate("/");
+        }
       }, 15000);
 
-      return () => {
-        clearInterval(pollInterval);
-        clearTimeout(fallbackTimer);
-      };
+      // Store for cleanup
+      cleanupRef.pollInterval = pollInterval;
+      cleanupRef.fallbackTimer = fallbackTimer;
     }
-  }, [isSuccessRedirect, navigate, user, refreshProfile]);
+
+    const cleanupRef: { pollInterval?: ReturnType<typeof setInterval>; fallbackTimer?: ReturnType<typeof setTimeout> } = {};
+    syncAndRedirect();
+
+    return () => {
+      cancelled = true;
+      if (cleanupRef.pollInterval) clearInterval(cleanupRef.pollInterval);
+      if (cleanupRef.fallbackTimer) clearTimeout(cleanupRef.fallbackTimer);
+    };
+  }, [isSuccessRedirect, navigate, user, refreshProfile, searchParams]);
 
   // Start free trial handler
   const handleStartTrial = async () => {

@@ -26,10 +26,19 @@ const PRICE_IDS: Record<PlanKey, string> = {
   enterprise: Deno.env.get("STRIPE_PRICE_ENTERPRISE") ?? "",
 };
 
+const ANNUAL_PRICE_IDS: Record<PlanKey, string> = {
+  starter: Deno.env.get("STRIPE_PRICE_STARTER_ANNUAL") ?? "",
+  business: Deno.env.get("STRIPE_PRICE_BUSINESS_ANNUAL") ?? "",
+  enterprise: Deno.env.get("STRIPE_PRICE_ENTERPRISE_ANNUAL") ?? "",
+};
+
 const PRICE_TO_PLAN: Record<string, PlanKey> = {
   [PRICE_IDS.starter]: "starter",
   [PRICE_IDS.business]: "business",
   [PRICE_IDS.enterprise]: "enterprise",
+  [ANNUAL_PRICE_IDS.starter]: "starter",
+  [ANNUAL_PRICE_IDS.business]: "business",
+  [ANNUAL_PRICE_IDS.enterprise]: "enterprise",
 };
 const PLAN_PRICES: Record<PlanKey, number> = {
   starter: 59.99,
