@@ -32,6 +32,7 @@ Engineers responsible for release and operations.
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
+- `VITE_PUBLIC_APP_URL` (`https://ictrl.app` in production)
 - Optional `VITE_SUPABASE_PUBLISHABLE_KEY`
 - Optional PostHog vars (`VITE_POSTHOG_API_KEY`, `VITE_POSTHOG_HOST`)
 
@@ -58,8 +59,8 @@ Use the same build/output/env settings as Vercel.
 
 Configure in `supabase/config.toml` and dashboard:
 
-- `site_url`: production app URL
-- `additional_redirect_urls`: include production and local callback patterns
+- `site_url`: `https://ictrl.app` in the production Supabase dashboard
+- `additional_redirect_urls`: include `https://ictrl.app`, `https://www.ictrl.app`, `https://invctrl.vercel.app`, and `http://localhost:5173` during rollout
 - `functions.stripe-webhook.verify_jwt = false` (public Stripe callback endpoint)
 - Membership management functions must keep gateway JWT verification disabled:
   - `functions.invite-user.verify_jwt = false`

@@ -419,6 +419,8 @@ export default function LandingPage() {
             <div className="flex items-center gap-4">
               <p>&copy; 2026 CapyCo. All rights reserved.</p>
               <Link to="/legal/terms" className="transition-colors hover:text-foreground">Terms and Conditions</Link>
+              <span aria-hidden="true">&middot;</span>
+              <Link to="/legal/privacy" className="transition-colors hover:text-foreground">Privacy Policy</Link>
             </div>
             <div className="flex items-center gap-1 md:justify-end">
               <Button asChild variant="ghost" size="icon">

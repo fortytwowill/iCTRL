@@ -86,6 +86,8 @@ All plans include: unlimited transactions, QR scanning, ABC classification, tran
 - **QR Parser**: `src/lib/qrParser.ts` — parses `Item code: XXX` format, supports custom project labels, backward-compatible with plain barcodes
 - **Excel Export**: `src/lib/exportExcel.ts` — 5 export functions (logs, low-stock, dashboard, custom-label, project-items)
 - **Analytics**: `src/lib/analytics.ts` — ~30 PostHog events, safe no-op when disabled
+- **Marketing/Video Generation**: `remotion-video-prompts.md` contains detailed, UI-accurate specifications for building promotional videos using Remotion.
+- **Remotion Videos**: `remotion-video/` contains a complete Remotion project with 6 generated marketing videos (Video1-Video6) showcasing app features
 
 ### Important Conventions
 
@@ -104,3 +106,16 @@ All plans include: unlimited transactions, QR scanning, ABC classification, tran
 - [ ] Check if the feature needs admin vs. write vs. read-only gating
 - [ ] Run `npm run build` to confirm no TypeScript errors
 - [ ] Run `npm test` to confirm no test regressions
+
+## Key Decisions Log
+
+| Date | Decision | Context |
+|------|----------|---------|
+| 2026-03-29 | Generated 6 Remotion marketing videos | Created promotional videos using Remotion following the scene breakdowns in `remotion-video-prompts.md`. Videos match actual app UI with proper Tailwind colors (Slate-900 background, Blue-500 primary, ABC classification colors). Videos are 30-60s each covering Hero, Scanner, Dashboard, Team Management, Billing, and Manage workflows.
+
+## Repo State Notes
+
+- The Remotion marketing video work is currently on branch `codex/add-remotion-marketing-videos`.
+- Commit `f3bcc9a` (`Add Remotion marketing video assets`) contains the root-repo Remotion project, generated videos, prompt doc, and handoff/context updates.
+- PR #28 targets `main`: `https://github.com/rickadipa/InventoryCtrl/pull/28`
+- The `landing_page` directory is a separate git repo/submodule and may have uncommitted changes that are intentionally not part of the root-repo PR unless explicitly committed in that repo and then updated here.

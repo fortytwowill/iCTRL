@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
 import { User, Session, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { buildPublicAppUrl } from "@/lib/authUrls";
 import { parseFunctionInvokeError } from "@/lib/supabaseFunctionError";
 import {
   TERMS_DOCUMENT_KEY,
@@ -501,7 +502,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetPassword = async (email: string) => {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/login`,
+        redirectTo: buildPublicAppUrl("/login"),
       });
       return { error };
     } catch (error) {
@@ -511,6 +512,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updatePassword = async (newPassword: string) => {
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+
+      if (!sessionData.session) {
+        return { error: new Error("Session expired. Please sign in again.") };
+      }
+
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       return { error };
     } catch (error) {
@@ -865,6 +872,4 @@ export function useAuth() {
   }
   return context;
 }
-
-
 

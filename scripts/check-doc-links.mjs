@@ -16,6 +16,7 @@ const options = {
     { pattern: "^https?://<.*>$" },
     { pattern: "^http://localhost(:\\d+)?/.*$" },
     { pattern: "^http://127\\.0\\.0\\.1(:\\d+)?/.*$" },
+    { pattern: "^/.*$" }, // Ignore internal paths (e.g., /terms, /privacy)
   ],
 };
 

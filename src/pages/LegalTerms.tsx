@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, FileText, Loader2, Package } from "lucide-react";
+import { Loader2, Package } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,12 +12,10 @@ import {
   getFallbackTermsDocument,
   normalizeLegalDocument,
   type LegalDocument,
-  type TermsSource,
 } from "@/lib/legalTerms";
 
 export default function LegalTerms() {
   const [document, setDocument] = useState<LegalDocument | null>(null);
-  const [source, setSource] = useState<TermsSource>("remote");
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -42,7 +40,6 @@ export default function LegalTerms() {
       if (requestError) {
         console.error("Error loading legal terms:", requestError);
         setDocument(getFallbackTermsDocument());
-        setSource("fallback");
         setIsLoading(false);
         return;
       }
@@ -50,13 +47,11 @@ export default function LegalTerms() {
       const nextDocument = normalizeLegalDocument(data);
       if (!nextDocument) {
         setDocument(getFallbackTermsDocument());
-        setSource("fallback");
         setIsLoading(false);
         return;
       }
 
       setDocument(nextDocument);
-      setSource("remote");
       setIsLoading(false);
     };
 
@@ -100,30 +95,6 @@ export default function LegalTerms() {
                 </p>
               </div>
 
-              {document && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-border dark:border-white/10 bg-muted/50 dark:bg-black/20 px-4 py-3">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                      <CalendarDays className="h-3.5 w-3.5" />
-                      Effective
-                    </div>
-                    <p className="mt-2 text-sm font-medium text-foreground">
-                      {new Date(document.effectiveAt).toLocaleDateString(undefined, {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-border dark:border-white/10 bg-muted/50 dark:bg-black/20 px-4 py-3">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                      <FileText className="h-3.5 w-3.5" />
-                      Version
-                    </div>
-                    <p className="mt-2 text-sm font-medium text-foreground">{document.version}</p>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
@@ -135,11 +106,6 @@ export default function LegalTerms() {
               </div>
             ) : document ? (
               <>
-                <div className="border-b border-border/60 bg-background/60 px-6 py-3 text-xs text-muted-foreground sm:px-8">
-                  {source === "fallback"
-                    ? "Showing the bundled Terms and Conditions copy while the remote legal document sync completes."
-                    : "Showing the active Terms and Conditions currently published in InventoryCTRL."}
-                </div>
                 <div className="relative">
                   <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-gradient-to-b from-background via-background/92 to-transparent" />
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-gradient-to-t from-background via-background/92 to-transparent" />
