@@ -1,17 +1,17 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Check, Zap, Building2, Rocket, Package,
-  Loader2, ArrowRight, Star, Shield, Users,
-  AlertTriangle, CheckCircle2, Crown, Gift, Clock, X, Sparkles
+  Loader2, ArrowRight, Shield,
+  AlertTriangle, Crown, Gift, Clock, X, Sparkles, Zap, Building2, Rocket
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
+import { InteractivePlanCard } from "@/components/landing/InteractivePlanCard";
+import { PLAN_DEFINITIONS } from "@/lib/planCatalog";
 import {
   trackSubscriptionViewed,
   trackPlanSelected,
@@ -23,81 +23,12 @@ import type { SubscriptionTier } from "@/lib/analytics";
 // ─── Types ────────────────────────────────────────────────────────────────────
 type PlanKey = SubscriptionTier;
 
-interface Plan {
-  key: PlanKey;
-  name: string;
-  price: number;
-  annualPrice: number;
-  description: string;
-  icon: React.ReactNode;
-  badge?: string;
-  users: string;
-  items: string;
-  features: string[];
-  highlight: boolean;
-}
-
-// ─── Plan Definitions ─────────────────────────────────────────────────────────
-const PLANS: Plan[] = [
-  {
-    key: "starter",
-    name: "Starter",
-    price: 59.99,
-    annualPrice: 590,
-    description: "Built for small teams that need full inventory control.",
-    icon: <Zap className="h-6 w-6" />,
-    users: "Up to 5 users",
-    items: "Up to 200 items",
-    highlight: false,
-    features: [
-      "Unlimited Transactions",
-      "QR Code scanning",
-      "Critical Items Classification (ABC)",
-      "Transaction logs",
-      "Reports Export (Spreadsheet)",
-      "User role management",
-    ],
-  },
-  {
-    key: "business",
-    name: "Business",
-    price: 99.99,
-    annualPrice: 980,
-    description: "For growing operations that need more users and inventory capacity.",
-    icon: <Building2 className="h-6 w-6" />,
-    badge: "Most Popular",
-    users: "Up to 25 users",
-    items: "Up to 700 items",
-    highlight: true,
-    features: [
-      "Unlimited Transactions",
-      "QR Code scanning",
-      "Critical Items Classification (ABC)",
-      "Transaction logs",
-      "Reports Export (Spreadsheet)",
-      "User role management",
-    ],
-  },
-  {
-    key: "enterprise",
-    name: "Enterprise",
-    price: 149.99,
-    annualPrice: 1475,
-    description: "Unlimited scale for organizations with advanced inventory workflows.",
-    icon: <Rocket className="h-6 w-6" />,
-    users: "Unlimited users",
-    items: "Unlimited items",
-    highlight: false,
-    features: [
-      "Unlimited Transactions",
-      "QR Code scanning",
-      "Critical Items Classification (ABC)",
-      "Transaction logs",
-      "Reports Export (Spreadsheet)",
-      "User role management",
-    ],
-  },
-];
+// ─── Plan Icons ───────────────────────────────────────────────────────────────
+const planIcons = {
+  starter: <Zap className="h-6 w-6" />,
+  business: <Building2 className="h-6 w-6" />,
+  enterprise: <Rocket className="h-6 w-6" />,
+};
 
 // ─── Trial Active Banner (already in trial) ───────────────────────────────────
 function TrialBanner({ trialEndsAt }: { trialEndsAt: string | null }) {
@@ -226,7 +157,7 @@ export default function Subscribe() {
     }
   };
 
-  const selectedPlanConfig = PLANS.find((p) => p.key === selectedPlan)!;
+  const selectedPlanConfig = PLAN_DEFINITIONS.find((p) => p.key === selectedPlan)!;
   const totalPrice = billingInterval === "year" ? selectedPlanConfig.annualPrice : selectedPlanConfig.price;
 
   const handleSubscribe = async () => {
@@ -445,8 +376,8 @@ export default function Subscribe() {
 
         {/* ── Plan Cards ── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {PLANS.map((plan) => (
-            <PlanCard
+          {PLAN_DEFINITIONS.map((plan) => (
+            <InteractivePlanCard
               key={plan.key}
               plan={plan}
               billingInterval={billingInterval}
@@ -455,6 +386,7 @@ export default function Subscribe() {
                 setSelectedPlan(plan.key);
                 trackPlanSelected(plan.key);
               }}
+              icon={planIcons[plan.key as keyof typeof planIcons]}
             />
           ))}
         </div>
@@ -512,115 +444,5 @@ export default function Subscribe() {
         </div>
       </div>
     </div>
-  );
-}
-
-// ─── Plan Card Component ──────────────────────────────────────────────────────
-function PlanCard({
-  plan,
-  isSelected,
-  billingInterval,
-  onSelect,
-}: {
-  plan: Plan;
-  isSelected: boolean;
-  billingInterval: "month" | "year";
-  onSelect: () => void;
-}) {
-  const displayPrice = billingInterval === "year" ? plan.annualPrice : plan.price;
-  const effectiveMonthly = billingInterval === "year" ? (plan.annualPrice / 12).toFixed(2) : null;
-
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={cn(
-        "relative min-w-0 rounded-xl border p-4 text-left transition-all hover:border-primary/50 focus:outline-none sm:p-6",
-        isSelected
-          ? "border-primary bg-primary/5 ring-2 ring-primary shadow-lg shadow-primary/10"
-          : "border-border bg-card hover:bg-accent/30",
-        plan.highlight && !isSelected && "border-primary/40 bg-primary/[0.02]"
-      )}
-    >
-      {/* Badge */}
-      {plan.badge && (
-        <div className="mb-3 inline-flex sm:absolute sm:-top-3 sm:left-1/2 sm:mb-0 sm:-translate-x-1/2">
-          <Badge className="max-w-full bg-primary px-3 py-0.5 text-xs text-primary-foreground shadow">
-            <Star className="h-3 w-3 mr-1" />
-            {plan.badge}
-          </Badge>
-        </div>
-      )}
-
-      {/* Selected indicator */}
-      {isSelected && (
-        <div className="absolute top-3 right-3">
-          <CheckCircle2 className="h-5 w-5 text-primary" />
-        </div>
-      )}
-
-      {/* Icon + Name */}
-      <div className="flex items-center gap-3 mb-3">
-        <div
-          className={cn(
-            "flex h-10 w-10 items-center justify-center rounded-lg",
-            isSelected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-          )}
-        >
-          {plan.icon}
-        </div>
-        <div>
-          <h3 className="font-bold text-base break-words">{plan.name}</h3>
-          <p className="text-xs text-muted-foreground break-words">{plan.description}</p>
-        </div>
-      </div>
-
-      {/* Price */}
-      <div className="mb-4">
-        {billingInterval === "year" ? (
-          <div>
-            <div className="flex items-baseline gap-1">
-              <span className="text-3xl font-extrabold">${effectiveMonthly}</span>
-              <span className="text-muted-foreground text-sm">/mo</span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Billed ${displayPrice.toFixed(2)} annually
-            </p>
-          </div>
-        ) : (
-          <div>
-            <div className="flex items-baseline gap-1">
-              <span className="text-3xl font-extrabold">${displayPrice}</span>
-              <span className="text-muted-foreground text-sm">/mo</span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Capacity */}
-      <div className="space-y-1.5 mb-4">
-        {[
-          { icon: <Users className="h-3.5 w-3.5" />, label: plan.users },
-          { icon: <Package className="h-3.5 w-3.5" />, label: plan.items },
-        ].map((item) => (
-          <div key={item.label} className="flex items-center gap-2 text-xs font-medium">
-            <span className="text-primary">{item.icon}</span>
-            <span>{item.label}</span>
-          </div>
-        ))}
-      </div>
-
-      <Separator className="my-3" />
-
-      {/* Features */}
-      <ul className="space-y-1.5">
-        {plan.features.map((f) => (
-          <li key={f} className="flex items-center gap-2 text-xs">
-            <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
-            <span>{f}</span>
-          </li>
-        ))}
-      </ul>
-    </button>
   );
 }

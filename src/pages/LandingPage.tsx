@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   ArrowRight,
   BarChart3,
+  Building2,
   CheckCircle2,
   ClipboardList,
   FileText,
@@ -10,9 +11,11 @@ import {
   Linkedin,
   Menu,
   Package,
+  Rocket,
   ScanLine,
   ShieldCheck,
   Users,
+  Zap,
 } from "lucide-react";
 import dashboardImage from "../../Images/Dashboard.png";
 import loginImage from "../../Images/Login.png";
@@ -24,6 +27,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { buildLoginHref } from "@/lib/authNavigation";
 import { PLAN_DEFINITIONS } from "@/lib/planCatalog";
 import { ContactSection } from "@/components/landing/ContactSection";
+import { InteractivePlanCard } from "@/components/landing/InteractivePlanCard";
 import {
   Sheet,
   SheetContent,
@@ -53,6 +57,35 @@ const implementedFeatures = [
   },
 ];
 
+const showcaseFeatures = [
+  {
+    title: "Real-time Stock Visibility",
+    description: "Dashboard shows current inventory levels, ABC classifications, and low-stock alerts at a glance.",
+    icon: BarChart3,
+  },
+  {
+    title: "Job-Based Material Tracking",
+    description: "Connect every material movement to specific jobs or projects for accurate cost allocation.",
+    icon: FileText,
+  },
+  {
+    title: "Audit-Ready Reporting",
+    description: "Export transaction logs and inventory snapshots for billing, compliance, and financial reporting.",
+    icon: ClipboardList,
+  },
+  {
+    title: "Multi-Location Support",
+    description: "Manage inventory across warehouses, job sites, and vehicles with unified visibility.",
+    icon: Package,
+  },
+];
+
+const planIcons = {
+  starter: <Zap className="h-6 w-6" />,
+  business: <Building2 className="h-6 w-6" />,
+  enterprise: <Rocket className="h-6 w-6" />,
+};
+
 const faqs = [
   {
     question: "Who is InventoryCTRL built for?",
@@ -80,6 +113,7 @@ export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("");
   const [billingInterval, setBillingInterval] = useState<"month" | "year">("month");
+  const [selectedPlan, setSelectedPlan] = useState<"starter" | "business" | "enterprise">("business");
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -255,12 +289,14 @@ export default function LandingPage() {
 
         <section id="features" className="border-b border-border/60">
           <div className="container px-4 py-14 md:py-16">
-            <div className="mx-auto max-w-2xl text-center">
-              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Match the software to the way your team actually moves materials.</h2>
+            <div className="mx-auto max-w-2xl text-center space-y-3">
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+                Inventory built for the way jobs actually run.
+              </h2>
             </div>
 
             <div className="mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-              {implementedFeatures.map((feature) => {
+              {showcaseFeatures.map((feature) => {
                 const Icon = feature.icon;
                 return (
                   <Card key={feature.title} className="glass-card border-border/80">
@@ -319,67 +355,53 @@ export default function LandingPage() {
             </div>
 
             <div className="mt-10 grid gap-6 lg:grid-cols-3">
-              {PLAN_DEFINITIONS.map((plan) => {
-                const isAnnual = billingInterval === "year";
-                const displayPrice = isAnnual ? (plan.annualPrice / 12).toFixed(2) : plan.price.toFixed(2);
-                const savings = isAnnual ? (plan.price * 12 - plan.annualPrice).toFixed(2) : "0";
-
-                return (
-                <Card
+              {PLAN_DEFINITIONS.map((plan) => (
+                <InteractivePlanCard
                   key={plan.key}
-                  className={plan.highlight ? "glass-card border-primary/40 shadow-[0_24px_60px_hsl(var(--primary)/0.12)] relative" : "glass-card border-border/80 relative"}
-                >
-                  <CardContent className="flex h-full flex-col p-6">
-                    <div className="space-y-3">
-                      {plan.badge && (
-                        <Badge className="w-fit bg-accent text-accent-foreground hover:bg-accent">{plan.badge}</Badge>
-                      )}
-                      <div>
-                        <h3 className="text-2xl font-bold">{plan.name}</h3>
-                        <p className="text-sm text-muted-foreground">{plan.description}</p>
-                      </div>
-                      <div className="text-4xl font-extrabold flex items-baseline">
-                        ${displayPrice}
-                        <span className="ml-1 text-base font-medium text-muted-foreground">/mo</span>
-                      </div>
-                      {isAnnual ? (
-                        <div className="text-sm font-medium text-green-600 dark:text-green-400">
-                          Billed ${plan.annualPrice.toFixed(2)} yearly. You save ${savings}!
-                        </div>
-                      ) : (
-                        <div className="text-sm font-medium text-transparent">
-                          {/* Placeholder to keep card heights exact */}
-                          Billed monthly
-                        </div>
-                      )}
-                    </div>
+                  plan={plan}
+                  isSelected={selectedPlan === plan.key}
+                  billingInterval={billingInterval}
+                  onSelect={() => setSelectedPlan(plan.key)}
+                  icon={planIcons[plan.key as keyof typeof planIcons]}
+                />
+              ))}
+            </div>
 
-                    <div className="mt-6 space-y-3 text-sm text-muted-foreground">
-                      <div className="flex items-center gap-2">
-                        <Users className="h-4 w-4 text-primary" />
-                        <span>{plan.usersLabel}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Package className="h-4 w-4 text-primary" />
-                        <span>{plan.itemsLabel}</span>
-                      </div>
-                      {plan.features.slice(0, 4).map((feature) => (
-                        <div key={feature} className="flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-primary" />
-                          <span>{feature}</span>
-                        </div>
-                      ))}
-                    </div>
+            {/* CTA Section */}
+            <div className="mt-8 flex justify-center">
+              <Button asChild size="lg" className="gap-2">
+                <Link to={buildLoginHref({ mode: "signup", next: "/subscribe", plan: selectedPlan })}>
+                  Get Started with {PLAN_DEFINITIONS.find(p => p.key === selectedPlan)?.name}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </section>
 
-                    <div className="mt-auto pt-8">
-                      <Button asChild className="w-full" variant={plan.highlight ? "default" : "secondary"}>
-                        <Link to={buildLoginHref({ mode: "signup", next: "/subscribe", plan: plan.key })}>
-                          Subscribe
-                        </Link>
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
+        <section id="implementation-details" className="border-b border-border/60">
+          <div className="container px-4 py-14 md:py-16">
+            <div className="mx-auto max-w-2xl text-center">
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+                Match the software to the way your team actually moves materials.
+              </h2>
+            </div>
+
+            <div className="mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+              {implementedFeatures.map((feature) => {
+                const Icon = feature.icon;
+                return (
+                  <Card key={feature.title} className="glass-card border-border/80">
+                    <CardContent className="space-y-4 p-6">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                        <Icon className="h-6 w-6" />
+                      </div>
+                      <div className="space-y-2">
+                        <h3 className="text-lg font-semibold">{feature.title}</h3>
+                        <p className="text-sm leading-7 text-muted-foreground">{feature.description}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
                 );
               })}
             </div>
