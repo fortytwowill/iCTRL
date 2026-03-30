@@ -38,6 +38,9 @@ const PRICE_TO_PLAN: Record<string, PlanKey> = {
   [Deno.env.get("STRIPE_PRICE_STARTER") ?? ""]: "starter",
   [Deno.env.get("STRIPE_PRICE_BUSINESS") ?? ""]: "business",
   [Deno.env.get("STRIPE_PRICE_ENTERPRISE") ?? ""]: "enterprise",
+  [Deno.env.get("STRIPE_PRICE_STARTER_ANNUAL") ?? ""]: "starter",
+  [Deno.env.get("STRIPE_PRICE_BUSINESS_ANNUAL") ?? ""]: "business",
+  [Deno.env.get("STRIPE_PRICE_ENTERPRISE_ANNUAL") ?? ""]: "enterprise",
 };
 
 // Service-role client so we can bypass RLS and write to subscriptions table

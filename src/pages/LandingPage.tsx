@@ -79,6 +79,7 @@ const faqs = [
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("");
+  const [billingInterval, setBillingInterval] = useState<"month" | "year">("month");
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -285,11 +286,48 @@ export default function LandingPage() {
               <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Start free, then move to the plan that fits your operation.</h2>
             </div>
 
+            <div className="mt-8 flex justify-center">
+              <div className="inline-flex items-center justify-center rounded-full bg-secondary/80 p-1.5 shadow-inner border">
+                <button
+                  onClick={() => setBillingInterval("month")}
+                  className={`relative rounded-full px-6 py-2.5 text-sm font-semibold transition-all duration-200 ${
+                    billingInterval === "month"
+                      ? "bg-background text-foreground shadow-sm ring-1 ring-border"
+                      : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+                  }`}
+                >
+                  Monthly
+                </button>
+                <button
+                  onClick={() => setBillingInterval("year")}
+                  className={`relative flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold transition-all duration-200 ${
+                    billingInterval === "year"
+                      ? "bg-background text-foreground shadow-sm ring-1 ring-border"
+                      : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+                  }`}
+                >
+                  Annually 
+                  <span className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    billingInterval === "year"
+                      ? "bg-green-500/15 text-green-700 dark:text-green-400"
+                      : "bg-green-500/10 text-green-600 dark:text-green-500"
+                  }`}>
+                    Save 18%
+                  </span>
+                </button>
+              </div>
+            </div>
+
             <div className="mt-10 grid gap-6 lg:grid-cols-3">
-              {PLAN_DEFINITIONS.map((plan) => (
+              {PLAN_DEFINITIONS.map((plan) => {
+                const isAnnual = billingInterval === "year";
+                const displayPrice = isAnnual ? (plan.annualPrice / 12).toFixed(2) : plan.price.toFixed(2);
+                const savings = isAnnual ? (plan.price * 12 - plan.annualPrice).toFixed(2) : "0";
+
+                return (
                 <Card
                   key={plan.key}
-                  className={plan.highlight ? "glass-card border-primary/40 shadow-[0_24px_60px_hsl(var(--primary)/0.12)]" : "glass-card border-border/80"}
+                  className={plan.highlight ? "glass-card border-primary/40 shadow-[0_24px_60px_hsl(var(--primary)/0.12)] relative" : "glass-card border-border/80 relative"}
                 >
                   <CardContent className="flex h-full flex-col p-6">
                     <div className="space-y-3">
@@ -300,10 +338,20 @@ export default function LandingPage() {
                         <h3 className="text-2xl font-bold">{plan.name}</h3>
                         <p className="text-sm text-muted-foreground">{plan.description}</p>
                       </div>
-                      <div className="text-4xl font-extrabold">
-                        ${plan.price.toFixed(2)}
+                      <div className="text-4xl font-extrabold flex items-baseline">
+                        ${displayPrice}
                         <span className="ml-1 text-base font-medium text-muted-foreground">/mo</span>
                       </div>
+                      {isAnnual ? (
+                        <div className="text-sm font-medium text-green-600 dark:text-green-400">
+                          Billed ${plan.annualPrice.toFixed(2)} yearly. You save ${savings}!
+                        </div>
+                      ) : (
+                        <div className="text-sm font-medium text-transparent">
+                          {/* Placeholder to keep card heights exact */}
+                          Billed monthly
+                        </div>
+                      )}
                     </div>
 
                     <div className="mt-6 space-y-3 text-sm text-muted-foreground">
@@ -332,7 +380,8 @@ export default function LandingPage() {
                     </div>
                   </CardContent>
                 </Card>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>

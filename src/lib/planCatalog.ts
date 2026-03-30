@@ -13,6 +13,7 @@ export interface PlanCatalogEntry {
   features: string[];
   badge?: string;
   highlight: boolean;
+  annualPrice: number;
 }
 
 const STANDARD_FEATURES = [
@@ -36,6 +37,7 @@ export const PLAN_DEFINITIONS: PlanCatalogEntry[] = [
     maxItems: 200,
     features: [...STANDARD_FEATURES],
     highlight: false,
+    annualPrice: 590.00,
   },
   {
     key: "business",
@@ -49,6 +51,7 @@ export const PLAN_DEFINITIONS: PlanCatalogEntry[] = [
     features: [...STANDARD_FEATURES],
     badge: "Most Popular",
     highlight: true,
+    annualPrice: 980.00,
   },
   {
     key: "enterprise",
@@ -61,6 +64,7 @@ export const PLAN_DEFINITIONS: PlanCatalogEntry[] = [
     maxItems: null,
     features: [...STANDARD_FEATURES],
     highlight: false,
+    annualPrice: 1475.00,
   },
 ];
 

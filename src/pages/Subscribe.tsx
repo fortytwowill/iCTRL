@@ -27,6 +27,7 @@ interface Plan {
   key: PlanKey;
   name: string;
   price: number;
+  annualPrice: number;
   description: string;
   icon: React.ReactNode;
   badge?: string;
@@ -42,6 +43,7 @@ const PLANS: Plan[] = [
     key: "starter",
     name: "Starter",
     price: 59.99,
+    annualPrice: 590.28,
     description: "Built for small teams that need full inventory control.",
     icon: <Zap className="h-6 w-6" />,
     users: "Up to 5 users",
@@ -60,6 +62,7 @@ const PLANS: Plan[] = [
     key: "business",
     name: "Business",
     price: 99.99,
+    annualPrice: 983.88,
     description: "For growing operations that need more users and inventory capacity.",
     icon: <Building2 className="h-6 w-6" />,
     badge: "Most Popular",
@@ -79,6 +82,7 @@ const PLANS: Plan[] = [
     key: "enterprise",
     name: "Enterprise",
     price: 149.99,
+    annualPrice: 1475.88,
     description: "Unlimited scale for organizations with advanced inventory workflows.",
     icon: <Rocket className="h-6 w-6" />,
     users: "Unlimited users",
@@ -138,6 +142,7 @@ export default function Subscribe() {
   const { user, profile, isMasterAdmin } = useAuth();
 
   const [selectedPlan, setSelectedPlan] = useState<PlanKey>("business");
+  const [billingInterval, setBillingInterval] = useState<"month" | "year">("month");
   const [isLoading, setIsLoading] = useState(false);
   const [isStartingTrial, setIsStartingTrial] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -192,7 +197,8 @@ export default function Subscribe() {
     }
   };
 
-  const totalPrice = PLANS.find((p) => p.key === selectedPlan)!.price;
+  const selectedPlanConfig = PLANS.find((p) => p.key === selectedPlan)!;
+  const totalPrice = billingInterval === "year" ? selectedPlanConfig.annualPrice : selectedPlanConfig.price;
 
   const handleSubscribe = async () => {
     if (!user) return;
@@ -206,7 +212,7 @@ export default function Subscribe() {
       // Track checkout started
       trackCheckoutStarted({
         plan: selectedPlan,
-        billingPeriod: 'monthly',
+        billingPeriod: billingInterval === "year" ? 'yearly' : 'monthly',
       });
 
       const successUrl = `${window.location.origin}/subscribe?success=true`;
@@ -215,6 +221,7 @@ export default function Subscribe() {
       const response = await supabase.functions.invoke("create-checkout-session", {
         body: {
           plan: selectedPlan,
+          interval: billingInterval,
           successUrl,
           cancelUrl,
         },
@@ -369,12 +376,51 @@ export default function Subscribe() {
           </div>
         )}
 
+        {/* ── Billing Toggle ── */}
+        <div className="flex justify-center mb-6">
+          <div className="inline-flex items-center justify-center p-1.5 rounded-full bg-secondary/80 border shadow-inner">
+            <button
+              type="button"
+              className={cn(
+                "rounded-full px-6 py-2.5 text-sm font-semibold transition-all duration-200",
+                billingInterval === "month"
+                  ? "bg-background text-foreground shadow-sm ring-1 ring-border"
+                  : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+              )}
+              onClick={() => setBillingInterval("month")}
+            >
+              Billed Monthly
+            </button>
+            <button
+              type="button"
+              className={cn(
+                "rounded-full px-6 py-2.5 text-sm font-semibold transition-all duration-200 flex items-center gap-2",
+                billingInterval === "year"
+                  ? "bg-background text-foreground shadow-sm ring-1 ring-border"
+                  : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+              )}
+              onClick={() => setBillingInterval("year")}
+            >
+              Billed Annually
+              <Badge variant="secondary" className={cn(
+                "px-1.5 py-0 text-[10px] font-bold", 
+                billingInterval === "year" 
+                  ? "bg-green-500/15 text-green-700 dark:text-green-400" 
+                  : "bg-green-500/10 text-green-600 dark:text-green-500"
+              )}>
+                Save 18%
+              </Badge>
+            </button>
+          </div>
+        </div>
+
         {/* ── Plan Cards ── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {PLANS.map((plan) => (
             <PlanCard
               key={plan.key}
               plan={plan}
+              billingInterval={billingInterval}
               isSelected={selectedPlan === plan.key}
               onSelect={() => {
                 setSelectedPlan(plan.key);
@@ -393,11 +439,11 @@ export default function Subscribe() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-semibold text-lg capitalize">{selectedPlan} Plan</span>
                   <span className="text-muted-foreground">
-                    — ${PLANS.find((p) => p.key === selectedPlan)!.price}/mo
+                    — ${totalPrice.toFixed(2)}/{billingInterval === "year" ? "yr" : "mo"}
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Billed monthly · Cancel anytime
+                  Billed {billingInterval === "year" ? "annually" : "monthly"} · Cancel anytime
                 </p>
               </div>
 
@@ -416,7 +462,7 @@ export default function Subscribe() {
                   ) : (
                     <Crown className="h-4 w-4" />
                   )}
-                  {isLoading ? "Redirecting to Stripe..." : `Subscribe — $${totalPrice.toFixed(2)}/mo`}
+                  {isLoading ? "Redirecting to Stripe..." : `Subscribe — $${totalPrice.toFixed(2)}/${billingInterval === "year" ? "yr" : "mo"}`}
                   {!isLoading && <ArrowRight className="h-4 w-4" />}
                 </Button>
                 <p className="text-xs text-muted-foreground sm:text-right">
@@ -444,12 +490,17 @@ export default function Subscribe() {
 function PlanCard({
   plan,
   isSelected,
+  billingInterval,
   onSelect,
 }: {
   plan: Plan;
   isSelected: boolean;
+  billingInterval: "month" | "year";
   onSelect: () => void;
 }) {
+  const displayPrice = billingInterval === "year" ? plan.annualPrice : plan.price;
+  const effectiveMonthly = billingInterval === "year" ? (plan.annualPrice / 12).toFixed(2) : null;
+
   return (
     <button
       type="button"
@@ -497,8 +548,24 @@ function PlanCard({
 
       {/* Price */}
       <div className="mb-4">
-        <span className="text-3xl font-extrabold">${plan.price}</span>
-        <span className="text-muted-foreground text-sm">/mo</span>
+        {billingInterval === "year" ? (
+          <div>
+            <div className="flex items-baseline gap-1">
+              <span className="text-3xl font-extrabold">${effectiveMonthly}</span>
+              <span className="text-muted-foreground text-sm">/mo</span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Billed ${displayPrice.toFixed(2)} annually
+            </p>
+          </div>
+        ) : (
+          <div>
+            <div className="flex items-baseline gap-1">
+              <span className="text-3xl font-extrabold">${displayPrice}</span>
+              <span className="text-muted-foreground text-sm">/mo</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Capacity */}

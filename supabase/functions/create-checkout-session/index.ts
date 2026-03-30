@@ -126,39 +126,57 @@ function corsHeaders(req: Request) {
 // - starter: $59.99
 // - business: $99.99
 // - enterprise: $149.99
-const PRICE_IDS: Record<PlanKey, string> = {
+const MONTHLY_PRICE_IDS: Record<PlanKey, string> = {
   starter:    Deno.env.get("STRIPE_PRICE_STARTER")    ?? "",
   business:   Deno.env.get("STRIPE_PRICE_BUSINESS")   ?? "",
   enterprise: Deno.env.get("STRIPE_PRICE_ENTERPRISE") ?? "",
+};
+const ANNUAL_PRICE_IDS: Record<PlanKey, string> = {
+  starter:    Deno.env.get("STRIPE_PRICE_STARTER_ANNUAL")    ?? "",
+  business:   Deno.env.get("STRIPE_PRICE_BUSINESS_ANNUAL")   ?? "",
+  enterprise: Deno.env.get("STRIPE_PRICE_ENTERPRISE_ANNUAL") ?? "",
 };
 const EXPECTED_MONTHLY_PRICE_CENTS: Record<PlanKey, number> = {
   starter: 5999,
   business: 9999,
   enterprise: 14999,
 };
-const PRICE_ENV_BY_PLAN: Record<PlanKey, string> = {
+const EXPECTED_ANNUAL_PRICE_CENTS: Record<PlanKey, number> = {
+  starter: 59000,
+  business: 98000,
+  enterprise: 147500,
+};
+const MONTHLY_PRICE_ENV_BY_PLAN: Record<PlanKey, string> = {
   starter: "STRIPE_PRICE_STARTER",
   business: "STRIPE_PRICE_BUSINESS",
   enterprise: "STRIPE_PRICE_ENTERPRISE",
+};
+const ANNUAL_PRICE_ENV_BY_PLAN: Record<PlanKey, string> = {
+  starter: "STRIPE_PRICE_STARTER_ANNUAL",
+  business: "STRIPE_PRICE_BUSINESS_ANNUAL",
+  enterprise: "STRIPE_PRICE_ENTERPRISE_ANNUAL",
 };
 const validatedPriceCache = new Set<string>();
 
 async function ensureStripePriceMatchesPlan(
   stripeClient: Stripe,
   plan: PlanKey,
-  priceId: string
+  priceId: string,
+  expectedInterval: "month" | "year"
 ) {
   if (validatedPriceCache.has(priceId)) return;
 
   const price = await stripeClient.prices.retrieve(priceId);
-  const expectedAmount = EXPECTED_MONTHLY_PRICE_CENTS[plan];
+  const expectedAmount = expectedInterval === "year" 
+    ? EXPECTED_ANNUAL_PRICE_CENTS[plan]
+    : EXPECTED_MONTHLY_PRICE_CENTS[plan];
   const interval = price.recurring?.interval ?? null;
 
   if (!price.active) {
     throw new Error(`Stripe price ${priceId} for '${plan}' is inactive`);
   }
-  if (price.type !== "recurring" || interval !== "month") {
-    throw new Error(`Stripe price ${priceId} for '${plan}' must be recurring monthly`);
+  if (price.type !== "recurring" || interval !== expectedInterval) {
+    throw new Error(`Stripe price ${priceId} for '${plan}' must be recurring ${expectedInterval}ly`);
   }
   if (price.unit_amount !== expectedAmount) {
     throw new Error(
@@ -217,10 +235,12 @@ Deno.serve(async (req) => {
     // ── Parse request body ──────────────────────────────────────────────────
     const body = await req.json().catch(() => null) as {
       plan?: string;
+      interval?: "month" | "year";
       successUrl?: string;
       cancelUrl?: string;
     } | null;
     const plan = body?.plan as PlanKey | undefined;
+    const interval = body?.interval === "year" ? "year" : "month";
     const isValidPlan = !!plan && ["starter", "business", "enterprise"].includes(plan);
 
     if (!isValidPlan || !plan) {
@@ -229,11 +249,15 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
-    const selectedPriceId = PRICE_IDS[plan];
+
+    const priceIdsMap = interval === "year" ? ANNUAL_PRICE_IDS : MONTHLY_PRICE_IDS;
+    const envMap = interval === "year" ? ANNUAL_PRICE_ENV_BY_PLAN : MONTHLY_PRICE_ENV_BY_PLAN;
+
+    const selectedPriceId = priceIdsMap[plan];
     if (!selectedPriceId) {
       return new Response(
         JSON.stringify({
-          error: `Missing ${PRICE_ENV_BY_PLAN[plan]} in function secrets for plan '${plan}'`,
+          error: `Missing ${envMap[plan]} in function secrets for plan '${plan}' (${interval})`,
         }),
         {
           status: 500,
@@ -241,7 +265,7 @@ Deno.serve(async (req) => {
         }
       );
     }
-    await ensureStripePriceMatchesPlan(stripe, plan, selectedPriceId);
+    await ensureStripePriceMatchesPlan(stripe, plan, selectedPriceId, interval);
 
     // ── Fetch organization info ─────────────────────────────────────────────
     const { data: profile, error: profileError } = await supabase

@@ -20,10 +20,16 @@ const allowedOrigins = configuredOrigin
   .map((value) => value.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
-const PRICE_IDS: Record<PlanKey, string> = {
+const MONTHLY_PRICE_IDS: Record<PlanKey, string> = {
   starter: Deno.env.get("STRIPE_PRICE_STARTER") ?? "",
   business: Deno.env.get("STRIPE_PRICE_BUSINESS") ?? "",
   enterprise: Deno.env.get("STRIPE_PRICE_ENTERPRISE") ?? "",
+};
+
+const ANNUAL_PRICE_IDS: Record<PlanKey, string> = {
+  starter: Deno.env.get("STRIPE_PRICE_STARTER_ANNUAL") ?? "",
+  business: Deno.env.get("STRIPE_PRICE_BUSINESS_ANNUAL") ?? "",
+  enterprise: Deno.env.get("STRIPE_PRICE_ENTERPRISE_ANNUAL") ?? "",
 };
 
 const EXPECTED_MONTHLY_PRICE_CENTS: Record<PlanKey, number> = {
@@ -32,10 +38,19 @@ const EXPECTED_MONTHLY_PRICE_CENTS: Record<PlanKey, number> = {
   enterprise: 14999,
 };
 
+const EXPECTED_ANNUAL_PRICE_CENTS: Record<PlanKey, number> = {
+  starter: 59000,
+  business: 98000,
+  enterprise: 147500,
+};
+
 const PRICE_TO_PLAN: Record<string, PlanKey> = {
-  [PRICE_IDS.starter]: "starter",
-  [PRICE_IDS.business]: "business",
-  [PRICE_IDS.enterprise]: "enterprise",
+  [MONTHLY_PRICE_IDS.starter]: "starter",
+  [MONTHLY_PRICE_IDS.business]: "business",
+  [MONTHLY_PRICE_IDS.enterprise]: "enterprise",
+  [ANNUAL_PRICE_IDS.starter]: "starter",
+  [ANNUAL_PRICE_IDS.business]: "business",
+  [ANNUAL_PRICE_IDS.enterprise]: "enterprise",
 };
 
 const validatedPriceCache = new Set<string>();
@@ -111,19 +126,22 @@ function getNextTier(plan: PlanKey): UpgradeTargetPlan | null {
 async function ensureStripePriceMatchesPlan(
   stripeClient: Stripe,
   plan: PlanKey,
-  priceId: string
+  priceId: string,
+  expectedInterval: "month" | "year"
 ) {
   if (validatedPriceCache.has(priceId)) return;
 
   const price = await stripeClient.prices.retrieve(priceId);
-  const expectedAmount = EXPECTED_MONTHLY_PRICE_CENTS[plan];
+  const expectedAmount = expectedInterval === "year" 
+    ? EXPECTED_ANNUAL_PRICE_CENTS[plan]
+    : EXPECTED_MONTHLY_PRICE_CENTS[plan];
   const interval = price.recurring?.interval ?? null;
 
   if (!price.active) {
     throw new Error(`Stripe price ${priceId} for '${plan}' is inactive`);
   }
-  if (price.type !== "recurring" || interval !== "month") {
-    throw new Error(`Stripe price ${priceId} for '${plan}' must be recurring monthly`);
+  if (price.type !== "recurring" || interval !== expectedInterval) {
+    throw new Error(`Stripe price ${priceId} for '${plan}' must be recurring ${expectedInterval}ly`);
   }
   if (price.unit_amount !== expectedAmount) {
     throw new Error(
@@ -213,8 +231,9 @@ Deno.serve(async (req) => {
       });
     }
 
-    const body = await req.json().catch(() => null) as { targetPlan?: string } | null;
+    const body = await req.json().catch(() => null) as { targetPlan?: string; interval?: "month" | "year" } | null;
     const targetPlan = body?.targetPlan as UpgradeTargetPlan | undefined;
+    const interval = body?.interval === "year" ? "year" : "month";
     if (!targetPlan || (targetPlan !== "business" && targetPlan !== "enterprise")) {
       return new Response(JSON.stringify({ error: "targetPlan must be 'business' or 'enterprise'" }), {
         status: 400,
@@ -286,14 +305,14 @@ Deno.serve(async (req) => {
       );
     }
 
-    const targetPriceId = PRICE_IDS[targetPlan];
+    const targetPriceId = interval === "year" ? ANNUAL_PRICE_IDS[targetPlan] : MONTHLY_PRICE_IDS[targetPlan];
     if (!targetPriceId) {
-      return new Response(JSON.stringify({ error: `Missing Stripe price configuration for ${targetPlan}` }), {
+      return new Response(JSON.stringify({ error: `Missing Stripe price configuration for ${targetPlan} (${interval})` }), {
         status: 500,
         headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
-    await ensureStripePriceMatchesPlan(stripe, targetPlan, targetPriceId);
+    await ensureStripePriceMatchesPlan(stripe, targetPlan, targetPriceId, interval);
 
     const subscriptionItem = stripeSub.items.data[0];
     if (!subscriptionItem?.id) {

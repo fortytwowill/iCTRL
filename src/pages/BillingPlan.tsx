@@ -82,6 +82,8 @@ export default function BillingPlan() {
   const [subscription, setSubscription] = useState<OrgSubscriptionRow | null>(null);
   const [snapshot, setSnapshot] = useState<PlanLimitsSnapshot | null>(null);
   const [selectedDowngradePlan, setSelectedDowngradePlan] = useState<PaidPlanTier | null>(null);
+  const [upgradeInterval, setUpgradeInterval] = useState<"month" | "year">("month");
+  const [downgradeInterval, setDowngradeInterval] = useState<"month" | "year">("month");
 
   const loadBillingData = useCallback(async () => {
     setIsLoading(true);
@@ -226,7 +228,7 @@ export default function BillingPlan() {
 
       const accessToken = await getAccessToken();
       const response = await supabase.functions.invoke("upgrade-subscription-plan", {
-        body: { targetPlan: nextTier },
+        body: { targetPlan: nextTier, interval: upgradeInterval },
         headers: {
           apikey: SUPABASE_ANON_KEY,
           Authorization: `Bearer ${accessToken}`,
@@ -257,7 +259,7 @@ export default function BillingPlan() {
     try {
       const accessToken = await getAccessToken();
       const response = await supabase.functions.invoke("schedule-subscription-downgrade", {
-        body: { targetPlan: selectedDowngradePlan },
+        body: { targetPlan: selectedDowngradePlan, interval: downgradeInterval },
         headers: {
           apikey: SUPABASE_ANON_KEY,
           Authorization: `Bearer ${accessToken}`,
@@ -394,7 +396,7 @@ export default function BillingPlan() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CreditCard className="h-5 w-5 text-primary" />
-              Current Plan
+              Current Plan Tier
             </CardTitle>
             <CardDescription>{currentPlan.description}</CardDescription>
           </CardHeader>
@@ -486,6 +488,21 @@ export default function BillingPlan() {
                 <p>
                   <strong>Items:</strong> {nextComparison.next.itemsLabel} ({nextComparison.gainedItems})
                 </p>
+                <div className="pt-2">
+                  <span className="text-xs font-semibold uppercase text-muted-foreground mr-3">Billing Cycle</span>
+                  <Select
+                    value={upgradeInterval}
+                    onValueChange={(val) => setUpgradeInterval(val as "month" | "year")}
+                  >
+                    <SelectTrigger className="w-[180px] h-8 text-xs inline-flex">
+                      <SelectValue placeholder="Billing interval" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="month">Monthly (${nextComparison.next.price.toFixed(2)}/mo)</SelectItem>
+                      <SelectItem value="year">Annually (${nextComparison.next.annualPrice.toFixed(2)}/yr)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
               {hasPendingChange && (
                 <p className="text-sm text-muted-foreground">
@@ -523,7 +540,7 @@ export default function BillingPlan() {
         <CardContent className="space-y-4">
           {lowerTierOptions.length > 0 ? (
             <>
-              <div className="max-w-xs">
+              <div className="max-w-xs flex flex-col gap-3">
                 <Select
                   value={selectedDowngradePlan ?? undefined}
                   onValueChange={(value) => setSelectedDowngradePlan(value as PaidPlanTier)}
@@ -542,12 +559,27 @@ export default function BillingPlan() {
                     })}
                   </SelectContent>
                 </Select>
+
+                {selectedDowngradePlan && (
+                  <Select
+                    value={downgradeInterval}
+                    onValueChange={(val) => setDowngradeInterval(val as "month" | "year")}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Billing interval" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="month">Monthly (${getPlanDefinition(selectedDowngradePlan)?.price.toFixed(2)}/mo)</SelectItem>
+                      <SelectItem value="year">Annually (${getPlanDefinition(selectedDowngradePlan)?.annualPrice.toFixed(2)}/yr)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
 
               {downgradeComparison && (
                 <div className="rounded-md border bg-muted/30 p-4 text-sm space-y-2">
                   <p>
-                    <strong>Target:</strong> {downgradeComparison.target.name} (${downgradeComparison.target.price.toFixed(2)}/mo)
+                    <strong>Target:</strong> {downgradeComparison.target.name}
                   </p>
                   <p>
                     <strong>Users:</strong> {downgradeComparison.target.usersLabel} ({downgradeComparison.lostUsers})

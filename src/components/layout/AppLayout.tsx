@@ -361,7 +361,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main className="container px-4 sm:px-6 py-6 pb-24 md:pb-6 overflow-x-hidden page-enter">
+      <main className="container px-4 sm:px-6 py-6 pb-24 md:pb-6 page-enter">
         {children ?? <Outlet />}
       </main>
 
