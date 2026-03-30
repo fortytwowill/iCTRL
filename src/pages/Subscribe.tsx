@@ -139,7 +139,7 @@ function SuccessBanner() {
 export default function Subscribe() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, profile, isMasterAdmin } = useAuth();
+  const { user, profile, isMasterAdmin, refreshProfile } = useAuth();
 
   const [selectedPlan, setSelectedPlan] = useState<PlanKey>("business");
   const [billingInterval, setBillingInterval] = useState<"month" | "year">("month");
@@ -169,13 +169,42 @@ export default function Subscribe() {
 
   // Handle Stripe redirect back
   useEffect(() => {
-    if (isSuccessRedirect) {
+    if (isSuccessRedirect && user) {
       setIsSuccess(true);
-      // After a short delay, redirect to dashboard
-      const timer = setTimeout(() => navigate("/"), 4000);
-      return () => clearTimeout(timer);
+      
+      // Actively poll the database for subscription activation
+      const pollInterval = setInterval(async () => {
+        try {
+          const { data, error } = await supabase
+            .from("organizations")
+            .select("subscription_status")
+            .single();
+            
+          // If the webhook has flipped the status to active, trigger the redirect
+          if (!error && (data?.subscription_status === "active" || data?.subscription_status === "trialing")) {
+            clearInterval(pollInterval);
+            // Refresh the AuthContext so ProtectedRoute immediately recognizes the new state
+            await refreshProfile();
+            navigate("/");
+          }
+        } catch (e) {
+          console.error("Polling error:", e);
+        }
+      }, 2000); // Check every 2 seconds
+      
+      // Fallback timeout inside useEffect just in case Stripe takes unusually long
+      const fallbackTimer = setTimeout(async () => {
+        clearInterval(pollInterval);
+        await refreshProfile();
+        navigate("/");
+      }, 15000);
+
+      return () => {
+        clearInterval(pollInterval);
+        clearTimeout(fallbackTimer);
+      };
     }
-  }, [isSuccessRedirect, navigate]);
+  }, [isSuccessRedirect, navigate, user, refreshProfile]);
 
   // Start free trial handler
   const handleStartTrial = async () => {
