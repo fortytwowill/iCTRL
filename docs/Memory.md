@@ -476,7 +476,7 @@ This lock exists because invitation and user-management regressions reappeared w
 
 ### Locked Invariants
 
-- `invite-user`, `accept-invitation`, `delete-user`, `cancel-invitation`, and `update-user-role` must run with `verify_jwt = false`.
+- `invite-user`, `accept-invitation`, `delete-user`, `cancel-invitation`, `update-user-role`, and `accept-platform-terms` must run with `verify_jwt = false`.
 
 - Each of those functions must authenticate requests in-code via `userClient.auth.getUser()`.
 

@@ -88,8 +88,9 @@ Deno.serve(async (req) => {
     const user = authData.user;
 
     if (authError || !user || !user.email) {
+      console.error("Auth Failed:", { authError, hasUser: !!user, hasEmail: !!user?.email });
       return jsonResponse(
-        { success: false, code: "unauthorized", error: "Unauthorized - please log in again" },
+        { success: false, code: "unauthorized", error: "Unauthorized - please log in again", debugDetails: { authError, hasUser: !!user, hasEmail: !!user?.email } },
         cors,
         401,
       );
