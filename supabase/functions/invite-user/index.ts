@@ -71,6 +71,9 @@ Deno.serve(async (req) => {
       );
     }
 
+    const jwtMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    const accessToken = jwtMatch ? jwtMatch[1].trim() : authHeader;
+
     const userClient = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_ANON_KEY")!,
@@ -83,8 +86,7 @@ Deno.serve(async (req) => {
     );
 
     // 1. Authenticate caller
-    const { data: authData, error: authError } =
-      await userClient.auth.getUser();
+    const { data: authData, error: authError } = await userClient.auth.getUser(accessToken);
     if (authError || !authData.user) {
       return jsonResponse(
         { success: false, code: "unauthorized", error: "Unauthorized" },

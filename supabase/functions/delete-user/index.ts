@@ -17,6 +17,22 @@ Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
   const corsHeaders = buildCorsHeaders(origin);
 
+const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
+
+function buildCorsHeaders(origin: string | null) {
+  const allowOrigin = origin || allowedOrigin || "*";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    Vary: "Origin",
+  };
+}
+
+Deno.serve(async (req) => {
+  const origin = req.headers.get("origin");
+  const corsHeaders = buildCorsHeaders(origin);
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -34,6 +50,9 @@ Deno.serve(async (req) => {
       });
     }
 
+    const jwtMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    const accessToken = jwtMatch ? jwtMatch[1].trim() : authHeader;
+
     const userClient = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_ANON_KEY")!,
@@ -45,7 +64,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { data: authData, error: authError } = await userClient.auth.getUser();
+    const { data: authData, error: authError } = await userClient.auth.getUser(accessToken);
     if (authError || !authData.user) {
       return new Response(JSON.stringify({
         success: false,

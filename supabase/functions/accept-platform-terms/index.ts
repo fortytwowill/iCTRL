@@ -76,12 +76,15 @@ Deno.serve(async (req) => {
       );
     }
 
+    const jwtMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    const accessToken = jwtMatch ? jwtMatch[1].trim() : authHeader;
+
     const userClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
     });
     const adminClient = createClient(supabaseUrl, supabaseServiceKey);
 
-    const { data: authData, error: authError } = await userClient.auth.getUser();
+    const { data: authData, error: authError } = await userClient.auth.getUser(accessToken);
     const user = authData.user;
 
     if (authError || !user || !user.email) {

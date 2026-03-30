@@ -221,7 +221,7 @@ Deno.serve(async (req) => {
       { global: { headers: { Authorization: `Bearer ${token}` } } }
     );
 
-    const { data: userData, error: userError } = await supabaseAuth.auth.getUser();
+    const { data: userData, error: userError } = await supabaseAuth.auth.getUser(token);
     if (userError || !userData.user) {
       return new Response(JSON.stringify({ error: "Invalid JWT token" }), {
         status: 401,
