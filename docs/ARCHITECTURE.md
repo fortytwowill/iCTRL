@@ -87,3 +87,4 @@ See detailed taxonomy: `docs/reference/posthog-event-taxonomy.md`.
 - `docs/reference/stripe-billing-flow.md`
 - `docs/reference/stripe-secrets-and-config.md`
 - `docs/reference/posthog-implementation.md`
+- `docs/reference/posthog-event-taxonomy.md`
