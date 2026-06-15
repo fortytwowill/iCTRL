@@ -26,6 +26,7 @@ import { getPlanDefinition, isPaidPlan } from "@/lib/planCatalog";
 import { shouldShowBillingNav, shouldShowBillingPlanCta } from "@/lib/billingAccess";
 import { fullWidthClassName } from "react-remove-scroll-bar";
 import { usePlanStatus } from "@/hooks/usePlanStatus";
+import { BugReportDialog } from "@/components/bug-report/BugReportDialog";
 
 const mainNavItems = [
   { path: "/", label: "Inventory", icon: Package },
@@ -398,6 +399,8 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           })}
         </div>
       </nav>
+
+      <BugReportDialog />
     </div>
   );
 }
