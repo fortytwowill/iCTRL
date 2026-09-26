@@ -435,7 +435,7 @@ organizations ──┬── profiles (users)
 
 | **Responsive design** | Mobile + desktop layouts via `use-mobile` hook and responsive Tailwind classes |
 
-| **Theme support** | Dark/light toggle via `next-themes` |
+| **Theme support** | Dark/light/system toggle via `next-themes` |
 
 | **Notifications** | Toast messages via `sonner` |
 

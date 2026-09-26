@@ -39,7 +39,7 @@ This repository contains:
 - Routing is defined in `src/App.tsx`
 - The entire app is wrapped by `AuthProvider`
 - Query caching is handled through a single `QueryClient`
-- Theme support is present, but the app defaults to light mode
+- Theme support uses `next-themes` with a three-mode toggle (system/light/dark); the app defaults to system mode
 
 ### Auth and user state
 
