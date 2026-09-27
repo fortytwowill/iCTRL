@@ -1,0 +1,2754 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Strix",
+          "informationUri": "https://strix.ai",
+          "rules": [
+            {
+              "id": "CVE-2026-41242",
+              "name": "CVE-2026-41242 in protobufjs 7.5.4",
+              "shortDescription": {
+                "text": "CVE-2026-41242 in protobufjs 7.5.4"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` pins `protobufjs` **7.5.4**, which Trivy maps to **CVE-2026-41242**. The published NVD base score is **9.8** and the fixed versions are `7.5.5` and `8.0.1`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` pins `protobufjs` **7.5.4**, which Trivy maps to **CVE-2026-41242**. The published NVD base score is **9.8** and the fixed versions are `7.5.5` and `8.0.1`.\n\nA crafted protobuf payload can reach the vulnerable parser through the PostHog telemetry dependency chain, enabling the advisory’s critical impact against a process that parses attacker-controlled protobuf data.\n\nUpgrade the `posthog-js` dependency to a release that resolves `protobufjs` to `7.5.5` or later, or enforce a compatible npm override for `protobufjs`. Regenerate and review `package-lock.json`, then run the application and build tests.",
+                "markdown": "`package-lock.json` pins `protobufjs` **7.5.4**, which Trivy maps to **CVE-2026-41242**. The published NVD base score is **9.8** and the fixed versions are `7.5.5` and `8.0.1`.\n\nA crafted protobuf payload can reach the vulnerable parser through the PostHog telemetry dependency chain, enabling the advisory’s critical impact against a process that parses attacker-controlled protobuf data.\n\nUpgrade the `posthog-js` dependency to a release that resolves `protobufjs` to `7.5.5` or later, or enforce a compatible npm override for `protobufjs`. Regenerate and review `package-lock.json`, then run the application and build tests."
+              },
+              "properties": {
+                "security-severity": "9.8",
+                "tags": [
+                  "security",
+                  "CVE-2026-41242",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2022-37601",
+              "name": "CVE-2022-37601 in loader-utils 2.0.2",
+              "shortDescription": {
+                "text": "CVE-2022-37601 in loader-utils 2.0.2"
+              },
+              "fullDescription": {
+                "text": "`remotion-video/package-lock.json` pins `loader-utils` **2.0.2**, affected by **CVE-2022-37601**. The published NVD base score is **9.8**; `2.0.3` and `1.4.1` are fixed versions."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`remotion-video/package-lock.json` pins `loader-utils` **2.0.2**, affected by **CVE-2022-37601**. The published NVD base score is **9.8**; `2.0.3` and `1.4.1` are fixed versions.\n\nThe vulnerable loader utility can permit prototype-pollution-driven integrity compromise when processing attacker-controlled loader options during the Remotion build toolchain.\n\nUpgrade the Remotion toolchain or add a compatible npm override so `loader-utils` resolves to `2.0.3` or later. Regenerate `remotion-video/package-lock.json` and rerun the Remotion build.",
+                "markdown": "`remotion-video/package-lock.json` pins `loader-utils` **2.0.2**, affected by **CVE-2022-37601**. The published NVD base score is **9.8**; `2.0.3` and `1.4.1` are fixed versions.\n\nThe vulnerable loader utility can permit prototype-pollution-driven integrity compromise when processing attacker-controlled loader options during the Remotion build toolchain.\n\nUpgrade the Remotion toolchain or add a compatible npm override so `loader-utils` resolves to `2.0.3` or later. Regenerate `remotion-video/package-lock.json` and rerun the Remotion build."
+              },
+              "properties": {
+                "security-severity": "9.8",
+                "tags": [
+                  "security",
+                  "CVE-2022-37601",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-4800",
+              "name": "CVE-2026-4800 in lodash 4.17.21",
+              "shortDescription": {
+                "text": "CVE-2026-4800 in lodash 4.17.21"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` resolves `lodash` **4.17.21**, affected by **CVE-2026-4800**. Trivy records the NVD base score as **9.8** and identifies `4.18.0` as fixed."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` resolves `lodash` **4.17.21**, affected by **CVE-2026-4800**. Trivy records the NVD base score as **9.8** and identifies `4.18.0` as fixed.\n\nIf attacker-controlled values reach the affected Lodash operation through a consuming dependency, the advisory permits broad confidentiality, integrity, and availability impact in the build or application process.\n\nUpgrade the consuming `recharts` dependency to a release that resolves Lodash to `4.18.0` or later, or enforce a tested npm override. Regenerate `package-lock.json` and rerun application tests.",
+                "markdown": "`package-lock.json` resolves `lodash` **4.17.21**, affected by **CVE-2026-4800**. Trivy records the NVD base score as **9.8** and identifies `4.18.0` as fixed.\n\nIf attacker-controlled values reach the affected Lodash operation through a consuming dependency, the advisory permits broad confidentiality, integrity, and availability impact in the build or application process.\n\nUpgrade the consuming `recharts` dependency to a release that resolves Lodash to `4.18.0` or later, or enforce a tested npm override. Regenerate `package-lock.json` and rerun application tests."
+              },
+              "properties": {
+                "security-severity": "9.8",
+                "tags": [
+                  "security",
+                  "CVE-2026-4800",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-27606",
+              "name": "CVE-2026-27606 in rollup 4.24.0",
+              "shortDescription": {
+                "text": "CVE-2026-27606 in rollup 4.24.0"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` pins `rollup` **4.24.0**, affected by **CVE-2026-27606**. Trivy records the NVD base score as **9.8**; fixed releases begin at `4.59.0`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` pins `rollup` **4.24.0**, affected by **CVE-2026-27606**. Trivy records the NVD base score as **9.8**; fixed releases begin at `4.59.0`.\n\nThe vulnerable bundler can enable arbitrary code execution or build-output compromise when processing attacker-controlled module or plugin input in a build environment.\n\nUpgrade Vite and its Rollup dependency to a release resolving Rollup to `4.59.0` or later, or apply a compatible npm override. Regenerate `package-lock.json` and rerun production builds.",
+                "markdown": "`package-lock.json` pins `rollup` **4.24.0**, affected by **CVE-2026-27606**. Trivy records the NVD base score as **9.8**; fixed releases begin at `4.59.0`.\n\nThe vulnerable bundler can enable arbitrary code execution or build-output compromise when processing attacker-controlled module or plugin input in a build environment.\n\nUpgrade Vite and its Rollup dependency to a release resolving Rollup to `4.59.0` or later, or apply a compatible npm override. Regenerate `package-lock.json` and rerun production builds."
+              },
+              "properties": {
+                "security-severity": "9.8",
+                "tags": [
+                  "security",
+                  "CVE-2026-27606",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-45623",
+              "name": "CVE-2026-45623 in postcss 8.5.6",
+              "shortDescription": {
+                "text": "CVE-2026-45623 in postcss 8.5.6"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` resolves `postcss` **8.5.6**, affected by **CVE-2026-45623**. Trivy records the NVD base score as **9.1** and identifies `8.5.12` as fixed."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` resolves `postcss` **8.5.6**, affected by **CVE-2026-45623**. Trivy records the NVD base score as **9.1** and identifies `8.5.12` as fixed.\n\nA crafted stylesheet or parser input processed by PostCSS can cause the advisory’s high-impact integrity/confidentiality compromise in the build pipeline.\n\nUpgrade the root `postcss` devDependency to `8.5.12` or later and update compatible Tailwind/PostCSS plugins. Regenerate `package-lock.json` and rerun the production build.",
+                "markdown": "`package-lock.json` resolves `postcss` **8.5.6**, affected by **CVE-2026-45623**. Trivy records the NVD base score as **9.1** and identifies `8.5.12` as fixed.\n\nA crafted stylesheet or parser input processed by PostCSS can cause the advisory’s high-impact integrity/confidentiality compromise in the build pipeline.\n\nUpgrade the root `postcss` devDependency to `8.5.12` or later and update compatible Tailwind/PostCSS plugins. Regenerate `package-lock.json` and rerun the production build."
+              },
+              "properties": {
+                "security-severity": "9.1",
+                "tags": [
+                  "security",
+                  "CVE-2026-45623",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-22029",
+              "name": "CVE-2026-22029 in @remix-run/router 1.23.0",
+              "shortDescription": {
+                "text": "CVE-2026-22029 in @remix-run/router 1.23.0"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` pins `@remix-run/router` **1.23.0**, affected by **CVE-2026-22029**. Trivy records NVD CVSS **6.1** and a fixed release of `1.23.2`."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "`package-lock.json` pins `@remix-run/router` **1.23.0**, affected by **CVE-2026-22029**. Trivy records NVD CVSS **6.1** and a fixed release of `1.23.2`.\n\nA crafted route or navigation input can trigger the advisory’s cross-boundary confidentiality and integrity impact in applications using the vulnerable router.\n\nUpgrade `react-router-dom` and `react-router` to versions resolving `@remix-run/router` to `1.23.2` or later; regenerate the lockfile and run routing tests.",
+                "markdown": "`package-lock.json` pins `@remix-run/router` **1.23.0**, affected by **CVE-2026-22029**. Trivy records NVD CVSS **6.1** and a fixed release of `1.23.2`.\n\nA crafted route or navigation input can trigger the advisory’s cross-boundary confidentiality and integrity impact in applications using the vulnerable router.\n\nUpgrade `react-router-dom` and `react-router` to versions resolving `@remix-run/router` to `1.23.2` or later; regenerate the lockfile and run routing tests."
+              },
+              "properties": {
+                "security-severity": "6.1",
+                "tags": [
+                  "security",
+                  "CVE-2026-22029",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-14257",
+              "name": "CVE-2026-14257 in brace-expansion 1.1.12, 2.0.2, and 5.0.4",
+              "shortDescription": {
+                "text": "CVE-2026-14257 in brace-expansion 1.1.12, 2.0.2, and 5.0.4"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` contains vulnerable `brace-expansion` versions **1.1.12**, **2.0.2**, and **5.0.4** affected by **CVE-2026-14257**. NVD CVSS is **7.5**; fixed releases include `1.1.17`, `2.1.3`, `3.0.3`, and `5.0.8`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` contains vulnerable `brace-expansion` versions **1.1.12**, **2.0.2**, and **5.0.4** affected by **CVE-2026-14257**. NVD CVSS is **7.5**; fixed releases include `1.1.17`, `2.1.3`, `3.0.3`, and `5.0.8`.\n\nMalformed brace patterns processed by dependent glob-matching tools can cause high availability impact and resource exhaustion.\n\nUpgrade root development tooling (`eslint`, `vitest`, and related glob consumers) to versions resolving `brace-expansion` to fixed branches; use npm overrides where necessary and regenerate the lockfile.",
+                "markdown": "`package-lock.json` contains vulnerable `brace-expansion` versions **1.1.12**, **2.0.2**, and **5.0.4** affected by **CVE-2026-14257**. NVD CVSS is **7.5**; fixed releases include `1.1.17`, `2.1.3`, `3.0.3`, and `5.0.8`.\n\nMalformed brace patterns processed by dependent glob-matching tools can cause high availability impact and resource exhaustion.\n\nUpgrade root development tooling (`eslint`, `vitest`, and related glob consumers) to versions resolving `brace-expansion` to fixed branches; use npm overrides where necessary and regenerate the lockfile."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CVE-2026-14257",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-69152",
+              "name": "CVE-2026-69152 in brace-expansion 1.1.12, 2.0.2, and 5.0.4",
+              "shortDescription": {
+                "text": "CVE-2026-69152 in brace-expansion 1.1.12, 2.0.2, and 5.0.4"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` contains `brace-expansion` **1.1.12**, **2.0.2**, and **5.0.4**, affected by **CVE-2026-69152**. The NVD base score is **7.5**; fixed releases include `1.1.18`, `2.1.4`, `3.0.6`, and `5.0.9`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` contains `brace-expansion` **1.1.12**, **2.0.2**, and **5.0.4**, affected by **CVE-2026-69152**. The NVD base score is **7.5**; fixed releases include `1.1.18`, `2.1.4`, `3.0.6`, and `5.0.9`.\n\nAttacker-controlled brace patterns can cause high resource consumption or denial of service in consuming glob/matching tools.\n\nUpgrade the ESLint, Tailwind, and test toolchain dependencies or enforce fixed `brace-expansion` versions through npm overrides; regenerate `package-lock.json`.",
+                "markdown": "`package-lock.json` contains `brace-expansion` **1.1.12**, **2.0.2**, and **5.0.4**, affected by **CVE-2026-69152**. The NVD base score is **7.5**; fixed releases include `1.1.18`, `2.1.4`, `3.0.6`, and `5.0.9`.\n\nAttacker-controlled brace patterns can cause high resource consumption or denial of service in consuming glob/matching tools.\n\nUpgrade the ESLint, Tailwind, and test toolchain dependencies or enforce fixed `brace-expansion` versions through npm overrides; regenerate `package-lock.json`."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CVE-2026-69152",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2025-64756",
+              "name": "CVE-2025-64756 in glob 10.4.5",
+              "shortDescription": {
+                "text": "CVE-2025-64756 in glob 10.4.5"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` resolves `glob` **10.4.5**, affected by **CVE-2025-64756**. NVD CVSS is **7.5**; fixed versions are `10.5.0` and `11.1.0`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` resolves `glob` **10.4.5**, affected by **CVE-2025-64756**. NVD CVSS is **7.5**; fixed versions are `10.5.0` and `11.1.0`.\n\nMalicious glob patterns processed by build tooling can cause denial of service and potentially broader impact described by the advisory.\n\nUpgrade Tailwind/Sucrase tooling to resolve `glob` to `10.5.0` or later, or apply a tested npm override; regenerate the lockfile.",
+                "markdown": "`package-lock.json` resolves `glob` **10.4.5**, affected by **CVE-2025-64756**. NVD CVSS is **7.5**; fixed versions are `10.5.0` and `11.1.0`.\n\nMalicious glob patterns processed by build tooling can cause denial of service and potentially broader impact described by the advisory.\n\nUpgrade Tailwind/Sucrase tooling to resolve `glob` to `10.5.0` or later, or apply a tested npm override; regenerate the lockfile."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CVE-2025-64756",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-59869",
+              "name": "CVE-2026-59869 in js-yaml 4.1.1",
+              "shortDescription": {
+                "text": "CVE-2026-59869 in js-yaml 4.1.1"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` pins `js-yaml` **4.1.1**, affected by **CVE-2026-59869**. NVD CVSS is **7.5**; fixed releases include `4.3.0` and `3.15.0`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` pins `js-yaml` **4.1.1**, affected by **CVE-2026-59869**. NVD CVSS is **7.5**; fixed releases include `4.3.0` and `3.15.0`.\n\nParsing attacker-controlled YAML through the affected dependency can cause high availability impact in tooling that processes untrusted configuration.\n\nUpgrade ESLint/markdownlint dependencies so `js-yaml` resolves to `4.3.0` or later, or apply an npm override; regenerate and test the lockfile.",
+                "markdown": "`package-lock.json` pins `js-yaml` **4.1.1**, affected by **CVE-2026-59869**. NVD CVSS is **7.5**; fixed releases include `4.3.0` and `3.15.0`.\n\nParsing attacker-controlled YAML through the affected dependency can cause high availability impact in tooling that processes untrusted configuration.\n\nUpgrade ESLint/markdownlint dependencies so `js-yaml` resolves to `4.3.0` or later, or apply an npm override; regenerate and test the lockfile."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CVE-2026-59869",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-84375",
+              "name": "CVE-2026-84375 in js-yaml 4.1.1",
+              "shortDescription": {
+                "text": "CVE-2026-84375 in js-yaml 4.1.1"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` pins `js-yaml` **4.1.1**, affected by **CVE-2026-84375**. NVD CVSS is **7.5**; fixed releases include `4.3.2` and `3.15.2`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` pins `js-yaml` **4.1.1**, affected by **CVE-2026-84375**. NVD CVSS is **7.5**; fixed releases include `4.3.2` and `3.15.2`.\n\nUntrusted YAML processed by the affected development tooling can cause the advisory’s high-impact denial-of-service condition.\n\nUpgrade `markdownlint-cli2`/ESLint dependency closures to a fixed `js-yaml` release (`4.3.2` or later), or use a tested npm override; regenerate the lockfile.",
+                "markdown": "`package-lock.json` pins `js-yaml` **4.1.1**, affected by **CVE-2026-84375**. NVD CVSS is **7.5**; fixed releases include `4.3.2` and `3.15.2`.\n\nUntrusted YAML processed by the affected development tooling can cause the advisory’s high-impact denial-of-service condition.\n\nUpgrade `markdownlint-cli2`/ESLint dependency closures to a fixed `js-yaml` release (`4.3.2` or later), or use a tested npm override; regenerate the lockfile."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CVE-2026-84375",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CWE-79",
+              "name": "Stored XSS through javascript URLs in legal Markdown links",
+              "shortDescription": {
+                "text": "Stored XSS through javascript URLs in legal Markdown links"
+              },
+              "fullDescription": {
+                "text": "The legal Markdown renderer places untrusted document link destinations directly in anchor `href` attributes. A `javascript:` destination therefore survives normalization and executes same-origin script when a user activates a link in the public Terms page or authenticated acceptance flow."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "The legal Markdown renderer places untrusted document link destinations directly in anchor `href` attributes. A `javascript:` destination therefore survives normalization and executes same-origin script when a user activates a link in the public Terms page or authenticated acceptance flow.\n\nAn attacker who can publish or influence an active legal document can inject a `javascript:` link into the shared legal content. A user who activates that link executes script in the InventoryCTRL origin, allowing unauthorized same-origin DOM manipulation and potentially access to data or state-changing actions available to that user.\n\nAllowlist URL schemes and relative URL forms before assigning any Markdown-derived value to `href`. Permit only same-origin absolute paths (excluding `//` protocol-relative URLs), `http`, `https`, and `mailto`; return a harmless fragment such as `#` for every other destination, including case variants and unknown schemes. Keep the allowlist in the shared normalization function so both legal-document consumers receive the fix.",
+                "markdown": "The legal Markdown renderer places untrusted document link destinations directly in anchor `href` attributes. A `javascript:` destination therefore survives normalization and executes same-origin script when a user activates a link in the public Terms page or authenticated acceptance flow.\n\nAn attacker who can publish or influence an active legal document can inject a `javascript:` link into the shared legal content. A user who activates that link executes script in the InventoryCTRL origin, allowing unauthorized same-origin DOM manipulation and potentially access to data or state-changing actions available to that user.\n\nAllowlist URL schemes and relative URL forms before assigning any Markdown-derived value to `href`. Permit only same-origin absolute paths (excluding `//` protocol-relative URLs), `http`, `https`, and `mailto`; return a harmless fragment such as `#` for every other destination, including case variants and unknown schemes. Keep the allowlist in the shared normalization function so both legal-document consumers receive the fix."
+              },
+              "properties": {
+                "security-severity": "4.6",
+                "tags": [
+                  "security",
+                  "CWE-79",
+                  "stride:T",
+                  "stride:I"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/79.html"
+            },
+            {
+              "id": "CVE-2026-59873",
+              "name": "CVE-2026-59873 in tar 7.5.9",
+              "shortDescription": {
+                "text": "CVE-2026-59873 in tar 7.5.9"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` resolves `tar` **7.5.9**, affected by **CVE-2026-59873**. Trivy records NVD CVSS **7.5**; fixed release is `7.5.19`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` resolves `tar` **7.5.9**, affected by **CVE-2026-59873**. Trivy records NVD CVSS **7.5**; fixed release is `7.5.19`.\n\nA crafted archive can exploit the vulnerable tar parser in the Supabase/Vercel development toolchain, causing denial of service or unsafe extraction behavior.\n\nUpgrade the direct `supabase` development dependency and related Vercel tooling so `tar` resolves to `7.5.19` or later; regenerate `package-lock.json` and rerun CLI/build tests.",
+                "markdown": "`package-lock.json` resolves `tar` **7.5.9**, affected by **CVE-2026-59873**. Trivy records NVD CVSS **7.5**; fixed release is `7.5.19`.\n\nA crafted archive can exploit the vulnerable tar parser in the Supabase/Vercel development toolchain, causing denial of service or unsafe extraction behavior.\n\nUpgrade the direct `supabase` development dependency and related Vercel tooling so `tar` resolves to `7.5.19` or later; regenerate `package-lock.json` and rerun CLI/build tests."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CVE-2026-59873",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-44705",
+              "name": "CVE-2026-44705 in tmp 0.2.5",
+              "shortDescription": {
+                "text": "CVE-2026-44705 in tmp 0.2.5"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` resolves `tmp` **0.2.5**, affected by **CVE-2026-44705**. NVD CVSS is **8.2**; fixed release is `0.2.6`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` resolves `tmp` **0.2.5**, affected by **CVE-2026-44705**. NVD CVSS is **8.2**; fixed release is `0.2.6`.\n\nA vulnerable temporary-file operation can allow unauthorized file disclosure or modification when attacker-controlled names/options reach the consuming ExcelJS code.\n\nUpgrade `exceljs` to a release that resolves `tmp` to `0.2.6` or later, or enforce a compatible npm override; regenerate `package-lock.json` and test spreadsheet export flows.",
+                "markdown": "`package-lock.json` resolves `tmp` **0.2.5**, affected by **CVE-2026-44705**. NVD CVSS is **8.2**; fixed release is `0.2.6`.\n\nA vulnerable temporary-file operation can allow unauthorized file disclosure or modification when attacker-controlled names/options reach the consuming ExcelJS code.\n\nUpgrade `exceljs` to a release that resolves `tmp` to `0.2.6` or later, or enforce a compatible npm override; regenerate `package-lock.json` and test spreadsheet export flows."
+              },
+              "properties": {
+                "security-severity": "8.2",
+                "tags": [
+                  "security",
+                  "CVE-2026-44705",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-19693",
+              "name": "CVE-2026-19693 in extract-zip 2.0.1",
+              "shortDescription": {
+                "text": "CVE-2026-19693 in extract-zip 2.0.1"
+              },
+              "fullDescription": {
+                "text": "`remotion-video/package-lock.json` pins `extract-zip` **2.0.1**, affected by **CVE-2026-19693**. NVD CVSS is **8.1** and no fixed version is published in the scanner advisory."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`remotion-video/package-lock.json` pins `extract-zip` **2.0.1**, affected by **CVE-2026-19693**. NVD CVSS is **8.1** and no fixed version is published in the scanner advisory.\n\nA crafted archive processed by the Remotion packaging toolchain can cause unauthorized file writes and denial of service through unsafe extraction.\n\nReplace or upgrade the Remotion dependency that introduces `extract-zip`; until a fixed release is available, prevent untrusted archives from reaching the build and isolate build workers with least privilege.",
+                "markdown": "`remotion-video/package-lock.json` pins `extract-zip` **2.0.1**, affected by **CVE-2026-19693**. NVD CVSS is **8.1** and no fixed version is published in the scanner advisory.\n\nA crafted archive processed by the Remotion packaging toolchain can cause unauthorized file writes and denial of service through unsafe extraction.\n\nReplace or upgrade the Remotion dependency that introduces `extract-zip`; until a fixed release is available, prevent untrusted archives from reaching the build and isolate build workers with least privilege."
+              },
+              "properties": {
+                "security-severity": "8.1",
+                "tags": [
+                  "security",
+                  "CVE-2026-19693",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-56876",
+              "name": "CVE-2026-56876 in extract-zip 2.0.1",
+              "shortDescription": {
+                "text": "CVE-2026-56876 in extract-zip 2.0.1"
+              },
+              "fullDescription": {
+                "text": "`remotion-video/package-lock.json` pins `extract-zip` **2.0.1**, affected by **CVE-2026-56876**. NVD CVSS is **8.1** and no fixed version is published in the scanner advisory."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`remotion-video/package-lock.json` pins `extract-zip` **2.0.1**, affected by **CVE-2026-56876**. NVD CVSS is **8.1** and no fixed version is published in the scanner advisory.\n\nA crafted ZIP processed by the Remotion toolchain can result in unauthorized file disclosure or modification in the build environment.\n\nUpgrade or replace the Remotion dependency that introduces `extract-zip`; block untrusted ZIP input and isolate the build worker until a fixed release is available.",
+                "markdown": "`remotion-video/package-lock.json` pins `extract-zip` **2.0.1**, affected by **CVE-2026-56876**. NVD CVSS is **8.1** and no fixed version is published in the scanner advisory.\n\nA crafted ZIP processed by the Remotion toolchain can result in unauthorized file disclosure or modification in the build environment.\n\nUpgrade or replace the Remotion dependency that introduces `extract-zip`; block untrusted ZIP input and isolate the build worker until a fixed release is available."
+              },
+              "properties": {
+                "security-severity": "8.1",
+                "tags": [
+                  "security",
+                  "CVE-2026-56876",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CWE-862",
+              "name": "Authenticated users can self-assign the `admin` role through profile updates",
+              "shortDescription": {
+                "text": "Authenticated users can self-assign the `admin` role through profile updates"
+              },
+              "fullDescription": {
+                "text": "The `profiles_update_own` RLS policy allows an authenticated user to update every column of their own profile, including the server-controlled `role` and `organization_id` fields. A normal user can therefore set their own role to `admin` and satisfy the admin-only policies protecting organization data and management operations."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "The `profiles_update_own` RLS policy allows an authenticated user to update every column of their own profile, including the server-controlled `role` and `organization_id` fields. A normal user can therefore set their own role to `admin` and satisfy the admin-only policies protecting organization data and management operations.\n\nAny authenticated organization member can promote their own profile from `user` to `admin`. The promoted session then satisfies the `admin` checks used by personnel, projects, categories, settings, and subscription mutations, enabling unauthorized organization-wide changes and access to administrative functionality.\n\nReplace the permissive profile update policy with one that permits self-service fields while requiring the submitted `role` and `organization_id` to equal the authenticated user’s current server-side values. Keep role changes exclusively behind the existing `update_user_role` SECURITY DEFINER function, which enforces the master-admin boundary. Also remove broad table-level write privileges for `authenticated` and grant only the columns required for self-service profile editing, such as `full_name`, so future policy changes cannot reintroduce mass assignment.",
+                "markdown": "The `profiles_update_own` RLS policy allows an authenticated user to update every column of their own profile, including the server-controlled `role` and `organization_id` fields. A normal user can therefore set their own role to `admin` and satisfy the admin-only policies protecting organization data and management operations.\n\nAny authenticated organization member can promote their own profile from `user` to `admin`. The promoted session then satisfies the `admin` checks used by personnel, projects, categories, settings, and subscription mutations, enabling unauthorized organization-wide changes and access to administrative functionality.\n\nReplace the permissive profile update policy with one that permits self-service fields while requiring the submitted `role` and `organization_id` to equal the authenticated user’s current server-side values. Keep role changes exclusively behind the existing `update_user_role` SECURITY DEFINER function, which enforces the master-admin boundary. Also remove broad table-level write privileges for `authenticated` and grant only the columns required for self-service profile editing, such as `full_name`, so future policy changes cannot reintroduce mass assignment."
+              },
+              "properties": {
+                "security-severity": "8.3",
+                "tags": [
+                  "security",
+                  "CWE-862",
+                  "stride:E"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/862.html"
+            },
+            {
+              "id": "CVE-2024-45296",
+              "name": "CVE-2024-45296 in path-to-regexp 6.1.0",
+              "shortDescription": {
+                "text": "CVE-2024-45296 in path-to-regexp 6.1.0"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` resolves `path-to-regexp` **6.1.0**, affected by **CVE-2024-45296**. NVD CVSS is **7.5**; fixed versions include `6.3.0` and newer supported branches."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` resolves `path-to-regexp` **6.1.0**, affected by **CVE-2024-45296**. NVD CVSS is **7.5**; fixed versions include `6.3.0` and newer supported branches.\n\nA crafted route pattern can trigger the advisory’s denial-of-service condition in the Vercel serverless routing toolchain.\n\nUpgrade `@vercel/node` to a release resolving `path-to-regexp` to `6.3.0` or later, or apply a tested npm override; regenerate `package-lock.json`.",
+                "markdown": "`package-lock.json` resolves `path-to-regexp` **6.1.0**, affected by **CVE-2024-45296**. NVD CVSS is **7.5**; fixed versions include `6.3.0` and newer supported branches.\n\nA crafted route pattern can trigger the advisory’s denial-of-service condition in the Vercel serverless routing toolchain.\n\nUpgrade `@vercel/node` to a release resolving `path-to-regexp` to `6.3.0` or later, or apply a tested npm override; regenerate `package-lock.json`."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CVE-2024-45296",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CWE-362",
+              "name": "Concurrent restocks can lose inventory increments",
+              "shortDescription": {
+                "text": "Concurrent restocks can lose inventory increments"
+              },
+              "fullDescription": {
+                "text": "The **`useRestockItem`** workflow reads stock values and later writes absolute totals in separate requests. Concurrent restocks can therefore overwrite one another, leaving the inventory count lower than the quantities recorded in the audit log."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "The **`useRestockItem`** workflow reads stock values and later writes absolute totals in separate requests. Concurrent restocks can therefore overwrite one another, leaving the inventory count lower than the quantities recorded in the audit log.\n\nTwo authorized users restocking the same item concurrently can cause one or more legitimate stock increments to disappear from `items.amount` and `items.restock_level`, while both `transaction_logs` rows remain. This produces durable inventory undercounting and an inconsistent audit trail that can affect fulfillment and stock decisions.\n\nUse the added `restock_item` Postgres RPC for every restock operation. The function must resolve the caller's organization, validate a positive quantity, lock the target item row with `FOR UPDATE`, increment both counters from the locked values, and insert the corresponding transaction log before committing. Keep the item update and audit insert in the same transaction so a failed log write cannot leave stock and history out of sync. Do not reintroduce client-side read–modify–write arithmetic for stock mutations.",
+                "markdown": "The **`useRestockItem`** workflow reads stock values and later writes absolute totals in separate requests. Concurrent restocks can therefore overwrite one another, leaving the inventory count lower than the quantities recorded in the audit log.\n\nTwo authorized users restocking the same item concurrently can cause one or more legitimate stock increments to disappear from `items.amount` and `items.restock_level`, while both `transaction_logs` rows remain. This produces durable inventory undercounting and an inconsistent audit trail that can affect fulfillment and stock decisions.\n\nUse the added `restock_item` Postgres RPC for every restock operation. The function must resolve the caller's organization, validate a positive quantity, lock the target item row with `FOR UPDATE`, increment both counters from the locked values, and insert the corresponding transaction log before committing. Keep the item update and audit insert in the same transaction so a failed log write cannot leave stock and history out of sync. Do not reintroduce client-side read–modify–write arithmetic for stock mutations."
+              },
+              "properties": {
+                "security-severity": "4.3",
+                "tags": [
+                  "security",
+                  "CWE-362",
+                  "stride:T",
+                  "stride:I"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/362.html"
+            },
+            {
+              "id": "CVE-2026-26996",
+              "name": "CVE-2026-26996 in minimatch 3.1.2, 5.1.6, 9.0.5, and 10.1.1",
+              "shortDescription": {
+                "text": "CVE-2026-26996 in minimatch 3.1.2, 5.1.6, 9.0.5, and 10.1.1"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` contains `minimatch` versions **3.1.2**, **5.1.6**, **9.0.5**, and **10.1.1**, affected by **CVE-2026-26996**. NVD CVSS is **7.5**; fixed versions include `3.1.3`, `5.1.7`, `9.0.6`, and `10.2.1`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` contains `minimatch` versions **3.1.2**, **5.1.6**, **9.0.5**, and **10.1.1**, affected by **CVE-2026-26996**. NVD CVSS is **7.5**; fixed versions include `3.1.3`, `5.1.7`, `9.0.6`, and `10.2.1`.\n\nMalicious glob patterns can cause high resource consumption and denial of service in linting and build tooling.\n\nUpgrade ESLint, Tailwind, and test tooling to fixed minimatch branches or enforce compatible npm overrides; regenerate and review `package-lock.json`.",
+                "markdown": "`package-lock.json` contains `minimatch` versions **3.1.2**, **5.1.6**, **9.0.5**, and **10.1.1**, affected by **CVE-2026-26996**. NVD CVSS is **7.5**; fixed versions include `3.1.3`, `5.1.7`, `9.0.6`, and `10.2.1`.\n\nMalicious glob patterns can cause high resource consumption and denial of service in linting and build tooling.\n\nUpgrade ESLint, Tailwind, and test tooling to fixed minimatch branches or enforce compatible npm overrides; regenerate and review `package-lock.json`."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CVE-2026-26996",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CWE-863",
+              "name": "Invitation metadata bypass joins users to arbitrary organizations",
+              "shortDescription": {
+                "text": "Invitation metadata bypass joins users to arbitrary organizations"
+              },
+              "fullDescription": {
+                "text": "The `handle_new_user()` trigger trusts caller-controlled `invited_org_id` and `invited_role` metadata whenever the organization exists. An unauthenticated signup can therefore create a profile in an organization without a pending invitation, selecting an elevated role such as `admin`."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "The `handle_new_user()` trigger trusts caller-controlled `invited_org_id` and `invited_role` metadata whenever the organization exists. An unauthenticated signup can therefore create a profile in an organization without a pending invitation, selecting an elevated role such as `admin`.\n\nA self-registering attacker who knows an organization UUID can be inserted as a member of that organization and receive the attacker-selected role. This can expose organization-scoped data and enable role-gated changes through downstream RLS/RPC checks, without an invitation to the attacker’s email.\n\nChange `handle_new_user()` so metadata can only identify a candidate organization; it must not authorize membership or role. Query `organization_invitations` for a non-expired `pending` row whose organization and normalized email match the new user, and take the role exclusively from that row. Accept only the supported non-owner roles. If no matching invitation exists, ignore all invitation metadata and execute the normal new-organization path. Keep invitation acceptance in the existing explicit invitation-completion flow.",
+                "markdown": "The `handle_new_user()` trigger trusts caller-controlled `invited_org_id` and `invited_role` metadata whenever the organization exists. An unauthenticated signup can therefore create a profile in an organization without a pending invitation, selecting an elevated role such as `admin`.\n\nA self-registering attacker who knows an organization UUID can be inserted as a member of that organization and receive the attacker-selected role. This can expose organization-scoped data and enable role-gated changes through downstream RLS/RPC checks, without an invitation to the attacker’s email.\n\nChange `handle_new_user()` so metadata can only identify a candidate organization; it must not authorize membership or role. Query `organization_invitations` for a non-expired `pending` row whose organization and normalized email match the new user, and take the role exclusively from that row. Accept only the supported non-owner roles. If no matching invitation exists, ignore all invitation metadata and execute the normal new-organization path. Keep invitation acceptance in the existing explicit invitation-completion flow."
+              },
+              "properties": {
+                "security-severity": "6.5",
+                "tags": [
+                  "security",
+                  "CWE-863",
+                  "stride:E"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/863.html"
+            },
+            {
+              "id": "CVE-2026-27903",
+              "name": "CVE-2026-27903 in minimatch 3.1.2, 5.1.6, 9.0.5, and 10.1.1",
+              "shortDescription": {
+                "text": "CVE-2026-27903 in minimatch 3.1.2, 5.1.6, 9.0.5, and 10.1.1"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` contains vulnerable minimatch copies **3.1.2**, **5.1.6**, **9.0.5**, and **10.1.1** affected by **CVE-2026-27903**. NVD CVSS is **5.9**; fixed branches are listed by Trivy beginning at `3.1.3`, `5.1.8`, `9.0.7`, and `10.2.3`."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "`package-lock.json` contains vulnerable minimatch copies **3.1.2**, **5.1.6**, **9.0.5**, and **10.1.1** affected by **CVE-2026-27903**. NVD CVSS is **5.9**; fixed branches are listed by Trivy beginning at `3.1.3`, `5.1.8`, `9.0.7`, and `10.2.3`.\n\nCrafted glob patterns can cause denial of service in consuming development tools.\n\nUpgrade the ESLint/Tailwind/test dependency closure or enforce fixed minimatch branches via npm overrides; regenerate the lockfile.",
+                "markdown": "`package-lock.json` contains vulnerable minimatch copies **3.1.2**, **5.1.6**, **9.0.5**, and **10.1.1** affected by **CVE-2026-27903**. NVD CVSS is **5.9**; fixed branches are listed by Trivy beginning at `3.1.3`, `5.1.8`, `9.0.7`, and `10.2.3`.\n\nCrafted glob patterns can cause denial of service in consuming development tools.\n\nUpgrade the ESLint/Tailwind/test dependency closure or enforce fixed minimatch branches via npm overrides; regenerate the lockfile."
+              },
+              "properties": {
+                "security-severity": "5.9",
+                "tags": [
+                  "security",
+                  "CVE-2026-27903",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-27904",
+              "name": "CVE-2026-27904 in minimatch 3.1.2, 5.1.6, 9.0.5, and 10.1.1",
+              "shortDescription": {
+                "text": "CVE-2026-27904 in minimatch 3.1.2, 5.1.6, 9.0.5, and 10.1.1"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` contains minimatch versions **3.1.2**, **5.1.6**, **9.0.5**, and **10.1.1**, affected by **CVE-2026-27904**. NVD CVSS is **6.5**; fixed branches include `3.1.4`, `5.1.8`, `9.0.7`, and `10.2.3`."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "`package-lock.json` contains minimatch versions **3.1.2**, **5.1.6**, **9.0.5**, and **10.1.1**, affected by **CVE-2026-27904**. NVD CVSS is **6.5**; fixed branches include `3.1.4`, `5.1.8`, `9.0.7`, and `10.2.3`.\n\nMalformed glob patterns can cause denial of service in development and build tooling using minimatch.\n\nUpgrade the direct toolchain dependencies or enforce fixed minimatch versions with npm overrides, then regenerate and test `package-lock.json`.",
+                "markdown": "`package-lock.json` contains minimatch versions **3.1.2**, **5.1.6**, **9.0.5**, and **10.1.1**, affected by **CVE-2026-27904**. NVD CVSS is **6.5**; fixed branches include `3.1.4`, `5.1.8`, `9.0.7`, and `10.2.3`.\n\nMalformed glob patterns can cause denial of service in development and build tooling using minimatch.\n\nUpgrade the direct toolchain dependencies or enforce fixed minimatch versions with npm overrides, then regenerate and test `package-lock.json`."
+              },
+              "properties": {
+                "security-severity": "6.5",
+                "tags": [
+                  "security",
+                  "CVE-2026-27904",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-67213",
+              "name": "CVE-2026-67213 in nanoid 3.3.11",
+              "shortDescription": {
+                "text": "CVE-2026-67213 in nanoid 3.3.11"
+              },
+              "fullDescription": {
+                "text": "Both lockfiles resolve `nanoid` **3.3.11**, affected by **CVE-2026-67213**. NVD CVSS is **7.5**; fixed versions include `3.3.18` and `5.1.6`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "Both lockfiles resolve `nanoid` **3.3.11**, affected by **CVE-2026-67213**. NVD CVSS is **7.5**; fixed versions include `3.3.18` and `5.1.6`.\n\nA vulnerable identifier-generation path can enable the advisory’s high-impact integrity/availability consequence when attacker-controlled generation inputs are processed.\n\nUpgrade root and Remotion PostCSS dependency closures to fixed Nanoid releases, or apply tested npm overrides; regenerate both lockfiles.",
+                "markdown": "Both lockfiles resolve `nanoid` **3.3.11**, affected by **CVE-2026-67213**. NVD CVSS is **7.5**; fixed versions include `3.3.18` and `5.1.6`.\n\nA vulnerable identifier-generation path can enable the advisory’s high-impact integrity/availability consequence when attacker-controlled generation inputs are processed.\n\nUpgrade root and Remotion PostCSS dependency closures to fixed Nanoid releases, or apply tested npm overrides; regenerate both lockfiles."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CVE-2026-67213",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-67214",
+              "name": "CVE-2026-67214 in nanoid 3.3.11",
+              "shortDescription": {
+                "text": "CVE-2026-67214 in nanoid 3.3.11"
+              },
+              "fullDescription": {
+                "text": "Both npm lockfiles resolve `nanoid` **3.3.11**, affected by **CVE-2026-67214**. NVD CVSS is **7.5**; fixed versions include `3.3.16` and `5.1.16`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "Both npm lockfiles resolve `nanoid` **3.3.11**, affected by **CVE-2026-67214**. NVD CVSS is **7.5**; fixed versions include `3.3.16` and `5.1.16`.\n\nA vulnerable identifier-generation path can enable the advisory’s high-impact integrity/availability consequence when attacker-controlled generation inputs are processed.\n\nUpgrade PostCSS/build dependencies to fixed Nanoid versions or enforce tested npm overrides, then regenerate both lockfiles.",
+                "markdown": "Both npm lockfiles resolve `nanoid` **3.3.11**, affected by **CVE-2026-67214**. NVD CVSS is **7.5**; fixed versions include `3.3.16` and `5.1.16`.\n\nA vulnerable identifier-generation path can enable the advisory’s high-impact integrity/availability consequence when attacker-controlled generation inputs are processed.\n\nUpgrade PostCSS/build dependencies to fixed Nanoid versions or enforce tested npm overrides, then regenerate both lockfiles."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CVE-2026-67214",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2026-73086",
+              "name": "CVE-2026-73086 in nanoid 3.3.11",
+              "shortDescription": {
+                "text": "CVE-2026-73086 in nanoid 3.3.11"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` resolves `nanoid` **3.3.11**, affected by **CVE-2026-73086**. NVD CVSS is **7.4**; fixed versions include `3.3.12` and `5.1.11`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "`package-lock.json` resolves `nanoid` **3.3.11**, affected by **CVE-2026-73086**. NVD CVSS is **7.4**; fixed versions include `3.3.12` and `5.1.11`.\n\nAttacker-controlled identifier-generation inputs can trigger the advisory’s confidentiality and integrity impact in a consuming build process.\n\nUpgrade PostCSS and related build dependencies or enforce Nanoid `3.3.12+`; regenerate `package-lock.json` and rerun builds.",
+                "markdown": "`package-lock.json` resolves `nanoid` **3.3.11**, affected by **CVE-2026-73086**. NVD CVSS is **7.4**; fixed versions include `3.3.12` and `5.1.11`.\n\nAttacker-controlled identifier-generation inputs can trigger the advisory’s confidentiality and integrity impact in a consuming build process.\n\nUpgrade PostCSS and related build dependencies or enforce Nanoid `3.3.12+`; regenerate `package-lock.json` and rerun builds."
+              },
+              "properties": {
+                "security-severity": "7.4",
+                "tags": [
+                  "security",
+                  "CVE-2026-73086",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            },
+            {
+              "id": "CWE-915",
+              "name": "Low-privilege users can mass-assign inventory fields through items UPDATE",
+              "shortDescription": {
+                "text": "Low-privilege users can mass-assign inventory fields through items UPDATE"
+              },
+              "fullDescription": {
+                "text": "The `items_update` Supabase RLS policy authorizes every authenticated organization member to update any column on an item. Because `useUpdateItem` forwards the caller-supplied update object, a `user` or `read_only` account can submit a direct PostgREST `PATCH` that changes inventory quantities and valuation fields outside the intended UI controls."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "The `items_update` Supabase RLS policy authorizes every authenticated organization member to update any column on an item. Because `useUpdateItem` forwards the caller-supplied update object, a `user` or `read_only` account can submit a direct PostgREST `PATCH` that changes inventory quantities and valuation fields outside the intended UI controls.\n\nAn authenticated low-privilege member can alter inventory state for arbitrary items in their organization, including `amount`, `initial_quantity`, `restock_level`, `unit_value`, and other item attributes. This can corrupt stock availability, reorder calculations, and inventory valuation for the organization; cross-organization writes remain blocked by the existing organization predicate.\n\nReplace the `items_update` policy with an organization-scoped policy that also requires the caller's profile role to be `admin` or `master_admin` in both `USING` and `WITH CHECK`. Keep the organization predicate in `WITH CHECK` so an authorized administrator cannot move an item into another organization. Apply the policy in a new migration after the existing migration has run, or update the migration before deployment and regenerate the database schema. Add an integration test that attempts `PATCH` as `user`, `read_only`, `admin`, and `master_admin` roles. In the client hook, construct the update payload from an explicit field allowlist rather than spreading arbitrary runtime properties; this prevents accidental forwarding of fields such as `organization_id`, timestamps, or future privileged columns, but must not be treated as a substitute for RLS.",
+                "markdown": "The `items_update` Supabase RLS policy authorizes every authenticated organization member to update any column on an item. Because `useUpdateItem` forwards the caller-supplied update object, a `user` or `read_only` account can submit a direct PostgREST `PATCH` that changes inventory quantities and valuation fields outside the intended UI controls.\n\nAn authenticated low-privilege member can alter inventory state for arbitrary items in their organization, including `amount`, `initial_quantity`, `restock_level`, `unit_value`, and other item attributes. This can corrupt stock availability, reorder calculations, and inventory valuation for the organization; cross-organization writes remain blocked by the existing organization predicate.\n\nReplace the `items_update` policy with an organization-scoped policy that also requires the caller's profile role to be `admin` or `master_admin` in both `USING` and `WITH CHECK`. Keep the organization predicate in `WITH CHECK` so an authorized administrator cannot move an item into another organization. Apply the policy in a new migration after the existing migration has run, or update the migration before deployment and regenerate the database schema. Add an integration test that attempts `PATCH` as `user`, `read_only`, `admin`, and `master_admin` roles. In the client hook, construct the update payload from an explicit field allowlist rather than spreading arbitrary runtime properties; this prevents accidental forwarding of fields such as `organization_id`, timestamps, or future privileged columns, but must not be treated as a substitute for RLS."
+              },
+              "properties": {
+                "security-severity": "4.3",
+                "tags": [
+                  "security",
+                  "CWE-915",
+                  "stride:E",
+                  "stride:T"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/915.html"
+            },
+            {
+              "id": "CVE-2026-33671",
+              "name": "CVE-2026-33671 in picomatch 2.3.1 and 4.0.3",
+              "shortDescription": {
+                "text": "CVE-2026-33671 in picomatch 2.3.1 and 4.0.3"
+              },
+              "fullDescription": {
+                "text": "`package-lock.json` contains `picomatch` versions **2.3.1** and **4.0.3**, affected by **CVE-2026-33671**. NVD CVSS is **6.5**; fixed versions include `2.3.2`, `3.0.2`, and `4.0.4`."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "`package-lock.json` contains `picomatch` versions **2.3.1** and **4.0.3**, affected by **CVE-2026-33671**. NVD CVSS is **6.5**; fixed versions include `2.3.2`, `3.0.2`, and `4.0.4`.\n\nCrafted glob patterns can cause denial of service in Vite/Vitest/Tailwind tooling using picomatch.\n\nUpgrade Vite/Vitest and related build dependencies to versions resolving picomatch to fixed branches; regenerate `package-lock.json`.",
+                "markdown": "`package-lock.json` contains `picomatch` versions **2.3.1** and **4.0.3**, affected by **CVE-2026-33671**. NVD CVSS is **6.5**; fixed versions include `2.3.2`, `3.0.2`, and `4.0.4`.\n\nCrafted glob patterns can cause denial of service in Vite/Vitest/Tailwind tooling using picomatch.\n\nUpgrade Vite/Vitest and related build dependencies to versions resolving picomatch to fixed branches; regenerate `package-lock.json`."
+              },
+              "properties": {
+                "security-severity": "6.5",
+                "tags": [
+                  "security",
+                  "CVE-2026-33671",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            }
+          ],
+          "version": "1.5.3"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CVE-2026-41242",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-41242 in protobufjs 7.5.4\n\n`package-lock.json` pins `protobufjs` **7.5.4**, which Trivy maps to **CVE-2026-41242**. The published NVD base score is **9.8** and the fixed versions are `7.5.5` and `8.0.1`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "2ae9432fc5ad92d758a40f0d309bda8a115bc4ff33f2b5ce81642971b207d851"
+          },
+          "properties": {
+            "security-severity": "9.8",
+            "strix_vuln_class_hash": "acaf25be2787703142435e15da7f9ada4c00ac5858de7c698734b0b752a228e5",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0001",
+              "severity": "critical",
+              "cvss": 9.8,
+              "timestamp": "2026-09-26 20:07:25 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-41242",
+              "impact": "A crafted protobuf payload can reach the vulnerable parser through the PostHog telemetry dependency chain, enabling the advisory’s critical impact against a process that parses attacker-controlled protobuf data.",
+              "technical_analysis": "The lockfile resolves `posthog-js@1.351.4` to `@opentelemetry/otlp-transformer`, which resolves `protobufjs@7.5.4`. The vulnerable package is not directly imported by application code, while `posthog-js` is imported by `src/lib/analytics.ts:1` and used by the analytics runtime.",
+              "remediation_steps": "Upgrade the `posthog-js` dependency to a release that resolves `protobufjs` to `7.5.5` or later, or enforce a compatible npm override for `protobufjs`. Regenerate and review `package-lock.json`, then run the application and build tests.",
+              "dependency_metadata": {
+                "package_name": "protobufjs",
+                "installed_version": "7.5.4",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "7.5.5",
+                "introduced_by": "posthog-js@1.351.4",
+                "dependency_path": "posthog-js@1.351.4 > @opentelemetry/exporter-logs-otlp-http@0.208.0 > @opentelemetry/otlp-transformer@0.208.0 > protobufjs@7.5.4",
+                "reachability": "imported",
+                "reachability_evidence": "src/lib/analytics.ts:1 imports posthog-js; npm explain shows posthog-js@1.351.4 > @opentelemetry/exporter-logs-otlp-http@0.208.0 > @opentelemetry/otlp-transformer@0.208.0 > protobufjs@7.5.4. No direct protobufjs import or affected-symbol match was found."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2022-37601",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "CVE-2022-37601 in loader-utils 2.0.2\n\n`remotion-video/package-lock.json` pins `loader-utils` **2.0.2**, affected by **CVE-2022-37601**. The published NVD base score is **9.8**; `2.0.3` and `1.4.1` are fixed versions."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl remotion-video",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "3e676a4f9cc60001686413f6478e2592b8c4060ad533f0d69b74b17c135cc1af"
+          },
+          "properties": {
+            "security-severity": "9.8",
+            "strix_vuln_class_hash": "b29f67d17c271ac3796c3a9153f68375706e778274c509df07f8c83f4895395e",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0002",
+              "severity": "critical",
+              "cvss": 9.8,
+              "timestamp": "2026-09-26 20:07:35 UTC",
+              "target": "InventoryCtrl remotion-video",
+              "cve": "CVE-2022-37601",
+              "impact": "The vulnerable loader utility can permit prototype-pollution-driven integrity compromise when processing attacker-controlled loader options during the Remotion build toolchain.",
+              "technical_analysis": "The lockfile resolves `loader-utils@2.0.2` beneath the Remotion bundler dependency chain. No application import of `loader-utils` or its affected symbols was found; usage is limited to the Remotion build dependency graph.",
+              "remediation_steps": "Upgrade the Remotion toolchain or add a compatible npm override so `loader-utils` resolves to `2.0.3` or later. Regenerate `remotion-video/package-lock.json` and rerun the Remotion build.",
+              "dependency_metadata": {
+                "package_name": "loader-utils",
+                "installed_version": "2.0.2",
+                "package_ecosystem": "npm",
+                "manifest_path": "remotion-video/package-lock.json",
+                "fixed_version": "2.0.3",
+                "introduced_by": "@remotion/bundler@4.0.441",
+                "dependency_path": "@remotion/bundler@4.0.441 > webpack@5.98.0 > loader-utils@2.0.2",
+                "reachability": "not_imported",
+                "reachability_evidence": "No `loader-utils` import or require was found in application source or `remotion-video/src`; the package appears only in the transitive `remotion-video/package-lock.json` dependency graph."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-4800",
+          "ruleIndex": 2,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-4800 in lodash 4.17.21\n\n`package-lock.json` resolves `lodash` **4.17.21**, affected by **CVE-2026-4800**. Trivy records the NVD base score as **9.8** and identifies `4.18.0` as fixed."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "5e29e4b600aba6ac150d409717db0e5657762c7902bfb3945f87dbb4660c67fa"
+          },
+          "properties": {
+            "security-severity": "9.8",
+            "strix_vuln_class_hash": "30c3ce5264ec0de3cf0196ad81d43fb4e51bd9b230d5a65211f448ca1efaac81",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0003",
+              "severity": "critical",
+              "cvss": 9.8,
+              "timestamp": "2026-09-26 20:07:46 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-4800",
+              "impact": "If attacker-controlled values reach the affected Lodash operation through a consuming dependency, the advisory permits broad confidentiality, integrity, and availability impact in the build or application process.",
+              "technical_analysis": "`npm explain lodash` attributes `lodash@4.17.21` to `recharts@2.15.4`, which is a root dependency. No direct `lodash` import or affected symbol use was found in application source.",
+              "remediation_steps": "Upgrade the consuming `recharts` dependency to a release that resolves Lodash to `4.18.0` or later, or enforce a tested npm override. Regenerate `package-lock.json` and rerun application tests.",
+              "dependency_metadata": {
+                "package_name": "lodash",
+                "installed_version": "4.17.21",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "4.18.0",
+                "introduced_by": "recharts@2.15.4",
+                "dependency_path": "recharts@2.15.4 > lodash@4.17.21",
+                "reachability": "imported",
+                "reachability_evidence": "`src/components/ui/chart.tsx:2` imports `recharts`; `npm explain` shows `recharts@2.15.4 > lodash@4.17.21`. No direct Lodash import or advisory-specific affected-symbol match was found."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-27606",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-27606 in rollup 4.24.0\n\n`package-lock.json` pins `rollup` **4.24.0**, affected by **CVE-2026-27606**. Trivy records the NVD base score as **9.8**; fixed releases begin at `4.59.0`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "c3de6e78ee48c3d7daa1a3de9436910049413fdea614a5135c7cbb17b04edb48"
+          },
+          "properties": {
+            "security-severity": "9.8",
+            "strix_vuln_class_hash": "93a5bcb0ce57aef3c8135438a1146b02bde8f4a4ab4c15b6aa1af58ae9bb89af",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0004",
+              "severity": "critical",
+              "cvss": 9.8,
+              "timestamp": "2026-09-26 20:07:55 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-27606",
+              "impact": "The vulnerable bundler can enable arbitrary code execution or build-output compromise when processing attacker-controlled module or plugin input in a build environment.",
+              "technical_analysis": "`npm explain rollup` shows `rollup@4.24.0` beneath `vite@5.4.19`, a root devDependency. No direct Rollup import was found in application source; use is through Vite’s build process.",
+              "remediation_steps": "Upgrade Vite and its Rollup dependency to a release resolving Rollup to `4.59.0` or later, or apply a compatible npm override. Regenerate `package-lock.json` and rerun production builds.",
+              "dependency_metadata": {
+                "package_name": "rollup",
+                "installed_version": "4.24.0",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "4.59.0",
+                "introduced_by": "vite@5.4.19",
+                "dependency_path": "vite@5.4.19 > rollup@4.24.0",
+                "reachability": "not_imported",
+                "reachability_evidence": "No `rollup` import or require was found in `src`, `api`, or `supabase`; `npm explain` identifies only `vite@5.4.19 > rollup@4.24.0`."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-45623",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-45623 in postcss 8.5.6\n\n`package-lock.json` resolves `postcss` **8.5.6**, affected by **CVE-2026-45623**. Trivy records the NVD base score as **9.1** and identifies `8.5.12` as fixed."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "0a7296192c3e021ff1f75640eae20db33d850c6e0ea3369164141b180a124d7a"
+          },
+          "properties": {
+            "security-severity": "9.1",
+            "strix_vuln_class_hash": "63680393d8b52f9d19e9eaef0fbb61d8c95de6993fba728eb632b02f76d1c434",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0005",
+              "severity": "critical",
+              "cvss": 9.1,
+              "timestamp": "2026-09-26 20:08:05 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-45623",
+              "impact": "A crafted stylesheet or parser input processed by PostCSS can cause the advisory’s high-impact integrity/confidentiality compromise in the build pipeline.",
+              "technical_analysis": "`postcss@8.5.6` is a direct devDependency in `package.json` and is used by the Tailwind/PostCSS build configuration. No direct runtime import was found in `src`.",
+              "remediation_steps": "Upgrade the root `postcss` devDependency to `8.5.12` or later and update compatible Tailwind/PostCSS plugins. Regenerate `package-lock.json` and rerun the production build.",
+              "dependency_metadata": {
+                "package_name": "postcss",
+                "installed_version": "8.5.6",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "8.5.12",
+                "reachability": "imported",
+                "reachability_evidence": "`package.json:88` declares `postcss@^8.5.6`; `src/index.css:3-4` contains Tailwind directives consumed by the PostCSS build. No advisory-specific parser symbol use was confirmed."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-22029",
+          "ruleIndex": 5,
+          "level": "warning",
+          "message": {
+            "text": "CVE-2026-22029 in @remix-run/router 1.23.0\n\n`package-lock.json` pins `@remix-run/router` **1.23.0**, affected by **CVE-2026-22029**. Trivy records NVD CVSS **6.1** and a fixed release of `1.23.2`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "6f449657f2f693720bcdfc64ded08dfcd25242e172001328c9f5df8a2c6f837b"
+          },
+          "properties": {
+            "security-severity": "6.1",
+            "strix_vuln_class_hash": "d35696176d36876aa8ec2ba6be150745c05dd44d747f1f3966e1ebeaec35b5f9",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0006",
+              "severity": "medium",
+              "cvss": 6.1,
+              "timestamp": "2026-09-26 20:08:17 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-22029",
+              "impact": "A crafted route or navigation input can trigger the advisory’s cross-boundary confidentiality and integrity impact in applications using the vulnerable router.",
+              "technical_analysis": "`react-router-dom@6.30.1` and `react-router@6.30.1` resolve `@remix-run/router@1.23.0`. The application uses BrowserRouter and route components.",
+              "remediation_steps": "Upgrade `react-router-dom` and `react-router` to versions resolving `@remix-run/router` to `1.23.2` or later; regenerate the lockfile and run routing tests.",
+              "dependency_metadata": {
+                "package_name": "@remix-run/router",
+                "installed_version": "1.23.0",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "1.23.2",
+                "introduced_by": "react-router-dom@6.30.1",
+                "dependency_path": "react-router-dom@6.30.1 > @remix-run/router@1.23.0",
+                "reachability": "vulnerable_symbol_used",
+                "reachability_evidence": "`src/App.tsx:5` imports `BrowserRouter`, `Routes`, and `Route` from `react-router-dom`; npm explain resolves `react-router-dom@6.30.1 > @remix-run/router@1.23.0`. Advisory-specific vulnerable symbol was not isolated."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-14257",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-14257 in brace-expansion 1.1.12, 2.0.2, and 5.0.4\n\n`package-lock.json` contains vulnerable `brace-expansion` versions **1.1.12**, **2.0.2**, and **5.0.4** affected by **CVE-2026-14257**. NVD CVSS is **7.5**; fixed releases include `1.1.17`, `2.1.3`, `3.0.3`, and `5.0.8`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "948dafdd34521dd6ca49429fef8c9b3bde50bd41b860edd61aab805e1d346c27"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "b8daaf25e36779a36b80beacacb0c0d6ca4eef2a37c9aeb58bf2db247bd8720b",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0007",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-26 20:08:29 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-14257",
+              "impact": "Malformed brace patterns processed by dependent glob-matching tools can cause high availability impact and resource exhaustion.",
+              "technical_analysis": "`npm explain` attributes versions to `minimatch` used by ESLint and related build tooling. No direct brace-expansion import was found in application source.",
+              "remediation_steps": "Upgrade root development tooling (`eslint`, `vitest`, and related glob consumers) to versions resolving `brace-expansion` to fixed branches; use npm overrides where necessary and regenerate the lockfile.",
+              "dependency_metadata": {
+                "package_name": "brace-expansion",
+                "installed_version": "1.1.12, 2.0.2, 5.0.4",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "1.1.17 / 2.1.3 / 3.0.3 / 5.0.8",
+                "introduced_by": "eslint@9.32.0",
+                "dependency_path": "eslint@9.32.0 > minimatch@3.1.2 > brace-expansion@1.1.12",
+                "reachability": "not_imported",
+                "reachability_evidence": "No brace-expansion import or require was found in `src`, `api`, `supabase`, or `remotion-video/src`; npm explain shows only transitive toolchain paths."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-69152",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-69152 in brace-expansion 1.1.12, 2.0.2, and 5.0.4\n\n`package-lock.json` contains `brace-expansion` **1.1.12**, **2.0.2**, and **5.0.4**, affected by **CVE-2026-69152**. The NVD base score is **7.5**; fixed releases include `1.1.18`, `2.1.4`, `3.0.6`, and `5.0.9`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "862b31e788947b0e0c1df269041919202132c379565a938d457acae9e3002159"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "a90e5f83f567f86f5d2afc6dcfbf6e9fb6f311605c68342cb9d27c61df08356e",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0008",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-26 20:08:41 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-69152",
+              "impact": "Attacker-controlled brace patterns can cause high resource consumption or denial of service in consuming glob/matching tools.",
+              "technical_analysis": "The vulnerable versions are pulled through `minimatch` and related development tooling. Application source contains no direct import of brace-expansion.",
+              "remediation_steps": "Upgrade the ESLint, Tailwind, and test toolchain dependencies or enforce fixed `brace-expansion` versions through npm overrides; regenerate `package-lock.json`.",
+              "dependency_metadata": {
+                "package_name": "brace-expansion",
+                "installed_version": "1.1.12, 2.0.2, 5.0.4",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "1.1.18 / 2.1.4 / 3.0.6 / 5.0.9",
+                "introduced_by": "eslint@9.32.0",
+                "dependency_path": "eslint@9.32.0 > minimatch@3.1.2 > brace-expansion@1.1.12",
+                "reachability": "not_imported",
+                "reachability_evidence": "No brace-expansion import/require was found in application or Remotion source; npm explain confirms transitive toolchain-only usage."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2025-64756",
+          "ruleIndex": 8,
+          "level": "error",
+          "message": {
+            "text": "CVE-2025-64756 in glob 10.4.5\n\n`package-lock.json` resolves `glob` **10.4.5**, affected by **CVE-2025-64756**. NVD CVSS is **7.5**; fixed versions are `10.5.0` and `11.1.0`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "7d0873b7918f9a0cbfdd90916cd553c3e1a5d6a3d7015d2526eb9b91b8ceb230"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "bfaed98f201133815196423dd07f65a1ddeeb9a91b524fc1e090512a478dc820",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0009",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-26 20:08:51 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2025-64756",
+              "impact": "Malicious glob patterns processed by build tooling can cause denial of service and potentially broader impact described by the advisory.",
+              "technical_analysis": "`npm explain glob` attributes `glob@10.4.5` to `sucrase@3.35.0`, used by `tailwindcss@3.4.17`. No direct application import was found.",
+              "remediation_steps": "Upgrade Tailwind/Sucrase tooling to resolve `glob` to `10.5.0` or later, or apply a tested npm override; regenerate the lockfile.",
+              "dependency_metadata": {
+                "package_name": "glob",
+                "installed_version": "10.4.5",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "10.5.0",
+                "introduced_by": "tailwindcss@3.4.17",
+                "dependency_path": "tailwindcss@3.4.17 > sucrase@3.35.0 > glob@10.4.5",
+                "reachability": "not_imported",
+                "reachability_evidence": "No `glob` import/require found in `src`, `api`, `supabase`, or `remotion-video/src`; npm explain confirms build-only dependency path."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-59869",
+          "ruleIndex": 9,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-59869 in js-yaml 4.1.1\n\n`package-lock.json` pins `js-yaml` **4.1.1**, affected by **CVE-2026-59869**. NVD CVSS is **7.5**; fixed releases include `4.3.0` and `3.15.0`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "ef48e2949d128e49032382790b6b99eb5906885e13922543fb549e4f5f9a79a7"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "8595e594422f01993d4aab90fc55b9b7949afc133d59ff3c554ac20baaa198d1",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0010",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-26 20:09:01 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-59869",
+              "impact": "Parsing attacker-controlled YAML through the affected dependency can cause high availability impact in tooling that processes untrusted configuration.",
+              "technical_analysis": "`npm explain js-yaml` attributes `4.1.1` to `markdownlint-cli2` and ESLint configuration tooling. No direct js-yaml import was found.",
+              "remediation_steps": "Upgrade ESLint/markdownlint dependencies so `js-yaml` resolves to `4.3.0` or later, or apply an npm override; regenerate and test the lockfile.",
+              "dependency_metadata": {
+                "package_name": "js-yaml",
+                "installed_version": "4.1.1",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "4.3.0",
+                "introduced_by": "markdownlint-cli2@0.18.1",
+                "dependency_path": "markdownlint-cli2@0.18.1 > js-yaml@4.1.1",
+                "reachability": "not_imported",
+                "reachability_evidence": "No js-yaml import/require was found in application source; npm explain shows the dependency only below markdownlint-cli2 and ESLint."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-84375",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-84375 in js-yaml 4.1.1\n\n`package-lock.json` pins `js-yaml` **4.1.1**, affected by **CVE-2026-84375**. NVD CVSS is **7.5**; fixed releases include `4.3.2` and `3.15.2`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "ff15c9405f77b9f6a69d7b2eef55b12f07c592ae415249aee06c28a13c8a647a"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "87301afe6b2e1b6f01b900a7407f0216c545429be00d15068c6bf8c3a9ea9246",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0011",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-26 20:09:11 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-84375",
+              "impact": "Untrusted YAML processed by the affected development tooling can cause the advisory’s high-impact denial-of-service condition.",
+              "technical_analysis": "The vulnerable version is shared by markdownlint and ESLint configuration packages. No direct application import or affected API use was found.",
+              "remediation_steps": "Upgrade `markdownlint-cli2`/ESLint dependency closures to a fixed `js-yaml` release (`4.3.2` or later), or use a tested npm override; regenerate the lockfile.",
+              "dependency_metadata": {
+                "package_name": "js-yaml",
+                "installed_version": "4.1.1",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "4.3.2",
+                "introduced_by": "markdownlint-cli2@0.18.1",
+                "dependency_path": "markdownlint-cli2@0.18.1 > js-yaml@4.1.1",
+                "reachability": "not_imported",
+                "reachability_evidence": "No js-yaml import/require appears in application source; npm explain shows only transitive markdownlint/ESLint usage."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-79",
+          "ruleIndex": 11,
+          "level": "warning",
+          "message": {
+            "text": "Stored XSS through javascript URLs in legal Markdown links\n\nThe legal Markdown renderer places untrusted document link destinations directly in anchor `href` attributes. A `javascript:` destination therefore survives normalization and executes same-origin script when a user activates a link in the public Terms page or authenticated acceptance flow."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/components/legal/MarkdownDocument.tsx"
+                },
+                "region": {
+                  "startLine": 110,
+                  "endLine": 130,
+                  "snippet": {
+                    "text": "function normalizeHref(rawHref: string): string {\n  const trimmedHref = rawHref.trim();\n  if (!trimmedHref) {\n    return \"#\";\n  }\n\n  if (\n    trimmedHref.startsWith(\"/\") ||\n    trimmedHref.startsWith(\"http://\") ||\n    trimmedHref.startsWith(\"https://\") ||\n    trimmedHref.startsWith(\"mailto:\")\n  ) {\n    return trimmedHref;\n  }\n\n  if (trimmedHref.includes(\"@\")) {\n    return `mailto:${trimmedHref}`;\n  }\n\n  return trimmedHref;\n}"
+                  }
+                }
+              },
+              "message": {
+                "text": "Reject unsafe Markdown link destinations"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "/legal/terms",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "src/components/legal/MarkdownDocument.tsx"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 110,
+                        "endLine": 130
+                      },
+                      "insertedContent": {
+                        "text": "function normalizeHref(rawHref: string): string {\n  const trimmedHref = rawHref.trim();\n  if (!trimmedHref) {\n    return \"#\";\n  }\n\n  if (\n    (trimmedHref.startsWith(\"/\") && !trimmedHref.startsWith(\"//\")) ||\n    /^(?:https?:\\/\\/|mailto:)/i.test(trimmedHref)\n  ) {\n    return trimmedHref;\n  }\n\n  if (trimmedHref.includes(\"@\")) {\n    return `mailto:${trimmedHref}`;\n  }\n\n  return \"#\";\n}"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Allowlist URL schemes and relative URL forms before assigning any Markdown-derived value to `href`. Permit only same-origin absolute paths (excluding `//` protocol-relative URLs), `http`, `https`, and `mailto`; return a harmless fragment such as `#` for every other destination, including case variants and unknown schemes. Keep the allowlist in the shared normalization function so both legal-document consumers receive the fix.",
+                "markdown": "Allowlist URL schemes and relative URL forms before assigning any Markdown-derived value to `href`. Permit only same-origin absolute paths (excluding `//` protocol-relative URLs), `http`, `https`, and `mailto`; return a harmless fragment such as `#` for every other destination, including case variants and unknown schemes. Keep the allowlist in the shared normalization function so both legal-document consumers receive the fix."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fa50ba887e4654a173908bc3f9e671f4244f0804a9b6b9226740355131cb5077"
+          },
+          "properties": {
+            "security-severity": "4.6",
+            "strix_vuln_class_hash": "841d192a59e6812ef6a771cf84fa82963f628884ed58037aa16b7e6cdd3695f8",
+            "strix": {
+              "id": "vuln-0012",
+              "severity": "medium",
+              "cvss": 4.6,
+              "timestamp": "2026-09-26 20:09:15 UTC",
+              "target": "InventoryCTRL web client",
+              "endpoint": "/legal/terms",
+              "method": "GET",
+              "cwe": "CWE-79",
+              "impact": "An attacker who can publish or influence an active legal document can inject a `javascript:` link into the shared legal content. A user who activates that link executes script in the InventoryCTRL origin, allowing unauthorized same-origin DOM manipulation and potentially access to data or state-changing actions available to that user.",
+              "technical_analysis": "`MarkdownDocument` parses `[label](destination)` and autolink syntax from `body_markdown` and renders link tokens as React `<a href={token.href}>` elements. Before the fix, `normalizeHref` returned every non-empty destination not matching a small set of prefixes unchanged. This included `javascript:` URLs (including mixed-case schemes), while the data source is active `legal_document_versions` content readable by anonymous users. `LegalTerms` and `LegalAccept` both pass the remote `body_markdown` value into this renderer, so the same unsafe sink is reachable in the public read-only terms page and the first-use acceptance workflow. The fix now allows only same-origin absolute paths excluding protocol-relative URLs and `http`, `https`, or `mailto` schemes, returning `#` for all other destinations.",
+              "remediation_steps": "Allowlist URL schemes and relative URL forms before assigning any Markdown-derived value to `href`. Permit only same-origin absolute paths (excluding `//` protocol-relative URLs), `http`, `https`, and `mailto`; return a harmless fragment such as `#` for every other destination, including case variants and unknown schemes. Keep the allowlist in the shared normalization function so both legal-document consumers receive the fix.",
+              "poc": {
+                "description": "1. Place the Markdown body `[run](javascript:document.body.dataset.xss%3D%27owned%27)` in an active legal document, or render that body through `MarkdownDocument` in the client test harness.\n2. Open the public `/legal/terms` page or the authenticated first-use terms acceptance page so the Markdown is rendered.\n3. Inspect the generated link and activate it.\n4. Observe that the pre-fix renderer produces an anchor with the exact `javascript:` `href`; activating it sets `document.body.dataset.xss` to `owned`, proving script execution in the application origin.",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-45623",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-45623 in postcss 8.5.1\n\n`remotion-video/package-lock.json` resolves `postcss` **8.5.1**, affected by **CVE-2026-45623**. NVD CVSS is **9.1** and fixed releases begin at `8.5.12`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl remotion-video",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "0a7296192c3e021ff1f75640eae20db33d850c6e0ea3369164141b180a124d7a"
+          },
+          "properties": {
+            "security-severity": "9.1",
+            "strix_vuln_class_hash": "63680393d8b52f9d19e9eaef0fbb61d8c95de6993fba728eb632b02f76d1c434",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0013",
+              "severity": "critical",
+              "cvss": 9.1,
+              "timestamp": "2026-09-26 20:09:21 UTC",
+              "target": "InventoryCtrl remotion-video",
+              "cve": "CVE-2026-45623",
+              "impact": "A crafted stylesheet processed during the Remotion build can trigger the advisory’s high-impact parser compromise.",
+              "technical_analysis": "The vulnerable PostCSS copy is transitive in the Remotion package graph. No direct PostCSS import exists in `remotion-video/src`.",
+              "remediation_steps": "Upgrade the Remotion build dependency closure to PostCSS `8.5.12` or later, or apply a compatible npm override; regenerate `remotion-video/package-lock.json` and rerun video builds.",
+              "dependency_metadata": {
+                "package_name": "postcss",
+                "installed_version": "8.5.1",
+                "package_ecosystem": "npm",
+                "manifest_path": "remotion-video/package-lock.json",
+                "fixed_version": "8.5.12",
+                "reachability": "not_imported",
+                "reachability_evidence": "No postcss import/require found in `remotion-video/src`; package is present only in `remotion-video/package-lock.json`."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-59873",
+          "ruleIndex": 12,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-59873 in tar 7.5.9\n\n`package-lock.json` resolves `tar` **7.5.9**, affected by **CVE-2026-59873**. Trivy records NVD CVSS **7.5**; fixed release is `7.5.19`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "6d9ac268a5201d897bb1ed02f8eeec5d2b6cb06df0b9fc6fd476d5728d97a359"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "a0b1538a21fef15e31eb9c2a10955cb2787153bbd4398af7c987fe8139d4500b",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0014",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-26 20:09:31 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-59873",
+              "impact": "A crafted archive can exploit the vulnerable tar parser in the Supabase/Vercel development toolchain, causing denial of service or unsafe extraction behavior.",
+              "technical_analysis": "`npm explain tar` shows `tar@7.5.9` below the direct `supabase@2.76.15` CLI and the Vercel packaging chain. No direct tar import was found in application source.",
+              "remediation_steps": "Upgrade the direct `supabase` development dependency and related Vercel tooling so `tar` resolves to `7.5.19` or later; regenerate `package-lock.json` and rerun CLI/build tests.",
+              "dependency_metadata": {
+                "package_name": "tar",
+                "installed_version": "7.5.9",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "7.5.19",
+                "introduced_by": "supabase@2.76.15",
+                "dependency_path": "supabase@2.76.15 > tar@7.5.9",
+                "reachability": "not_imported",
+                "reachability_evidence": "No tar import/require appears in `src`, `api`, `supabase`, or `remotion-video/src`; npm explain identifies CLI/build-only paths."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-79",
+          "ruleIndex": 11,
+          "level": "warning",
+          "message": {
+            "text": "Stored XSS in QR code print templates\n\nThe QR-code print workflows interpolate attacker-controlled inventory fields directly into an HTML document written with `iframeDoc.write`. A crafted item code or description executes script when a user prints the QR code."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pages/Manage.tsx"
+                },
+                "region": {
+                  "startLine": 600,
+                  "endLine": 643,
+                  "snippet": {
+                    "text": "iframeDoc.open();\n      iframeDoc.write(`\n        <!DOCTYPE html>\n        <html>\n          <head>\n            <title>Print QR Code - ${title}</title>\n            <style>\n              * { margin: 0; padding: 0; box-sizing: border-box; }\n              body {\n                font-family: Arial, sans-serif;\n                display: flex;\n                flex-direction: column;\n                align-items: center;\n                justify-content: center;\n                min-height: 100vh;\n                padding: 20px;\n              }\n              .qr-container { text-align: center; }\n              .qr-code { margin-bottom: 20px; }\n              .qr-code img { width: 200px; height: 200px; }\n              .item-code { font-size: 24px; font-weight: bold; font-family: monospace; margin-bottom: 8px; }\n              .item-desc { font-size: 14px; color: #666; }\n              @media print {\n                body { margin: 0; padding: 0; }\n                @page { margin: 0; }\n              }\n            </style>\n          </head>\n          <body>\n            <div class=\"qr-container\">\n              <div class=\"qr-code\"><img src=\"${dataUrl}\" alt=\"QR Code\" /></div>\n              <div class=\"item-code\">${title}</div>\n              ${subtitle ? `<div class=\"item-desc\">${subtitle}</div>` : ''}\n            </div>\n            <script>\n              window.onload = function() {\n                window.print();\n                setTimeout(function() { window.close(); }, 100);\n              }\n            </script>\n          </body>\n        </html>\n      `);\n      iframeDoc.close();"
+                  }
+                }
+              },
+              "message": {
+                "text": "Escape inventory fields before writing the Manage QR print document"
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pages/Dashboard.tsx"
+                },
+                "region": {
+                  "startLine": 516,
+                  "endLine": 559,
+                  "snippet": {
+                    "text": "iframeDoc.open();\n        iframeDoc.write(`\n          <!DOCTYPE html>\n          <html>\n            <head>\n              <title>Print QR Code - ${title}</title>\n              <style>\n                * { margin: 0; padding: 0; box-sizing: border-box; }\n                body {\n                  font-family: Arial, sans-serif;\n                  display: flex;\n                  flex-direction: column;\n                  align-items: center;\n                  justify-content: center;\n                  min-height: 100vh;\n                  padding: 20px;\n                }\n                .qr-container { text-align: center; }\n                .qr-code { margin-bottom: 20px; }\n                .qr-code img { width: 200px; height: 200px; }\n                .item-code { font-size: 24px; font-weight: bold; font-family: monospace; margin-bottom: 8px; }\n                .item-desc { font-size: 14px; color: #666; }\n                @media print {\n                  body { margin: 0; padding: 0; }\n                  @page { margin: 0; }\n                }\n              </style>\n            </head>\n            <body>\n              <div class=\"qr-container\">\n                <div class=\"qr-code\"><img src=\"${dataUrl}\" alt=\"QR Code\" /></div>\n                <div class=\"item-code\">${title}</div>\n                ${subtitle ? `<div class=\"item-desc\">${subtitle}</div>` : ''}\n              </div>\n              <script>\n                window.onload = function() {\n                  window.print();\n                  setTimeout(function() { window.close(); }, 100);\n                }\n              </script>\n            </body>\n          </html>\n        `);\n        iframeDoc.close();"
+                  }
+                }
+              },
+              "message": {
+                "text": "Escape inventory fields before writing the Dashboard QR print document"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "QRCodeDialog.handlePrint",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "src/pages/Manage.tsx"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 600,
+                        "endLine": 643
+                      },
+                      "insertedContent": {
+                        "text": "const escapeHtml = (value: string) =>\n        value.replace(/[&<>\"']/g, (character) =>\n          ({\n            \"&\": \"&amp;\",\n            \"<\": \"&lt;\",\n            \">\": \"&gt;\",\n            '\"': \"&quot;\",\n            \"'\": \"&#39;\",\n          } as Record<string, string>)[character] || character,\n        );\n\n      iframeDoc.open();\n      iframeDoc.write(`\n        <!DOCTYPE html>\n        <html>\n          <head>\n            <title>Print QR Code - ${escapeHtml(title)}</title>\n            <style>\n              * { margin: 0; padding: 0; box-sizing: border-box; }\n              body {\n                font-family: Arial, sans-serif;\n                display: flex;\n                flex-direction: column;\n                align-items: center;\n                justify-content: center;\n                min-height: 100vh;\n                padding: 20px;\n              }\n              .qr-container { text-align: center; }\n              .qr-code { margin-bottom: 20px; }\n              .qr-code img { width: 200px; height: 200px; }\n              .item-code { font-size: 24px; font-weight: bold; font-family: monospace; margin-bottom: 8px; }\n              .item-desc { font-size: 14px; color: #666; }\n              @media print {\n                body { margin: 0; padding: 0; }\n                @page { margin: 0; }\n              }\n            </style>\n          </head>\n          <body>\n            <div class=\"qr-container\">\n              <div class=\"qr-code\"><img src=\"${dataUrl}\" alt=\"QR Code\" /></div>\n              <div class=\"item-code\">${escapeHtml(title)}</div>\n              ${subtitle ? `<div class=\"item-desc\">${escapeHtml(subtitle)}</div>` : ''}\n            </div>\n            <script>\n              window.onload = function() {\n                window.print();\n                setTimeout(function() { window.close(); }, 100);\n              }\n            </script>\n          </body>\n        </html>\n      `);\n      iframeDoc.close();"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "artifactLocation": {
+                    "uri": "src/pages/Dashboard.tsx"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 516,
+                        "endLine": 559
+                      },
+                      "insertedContent": {
+                        "text": "const escapeHtml = (value: string) =>\n          value.replace(/[&<>\"']/g, (character) =>\n            ({\n              \"&\": \"&amp;\",\n              \"<\": \"&lt;\",\n              \">\": \"&gt;\",\n              '\"': \"&quot;\",\n              \"'\": \"&#39;\",\n            } as Record<string, string>)[character] || character,\n          );\n\n        iframeDoc.open();\n        iframeDoc.write(`\n          <!DOCTYPE html>\n          <html>\n            <head>\n              <title>Print QR Code - ${escapeHtml(title)}</title>\n              <style>\n                * { margin: 0; padding: 0; box-sizing: border-box; }\n                body {\n                  font-family: Arial, sans-serif;\n                  display: flex;\n                  flex-direction: column;\n                  align-items: center;\n                  justify-content: center;\n                  min-height: 100vh;\n                  padding: 20px;\n                }\n                .qr-container { text-align: center; }\n                .qr-code { margin-bottom: 20px; }\n                .qr-code img { width: 200px; height: 200px; }\n                .item-code { font-size: 24px; font-weight: bold; font-family: monospace; margin-bottom: 8px; }\n                .item-desc { font-size: 14px; color: #666; }\n                @media print {\n                  body { margin: 0; padding: 0; }\n                  @page { margin: 0; }\n                }\n              </style>\n            </head>\n            <body>\n              <div class=\"qr-container\">\n                <div class=\"qr-code\"><img src=\"${dataUrl}\" alt=\"QR Code\" /></div>\n                <div class=\"item-code\">${escapeHtml(title)}</div>\n                ${subtitle ? `<div class=\"item-desc\">${escapeHtml(subtitle)}</div>` : ''}\n              </div>\n              <script>\n                window.onload = function() {\n                  window.print();\n                  setTimeout(function() { window.close(); }, 100);\n                }\n              </script>\n            </body>\n          </html>\n        `);\n        iframeDoc.close();"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Escape every untrusted value for the HTML context before inserting it into the print document. Apply the same encoder to `title` and `subtitle` in both QR-code print templates, or replace `document.write` with DOM construction using `textContent` for text nodes and safe attribute assignment for the image URL. Keep the print iframe same-origin only when required, and add a regression test covering markup in both item code and description fields.",
+                "markdown": "Escape every untrusted value for the HTML context before inserting it into the print document. Apply the same encoder to `title` and `subtitle` in both QR-code print templates, or replace `document.write` with DOM construction using `textContent` for text nodes and safe attribute assignment for the image URL. Keep the print iframe same-origin only when required, and add a regression test covering markup in both item code and description fields."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "ea63c360605a860e59e40dc0a536d2b1f9b645d82d9c2ca865cf6bddae2d1d9b"
+          },
+          "properties": {
+            "security-severity": "4.6",
+            "strix_vuln_class_hash": "841d192a59e6812ef6a771cf84fa82963f628884ed58037aa16b7e6cdd3695f8",
+            "strix": {
+              "id": "vuln-0015",
+              "severity": "medium",
+              "cvss": 4.6,
+              "timestamp": "2026-09-26 20:09:41 UTC",
+              "target": "InventoryCtrl web client",
+              "endpoint": "QRCodeDialog.handlePrint",
+              "method": "CLIENT",
+              "cwe": "CWE-79",
+              "impact": "An attacker who can create or edit an inventory item can persist markup in `item_code` or `description`. When another user opens that item’s QR dialog and selects **Print QR Code**, the payload executes in the application origin and can modify the parent document or perform same-origin actions available to the victim.",
+              "technical_analysis": "`QRCodeDialog.handlePrint` in both `src/pages/Manage.tsx` and `src/pages/Dashboard.tsx` builds a complete HTML document with a template literal and writes it into a same-origin hidden iframe. The `title` value (item code) is inserted into both the `<title>` element and a body `<div>`, while `subtitle` (description) is inserted into another body `<div>` without HTML encoding. Because these values originate from persisted inventory records, an attacker-controlled value can terminate the surrounding markup and add an executable `<script>` element. The iframe is same-origin, so the script can access `window.top.document`. The fix escapes `&`, `<`, `>`, `\"`, and `'` before interpolation in both print templates.",
+              "remediation_steps": "Escape every untrusted value for the HTML context before inserting it into the print document. Apply the same encoder to `title` and `subtitle` in both QR-code print templates, or replace `document.write` with DOM construction using `textContent` for text nodes and safe attribute assignment for the image URL. Keep the print iframe same-origin only when required, and add a regression test covering markup in both item code and description fields.",
+              "poc": {
+                "description": "1. Create or edit an inventory item with the item code set to the payload shown below; save the item.\n2. Open the item’s QR-code dialog from the Manage or Dashboard page.\n3. Select **Print QR Code**.\n4. Observe that the payload executes from the hidden print iframe and sets the parent document marker `document.body.dataset.probe` to `confirmed`. The same sink is also reachable through the description field by placing the payload there as the `subtitle`.",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-44705",
+          "ruleIndex": 13,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-44705 in tmp 0.2.5\n\n`package-lock.json` resolves `tmp` **0.2.5**, affected by **CVE-2026-44705**. NVD CVSS is **8.2**; fixed release is `0.2.6`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "6b650402defcbfe15b5ef7aa2e4bc2cbe82e886f40f6df03c887e52f72005e98"
+          },
+          "properties": {
+            "security-severity": "8.2",
+            "strix_vuln_class_hash": "903755f887eb5c88dd5615139c1506fc3f046154227951162fbe0656ba402c08",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0016",
+              "severity": "high",
+              "cvss": 8.2,
+              "timestamp": "2026-09-26 20:09:42 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-44705",
+              "impact": "A vulnerable temporary-file operation can allow unauthorized file disclosure or modification when attacker-controlled names/options reach the consuming ExcelJS code.",
+              "technical_analysis": "`npm explain tmp` attributes `tmp@0.2.5` to direct dependency `exceljs@4.4.0`. Application code imports ExcelJS in `src/pages/SetupWizard.tsx:3`, but no direct tmp import or affected symbol match was found.",
+              "remediation_steps": "Upgrade `exceljs` to a release that resolves `tmp` to `0.2.6` or later, or enforce a compatible npm override; regenerate `package-lock.json` and test spreadsheet export flows.",
+              "dependency_metadata": {
+                "package_name": "tmp",
+                "installed_version": "0.2.5",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "0.2.6",
+                "introduced_by": "exceljs@4.4.0",
+                "dependency_path": "exceljs@4.4.0 > tmp@0.2.5",
+                "reachability": "imported",
+                "reachability_evidence": "`src/pages/SetupWizard.tsx:3` imports ExcelJS; npm explain shows `exceljs@4.4.0 > tmp@0.2.5`. No direct tmp import or advisory-specific symbol match was found."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-19693",
+          "ruleIndex": 14,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-19693 in extract-zip 2.0.1\n\n`remotion-video/package-lock.json` pins `extract-zip` **2.0.1**, affected by **CVE-2026-19693**. NVD CVSS is **8.1** and no fixed version is published in the scanner advisory."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl remotion-video",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "63ae208996bac956225cb7d620d810f5e3f2de6f7ce4c0bad1fee49f52041d8d"
+          },
+          "properties": {
+            "security-severity": "8.1",
+            "strix_vuln_class_hash": "689b66a128b80ef3e1effda72a87dd3ad5260a3181e31a30c44be76e93cdc4a3",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0017",
+              "severity": "high",
+              "cvss": 8.1,
+              "timestamp": "2026-09-26 20:09:51 UTC",
+              "target": "InventoryCtrl remotion-video",
+              "cve": "CVE-2026-19693",
+              "impact": "A crafted archive processed by the Remotion packaging toolchain can cause unauthorized file writes and denial of service through unsafe extraction.",
+              "technical_analysis": "`extract-zip@2.0.1` is transitive beneath the Remotion build dependency graph. No direct import or affected extraction call was found in `remotion-video/src`.",
+              "remediation_steps": "Replace or upgrade the Remotion dependency that introduces `extract-zip`; until a fixed release is available, prevent untrusted archives from reaching the build and isolate build workers with least privilege.",
+              "dependency_metadata": {
+                "package_name": "extract-zip",
+                "installed_version": "2.0.1",
+                "package_ecosystem": "npm",
+                "manifest_path": "remotion-video/package-lock.json",
+                "reachability": "not_imported",
+                "reachability_evidence": "No extract-zip import/require appears in `remotion-video/src`; package is present only as a transitive dependency in `remotion-video/package-lock.json`."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-56876",
+          "ruleIndex": 15,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-56876 in extract-zip 2.0.1\n\n`remotion-video/package-lock.json` pins `extract-zip` **2.0.1**, affected by **CVE-2026-56876**. NVD CVSS is **8.1** and no fixed version is published in the scanner advisory."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl remotion-video",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "032bbc6df6798cf32bdf321bbb464efe12485a4336bc2e184a7d7b3b174ad1de"
+          },
+          "properties": {
+            "security-severity": "8.1",
+            "strix_vuln_class_hash": "3f4c6e1e4ab8de767583b95b1e7ef67aa89d75e47abbf3e7f6bf442dbf10644a",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0018",
+              "severity": "high",
+              "cvss": 8.1,
+              "timestamp": "2026-09-26 20:10:00 UTC",
+              "target": "InventoryCtrl remotion-video",
+              "cve": "CVE-2026-56876",
+              "impact": "A crafted ZIP processed by the Remotion toolchain can result in unauthorized file disclosure or modification in the build environment.",
+              "technical_analysis": "The vulnerable package occurs only in the Remotion lockfile’s transitive extraction chain. No application or Remotion source import was found.",
+              "remediation_steps": "Upgrade or replace the Remotion dependency that introduces `extract-zip`; block untrusted ZIP input and isolate the build worker until a fixed release is available.",
+              "dependency_metadata": {
+                "package_name": "extract-zip",
+                "installed_version": "2.0.1",
+                "package_ecosystem": "npm",
+                "manifest_path": "remotion-video/package-lock.json",
+                "reachability": "not_imported",
+                "reachability_evidence": "No extract-zip import/require found in `remotion-video/src`; static usage analysis found no affected symbol."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-862",
+          "ruleIndex": 16,
+          "level": "error",
+          "message": {
+            "text": "Authenticated users can self-assign the `admin` role through profile updates\n\nThe `profiles_update_own` RLS policy allows an authenticated user to update every column of their own profile, including the server-controlled `role` and `organization_id` fields. A normal user can therefore set their own role to `admin` and satisfy the admin-only policies protecting organization data and management operations."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/migrations/20260303000000_rls_cleanup_and_optimize.sql"
+                },
+                "region": {
+                  "startLine": 227,
+                  "endLine": 231,
+                  "snippet": {
+                    "text": "-- Own profile update\nCREATE POLICY \"profiles_update_own\" ON public.profiles\n  FOR UPDATE\n  USING (id = (SELECT auth.uid()))\n  WITH CHECK (id = (SELECT auth.uid()));"
+                  }
+                }
+              },
+              "message": {
+                "text": "Require role and organization preservation for self-profile updates"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "`/rest/v1/profiles`",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/migrations/20260303000000_rls_cleanup_and_optimize.sql"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 227,
+                        "endLine": 231
+                      },
+                      "insertedContent": {
+                        "text": "-- Own profile update; role and organization remain server-controlled\nDROP POLICY IF EXISTS \"profiles_update_own\" ON public.profiles;\nCREATE POLICY \"profiles_update_own\" ON public.profiles\n  FOR UPDATE\n  USING (id = (SELECT auth.uid()))\n  WITH CHECK (\n    id = (SELECT auth.uid())\n    AND organization_id = (SELECT public.get_current_organization_id())\n    AND role = public.get_user_role()\n  );"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Replace the permissive profile update policy with one that permits self-service fields while requiring the submitted `role` and `organization_id` to equal the authenticated user’s current server-side values. Keep role changes exclusively behind the existing `update_user_role` SECURITY DEFINER function, which enforces the master-admin boundary. Also remove broad table-level write privileges for `authenticated` and grant only the columns required for self-service profile editing, such as `full_name`, so future policy changes cannot reintroduce mass assignment.",
+                "markdown": "Replace the permissive profile update policy with one that permits self-service fields while requiring the submitted `role` and `organization_id` to equal the authenticated user’s current server-side values. Keep role changes exclusively behind the existing `update_user_role` SECURITY DEFINER function, which enforces the master-admin boundary. Also remove broad table-level write privileges for `authenticated` and grant only the columns required for self-service profile editing, such as `full_name`, so future policy changes cannot reintroduce mass assignment."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "22a26cca8de12bbabc3a42dcaed4960a75243d06947b7df67f1c1e27e143f01c"
+          },
+          "properties": {
+            "security-severity": "8.3",
+            "strix_vuln_class_hash": "35880fc19ff7139dfbb8a1dd1d2c585b8d8ff425979325fedaf487a582218723",
+            "strix": {
+              "id": "vuln-0019",
+              "severity": "high",
+              "cvss": 8.3,
+              "timestamp": "2026-09-26 20:10:07 UTC",
+              "target": "`InventoryCtrl` Supabase database migrations",
+              "endpoint": "`/rest/v1/profiles`",
+              "method": "PATCH",
+              "cwe": "CWE-862",
+              "impact": "Any authenticated organization member can promote their own profile from `user` to `admin`. The promoted session then satisfies the `admin` checks used by personnel, projects, categories, settings, and subscription mutations, enabling unauthorized organization-wide changes and access to administrative functionality.",
+              "technical_analysis": "The migration grants `authenticated` broad table privileges on `public.profiles`, then creates `profiles_update_own` with only an identity predicate. The `USING` and `WITH CHECK` expressions validate that the row belongs to `auth.uid()`, but do not constrain protected fields. Consequently, a request such as `PATCH /rest/v1/profiles?id=eq.<own-user-id>` with `{\"role\":\"admin\"}` passes RLS. The later `enforce_single_master_admin` trigger only rejects assigning `master_admin` to a non-owner; its `ELSIF NEW.role = 'master_admin'` branch does not reject the ordinary `admin` role, so it does not close this escalation path. The fix preserves the current role and organization in the update policy using the existing SECURITY DEFINER `public.get_user_role()` and `public.get_current_organization_id()` helpers.",
+              "remediation_steps": "Replace the permissive profile update policy with one that permits self-service fields while requiring the submitted `role` and `organization_id` to equal the authenticated user’s current server-side values. Keep role changes exclusively behind the existing `update_user_role` SECURITY DEFINER function, which enforces the master-admin boundary. Also remove broad table-level write privileges for `authenticated` and grant only the columns required for self-service profile editing, such as `full_name`, so future policy changes cannot reintroduce mass assignment.",
+              "poc": {
+                "description": "1. Authenticate as a normal, non-admin user and obtain a valid Supabase access token.\n2. Send a `PATCH` request to `/rest/v1/profiles?id=eq.<authenticated-user-id>` with the JSON body `{\"role\":\"admin\"}` and the normal Supabase authorization headers.\n3. Read the profile back and observe that the role is now `admin`.\n4. Use the same access token to invoke an admin-gated mutation, such as updating an organization personnel, project, category, setting, or subscription record, and observe that the admin role predicate now permits the operation.\n5. The repository’s configured signup flow requires confirmation, so live reproduction was limited in this assessment; the effective SQL policy and trigger behavior were verified statically.",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2024-45296",
+          "ruleIndex": 17,
+          "level": "error",
+          "message": {
+            "text": "CVE-2024-45296 in path-to-regexp 6.1.0\n\n`package-lock.json` resolves `path-to-regexp` **6.1.0**, affected by **CVE-2024-45296**. NVD CVSS is **7.5**; fixed versions include `6.3.0` and newer supported branches."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "a81e03d984bb813fd94fdcf55de9f87605f802deebb13c3bde40beb7851931a3"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "4a08caf4799c2dab561b0af6b1417f9d6271c546aba4cbdbc1f70a9961b72700",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0020",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-26 20:10:11 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2024-45296",
+              "impact": "A crafted route pattern can trigger the advisory’s denial-of-service condition in the Vercel serverless routing toolchain.",
+              "technical_analysis": "`npm explain path-to-regexp` identifies `@vercel/node@5.6.15 > path-to-regexp@6.1.0`. No direct application import was found.",
+              "remediation_steps": "Upgrade `@vercel/node` to a release resolving `path-to-regexp` to `6.3.0` or later, or apply a tested npm override; regenerate `package-lock.json`.",
+              "dependency_metadata": {
+                "package_name": "path-to-regexp",
+                "installed_version": "6.1.0",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "6.3.0",
+                "introduced_by": "@vercel/node@5.6.15",
+                "dependency_path": "@vercel/node@5.6.15 > path-to-regexp@6.1.0",
+                "reachability": "not_imported",
+                "reachability_evidence": "No path-to-regexp import/require found in `src`, `api`, or `supabase`; npm explain shows only the Vercel serverless dependency."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-362",
+          "ruleIndex": 18,
+          "level": "warning",
+          "message": {
+            "text": "Concurrent restocks can lose inventory increments\n\nThe **`useRestockItem`** workflow reads stock values and later writes absolute totals in separate requests. Concurrent restocks can therefore overwrite one another, leaving the inventory count lower than the quantities recorded in the audit log."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/hooks/useInventory.ts"
+                },
+                "region": {
+                  "startLine": 160,
+                  "endLine": 197,
+                  "snippet": {
+                    "text": "// First get current item\n      const { data: item, error: itemError } = await supabase\n        .from(\"items\")\n        .select(\"amount, restock_level\")\n        .eq(\"item_code\", item_code)\n        .single();\n\n      if (itemError) throw itemError;\n\n      // Update stock: increment both amount AND restock_level\n      const newAmount = item.amount + quantity;\n      const newRestockLevel = (item.restock_level || 0) + quantity;\n\n      const { error: updateError } = await supabase\n        .from(\"items\")\n        .update({\n          amount: newAmount,\n          restock_level: newRestockLevel,\n        })\n        .eq(\"item_code\", item_code);\n\n      if (updateError) throw updateError;\n\n      // Log the restock with the current user's id\n      const { data: { user } } = await supabase.auth.getUser();\n      const { error: logError } = await supabase\n        .from(\"transaction_logs\")\n        .insert({\n          user_id: user?.id ?? null,\n          project_id: null,\n          item_code,\n          quantity,\n          transaction_type: \"restock\",\n          entry_type: \"restock\",\n        });\n      if (logError) throw logError;\n\n      return { newAmount, newRestockLevel };"
+                  }
+                }
+              },
+              "message": {
+                "text": "Replace the split read–modify–write restock mutation"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "useRestockItem / `restock_item` RPC",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "src/hooks/useInventory.ts"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 160,
+                        "endLine": 197
+                      },
+                      "insertedContent": {
+                        "text": "const { data, error } = await supabase.rpc(\"restock_item\", {\n        p_item_code: item_code,\n        p_quantity: quantity,\n      });\n\n      if (error) throw error;\n      return data as {\n        success: boolean;\n        new_amount: number;\n        new_restock_level: number;\n        log_id: string;\n      };"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Use the added `restock_item` Postgres RPC for every restock operation. The function must resolve the caller's organization, validate a positive quantity, lock the target item row with `FOR UPDATE`, increment both counters from the locked values, and insert the corresponding transaction log before committing. Keep the item update and audit insert in the same transaction so a failed log write cannot leave stock and history out of sync. Do not reintroduce client-side read–modify–write arithmetic for stock mutations.",
+                "markdown": "Use the added `restock_item` Postgres RPC for every restock operation. The function must resolve the caller's organization, validate a positive quantity, lock the target item row with `FOR UPDATE`, increment both counters from the locked values, and insert the corresponding transaction log before committing. Keep the item update and audit insert in the same transaction so a failed log write cannot leave stock and history out of sync. Do not reintroduce client-side read–modify–write arithmetic for stock mutations."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "5f9fc051d6388998a80959e5b8ca9b717d97c0aed102b1f8fc3a7e91f5008b8c"
+          },
+          "properties": {
+            "security-severity": "4.3",
+            "strix_vuln_class_hash": "df364be1dab0c6ab1d5ee78cac65298535c43ad15b7f62d31872c66d2a63ea74",
+            "strix": {
+              "id": "vuln-0021",
+              "severity": "medium",
+              "cvss": 4.3,
+              "timestamp": "2026-09-26 20:10:16 UTC",
+              "target": "InventoryCtrl inventory workflow",
+              "endpoint": "useRestockItem / `restock_item` RPC",
+              "method": "POST",
+              "cwe": "CWE-362",
+              "impact": "Two authorized users restocking the same item concurrently can cause one or more legitimate stock increments to disappear from `items.amount` and `items.restock_level`, while both `transaction_logs` rows remain. This produces durable inventory undercounting and an inconsistent audit trail that can affect fulfillment and stock decisions.",
+              "technical_analysis": "The mutation performs a `SELECT` for `amount` and `restock_level`, computes client-side totals, and then issues an unconditional `UPDATE` by `item_code`. The update predicate does not include the previously read values and there is no row lock or compare-and-swap check. Two calls can read the same snapshot, compute different absolute totals, and both receive successful updates; whichever write commits last replaces the other call's increment. Logging happens afterward in a separate request, so both restock entries can be persisted even though the item row reflects only one increment. The fix routes the operation through a Postgres RPC that locks the organization-scoped item row with `FOR UPDATE`, applies both increments while holding the lock, and inserts the log in the same transaction.",
+              "remediation_steps": "Use the added `restock_item` Postgres RPC for every restock operation. The function must resolve the caller's organization, validate a positive quantity, lock the target item row with `FOR UPDATE`, increment both counters from the locked values, and insert the corresponding transaction log before committing. Keep the item update and audit insert in the same transaction so a failed log write cannot leave stock and history out of sync. Do not reintroduce client-side read–modify–write arithmetic for stock mutations.",
+              "poc": {
+                "description": "1. Seed one organization item with `amount = 100` and `restock_level = 20`.\n2. Start two authenticated restock operations for that item at the same time, with quantities `10` and `5`.\n3. Synchronize the operations so both complete the initial read before either absolute update executes.\n4. Allow both updates and then query the item and its restock logs.\n5. Observe that both log rows exist, but the item total is either `105` or `110` instead of the expected `115` (and the restock level is either `25` or `30` instead of `35`).",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-362",
+          "ruleIndex": 18,
+          "level": "warning",
+          "message": {
+            "text": "Concurrent inserts bypass organization item and user plan limits\n\nThe `items` and `profiles` insert triggers enforce organization plan capacity with an unlocked `COUNT(*)` check. Concurrent transactions can observe the same pre-insert count and both pass validation, allowing an organization to exceed its `max_items` or `max_users` entitlement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/migrations/20260626000000_scheduled_downgrade_and_enforcement_plan.sql"
+                },
+                "region": {
+                  "startLine": 157,
+                  "endLine": 161,
+                  "snippet": {
+                    "text": "IF NEW.organization_id IS NULL THEN\n    RETURN NEW;\n  END IF;\n\n  v_plan := public.get_limit_enforcement_plan_for_org(NEW.organization_id);"
+                  }
+                }
+              },
+              "message": {
+                "text": "Serialize item capacity checks per organization"
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/migrations/20260626000000_scheduled_downgrade_and_enforcement_plan.sql"
+                },
+                "region": {
+                  "startLine": 203,
+                  "endLine": 207,
+                  "snippet": {
+                    "text": "IF NEW.organization_id IS NULL THEN\n    RETURN NEW;\n  END IF;\n\n  v_plan := public.get_limit_enforcement_plan_for_org(NEW.organization_id);"
+                  }
+                }
+              },
+              "message": {
+                "text": "Serialize profile capacity checks per organization"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "supabase/migrations/20260626000000_scheduled_downgrade_and_enforcement_plan.sql",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/migrations/20260626000000_scheduled_downgrade_and_enforcement_plan.sql"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 157,
+                        "endLine": 161
+                      },
+                      "insertedContent": {
+                        "text": "IF NEW.organization_id IS NULL THEN\n    RETURN NEW;\n  END IF;\n\n  PERFORM pg_advisory_xact_lock(\n    hashtextextended(NEW.organization_id::text, 0)\n  );\n\n  v_plan := public.get_limit_enforcement_plan_for_org(NEW.organization_id);"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/migrations/20260626000000_scheduled_downgrade_and_enforcement_plan.sql"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 203,
+                        "endLine": 207
+                      },
+                      "insertedContent": {
+                        "text": "IF NEW.organization_id IS NULL THEN\n    RETURN NEW;\n  END IF;\n\n  PERFORM pg_advisory_xact_lock(\n    hashtextextended(NEW.organization_id::text, 0)\n  );\n\n  v_plan := public.get_limit_enforcement_plan_for_org(NEW.organization_id);"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Acquire a transaction-scoped advisory lock keyed by `NEW.organization_id` before resolving the enforcement plan and counting rows in both trigger functions. Use the same lock key and lock acquisition point for item and profile triggers so concurrent capacity checks for an organization serialize. Keep the lock until commit with `pg_advisory_xact_lock`; retain the existing count comparison so the second transaction re-evaluates the committed count and raises the existing limit exception. Also add a regression test that synchronizes two inserts at the check point and asserts that no more than the configured maximum commits.",
+                "markdown": "Acquire a transaction-scoped advisory lock keyed by `NEW.organization_id` before resolving the enforcement plan and counting rows in both trigger functions. Use the same lock key and lock acquisition point for item and profile triggers so concurrent capacity checks for an organization serialize. Keep the lock until commit with `pg_advisory_xact_lock`; retain the existing count comparison so the second transaction re-evaluates the committed count and raises the existing limit exception. Also add a regression test that synchronizes two inserts at the check point and asserts that no more than the configured maximum commits."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "e8a97f451ed0f7579c467a0619d74a8ba0502fcba45b779cfc6970680a1846a8"
+          },
+          "properties": {
+            "security-severity": "4.3",
+            "strix_vuln_class_hash": "784ee35d9209a9dfb32b9239ca8d9d57644db933df11eb8aa3e9d80d38eabf24",
+            "strix": {
+              "id": "vuln-0022",
+              "severity": "medium",
+              "cvss": 4.3,
+              "timestamp": "2026-09-26 20:10:18 UTC",
+              "target": "InventoryCtrl repository",
+              "endpoint": "supabase/migrations/20260626000000_scheduled_downgrade_and_enforcement_plan.sql",
+              "method": "INSERT",
+              "cwe": "CWE-362",
+              "impact": "An authenticated organization member who can create items or profiles can submit concurrent inserts and obtain durable quota overage. Repeating the operation can provision resources beyond the purchased plan, exhaust shared capacity, and create an inconsistent entitlement state. The demonstrated impact is unauthorized integrity modification of organization resource counts; no cross-organization data access is required.",
+              "technical_analysis": "Both `public.enforce_item_plan_limit()` and `public.enforce_profile_plan_limit()` implement a check-then-insert sequence. Each trigger reads the current row count with `COUNT(*)`, compares it to the plan maximum, and returns `NEW` without taking a lock that coordinates other transactions for the same organization. Under PostgreSQL's default `READ COMMITTED` isolation, two concurrent statements use snapshots in which the other transaction's uncommitted insert is invisible. When an organization has `max - 1` rows, both trigger invocations therefore observe `max - 1`, pass the comparison, and their inserts subsequently commit, leaving `max + 1` rows. The two functions use the same organization key, so a transaction-scoped advisory lock acquired before plan lookup and counting serializes both item and profile capacity checks for that organization. `hashtextextended(organization_id::text, 0)` provides a deterministic 64-bit advisory-lock key; the lock is held until transaction end by `pg_advisory_xact_lock`.",
+              "remediation_steps": "Acquire a transaction-scoped advisory lock keyed by `NEW.organization_id` before resolving the enforcement plan and counting rows in both trigger functions. Use the same lock key and lock acquisition point for item and profile triggers so concurrent capacity checks for an organization serialize. Keep the lock until commit with `pg_advisory_xact_lock`; retain the existing count comparison so the second transaction re-evaluates the committed count and raises the existing limit exception. Also add a regression test that synchronizes two inserts at the check point and asserts that no more than the configured maximum commits.",
+              "poc": {
+                "description": "1. Configure an organization whose effective plan allows three items and populate two items. Repeat the setup with two confirmed profiles and a three-user limit.\n2. Establish two independent authenticated database sessions for the same organization, each authorized to create the relevant resource.\n3. Start one `INSERT` into `items` in each session at the same time, allowing both trigger executions to reach their `COUNT(*)` checks before either transaction commits.\n4. Observe that both checks read `2`, both satisfy `2 < 3`, and both inserts commit; the authoritative item count becomes `4`.\n5. Repeat the synchronized operation against `profiles`; both checks again read `2`, both inserts commit, and the confirmed profile count becomes `4`.\n6. Apply the advisory-lock change and repeat: the second transaction waits for the first, then observes the updated count and is rejected once the limit is reached.",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-26996",
+          "ruleIndex": 19,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-26996 in minimatch 3.1.2, 5.1.6, 9.0.5, and 10.1.1\n\n`package-lock.json` contains `minimatch` versions **3.1.2**, **5.1.6**, **9.0.5**, and **10.1.1**, affected by **CVE-2026-26996**. NVD CVSS is **7.5**; fixed versions include `3.1.3`, `5.1.7`, `9.0.6`, and `10.2.1`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "b4749c90758bba5c92844d60fe58ffb869009933bc7b33ca7020a7cba50b5389"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "6fc4921b99b08968c25383e5640ce9ea525266448d4c0d89337179deb8f86009",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0023",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-26 20:10:23 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-26996",
+              "impact": "Malicious glob patterns can cause high resource consumption and denial of service in linting and build tooling.",
+              "technical_analysis": "`npm explain` attributes minimatch copies to ESLint, Tailwind/Sucrase, and related build tooling. No direct minimatch import was found.",
+              "remediation_steps": "Upgrade ESLint, Tailwind, and test tooling to fixed minimatch branches or enforce compatible npm overrides; regenerate and review `package-lock.json`.",
+              "dependency_metadata": {
+                "package_name": "minimatch",
+                "installed_version": "3.1.2, 5.1.6, 9.0.5, 10.1.1",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "3.1.3 / 5.1.7 / 9.0.6 / 10.2.1",
+                "introduced_by": "eslint@9.32.0",
+                "dependency_path": "eslint@9.32.0 > minimatch@3.1.2",
+                "reachability": "not_imported",
+                "reachability_evidence": "No minimatch import/require found in application source; npm explain shows transitive ESLint/Tailwind toolchain paths."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-863",
+          "ruleIndex": 20,
+          "level": "warning",
+          "message": {
+            "text": "Invitation metadata bypass joins users to arbitrary organizations\n\nThe `handle_new_user()` trigger trusts caller-controlled `invited_org_id` and `invited_role` metadata whenever the organization exists. An unauthenticated signup can therefore create a profile in an organization without a pending invitation, selecting an elevated role such as `admin`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/migrations/20260629000000_enforce_single_master_admin_per_org.sql"
+                },
+                "region": {
+                  "startLine": 252,
+                  "endLine": 278,
+                  "snippet": {
+                    "text": "invited_org_id := NULL;\n  IF NULLIF(TRIM(NEW.raw_user_meta_data->>'invited_org_id'), '') IS NOT NULL THEN\n    BEGIN\n      invited_org_id := (NEW.raw_user_meta_data->>'invited_org_id')::UUID;\n    EXCEPTION WHEN OTHERS THEN\n      invited_org_id := NULL;\n    END;\n  END IF;\n\n  invited_role := LOWER(COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data->>'invited_role'), ''), 'read_only'));\n  IF invited_role NOT IN ('admin', 'user', 'read_only') THEN\n    invited_role := 'read_only';\n  END IF;\n\n  IF invited_org_id IS NOT NULL\n     AND EXISTS (SELECT 1 FROM public.organizations o WHERE o.id = invited_org_id)\n  THEN\n    INSERT INTO public.profiles (id, organization_id, role, full_name)\n    VALUES (\n      NEW.id,\n      invited_org_id,\n      invited_role::public.user_role,\n      full_name_value\n    );\n\n    RETURN NEW;\n  END IF;"
+                  }
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "Supabase Auth signup (`/auth/v1/signup`) and `public.handle_new_user()` trigger",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/migrations/20260629000000_enforce_single_master_admin_per_org.sql"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 252,
+                        "endLine": 278
+                      },
+                      "insertedContent": {
+                        "text": "invited_org_id := NULL;\n  IF NULLIF(TRIM(NEW.raw_user_meta_data->>'invited_org_id'), '') IS NOT NULL THEN\n    BEGIN\n      invited_org_id := (NEW.raw_user_meta_data->>'invited_org_id')::UUID;\n    EXCEPTION WHEN OTHERS THEN\n      invited_org_id := NULL;\n    END;\n  END IF;\n\n  invited_role := NULL;\n  IF invited_org_id IS NOT NULL THEN\n    SELECT LOWER(TRIM(oi.role))\n      INTO invited_role\n    FROM public.organization_invitations oi\n    WHERE oi.organization_id = invited_org_id\n      AND LOWER(TRIM(oi.email)) = LOWER(TRIM(NEW.email))\n      AND oi.status = 'pending'\n      AND oi.expires_at > NOW()\n      AND LOWER(TRIM(oi.role)) IN ('admin', 'user', 'read_only')\n    ORDER BY oi.created_at DESC\n    LIMIT 1;\n  END IF;\n\n  IF invited_org_id IS NOT NULL\n     AND invited_role IS NOT NULL\n  THEN\n    INSERT INTO public.profiles (id, organization_id, role, full_name)\n    VALUES (\n      NEW.id,\n      invited_org_id,\n      invited_role::public.user_role,\n      full_name_value\n    );\n\n    RETURN NEW;\n  END IF;"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Change `handle_new_user()` so metadata can only identify a candidate organization; it must not authorize membership or role. Query `organization_invitations` for a non-expired `pending` row whose organization and normalized email match the new user, and take the role exclusively from that row. Accept only the supported non-owner roles. If no matching invitation exists, ignore all invitation metadata and execute the normal new-organization path. Keep invitation acceptance in the existing explicit invitation-completion flow.",
+                "markdown": "Change `handle_new_user()` so metadata can only identify a candidate organization; it must not authorize membership or role. Query `organization_invitations` for a non-expired `pending` row whose organization and normalized email match the new user, and take the role exclusively from that row. Accept only the supported non-owner roles. If no matching invitation exists, ignore all invitation metadata and execute the normal new-organization path. Keep invitation acceptance in the existing explicit invitation-completion flow."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "c9795dbc8e0e5ec008d13481a0f208b4eb06e5b27ba443b5ac3c333e82cea4b7"
+          },
+          "properties": {
+            "security-severity": "6.5",
+            "strix_vuln_class_hash": "1c4a559ddda2203a43bba63f49931fe17274091bf85c0b1de4e1e40a247fda95",
+            "strix": {
+              "id": "vuln-0024",
+              "severity": "medium",
+              "cvss": 6.5,
+              "timestamp": "2026-09-26 20:10:31 UTC",
+              "target": "InventoryCtrl repository",
+              "endpoint": "Supabase Auth signup (`/auth/v1/signup`) and `public.handle_new_user()` trigger",
+              "method": "POST",
+              "cwe": "CWE-863",
+              "impact": "A self-registering attacker who knows an organization UUID can be inserted as a member of that organization and receive the attacker-selected role. This can expose organization-scoped data and enable role-gated changes through downstream RLS/RPC checks, without an invitation to the attacker’s email.",
+              "technical_analysis": "The `SECURITY DEFINER` trigger parses `invited_org_id` and `invited_role` from `NEW.raw_user_meta_data`, then only checks that the supplied organization exists. It inserts a profile using the supplied role and returns before consulting `public.organization_invitations`. Supabase signup metadata is attacker-controlled, so the organization and role are not an authorization proof. The safe decision boundary is the invitation table: require a non-expired `pending` row matching both the supplied organization and `NEW.email`, and use the role stored in that row. If no row matches, use the ordinary new-organization path.",
+              "remediation_steps": "Change `handle_new_user()` so metadata can only identify a candidate organization; it must not authorize membership or role. Query `organization_invitations` for a non-expired `pending` row whose organization and normalized email match the new user, and take the role exclusively from that row. Accept only the supported non-owner roles. If no matching invitation exists, ignore all invitation metadata and execute the normal new-organization path. Keep invitation acceptance in the existing explicit invitation-completion flow.",
+              "poc": {
+                "description": "1. Obtain the UUID of an existing organization; no invitation for the attacker’s email is required.\n2. Submit a normal Supabase Auth signup request with an attacker-controlled email and metadata containing that UUID in `invited_org_id` and `admin` in `invited_role`.\n3. Observe that the auth-user trigger creates `public.profiles` with `organization_id` equal to the supplied UUID and `role` equal to `admin`, despite there being no matching pending invitation.\n4. Use the resulting session against organization-scoped reads or role-gated mutations to verify the unauthorized membership and effective privileges.",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-27903",
+          "ruleIndex": 21,
+          "level": "warning",
+          "message": {
+            "text": "CVE-2026-27903 in minimatch 3.1.2, 5.1.6, 9.0.5, and 10.1.1\n\n`package-lock.json` contains vulnerable minimatch copies **3.1.2**, **5.1.6**, **9.0.5**, and **10.1.1** affected by **CVE-2026-27903**. NVD CVSS is **5.9**; fixed branches are listed by Trivy beginning at `3.1.3`, `5.1.8`, `9.0.7`, and `10.2.3`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "5be63eedcbf4d46f1f72a72a6a4d1a76ea97ccc10b4e209375a1c69e6d207da5"
+          },
+          "properties": {
+            "security-severity": "5.9",
+            "strix_vuln_class_hash": "ad0f678da9f7e75a7eb78864970961fa518679e8f1b0ce2448eb3b445f21c12d",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0025",
+              "severity": "medium",
+              "cvss": 5.9,
+              "timestamp": "2026-09-26 20:10:33 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-27903",
+              "impact": "Crafted glob patterns can cause denial of service in consuming development tools.",
+              "technical_analysis": "The package is present through ESLint and build-tool transitive paths; no application source import was found.",
+              "remediation_steps": "Upgrade the ESLint/Tailwind/test dependency closure or enforce fixed minimatch branches via npm overrides; regenerate the lockfile.",
+              "dependency_metadata": {
+                "package_name": "minimatch",
+                "installed_version": "3.1.2, 5.1.6, 9.0.5, 10.1.1",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "3.1.3 / 5.1.8 / 9.0.7 / 10.2.3",
+                "introduced_by": "eslint@9.32.0",
+                "dependency_path": "eslint@9.32.0 > minimatch@3.1.2",
+                "reachability": "not_imported",
+                "reachability_evidence": "No minimatch import/require appears in `src`, `api`, `supabase`, or `remotion-video/src`; npm explain confirms toolchain-only usage."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-27904",
+          "ruleIndex": 22,
+          "level": "warning",
+          "message": {
+            "text": "CVE-2026-27904 in minimatch 3.1.2, 5.1.6, 9.0.5, and 10.1.1\n\n`package-lock.json` contains minimatch versions **3.1.2**, **5.1.6**, **9.0.5**, and **10.1.1**, affected by **CVE-2026-27904**. NVD CVSS is **6.5**; fixed branches include `3.1.4`, `5.1.8`, `9.0.7`, and `10.2.3`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "17954f47f2927a0baead8605b80991612aa27247ee87e54e3af2b3967beb8544"
+          },
+          "properties": {
+            "security-severity": "6.5",
+            "strix_vuln_class_hash": "cf568c9b3cffe653d8bb61c3820ea53bfcd0ac88ad3b6d08fe9cb7bd40e2adf3",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0026",
+              "severity": "medium",
+              "cvss": 6.5,
+              "timestamp": "2026-09-26 20:10:43 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-27904",
+              "impact": "Malformed glob patterns can cause denial of service in development and build tooling using minimatch.",
+              "technical_analysis": "Minimatch copies are pulled by ESLint and build tools. No direct source import or affected API use was found.",
+              "remediation_steps": "Upgrade the direct toolchain dependencies or enforce fixed minimatch versions with npm overrides, then regenerate and test `package-lock.json`.",
+              "dependency_metadata": {
+                "package_name": "minimatch",
+                "installed_version": "3.1.2, 5.1.6, 9.0.5, 10.1.1",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "3.1.4 / 5.1.8 / 9.0.7 / 10.2.3",
+                "introduced_by": "eslint@9.32.0",
+                "dependency_path": "eslint@9.32.0 > minimatch@3.1.2",
+                "reachability": "not_imported",
+                "reachability_evidence": "No minimatch import/require appears in application source; npm explain shows toolchain-only paths."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-67213",
+          "ruleIndex": 23,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-67213 in nanoid 3.3.11\n\nBoth lockfiles resolve `nanoid` **3.3.11**, affected by **CVE-2026-67213**. NVD CVSS is **7.5**; fixed versions include `3.3.18` and `5.1.6`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "f2424213d5d356cb6473b13aded9a2e3ab0a0c08feec029a6e7d9b4de42c9277"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "c50665357e67c67ab96e3d95adc23212d57ef41a7669079fd4054084496a584e",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0027",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-26 20:10:54 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-67213",
+              "impact": "A vulnerable identifier-generation path can enable the advisory’s high-impact integrity/availability consequence when attacker-controlled generation inputs are processed.",
+              "technical_analysis": "The root lockfile resolves Nanoid through `postcss@8.5.6`; the Remotion lockfile independently resolves `nanoid@3.3.11` through PostCSS. No direct Nanoid use was found.",
+              "remediation_steps": "Upgrade root and Remotion PostCSS dependency closures to fixed Nanoid releases, or apply tested npm overrides; regenerate both lockfiles.",
+              "dependency_metadata": {
+                "package_name": "nanoid",
+                "installed_version": "3.3.11",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "3.3.18",
+                "introduced_by": "postcss@8.5.6",
+                "dependency_path": "postcss@8.5.6 > nanoid@3.3.11",
+                "reachability": "not_imported",
+                "reachability_evidence": "No nanoid import/require found in `src`, `api`, `supabase`, or `remotion-video/src`; static usage is limited to PostCSS tooling."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-67214",
+          "ruleIndex": 24,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-67214 in nanoid 3.3.11\n\nBoth npm lockfiles resolve `nanoid` **3.3.11**, affected by **CVE-2026-67214**. NVD CVSS is **7.5**; fixed versions include `3.3.16` and `5.1.16`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "32f6d564ddb13553cef9f5459798df8535464405367c2ccdbdafa74edad5c881"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "a117061eab8364c1e3b3190f11e82af7d4986ba186b62972810bc4f48b99b5e2",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0028",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-26 20:11:03 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-67214",
+              "impact": "A vulnerable identifier-generation path can enable the advisory’s high-impact integrity/availability consequence when attacker-controlled generation inputs are processed.",
+              "technical_analysis": "Nanoid is resolved below `postcss@8.5.6` in the root lockfile. No direct Nanoid use was found in application source.",
+              "remediation_steps": "Upgrade PostCSS/build dependencies to fixed Nanoid versions or enforce tested npm overrides, then regenerate both lockfiles.",
+              "dependency_metadata": {
+                "package_name": "nanoid",
+                "installed_version": "3.3.11",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "3.3.16",
+                "introduced_by": "postcss@8.5.6",
+                "dependency_path": "postcss@8.5.6 > nanoid@3.3.11",
+                "reachability": "not_imported",
+                "reachability_evidence": "No nanoid import/require found in source; npm dependency graph shows PostCSS/build-only usage."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-73086",
+          "ruleIndex": 25,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-73086 in nanoid 3.3.11\n\n`package-lock.json` resolves `nanoid` **3.3.11**, affected by **CVE-2026-73086**. NVD CVSS is **7.4**; fixed versions include `3.3.12` and `5.1.11`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "3b6f6b678e7407eb82eeec8832bb14642e79899d088b8782d349d874970fa59b"
+          },
+          "properties": {
+            "security-severity": "7.4",
+            "strix_vuln_class_hash": "ab7829507ae32cdd103aa1c7eda4c673a7c4c0b46830c162348033227020ecf8",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0029",
+              "severity": "high",
+              "cvss": 7.4,
+              "timestamp": "2026-09-26 20:11:12 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-73086",
+              "impact": "Attacker-controlled identifier-generation inputs can trigger the advisory’s confidentiality and integrity impact in a consuming build process.",
+              "technical_analysis": "Nanoid is transitive under `postcss@8.5.6`; application source does not import it directly.",
+              "remediation_steps": "Upgrade PostCSS and related build dependencies or enforce Nanoid `3.3.12+`; regenerate `package-lock.json` and rerun builds.",
+              "dependency_metadata": {
+                "package_name": "nanoid",
+                "installed_version": "3.3.11",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "3.3.12",
+                "introduced_by": "postcss@8.5.6",
+                "dependency_path": "postcss@8.5.6 > nanoid@3.3.11",
+                "reachability": "not_imported",
+                "reachability_evidence": "No Nanoid import/require found in application or Remotion source; usage is via PostCSS tooling."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-915",
+          "ruleIndex": 26,
+          "level": "warning",
+          "message": {
+            "text": "Low-privilege users can mass-assign inventory fields through items UPDATE\n\nThe `items_update` Supabase RLS policy authorizes every authenticated organization member to update any column on an item. Because `useUpdateItem` forwards the caller-supplied update object, a `user` or `read_only` account can submit a direct PostgREST `PATCH` that changes inventory quantities and valuation fields outside the intended UI controls."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/migrations/20260303000000_rls_cleanup_and_optimize.sql"
+                },
+                "region": {
+                  "startLine": 58,
+                  "endLine": 61,
+                  "snippet": {
+                    "text": "CREATE POLICY \"items_update\" ON public.items\n  FOR UPDATE\n  USING (organization_id = (SELECT public.get_current_organization_id()))\n  WITH CHECK (organization_id = (SELECT public.get_current_organization_id()));"
+                  }
+                }
+              },
+              "message": {
+                "text": "Require administrator role for item updates"
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/hooks/useInventory.ts"
+                },
+                "region": {
+                  "startLine": 105,
+                  "endLine": 115,
+                  "snippet": {
+                    "text": "const { vendors: _vendors, ...safeUpdates } = updates;\n      // Trim text fields if present\n      const trimmedUpdates = {\n        ...safeUpdates,\n        ...(safeUpdates.item_code && { item_code: safeUpdates.item_code.trim() }),\n        ...(safeUpdates.vendor_code !== undefined && {\n          vendor_code: safeUpdates.vendor_code?.trim() || null\n        }),\n        ...(safeUpdates.description && { description: safeUpdates.description.trim() }),\n        ...(safeUpdates.vendor_id !== undefined && { vendor_id: safeUpdates.vendor_id || null }),\n      };"
+                  }
+                }
+              },
+              "message": {
+                "text": "Allowlist fields before building the client update payload"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "/rest/v1/items?item_code=eq.<item_code>",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/migrations/20260303000000_rls_cleanup_and_optimize.sql"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 58,
+                        "endLine": 61
+                      },
+                      "insertedContent": {
+                        "text": "CREATE POLICY \"items_update\" ON public.items\n  FOR UPDATE\n  USING (\n    organization_id = (SELECT public.get_current_organization_id())\n    AND (SELECT role FROM public.profiles WHERE id = (SELECT auth.uid()) LIMIT 1) IN ('admin','master_admin')\n  )\n  WITH CHECK (\n    organization_id = (SELECT public.get_current_organization_id())\n    AND (SELECT role FROM public.profiles WHERE id = (SELECT auth.uid()) LIMIT 1) IN ('admin','master_admin')\n  );"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "artifactLocation": {
+                    "uri": "src/hooks/useInventory.ts"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 105,
+                        "endLine": 115
+                      },
+                      "insertedContent": {
+                        "text": "const allowedFields = [\n        \"item_code\",\n        \"vendor_code\",\n        \"vendor_id\",\n        \"category\",\n        \"description\",\n        \"amount\",\n        \"initial_quantity\",\n        \"restock_level\",\n        \"abc_curve\",\n        \"optimal_inventory\",\n        \"unit_value\",\n      ] as const;\n      const safeUpdates = Object.fromEntries(\n        allowedFields\n          .filter((field) => updates[field] !== undefined)\n          .map((field) => [field, updates[field]])\n      ) as Partial<Item>;\n      // Trim text fields if present\n      const trimmedUpdates = {\n        ...safeUpdates,\n        ...(safeUpdates.item_code && { item_code: safeUpdates.item_code.trim() }),\n        ...(safeUpdates.vendor_code !== undefined && {\n          vendor_code: safeUpdates.vendor_code?.trim() || null\n        }),\n        ...(safeUpdates.description && { description: safeUpdates.description.trim() }),\n        ...(safeUpdates.vendor_id !== undefined && { vendor_id: safeUpdates.vendor_id || null }),\n      };"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Replace the `items_update` policy with an organization-scoped policy that also requires the caller's profile role to be `admin` or `master_admin` in both `USING` and `WITH CHECK`. Keep the organization predicate in `WITH CHECK` so an authorized administrator cannot move an item into another organization. Apply the policy in a new migration after the existing migration has run, or update the migration before deployment and regenerate the database schema. Add an integration test that attempts `PATCH` as `user`, `read_only`, `admin`, and `master_admin` roles. In the client hook, construct the update payload from an explicit field allowlist rather than spreading arbitrary runtime properties; this prevents accidental forwarding of fields such as `organization_id`, timestamps, or future privileged columns, but must not be treated as a substitute for RLS.",
+                "markdown": "Replace the `items_update` policy with an organization-scoped policy that also requires the caller's profile role to be `admin` or `master_admin` in both `USING` and `WITH CHECK`. Keep the organization predicate in `WITH CHECK` so an authorized administrator cannot move an item into another organization. Apply the policy in a new migration after the existing migration has run, or update the migration before deployment and regenerate the database schema. Add an integration test that attempts `PATCH` as `user`, `read_only`, `admin`, and `master_admin` roles. In the client hook, construct the update payload from an explicit field allowlist rather than spreading arbitrary runtime properties; this prevents accidental forwarding of fields such as `organization_id`, timestamps, or future privileged columns, but must not be treated as a substitute for RLS."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "a872745cd3715f9f38b5f3fc9e049a00c7108d7118169edc73082cc5ff6b9329"
+          },
+          "properties": {
+            "security-severity": "4.3",
+            "strix_vuln_class_hash": "fce95fab3a0b08bc6837b1e58b562617cd27df51d86e616ec00e5e5029f4a529",
+            "strix": {
+              "id": "vuln-0030",
+              "severity": "medium",
+              "cvss": 4.3,
+              "timestamp": "2026-09-26 20:11:21 UTC",
+              "target": "/workspace/InventoryCtrl",
+              "endpoint": "/rest/v1/items?item_code=eq.<item_code>",
+              "method": "PATCH",
+              "cwe": "CWE-915",
+              "impact": "An authenticated low-privilege member can alter inventory state for arbitrary items in their organization, including `amount`, `initial_quantity`, `restock_level`, `unit_value`, and other item attributes. This can corrupt stock availability, reorder calculations, and inventory valuation for the organization; cross-organization writes remain blocked by the existing organization predicate.",
+              "technical_analysis": "The migration creates `items_update` with only organization predicates in both `USING` and `WITH CHECK`:\n\n```sql title=supabase/migrations/20260303000000_rls_cleanup_and_optimize.sql startLineNumber=58 endLineNumber=61\nCREATE POLICY \"items_update\" ON public.items\n  FOR UPDATE\n  USING (organization_id = (SELECT public.get_current_organization_id()))\n  WITH CHECK (organization_id = (SELECT public.get_current_organization_id()));\n```\n\nUnlike the neighboring personnel, projects, and categories update policies, it does not check `public.profiles.role` for `admin` or `master_admin`. PostgreSQL therefore permits any authenticated role that resolves to the current organization to update every writable column. The client compounds this by spreading the entire `updates` object into the Supabase update payload:\n\n```typescript title=src/hooks/useInventory.ts startLineNumber=101 endLineNumber=119\nmutationFn: async ({\n  original_item_code,\n  ...updates\n}: Partial<Item> & { original_item_code: string }) => {\n  const { vendors: _vendors, ...safeUpdates } = updates;\n  // Trim text fields if present\n  const trimmedUpdates = {\n    ...safeUpdates,\n    ...(safeUpdates.item_code && { item_code: safeUpdates.item_code.trim() }),\n    ...(safeUpdates.vendor_code !== undefined && {\n      vendor_code: safeUpdates.vendor_code?.trim() || null\n    }),\n    ...(safeUpdates.description && { description: safeUpdates.description.trim() }),\n    ...(safeUpdates.vendor_id !== undefined && { vendor_id: safeUpdates.vendor_id || null }),\n  };\n\n  const { data, error } = await supabase\n    .from(\"items\")\n    .update(trimmedUpdates)\n```\n\nThe server-side policy is the security boundary; client filtering is defense in depth only.",
+              "remediation_steps": "Replace the `items_update` policy with an organization-scoped policy that also requires the caller's profile role to be `admin` or `master_admin` in both `USING` and `WITH CHECK`. Keep the organization predicate in `WITH CHECK` so an authorized administrator cannot move an item into another organization. Apply the policy in a new migration after the existing migration has run, or update the migration before deployment and regenerate the database schema. Add an integration test that attempts `PATCH` as `user`, `read_only`, `admin`, and `master_admin` roles. In the client hook, construct the update payload from an explicit field allowlist rather than spreading arbitrary runtime properties; this prevents accidental forwarding of fields such as `organization_id`, timestamps, or future privileged columns, but must not be treated as a substitute for RLS.",
+              "poc": {
+                "description": "1. Obtain a valid access token for an authenticated account whose profile role is `user` or `read_only`, and identify an item code in that account's organization.\n2. Send a `PATCH` request to the Supabase PostgREST `items` resource with the item-code filter and a protected inventory field such as `amount`.\n3. Request the updated row using the `Prefer: return=representation` header.\n4. Observe that the request is authorized by the current policy and the returned item contains the attacker-supplied quantity. Repeat with `initial_quantity`, `restock_level`, or `unit_value` to verify the same unrestricted column binding.\n5. Re-run the request after applying the proposed policy; the same low-privilege token should receive an RLS violation/no updated row, while an `admin` or `master_admin` token in the same organization remains authorized.",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CVE-2026-33671",
+          "ruleIndex": 27,
+          "level": "warning",
+          "message": {
+            "text": "CVE-2026-33671 in picomatch 2.3.1 and 4.0.3\n\n`package-lock.json` contains `picomatch` versions **2.3.1** and **4.0.3**, affected by **CVE-2026-33671**. NVD CVSS is **6.5**; fixed versions include `2.3.2`, `3.0.2`, and `4.0.4`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "39e2214a18a909c6ac12bdcbb692cb7b5ad421a2de739c8118323f9b82bdbbf9"
+          },
+          "properties": {
+            "security-severity": "6.5",
+            "strix_vuln_class_hash": "3139903e262d45a25ecf1f9d0f479d43ae3f435088a41e662ff59305d674d964",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0031",
+              "severity": "medium",
+              "cvss": 6.5,
+              "timestamp": "2026-09-26 20:11:24 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-33671",
+              "impact": "Crafted glob patterns can cause denial of service in Vite/Vitest/Tailwind tooling using picomatch.",
+              "technical_analysis": "`npm explain picomatch` attributes vulnerable copies to Tinyglobby, Vitest, and Rollup plugin utilities. No direct application import found.",
+              "remediation_steps": "Upgrade Vite/Vitest and related build dependencies to versions resolving picomatch to fixed branches; regenerate `package-lock.json`.",
+              "dependency_metadata": {
+                "package_name": "picomatch",
+                "installed_version": "2.3.1, 4.0.3",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "2.3.2 / 3.0.2 / 4.0.4",
+                "introduced_by": "vitest@3.2.4",
+                "dependency_path": "vitest@3.2.4 > tinyglobby@0.2.15 > picomatch@4.0.3",
+                "reachability": "not_imported",
+                "reachability_evidence": "No picomatch import/require found in application source; npm explain shows build/test-only paths."
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "syntheticLocationCount": 24
+      }
+    }
+  ]
+}

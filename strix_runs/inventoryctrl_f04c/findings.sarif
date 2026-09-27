@@ -1,0 +1,128 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Strix",
+          "informationUri": "https://strix.ai",
+          "rules": [
+            {
+              "id": "vuln-0001",
+              "name": "Explicit theme preference overridden by stale startup media listener",
+              "shortDescription": {
+                "text": "Explicit theme preference overridden by stale startup media listener"
+              },
+              "fullDescription": {
+                "text": "The inline theme bootstrap retains a `matchMedia` change listener after the user selects `light` or `dark`. A later operating-system color-scheme change then rewrites the document theme despite the persisted explicit preference, leaving the rendered state inconsistent with the theme control."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "help": {
+                "text": "The inline theme bootstrap retains a `matchMedia` change listener after the user selects `light` or `dark`. A later operating-system color-scheme change then rewrites the document theme despite the persisted explicit preference, leaving the rendered state inconsistent with the theme control.\n\nA user who selects an explicit theme can have the page silently switch to the operating-system theme on a later media-preference change. The demonstrated impact is limited to unauthorized modification of the rendered theme state and color-scheme presentation; no account data, credentials, authorization state, or server-side records are affected.\n\nMake the media-query callback validate the current persisted mode before changing the document. On each media change, read `localStorage['theme']` and return without modifying the DOM when the value is `light` or `dark`; only synchronize from `matchMedia` when the current mode is `system` or absent. Keep the guard in the callback rather than relying only on the value captured during initial page parsing, because the persisted mode can change after the listener is registered. Add a regression test covering both explicit modes followed by an emulated OS preference change.",
+                "markdown": "The inline theme bootstrap retains a `matchMedia` change listener after the user selects `light` or `dark`. A later operating-system color-scheme change then rewrites the document theme despite the persisted explicit preference, leaving the rendered state inconsistent with the theme control.\n\nA user who selects an explicit theme can have the page silently switch to the operating-system theme on a later media-preference change. The demonstrated impact is limited to unauthorized modification of the rendered theme state and color-scheme presentation; no account data, credentials, authorization state, or server-side records are affected.\n\nMake the media-query callback validate the current persisted mode before changing the document. On each media change, read `localStorage['theme']` and return without modifying the DOM when the value is `light` or `dark`; only synchronize from `matchMedia` when the current mode is `system` or absent. Keep the guard in the callback rather than relying only on the value captured during initial page parsing, because the persisted mode can change after the listener is registered. Add a regression test covering both explicit modes followed by an emulated OS preference change."
+              },
+              "properties": {
+                "security-severity": "3.1",
+                "tags": [
+                  "security",
+                  "stride:T",
+                  "stride:I"
+                ]
+              }
+            }
+          ],
+          "version": "1.5.3"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "vuln-0001",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": {
+            "text": "Explicit theme preference overridden by stale startup media listener\n\nThe inline theme bootstrap retains a `matchMedia` change listener after the user selects `light` or `dark`. A later operating-system color-scheme change then rewrites the document theme despite the persisted explicit preference, leaving the rendered state inconsistent with the theme control."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "index.html"
+                },
+                "region": {
+                  "startLine": 49,
+                  "endLine": 55,
+                  "snippet": {
+                    "text": "if (!explicit) {\n            var sync = function () {\n              root.classList.toggle(\"dark\", mq.matches);\n              root.style.colorScheme = mq.matches ? \"dark\" : \"light\";\n            };\n            mq.addEventListener(\"change\", sync);\n          }"
+                  }
+                }
+              },
+              "message": {
+                "text": "Guard media-query synchronization against explicit stored modes"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "/",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "index.html"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 49,
+                        "endLine": 55
+                      },
+                      "insertedContent": {
+                        "text": "if (!explicit) {\n            var sync = function () {\n              var current = localStorage.getItem(\"theme\");\n              if (current === \"light\" || current === \"dark\") return;\n              root.classList.toggle(\"dark\", mq.matches);\n              root.style.colorScheme = mq.matches ? \"dark\" : \"light\";\n            };\n            mq.addEventListener(\"change\", sync);\n          }"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Make the media-query callback validate the current persisted mode before changing the document. On each media change, read `localStorage['theme']` and return without modifying the DOM when the value is `light` or `dark`; only synchronize from `matchMedia` when the current mode is `system` or absent. Keep the guard in the callback rather than relying only on the value captured during initial page parsing, because the persisted mode can change after the listener is registered. Add a regression test covering both explicit modes followed by an emulated OS preference change.",
+                "markdown": "Make the media-query callback validate the current persisted mode before changing the document. On each media change, read `localStorage['theme']` and return without modifying the DOM when the value is `light` or `dark`; only synchronize from `matchMedia` when the current mode is `system` or absent. Keep the guard in the callback rather than relying only on the value captured during initial page parsing, because the persisted mode can change after the listener is registered. Add a regression test covering both explicit modes followed by an emulated OS preference change."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "6157513a20a3531b4370a6f93f5265583460f5264cc78b0111a2b52917458a40"
+          },
+          "properties": {
+            "security-severity": "3.1",
+            "strix_vuln_class_hash": "2c1c8e044b8a894d6e9d8105de4237deea00a0bfbbaaba3a4093610281be8ed0",
+            "strix": {
+              "id": "vuln-0001",
+              "severity": "low",
+              "cvss": 3.1,
+              "timestamp": "2026-09-26 20:04:00 UTC",
+              "target": "InventoryCTRL web application",
+              "endpoint": "/",
+              "method": "GET",
+              "impact": "A user who selects an explicit theme can have the page silently switch to the operating-system theme on a later media-preference change. The demonstrated impact is limited to unauthorized modification of the rendered theme state and color-scheme presentation; no account data, credentials, authorization state, or server-side records are affected.",
+              "technical_analysis": "The no-flash bootstrap in `index.html` installs a `matchMedia('(prefers-color-scheme: dark)')` listener whenever the initial storage value is absent or `system`. The listener closes over the media query and unconditionally toggles the `dark` class and `colorScheme` on every change. `next-themes` later persists an explicit selection under `localStorage['theme']`, but the already-installed callback does not re-read that value. Consequently, selecting `dark` or `light` is followed by an OS media change that overwrites the DOM presentation while `next-themes` still reports the explicit mode and the control remains selected.",
+              "remediation_steps": "Make the media-query callback validate the current persisted mode before changing the document. On each media change, read `localStorage['theme']` and return without modifying the DOM when the value is `light` or `dark`; only synchronize from `matchMedia` when the current mode is `system` or absent. Keep the guard in the callback rather than relying only on the value captured during initial page parsing, because the persisted mode can change after the listener is registered. Add a regression test covering both explicit modes followed by an emulated OS preference change.",
+              "poc": {
+                "description": "1. Open the application in a fresh browser context with `localStorage['theme']` absent and the emulated OS preference set to light.\n2. Select the `Dark` theme option and verify that storage is `dark`, the `dark` class is present on `<html>`, `colorScheme` is `dark`, and `Dark` remains pressed.\n3. Change the browser's emulated `prefers-color-scheme` value to light without reloading the page.\n4. Observe that storage remains `dark` and `Dark` remains pressed, but the inline listener removes the `dark` class and sets `colorScheme` to `light`.\n5. Repeat with an explicit `Light` selection followed by an OS change to dark; the listener produces a `light dark` class combination and `colorScheme: dark` while `Light` remains pressed.",
+                "script_available": true
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+id,title,severity,timestamp,file
+vuln-0001,Explicit theme preference overridden by stale startup media listener,LOW,2026-09-26 20:04:00 UTC,vulnerabilities/vuln-0001.md

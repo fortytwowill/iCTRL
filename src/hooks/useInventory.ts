@@ -12,6 +12,12 @@ import {
   Vendor,
 } from "@/types/inventory";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  getLogPeriodBounds,
+  type LogDateBounds,
+  type LogPeriod,
+} from "@/lib/logPeriod";
 
 export interface ItemProjectAllocation {
   project_id: string;
@@ -306,68 +312,160 @@ export function useDeleteProject() {
   });
 }
 
-// Transaction Logs with filters - Fixed: "all" values are treated as no filter
-export function useTransactionLogs(filters?: {
+// Transaction Logs with filters - "all"/empty values are treated as no filter.
+// List windows and cursor pagination share one ORDER BY: created_at DESC, id DESC.
+// The unique id tiebreak keeps offset list pages consistent with the keyset
+// cursor; never replace it with a non-unique column pair.
+export interface TransactionLogFilters {
   type?: 'checkout' | 'restock';
   entryType?: string;
   entryTypes?: ('added_item' | 'restock' | 'checkout' | 'return')[];
   category?: string;
   projectId?: string;
-  month?: number;
-  year?: number;
-}) {
+  period?: LogPeriod;
+}
+
+const TRANSACTION_LOG_PAGE_SIZE = 500;
+
+function buildTransactionLogQuery(
+  filters: TransactionLogFilters,
+  projection: "rows" | "dates"
+) {
+  const category =
+    filters.category && filters.category !== "" && filters.category !== "all"
+      ? filters.category
+      : undefined;
+
+  // With an active category filter the items embed is !inner so nonmatching or
+  // missing related items are excluded before pagination and availability,
+  // exactly as the previous client-side post-fetch filter did.
+  const select =
+    projection === "rows"
+      ? `*,
+        profile:profiles!transaction_logs_user_id_fkey(id, full_name),
+        projects(*),
+        ${category ? "items!inner" : "items"}(*, vendors(id, name, contact_info))`
+      : `created_at${category ? ", items!inner(category)" : ""}`;
+
+  let query = supabase.from("transaction_logs").select(select);
+
+  if (filters.entryTypes && filters.entryTypes.length > 0) {
+    query = query.in("entry_type", filters.entryTypes as readonly ("added_item" | "restock" | "checkout" | "return")[]);
+  } else {
+    if (filters.type) {
+      query = query.eq("transaction_type", filters.type);
+    }
+
+    if (filters.entryType && filters.entryType !== "all") {
+      query = query.eq("entry_type", filters.entryType as "added_item" | "restock" | "checkout" | "return");
+    }
+  }
+
+  // Only filter by projectId if it's set and not empty
+  if (filters.projectId && filters.projectId !== "" && filters.projectId !== "all") {
+    query = query.eq("project_id", filters.projectId);
+  }
+
+  if (category) {
+    query = query.eq("items.category", category);
+  }
+
+  return { query, category };
+}
+
+async function fetchTransactionLogPages(
+  filters: TransactionLogFilters,
+  signal: AbortSignal
+): Promise<TransactionLog[]> {
+  const periodBounds = filters.period ? getLogPeriodBounds(filters.period) : null;
+  const rows: TransactionLog[] = [];
+  let cursor: { created_at: string; id: string } | null = null;
+
+  // Terminates on raw page emptiness only; every filter is applied server-side,
+  // so a short-but-nonempty page never means "no more data".
+  // Best-effort snapshot: rows written behind the cursor while paging may be
+  // absent from this retrieval; a rerun picks them up.
+  for (;;) {
+    let query = buildTransactionLogQuery(filters, "rows").query;
+
+    if (periodBounds) {
+      query = query
+        .gte("created_at", periodBounds.startInclusive)
+        .lt("created_at", periodBounds.endExclusive);
+    }
+
+    query = query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(TRANSACTION_LOG_PAGE_SIZE);
+
+    if (cursor) {
+      // Keyset continuation strictly below the last returned (created_at, id)
+      // pair. Values are raw PostgreSQL strings (full timestamp precision, no
+      // Date rounding) quoted as literals; user input never enters this
+      // expression.
+      query = query.or(
+        `created_at.lt."${cursor.created_at}",and(created_at.eq."${cursor.created_at}",id.lt."${cursor.id}")`
+      );
+    }
+
+    const { data, error } = await query.abortSignal(signal);
+    if (error) throw error;
+
+    const page = (data ?? []) as unknown as TransactionLog[];
+    if (page.length === 0) break;
+
+    rows.push(...page);
+    const last = page[page.length - 1];
+    cursor = { created_at: last.created_at, id: last.id };
+  }
+
+  return rows;
+}
+
+function useTransactionLogIdentity() {
+  const { user, profile } = useAuth();
+  return {
+    enabled: Boolean(user?.id && profile?.organization_id),
+    userKey: user?.id ?? null,
+    orgKey: profile?.organization_id ?? null,
+  };
+}
+
+export function useTransactionLogs(filters?: TransactionLogFilters) {
+  const { enabled, userKey, orgKey } = useTransactionLogIdentity();
+  const activeFilters = filters ?? {};
   return useQuery({
-    queryKey: ["transaction_logs", filters],
-    queryFn: async () => {
-      let query = supabase
-        .from("transaction_logs")
-        .select(`
-          *,
-          profile:profiles!transaction_logs_user_id_fkey(id, full_name),
-          projects(*),
-          items(*, vendors(id, name, contact_info))
-        `)
-        .order("created_at", { ascending: false });
+    queryKey: ["transaction_logs", "list", userKey, orgKey, activeFilters],
+    queryFn: ({ signal }) => fetchTransactionLogPages(activeFilters, signal),
+    enabled,
+  });
+}
 
-      if (filters?.entryTypes && filters.entryTypes.length > 0) {
-        query = query.in("entry_type", filters.entryTypes as readonly ("added_item" | "restock" | "checkout" | "return")[]);
-      } else {
-        if (filters?.type) {
-          query = query.eq("transaction_type", filters.type);
-        }
-
-        if (filters?.entryType && filters.entryType !== "all") {
-          query = query.eq("entry_type", filters.entryType as "added_item" | "restock" | "checkout" | "return");
-        }
-      }
-
-      // Only filter by projectId if it's set and not empty
-      if (filters?.projectId && filters.projectId !== "" && filters.projectId !== "all") {
-        query = query.eq("project_id", filters.projectId);
-      }
-
-      if (filters?.year) {
-        const startDate = new Date(filters.year, filters.month ? filters.month - 1 : 0, 1);
-        const endDate = filters.month
-          ? new Date(filters.year, filters.month, 0, 23, 59, 59)
-          : new Date(filters.year, 11, 31, 23, 59, 59);
-
-        query = query
-          .gte("created_at", startDate.toISOString())
-          .lte("created_at", endDate.toISOString());
-      }
-
-      const { data, error } = await query.limit(500);
-      if (error) throw error;
-
-      // Filter by category client-side (since it's on the joined items table)
-      // Only filter if category is set and not empty or "all"
-      let result = data as unknown as TransactionLog[];
-      if (filters?.category && filters.category !== "" && filters.category !== "all") {
-        result = result.filter(log => log.items?.category === filters.category);
-      }
-
-      return result;
+export function useTransactionLogDateBounds(
+  filters: Omit<TransactionLogFilters, "period">
+) {
+  const { enabled, userKey, orgKey } = useTransactionLogIdentity();
+  return useQuery<LogDateBounds>({
+    queryKey: ["transaction_logs", "date_bounds", userKey, orgKey, filters],
+    enabled,
+    queryFn: async ({ signal }) => {
+      const [earliest, latest] = await Promise.all([
+        buildTransactionLogQuery(filters, "dates").query
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .abortSignal(signal),
+        buildTransactionLogQuery(filters, "dates").query
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .abortSignal(signal),
+      ]);
+      if (earliest.error) throw earliest.error;
+      if (latest.error) throw latest.error;
+      const earliestAt = (earliest.data?.[0] as { created_at: string } | undefined)?.created_at;
+      const latestAt = (latest.data?.[0] as { created_at: string } | undefined)?.created_at;
+      if (!earliestAt || !latestAt) return null;
+      return { earliest: earliestAt, latest: latestAt };
     },
   });
 }

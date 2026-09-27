@@ -1,0 +1,32 @@
+id,title,severity,timestamp,file
+vuln-0001,CVE-2026-41242 in protobufjs 7.5.4,CRITICAL,2026-09-26 20:07:25 UTC,vulnerabilities/vuln-0001.md
+vuln-0002,CVE-2022-37601 in loader-utils 2.0.2,CRITICAL,2026-09-26 20:07:35 UTC,vulnerabilities/vuln-0002.md
+vuln-0003,CVE-2026-4800 in lodash 4.17.21,CRITICAL,2026-09-26 20:07:46 UTC,vulnerabilities/vuln-0003.md
+vuln-0004,CVE-2026-27606 in rollup 4.24.0,CRITICAL,2026-09-26 20:07:55 UTC,vulnerabilities/vuln-0004.md
+vuln-0005,CVE-2026-45623 in postcss 8.5.6,CRITICAL,2026-09-26 20:08:05 UTC,vulnerabilities/vuln-0005.md
+vuln-0013,CVE-2026-45623 in postcss 8.5.1,CRITICAL,2026-09-26 20:09:21 UTC,vulnerabilities/vuln-0013.md
+vuln-0007,"CVE-2026-14257 in brace-expansion 1.1.12, 2.0.2, and 5.0.4",HIGH,2026-09-26 20:08:29 UTC,vulnerabilities/vuln-0007.md
+vuln-0008,"CVE-2026-69152 in brace-expansion 1.1.12, 2.0.2, and 5.0.4",HIGH,2026-09-26 20:08:41 UTC,vulnerabilities/vuln-0008.md
+vuln-0009,CVE-2025-64756 in glob 10.4.5,HIGH,2026-09-26 20:08:51 UTC,vulnerabilities/vuln-0009.md
+vuln-0010,CVE-2026-59869 in js-yaml 4.1.1,HIGH,2026-09-26 20:09:01 UTC,vulnerabilities/vuln-0010.md
+vuln-0011,CVE-2026-84375 in js-yaml 4.1.1,HIGH,2026-09-26 20:09:11 UTC,vulnerabilities/vuln-0011.md
+vuln-0014,CVE-2026-59873 in tar 7.5.9,HIGH,2026-09-26 20:09:31 UTC,vulnerabilities/vuln-0014.md
+vuln-0016,CVE-2026-44705 in tmp 0.2.5,HIGH,2026-09-26 20:09:42 UTC,vulnerabilities/vuln-0016.md
+vuln-0017,CVE-2026-19693 in extract-zip 2.0.1,HIGH,2026-09-26 20:09:51 UTC,vulnerabilities/vuln-0017.md
+vuln-0018,CVE-2026-56876 in extract-zip 2.0.1,HIGH,2026-09-26 20:10:00 UTC,vulnerabilities/vuln-0018.md
+vuln-0019,Authenticated users can self-assign the `admin` role through profile updates,HIGH,2026-09-26 20:10:07 UTC,vulnerabilities/vuln-0019.md
+vuln-0020,CVE-2024-45296 in path-to-regexp 6.1.0,HIGH,2026-09-26 20:10:11 UTC,vulnerabilities/vuln-0020.md
+vuln-0023,"CVE-2026-26996 in minimatch 3.1.2, 5.1.6, 9.0.5, and 10.1.1",HIGH,2026-09-26 20:10:23 UTC,vulnerabilities/vuln-0023.md
+vuln-0027,CVE-2026-67213 in nanoid 3.3.11,HIGH,2026-09-26 20:10:54 UTC,vulnerabilities/vuln-0027.md
+vuln-0028,CVE-2026-67214 in nanoid 3.3.11,HIGH,2026-09-26 20:11:03 UTC,vulnerabilities/vuln-0028.md
+vuln-0029,CVE-2026-73086 in nanoid 3.3.11,HIGH,2026-09-26 20:11:12 UTC,vulnerabilities/vuln-0029.md
+vuln-0006,CVE-2026-22029 in @remix-run/router 1.23.0,MEDIUM,2026-09-26 20:08:17 UTC,vulnerabilities/vuln-0006.md
+vuln-0012,Stored XSS through javascript URLs in legal Markdown links,MEDIUM,2026-09-26 20:09:15 UTC,vulnerabilities/vuln-0012.md
+vuln-0015,Stored XSS in QR code print templates,MEDIUM,2026-09-26 20:09:41 UTC,vulnerabilities/vuln-0015.md
+vuln-0021,Concurrent restocks can lose inventory increments,MEDIUM,2026-09-26 20:10:16 UTC,vulnerabilities/vuln-0021.md
+vuln-0022,Concurrent inserts bypass organization item and user plan limits,MEDIUM,2026-09-26 20:10:18 UTC,vulnerabilities/vuln-0022.md
+vuln-0024,Invitation metadata bypass joins users to arbitrary organizations,MEDIUM,2026-09-26 20:10:31 UTC,vulnerabilities/vuln-0024.md
+vuln-0025,"CVE-2026-27903 in minimatch 3.1.2, 5.1.6, 9.0.5, and 10.1.1",MEDIUM,2026-09-26 20:10:33 UTC,vulnerabilities/vuln-0025.md
+vuln-0026,"CVE-2026-27904 in minimatch 3.1.2, 5.1.6, 9.0.5, and 10.1.1",MEDIUM,2026-09-26 20:10:43 UTC,vulnerabilities/vuln-0026.md
+vuln-0030,Low-privilege users can mass-assign inventory fields through items UPDATE,MEDIUM,2026-09-26 20:11:21 UTC,vulnerabilities/vuln-0030.md
+vuln-0031,CVE-2026-33671 in picomatch 2.3.1 and 4.0.3,MEDIUM,2026-09-26 20:11:24 UTC,vulnerabilities/vuln-0031.md

@@ -12,7 +12,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useTransactionLogs, useProjectLabel } from "@/hooks/useInventory";
+import { useTransactionLogs, useTransactionLogDateBounds, useProjectLabel } from "@/hooks/useInventory";
+import { LogPeriodPicker } from "@/components/common/LogPeriodPicker";
+import { getLogPeriodBounds, type LogPeriod } from "@/lib/logPeriod";
+import { toast } from "sonner";
 import { exportLogsToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
 import { EntryType, TransactionLog } from "@/types/inventory";
@@ -33,27 +36,6 @@ import {
 
 const INPUT_LOGS_VIEWED_SESSION_KEY = "analytics_logs_viewed_input";
 
-const MONTHS = [
-  { value: "1", label: "January" },
-  { value: "2", label: "February" },
-  { value: "3", label: "March" },
-  { value: "4", label: "April" },
-  { value: "5", label: "May" },
-  { value: "6", label: "June" },
-  { value: "7", label: "July" },
-  { value: "8", label: "August" },
-  { value: "9", label: "September" },
-  { value: "10", label: "October" },
-  { value: "11", label: "November" },
-  { value: "12", label: "December" },
-];
-
-const currentYear = new Date().getFullYear();
-const YEARS = Array.from({ length: 5 }, (_, i) => ({
-  value: String(currentYear - i),
-  label: String(currentYear - i),
-}));
-
 const ENTRY_TYPES = [
   { value: "all", label: "All Types" },
   { value: "added_item", label: "Added Item" },
@@ -73,24 +55,24 @@ function formatEntryType(entryType: EntryType | null): string {
 }
 
 export default function InputLogs() {
-  const [month, setMonth] = useState<string>("");
-  const [year, setYear] = useState<string>("");
+  const [period, setPeriod] = useState<LogPeriod | undefined>(undefined);
   const [entryType, setEntryType] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [editingLog, setEditingLog] = useState<TransactionLog | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
   const { isAdmin } = useAuth();
   const { canWrite } = useCanWrite();
 
-  // Convert "all" or empty string to undefined for proper filtering
-  const filters = useMemo(() => ({
+  // Non-date filters; a committed period rides along only in the list query.
+  const nonDateFilters = useMemo(() => ({
     type: 'restock' as const,
     entryType: entryType !== "all" ? entryType : undefined,
-    month: month && month !== "all" ? parseInt(month) : undefined,
-    year: year && year !== "all" ? parseInt(year) : undefined,
-  }), [month, year, entryType]);
+  }), [entryType]);
 
-  const { data: logs, isLoading } = useTransactionLogs(filters);
+  const logsQuery = useTransactionLogs({ ...nonDateFilters, period });
+  const { data: logs, isLoading } = logsQuery;
+  const boundsQuery = useTransactionLogDateBounds(nonDateFilters);
   const { data: projectLabel } = useProjectLabel();
   const totalLogs = logs?.length ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalLogs / pageSize));
@@ -100,17 +82,16 @@ export default function InputLogs() {
     return logs.slice(start, start + pageSize);
   }, [logs, currentPage, pageSize]);
 
-  const hasFilters = (month && month !== "all") || (year && year !== "all") || (entryType !== "all");
+  const hasFilters = Boolean(period) || entryType !== "all";
 
   const clearFilters = () => {
-    setMonth("");
-    setYear("");
+    setPeriod(undefined);
     setEntryType("all");
   };
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [month, year, entryType]);
+  }, [period, entryType]);
 
   useEffect(() => {
     const hasTrackedInSession = window.sessionStorage.getItem(INPUT_LOGS_VIEWED_SESSION_KEY) === "1";
@@ -121,52 +102,55 @@ export default function InputLogs() {
   }, []);
 
   useEffect(() => {
-    const activeFilterCount = [month, year, entryType !== "all" ? entryType : ""].filter(Boolean).length;
+    const activeFilterCount = [period, entryType !== "all" ? entryType : ""].filter(Boolean).length;
     if (activeFilterCount === 0) return;
 
     trackFilterApplied({
       filterType: "input_logs",
       filterCount: activeFilterCount,
     });
-  }, [month, year, entryType]);
+  }, [period, entryType]);
 
-  useEffect(() => {
-    if (!year || year === "all") return;
-
-    const parsedYear = parseInt(year, 10);
-    const parsedMonth = month && month !== "all" ? parseInt(month, 10) : 1;
-    const endMonth = month && month !== "all" ? parseInt(month, 10) : 12;
-    const startDate = new Date(parsedYear, parsedMonth - 1, 1);
-    const endDate = new Date(parsedYear, endMonth, 0, 23, 59, 59);
-
-    trackDateRangeChanged({
-      startDate: startDate.toISOString(),
-      endDate: endDate.toISOString(),
-    });
-  }, [month, year]);
+  const handlePeriodChange = (next: LogPeriod | undefined) => {
+    setPeriod(next);
+    if (next) {
+      const bounds = getLogPeriodBounds(next);
+      trackDateRangeChanged({
+        startDate: bounds.startInclusive,
+        endDate: new Date(new Date(bounds.endExclusive).getTime() - 1).toISOString(),
+      });
+    }
+  };
 
   useEffect(() => {
     setCurrentPage((prev) => Math.min(prev, totalPages));
   }, [totalPages]);
 
+  const exportDisabled =
+    logsQuery.isPending ||
+    logsQuery.isFetching ||
+    logsQuery.isError ||
+    isExporting ||
+    !logs?.length;
+
   const handleExport = async () => {
-    if (logs && logs.length > 0) {
-      trackExportRequested({
-        exportType: "excel",
-        recordCount: logs.length,
-        sourcePage: "input_logs",
-      });
-      await exportLogsToExcel(logs, 'input_logs', projectLabel || undefined);
+    if (!logs || logs.length === 0 || isExporting) return;
+    trackExportRequested({
+      exportType: "excel",
+      recordCount: logs.length,
+      sourcePage: "input_logs",
+    });
+    const filename = period
+      ? `input_logs_${period.startDate}_to_${period.endDate}`
+      : "input_logs";
+    setIsExporting(true);
+    try {
+      await exportLogsToExcel(logs, filename, projectLabel || undefined);
+    } catch {
+      toast.error("Couldn't export logs. Please try again.");
+    } finally {
+      setIsExporting(false);
     }
-  };
-
-  // Handle filter changes - reset to empty when "all" is selected
-  const handleMonthChange = (value: string) => {
-    setMonth(value === "all" ? "" : value);
-  };
-
-  const handleYearChange = (value: string) => {
-    setYear(value === "all" ? "" : value);
   };
 
   return (
@@ -177,7 +161,7 @@ export default function InputLogs() {
           <h1 className="text-2xl font-bold gradient-text">Input Logs</h1>
           <p className="text-muted-foreground text-sm">Restocks, returns, and new additions</p>
         </div>
-        <Button onClick={handleExport} disabled={!logs?.length} className="shrink-0 self-start sm:self-auto">
+        <Button onClick={handleExport} disabled={exportDisabled} className="shrink-0 self-start sm:self-auto">
           <Download className="h-4 w-4 mr-2" />
           Export Excel
         </Button>
@@ -196,7 +180,7 @@ export default function InputLogs() {
               </Button>
             )}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Select value={entryType} onValueChange={setEntryType}>
               <SelectTrigger>
                 <SelectValue placeholder="All Types" />
@@ -208,35 +192,22 @@ export default function InputLogs() {
               </SelectContent>
             </Select>
 
-            <Select value={month || "all"} onValueChange={handleMonthChange}>
-              <SelectTrigger>
-                <SelectValue placeholder="All Months" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Months</SelectItem>
-                {MONTHS.map((m) => (
-                  <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={year || "all"} onValueChange={handleYearChange}>
-              <SelectTrigger>
-                <SelectValue placeholder="All Years" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Years</SelectItem>
-                {YEARS.map((y) => (
-                  <SelectItem key={y.value} value={y.value}>{y.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <LogPeriodPicker
+              value={period}
+              onChange={handlePeriodChange}
+              bounds={boundsQuery.data}
+              isLoading={boundsQuery.isLoading}
+              error={boundsQuery.error}
+              onRetry={() => {
+                void boundsQuery.refetch();
+              }}
+            />
           </div>
         </CardContent>
       </Card>
 
       {/* Results count */}
-      {!isLoading && logs && (
+      {!logsQuery.isError && !isLoading && logs && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground">
             Showing {logs.length} entr{logs.length !== 1 ? "ies" : "y"}
@@ -254,7 +225,18 @@ export default function InputLogs() {
 
       {/* Logs List */}
       <div className="space-y-3">
-        {isLoading ? (
+        {logsQuery.isError ? (
+          <Card className="glass-card border-destructive/40">
+            <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+              <p className="text-sm text-muted-foreground">
+                Couldn't load logs for the selected filters. Please try again.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => logsQuery.refetch()}>
+                Retry
+              </Button>
+            </CardContent>
+          </Card>
+        ) : isLoading ? (
           Array.from({ length: 5 }).map((_, i) => (
             <Card key={i} className="glass-card">
               <CardContent className="p-4">
@@ -356,7 +338,7 @@ export default function InputLogs() {
         )}
       </div>
 
-      {!isLoading && logs && (
+      {!logsQuery.isError && !isLoading && logs && (
         <PageNavigation
           totalItems={totalLogs}
           page={currentPage}
