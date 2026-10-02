@@ -31,13 +31,9 @@ DROP POLICY IF EXISTS "Admin can manage own subscription"       ON public.subscr
 CREATE POLICY "sub_select" ON public.subscriptions
   FOR SELECT USING (organization_id = (SELECT public.get_current_organization_id()));
 
-CREATE POLICY "sub_admin_all" ON public.subscriptions
-  FOR ALL
-  USING (
-    organization_id = (SELECT public.get_current_organization_id())
-    AND (SELECT role FROM public.profiles WHERE id = (SELECT auth.uid()) LIMIT 1) IN ('admin','master_admin')
-  )
-  WITH CHECK (organization_id = (SELECT public.get_current_organization_id()));
+-- Subscription rows are billing authority and must only be written by the
+-- service role used by billing/webhook Edge Functions. Keep authenticated
+-- access read-only; service_role bypasses RLS for reconciliations.
 
 -- ─── ITEMS — drop all existing policies ──────────────────────────────────────
 DROP POLICY IF EXISTS "Org items read"                ON public.items;

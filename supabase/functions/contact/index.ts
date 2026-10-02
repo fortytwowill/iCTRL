@@ -16,6 +16,20 @@ declare global {
 const rateMap = globalThis.__contactRateMap__ ?? new Map<string, RateEntry>();
 globalThis.__contactRateMap__ = rateMap;
 
+function escapeHtml(value: string): string {
+  return value.replace(
+    /[&<>"']/g,
+    (character) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[character] ?? character,
+  );
+}
+
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
 
 function buildCorsHeaders(origin: string | null) {
@@ -97,11 +111,11 @@ async function sendWithResend(payload: {
   ].join("\n");
 
   const htmlBody = `
-    <p><strong>Name:</strong> ${payload.name}</p>
-    <p><strong>Email:</strong> ${payload.email}</p>
-    <p><strong>Company:</strong> ${companyText}</p>
+    <p><strong>Name:</strong> ${escapeHtml(payload.name)}</p>
+    <p><strong>Email:</strong> ${escapeHtml(payload.email)}</p>
+    <p><strong>Company:</strong> ${escapeHtml(companyText)}</p>
     <p><strong>Message:</strong></p>
-    <p>${payload.message.replace(/\n/g, "<br/>")}</p>
+    <p>${escapeHtml(payload.message).replace(/\n/g, "<br/>")}</p>
   `;
 
   const response = await fetch("https://api.resend.com/emails", {

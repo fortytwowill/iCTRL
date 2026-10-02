@@ -1,0 +1,6 @@
+id,title,severity,timestamp,file
+vuln-0001,CVE-2022-37601 in loader-utils 2.0.2,CRITICAL,2026-09-27 15:09:06 UTC,vulnerabilities/vuln-0001.md
+vuln-0002,CVE-2026-41242 in protobufjs 7.5.4,CRITICAL,2026-09-27 15:09:18 UTC,vulnerabilities/vuln-0002.md
+vuln-0003,CVE-2026-27606 in rollup 4.24.0,CRITICAL,2026-09-27 15:09:28 UTC,vulnerabilities/vuln-0003.md
+vuln-0004,CVE-2026-4800 in lodash 4.17.21,CRITICAL,2026-09-27 15:09:37 UTC,vulnerabilities/vuln-0004.md
+vuln-0005,CVE-2026-45623 in postcss 8.5.6,CRITICAL,2026-09-27 15:09:46 UTC,vulnerabilities/vuln-0005.md

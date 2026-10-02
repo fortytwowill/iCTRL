@@ -308,3 +308,16 @@ export function BillingSubscribeRoute({ children }: RoleRouteProps) {
 
   return <>{children}</>;
 }
+export function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
+  const { isPlatformAdmin, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+  }
+
+  if (!isPlatformAdmin) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+}

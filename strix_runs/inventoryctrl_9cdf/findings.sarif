@@ -1,0 +1,1300 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Strix",
+          "informationUri": "https://strix.ai",
+          "rules": [
+            {
+              "id": "CWE-1333",
+              "name": "CVE-2025-69873 in ajv 8.6.3",
+              "shortDescription": {
+                "text": "CVE-2025-69873 in ajv 8.6.3"
+              },
+              "fullDescription": {
+                "text": "The root `package-lock.json` pins transitive `ajv` **8.6.3**, which is affected by **CVE-2025-69873**, a `$data`-enabled regular-expression denial of service. The advisory fixes the issue in `8.18.0` (and the 6.x line in `6.14.0`)."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "The root `package-lock.json` pins transitive `ajv` **8.6.3**, which is affected by **CVE-2025-69873**, a `$data`-enabled regular-expression denial of service. The advisory fixes the issue in `8.18.0` (and the 6.x line in `6.14.0`).\n\nIf the Vercel configuration validator enables Ajv `$data` schemas on attacker-influenced input, a crafted pattern can consume server CPU and interrupt request handling.\n\nUpgrade `@vercel/node` to a release that resolves `@vercel/static-config` to `ajv` `8.18.0` or later. If the direct dependency cannot yet be upgraded, apply a tested npm override for the compatible Ajv release, regenerate `package-lock.json`, and verify Vercel builds.",
+                "markdown": "The root `package-lock.json` pins transitive `ajv` **8.6.3**, which is affected by **CVE-2025-69873**, a `$data`-enabled regular-expression denial of service. The advisory fixes the issue in `8.18.0` (and the 6.x line in `6.14.0`).\n\nIf the Vercel configuration validator enables Ajv `$data` schemas on attacker-influenced input, a crafted pattern can consume server CPU and interrupt request handling.\n\nUpgrade `@vercel/node` to a release that resolves `@vercel/static-config` to `ajv` `8.18.0` or later. If the direct dependency cannot yet be upgraded, apply a tested npm override for the compatible Ajv release, regenerate `package-lock.json`, and verify Vercel builds."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CWE-1333",
+                  "CVE-2025-69873",
+                  "stride:D"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/1333.html"
+            },
+            {
+              "id": "CWE-79",
+              "name": "HTML injection in contact email bodies via user-supplied fields",
+              "shortDescription": {
+                "text": "HTML injection in contact email bodies via user-supplied fields"
+              },
+              "fullDescription": {
+                "text": "The contact form handlers place attacker-controlled `name`, `email`, `company`, and `message` values directly into the HTML sent to the configured Resend inbox. A public contact submission can therefore alter the rendered email with arbitrary HTML and, in permissive email clients, active content."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "The contact form handlers place attacker-controlled `name`, `email`, `company`, and `message` values directly into the HTML sent to the configured Resend inbox. A public contact submission can therefore alter the rendered email with arbitrary HTML and, in permissive email clients, active content.\n\nAn unauthenticated sender can inject markup into messages delivered to the organization's contact inbox, enabling convincing spoofed links or forms, remote images, and other HTML-based social engineering in the operator's email context. The demonstrated payload is transmitted as HTML; script execution depends on the recipient email client's sanitization policy.\n\nEncode every user-controlled value for the HTML context immediately before interpolation into the Resend `html` field. Escape at least `&`, `<`, `>`, `\"`, and `'`; apply the escaping before converting newlines to the explicitly trusted `<br/>` element. Keep the plain-text body and `reply_to` value separate from the HTML rendering path, and apply the same helper consistently in both the Vercel and Supabase handlers. Add regression coverage asserting that submitted tags appear as entities in the outbound HTML.",
+                "markdown": "The contact form handlers place attacker-controlled `name`, `email`, `company`, and `message` values directly into the HTML sent to the configured Resend inbox. A public contact submission can therefore alter the rendered email with arbitrary HTML and, in permissive email clients, active content.\n\nAn unauthenticated sender can inject markup into messages delivered to the organization's contact inbox, enabling convincing spoofed links or forms, remote images, and other HTML-based social engineering in the operator's email context. The demonstrated payload is transmitted as HTML; script execution depends on the recipient email client's sanitization policy.\n\nEncode every user-controlled value for the HTML context immediately before interpolation into the Resend `html` field. Escape at least `&`, `<`, `>`, `\"`, and `'`; apply the escaping before converting newlines to the explicitly trusted `<br/>` element. Keep the plain-text body and `reply_to` value separate from the HTML rendering path, and apply the same helper consistently in both the Vercel and Supabase handlers. Add regression coverage asserting that submitted tags appear as entities in the outbound HTML."
+              },
+              "properties": {
+                "security-severity": "4.3",
+                "tags": [
+                  "security",
+                  "CWE-79",
+                  "stride:T",
+                  "stride:I"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/79.html"
+            },
+            {
+              "id": "CWE-470",
+              "name": "CVE-2026-53666 in react-router 6.30.6",
+              "shortDescription": {
+                "text": "CVE-2026-53666 in react-router 6.30.6"
+              },
+              "fullDescription": {
+                "text": "The root `package-lock.json` pins `react-router` **6.30.6**, introduced by `react-router-dom`, within the affected `<7.18.0` range for **CVE-2026-53666**. The advisory describes attacker-influenced SSR hydration errors causing unexpected client-side constructor execution; the issue is fixed in `7.18.0`."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "The root `package-lock.json` pins `react-router` **6.30.6**, introduced by `react-router-dom`, within the affected `<7.18.0` range for **CVE-2026-53666**. The advisory describes attacker-influenced SSR hydration errors causing unexpected client-side constructor execution; the issue is fixed in `7.18.0`.\n\nIn an application using the affected Framework/Data SSR hydration mode and attacker-controlled serialized errors, a victim browser can perform an unintended outbound request and expose limited client-side data. This Vite app appears to use declarative client-side routing, which reduces applicability but does not remove the vulnerable pinned version.\n\nUpgrade the direct `react-router-dom` dependency to a release that resolves `react-router` to `7.18.0` or later, regenerate the lockfile, and run the route-guard test suite. If the application must remain on v6, confirm that SSR/data hydration is not enabled and monitor the vendor's supported backport guidance.",
+                "markdown": "The root `package-lock.json` pins `react-router` **6.30.6**, introduced by `react-router-dom`, within the affected `<7.18.0` range for **CVE-2026-53666**. The advisory describes attacker-influenced SSR hydration errors causing unexpected client-side constructor execution; the issue is fixed in `7.18.0`.\n\nIn an application using the affected Framework/Data SSR hydration mode and attacker-controlled serialized errors, a victim browser can perform an unintended outbound request and expose limited client-side data. This Vite app appears to use declarative client-side routing, which reduces applicability but does not remove the vulnerable pinned version.\n\nUpgrade the direct `react-router-dom` dependency to a release that resolves `react-router` to `7.18.0` or later, regenerate the lockfile, and run the route-guard test suite. If the application must remain on v6, confirm that SSR/data hydration is not enabled and monitor the vendor's supported backport guidance."
+              },
+              "properties": {
+                "security-severity": "6.1",
+                "tags": [
+                  "security",
+                  "CWE-470",
+                  "CVE-2026-53666",
+                  "stride:T",
+                  "stride:I"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/470.html"
+            },
+            {
+              "id": "CWE-601",
+              "name": "Open redirect in Stripe Checkout success and cancel URLs",
+              "shortDescription": {
+                "text": "Open redirect in Stripe Checkout success and cancel URLs"
+              },
+              "fullDescription": {
+                "text": "When `ALLOWED_ORIGIN` is unset, the checkout function treats `*` as permitting every origin. An authenticated subscription manager can therefore supply an arbitrary absolute `successUrl` or `cancelUrl`, causing Stripe Checkout to redirect users to an attacker-controlled site after payment or cancellation."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "When `ALLOWED_ORIGIN` is unset, the checkout function treats `*` as permitting every origin. An authenticated subscription manager can therefore supply an arbitrary absolute `successUrl` or `cancelUrl`, causing Stripe Checkout to redirect users to an attacker-controlled site after payment or cancellation.\n\nA malicious or compromised subscription manager can create a legitimate Stripe Checkout link that sends customers to a phishing origin after checkout. Successful flows also append the Stripe `session_id` placeholder to the attacker-controlled URL, disclosing that checkout identifier to the external destination.\n\nDecouple CORS wildcard handling from payment return URL validation. Build a separate exact-origin allowlist for return URLs from explicit non-wildcard `ALLOWED_ORIGIN` values; when the setting is `*` or absent, use only the normalized `SITE_URL`/`APP_URL` origin as the trusted return origin. Never use an arbitrary request `Origin` as the checkout base URL, and reject every candidate whose parsed origin is not in that exact trusted list. Keep wildcard behavior only in `Access-Control-Allow-Origin` handling if development CORS requires it.",
+                "markdown": "When `ALLOWED_ORIGIN` is unset, the checkout function treats `*` as permitting every origin. An authenticated subscription manager can therefore supply an arbitrary absolute `successUrl` or `cancelUrl`, causing Stripe Checkout to redirect users to an attacker-controlled site after payment or cancellation.\n\nA malicious or compromised subscription manager can create a legitimate Stripe Checkout link that sends customers to a phishing origin after checkout. Successful flows also append the Stripe `session_id` placeholder to the attacker-controlled URL, disclosing that checkout identifier to the external destination.\n\nDecouple CORS wildcard handling from payment return URL validation. Build a separate exact-origin allowlist for return URLs from explicit non-wildcard `ALLOWED_ORIGIN` values; when the setting is `*` or absent, use only the normalized `SITE_URL`/`APP_URL` origin as the trusted return origin. Never use an arbitrary request `Origin` as the checkout base URL, and reject every candidate whose parsed origin is not in that exact trusted list. Keep wildcard behavior only in `Access-Control-Allow-Origin` handling if development CORS requires it."
+              },
+              "properties": {
+                "security-severity": "4.1",
+                "tags": [
+                  "security",
+                  "CWE-601",
+                  "stride:T",
+                  "stride:I"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/601.html"
+            },
+            {
+              "id": "CWE-863",
+              "name": "Authenticated users can self-promote and switch organizations through profile updates",
+              "shortDescription": {
+                "text": "Authenticated users can self-promote and switch organizations through profile updates"
+              },
+              "fullDescription": {
+                "text": "The `profiles_update_own` RLS policy permits an authenticated user to update every column in their own profile. Because the profile trigger only rejects non-owners assigning `master_admin`, a normal user can directly set `role` to `admin` and change `organization_id` to another organization, bypassing the role-management RPC and tenant boundary."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "The `profiles_update_own` RLS policy permits an authenticated user to update every column in their own profile. Because the profile trigger only rejects non-owners assigning `master_admin`, a normal user can directly set `role` to `admin` and change `organization_id` to another organization, bypassing the role-management RPC and tenant boundary.\n\nA low-privilege authenticated user can promote their own profile to `admin` and bind it to an arbitrary organization identifier accepted by the foreign key. The resulting profile is evaluated as an administrator by organization-scoped RLS policies, enabling unauthorized access and modification of that organization’s inventory and administrative data. Repeating the update with other organization identifiers permits cross-tenant privilege escalation.\n\nRestrict profile self-service updates to non-authoritative fields such as `full_name` and `label_format`. Enforce immutability of `role` and `organization_id` in a `BEFORE UPDATE` trigger for all authenticated callers, and allow role changes only through a server-side function that verifies an existing `master_admin` actor and same-organization target. Consider revoking column-level `UPDATE` privileges for `role`, `organization_id`, `id`, and timestamp/ownership columns from the `authenticated` role, granting only the explicitly self-editable columns. Keep trusted service-role provisioning paths narrowly scoped and audit all role or organization changes.",
+                "markdown": "The `profiles_update_own` RLS policy permits an authenticated user to update every column in their own profile. Because the profile trigger only rejects non-owners assigning `master_admin`, a normal user can directly set `role` to `admin` and change `organization_id` to another organization, bypassing the role-management RPC and tenant boundary.\n\nA low-privilege authenticated user can promote their own profile to `admin` and bind it to an arbitrary organization identifier accepted by the foreign key. The resulting profile is evaluated as an administrator by organization-scoped RLS policies, enabling unauthorized access and modification of that organization’s inventory and administrative data. Repeating the update with other organization identifiers permits cross-tenant privilege escalation.\n\nRestrict profile self-service updates to non-authoritative fields such as `full_name` and `label_format`. Enforce immutability of `role` and `organization_id` in a `BEFORE UPDATE` trigger for all authenticated callers, and allow role changes only through a server-side function that verifies an existing `master_admin` actor and same-organization target. Consider revoking column-level `UPDATE` privileges for `role`, `organization_id`, `id`, and timestamp/ownership columns from the `authenticated` role, granting only the explicitly self-editable columns. Keep trusted service-role provisioning paths narrowly scoped and audit all role or organization changes."
+              },
+              "properties": {
+                "security-severity": "5.4",
+                "tags": [
+                  "security",
+                  "CWE-863",
+                  "stride:E"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/863.html"
+            },
+            {
+              "id": "CWE-400",
+              "name": "CVE-2026-12151 in undici 5.28.4",
+              "shortDescription": {
+                "text": "CVE-2026-12151 in undici 5.28.4"
+              },
+              "fullDescription": {
+                "text": "The root `package-lock.json` pins transitive `undici` **5.28.4**, affected by **CVE-2026-12151**, a WebSocket fragment-count denial of service. Fixed releases include `6.27.0`, `7.28.0`, and `8.5.0`."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "The root `package-lock.json` pins transitive `undici` **5.28.4**, affected by **CVE-2026-12151**, a WebSocket fragment-count denial of service. Fixed releases include `6.27.0`, `7.28.0`, and `8.5.0`.\n\nIf a serverless runtime exposes the affected Undici WebSocket client, attacker-controlled fragmented frames can cause unbounded memory growth and terminate or exhaust the function.\n\nUpgrade or replace `@vercel/node` with a release that resolves Undici to a fixed version. If necessary, use a tested npm override for `undici` on a supported branch, regenerate the lockfile, and validate the serverless runtime.",
+                "markdown": "The root `package-lock.json` pins transitive `undici` **5.28.4**, affected by **CVE-2026-12151**, a WebSocket fragment-count denial of service. Fixed releases include `6.27.0`, `7.28.0`, and `8.5.0`.\n\nIf a serverless runtime exposes the affected Undici WebSocket client, attacker-controlled fragmented frames can cause unbounded memory growth and terminate or exhaust the function.\n\nUpgrade or replace `@vercel/node` with a release that resolves Undici to a fixed version. If necessary, use a tested npm override for `undici` on a supported branch, regenerate the lockfile, and validate the serverless runtime."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CWE-400",
+                  "CVE-2026-12151",
+                  "stride:D"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/400.html"
+            },
+            {
+              "id": "CWE-409",
+              "name": "CVE-2026-1526 in undici 5.28.4",
+              "shortDescription": {
+                "text": "CVE-2026-1526 in undici 5.28.4"
+              },
+              "fullDescription": {
+                "text": "The root `package-lock.json` pins transitive `undici` **5.28.4**, affected by **CVE-2026-1526**, where WebSocket permessage-deflate decompression can consume unbounded memory. Fixed releases include `6.24.0`, `7.24.0`, and later branches."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "help": {
+                "text": "The root `package-lock.json` pins transitive `undici` **5.28.4**, affected by **CVE-2026-1526**, where WebSocket permessage-deflate decompression can consume unbounded memory. Fixed releases include `6.24.0`, `7.24.0`, and later branches.\n\nA reachable Undici WebSocket endpoint can be exhausted by crafted compressed frames, causing function crashes or denial of service.\n\nUpgrade or replace `@vercel/node` with a release that resolves Undici to `6.24.0` or later, or apply a tested npm override and regenerate the lockfile. Confirm no vulnerable WebSocket path remains enabled in the deployed runtime.",
+                "markdown": "The root `package-lock.json` pins transitive `undici` **5.28.4**, affected by **CVE-2026-1526**, where WebSocket permessage-deflate decompression can consume unbounded memory. Fixed releases include `6.24.0`, `7.24.0`, and later branches.\n\nA reachable Undici WebSocket endpoint can be exhausted by crafted compressed frames, causing function crashes or denial of service.\n\nUpgrade or replace `@vercel/node` with a release that resolves Undici to `6.24.0` or later, or apply a tested npm override and regenerate the lockfile. Confirm no vulnerable WebSocket path remains enabled in the deployed runtime."
+              },
+              "properties": {
+                "security-severity": "7.5",
+                "tags": [
+                  "security",
+                  "CWE-409",
+                  "CVE-2026-1526",
+                  "stride:T",
+                  "stride:I"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/409.html"
+            }
+          ],
+          "version": "1.5.3"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CWE-1333",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "CVE-2025-69873 in ajv 8.6.3\n\nThe root `package-lock.json` pins transitive `ajv` **8.6.3**, which is affected by **CVE-2025-69873**, a `$data`-enabled regular-expression denial of service. The advisory fixes the issue in `8.18.0` (and the 6.x line in `6.14.0`)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "df583a27596e068ebd0f61e73e1e92225958dbe89093d569e0f9fc37a1dd719c"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "4b426ec9830899a986386cf2a5006c06db7b56c4fd2ef9b3a7911817d784eaee",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0001",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-27 20:27:04 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2025-69873",
+              "cwe": "CWE-1333",
+              "impact": "If the Vercel configuration validator enables Ajv `$data` schemas on attacker-influenced input, a crafted pattern can consume server CPU and interrupt request handling.",
+              "technical_analysis": "`@vercel/node@5.10.2` depends on `@vercel/static-config@3.4.1`, which pins `ajv@8.6.3`. Trivy reports `CVE-2025-69873` with fixed version `8.18.0` and CVSS `7.5`; the OSV/NVD advisory describes ReDoS when `$data` values reach the `RegExp` constructor. No `ajv` import or `$data` symbol was found in `src`, `api`, `scripts`, or `supabase`.",
+              "remediation_steps": "Upgrade `@vercel/node` to a release that resolves `@vercel/static-config` to `ajv` `8.18.0` or later. If the direct dependency cannot yet be upgraded, apply a tested npm override for the compatible Ajv release, regenerate `package-lock.json`, and verify Vercel builds.",
+              "dependency_metadata": {
+                "package_name": "ajv",
+                "installed_version": "8.6.3",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "8.18.0",
+                "introduced_by": "@vercel/node@5.10.2",
+                "dependency_path": "@vercel/node@5.10.2 > @vercel/static-config@3.4.1 > ajv@8.6.3",
+                "reachability": "not_imported",
+                "reachability_evidence": "No `ajv` import/require or `$data` usage found under `src`, `api`, `scripts`, or `supabase`; lockfile path is `@vercel/node@5.10.2 > @vercel/static-config@3.4.1 > ajv@8.6.3`."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-1333",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "CVE-2024-45296 in path-to-regexp 6.1.0\n\nThe root `package-lock.json` pins transitive `path-to-regexp` **6.1.0**, affected by **CVE-2024-45296**, where generated regular expressions can exhibit catastrophic backtracking and cause denial of service. The affected branch is fixed at `6.3.0` or a supported newer branch."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "536a1a14d00ce605c5cd259f31f852f8ed6aed1b64a60ca11b72de152f46e76d"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "236bda7d7d9fa1dadb9d657d517c77214d8f9c4df6e21a2ca5a308dd5166e45e",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0002",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-27 20:27:17 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2024-45296",
+              "cwe": "CWE-1333",
+              "impact": "If Vercel's serverless route processing evaluates attacker-influenced patterns through this package, a crafted path can monopolize the Node.js event loop and deny service to the function.",
+              "technical_analysis": "`@vercel/node@5.10.2` directly pins `path-to-regexp@6.1.0`. Trivy reports `CVE-2024-45296`, fixed in `6.3.0`, with CVSS `7.5`; OSV/NVD describe backtracking regular expressions produced for path segments containing multiple parameters. No application import was found under `src`, `api`, `scripts`, or `supabase`.",
+              "remediation_steps": "Upgrade `@vercel/node` to a release that resolves `path-to-regexp` to `6.3.0` or later, or apply a tested npm override for a compatible fixed release. Regenerate `package-lock.json` and verify serverless routing behavior.",
+              "dependency_metadata": {
+                "package_name": "path-to-regexp",
+                "installed_version": "6.1.0",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "6.3.0",
+                "introduced_by": "@vercel/node@5.10.2",
+                "dependency_path": "@vercel/node@5.10.2 > path-to-regexp@6.1.0",
+                "reachability": "not_imported",
+                "reachability_evidence": "No `path-to-regexp` import/require found under `src`, `api`, `scripts`, or `supabase`; lockfile confirms `@vercel/node@5.10.2 > path-to-regexp@6.1.0`."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-79",
+          "ruleIndex": 1,
+          "level": "warning",
+          "message": {
+            "text": "HTML injection in contact email bodies via user-supplied fields\n\nThe contact form handlers place attacker-controlled `name`, `email`, `company`, and `message` values directly into the HTML sent to the configured Resend inbox. A public contact submission can therefore alter the rendered email with arbitrary HTML and, in permissive email clients, active content."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "api/contact.ts"
+                },
+                "region": {
+                  "startLine": 17,
+                  "endLine": 18,
+                  "snippet": {
+                    "text": "const rateMap = globalThis.__contactRateMap__ ?? new Map<string, RateEntry>();\nglobalThis.__contactRateMap__ = rateMap;"
+                  }
+                }
+              },
+              "message": {
+                "text": "Add HTML escaping helper"
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "api/contact.ts"
+                },
+                "region": {
+                  "startLine": 85,
+                  "endLine": 91,
+                  "snippet": {
+                    "text": "const htmlBody = `\n    <p><strong>Name:</strong> ${payload.name}</p>\n    <p><strong>Email:</strong> ${payload.email}</p>\n    <p><strong>Company:</strong> ${companyText}</p>\n    <p><strong>Message:</strong></p>\n    <p>${payload.message.replace(/\\n/g, \"<br/>\")}</p>\n  `;"
+                  }
+                }
+              },
+              "message": {
+                "text": "Escape contact fields in Vercel email HTML"
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/functions/contact/index.ts"
+                },
+                "region": {
+                  "startLine": 16,
+                  "endLine": 17,
+                  "snippet": {
+                    "text": "const rateMap = globalThis.__contactRateMap__ ?? new Map<string, RateEntry>();\nglobalThis.__contactRateMap__ = rateMap;"
+                  }
+                }
+              },
+              "message": {
+                "text": "Add HTML escaping helper"
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/functions/contact/index.ts"
+                },
+                "region": {
+                  "startLine": 99,
+                  "endLine": 105,
+                  "snippet": {
+                    "text": "const htmlBody = `\n    <p><strong>Name:</strong> ${payload.name}</p>\n    <p><strong>Email:</strong> ${payload.email}</p>\n    <p><strong>Company:</strong> ${companyText}</p>\n    <p><strong>Message:</strong></p>\n    <p>${payload.message.replace(/\\n/g, \"<br/>\")}</p>\n  `;"
+                  }
+                }
+              },
+              "message": {
+                "text": "Escape contact fields in Supabase email HTML"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "/api/contact and Supabase contact Edge Function",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "api/contact.ts"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 17,
+                        "endLine": 18
+                      },
+                      "insertedContent": {
+                        "text": "const rateMap = globalThis.__contactRateMap__ ?? new Map<string, RateEntry>();\nglobalThis.__contactRateMap__ = rateMap;\n\nfunction escapeHtml(value: string): string {\n  return value.replace(\n    /[&<>\"']/g,\n    (character) =>\n      ({\n        \"&\": \"&amp;\",\n        \"<\": \"&lt;\",\n        \">\": \"&gt;\",\n        '\"': \"&quot;\",\n        \"'\": \"&#39;\",\n      })[character] ?? character,\n  );\n}"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "artifactLocation": {
+                    "uri": "api/contact.ts"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 85,
+                        "endLine": 91
+                      },
+                      "insertedContent": {
+                        "text": "const htmlBody = `\n    <p><strong>Name:</strong> ${escapeHtml(payload.name)}</p>\n    <p><strong>Email:</strong> ${escapeHtml(payload.email)}</p>\n    <p><strong>Company:</strong> ${escapeHtml(companyText)}</p>\n    <p><strong>Message:</strong></p>\n    <p>${escapeHtml(payload.message).replace(/\\n/g, \"<br/>\")}</p>\n  `;"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/functions/contact/index.ts"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 16,
+                        "endLine": 17
+                      },
+                      "insertedContent": {
+                        "text": "const rateMap = globalThis.__contactRateMap__ ?? new Map<string, RateEntry>();\nglobalThis.__contactRateMap__ = rateMap;\n\nfunction escapeHtml(value: string): string {\n  return value.replace(\n    /[&<>\"']/g,\n    (character) =>\n      ({\n        \"&\": \"&amp;\",\n        \"<\": \"&lt;\",\n        \">\": \"&gt;\",\n        '\"': \"&quot;\",\n        \"'\": \"&#39;\",\n      })[character] ?? character,\n  );\n}"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/functions/contact/index.ts"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 99,
+                        "endLine": 105
+                      },
+                      "insertedContent": {
+                        "text": "const htmlBody = `\n    <p><strong>Name:</strong> ${escapeHtml(payload.name)}</p>\n    <p><strong>Email:</strong> ${escapeHtml(payload.email)}</p>\n    <p><strong>Company:</strong> ${escapeHtml(companyText)}</p>\n    <p><strong>Message:</strong></p>\n    <p>${escapeHtml(payload.message).replace(/\\n/g, \"<br/>\")}</p>\n  `;"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Encode every user-controlled value for the HTML context immediately before interpolation into the Resend `html` field. Escape at least `&`, `<`, `>`, `\"`, and `'`; apply the escaping before converting newlines to the explicitly trusted `<br/>` element. Keep the plain-text body and `reply_to` value separate from the HTML rendering path, and apply the same helper consistently in both the Vercel and Supabase handlers. Add regression coverage asserting that submitted tags appear as entities in the outbound HTML.",
+                "markdown": "Encode every user-controlled value for the HTML context immediately before interpolation into the Resend `html` field. Escape at least `&`, `<`, `>`, `\"`, and `'`; apply the escaping before converting newlines to the explicitly trusted `<br/>` element. Keep the plain-text body and `reply_to` value separate from the HTML rendering path, and apply the same helper consistently in both the Vercel and Supabase handlers. Add regression coverage asserting that submitted tags appear as entities in the outbound HTML."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "8610b8985bd4a289e1591ea41e207854c9b62d18132ced0017e6ab55a319052e"
+          },
+          "properties": {
+            "security-severity": "4.3",
+            "strix_vuln_class_hash": "97c73b46ed45c2dd3261bc00e44003eed5b89f8fcc13852ad764324d07e724de",
+            "strix": {
+              "id": "vuln-0003",
+              "severity": "medium",
+              "cvss": 4.3,
+              "timestamp": "2026-09-27 20:27:18 UTC",
+              "target": "InventoryCtrl contact form handlers",
+              "endpoint": "/api/contact and Supabase contact Edge Function",
+              "method": "POST",
+              "cwe": "CWE-79",
+              "impact": "An unauthenticated sender can inject markup into messages delivered to the organization's contact inbox, enabling convincing spoofed links or forms, remote images, and other HTML-based social engineering in the operator's email context. The demonstrated payload is transmitted as HTML; script execution depends on the recipient email client's sanitization policy.",
+              "technical_analysis": "Both the Vercel handler and the Supabase Edge Function validate lengths and email syntax but do not perform context-appropriate output encoding before interpolating values into `htmlBody`. The newline replacement on `message` occurs before the value is inserted and does not neutralize HTML tags. The same root cause is present in both duplicate delivery paths. Escaping `&`, `<`, `>`, `\"`, and `'` in every user-controlled value, then converting newlines to the intended `<br/>` element, preserves formatting while preventing user data from becoming markup.",
+              "remediation_steps": "Encode every user-controlled value for the HTML context immediately before interpolation into the Resend `html` field. Escape at least `&`, `<`, `>`, `\"`, and `'`; apply the escaping before converting newlines to the explicitly trusted `<br/>` element. Keep the plain-text body and `reply_to` value separate from the HTML rendering path, and apply the same helper consistently in both the Vercel and Supabase handlers. Add regression coverage asserting that submitted tags appear as entities in the outbound HTML.",
+              "poc": {
+                "description": "1. Submit a valid unauthenticated contact request with `name` set to `<img src=x onerror=\"alert(1)\">`, `company` set to `<svg/onload=alert(2)>`, and `message` set to `Hello <script>alert(3)</script>`; use a valid email and a `loadTime` older than three seconds.\n2. Stub or observe the outbound request to `https://api.resend.com/emails` and inspect its JSON `html` field.\n3. Observe that the captured email HTML contains the supplied `<img>`, `<svg>`, and `<script>` elements verbatim in both handlers.",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-470",
+          "ruleIndex": 2,
+          "level": "warning",
+          "message": {
+            "text": "CVE-2026-53666 in react-router 6.30.6\n\nThe root `package-lock.json` pins `react-router` **6.30.6**, introduced by `react-router-dom`, within the affected `<7.18.0` range for **CVE-2026-53666**. The advisory describes attacker-influenced SSR hydration errors causing unexpected client-side constructor execution; the issue is fixed in `7.18.0`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "601067a0807bdb227baf44dcf01700ef65a07cc6462ccd410c192ca219e4d722"
+          },
+          "properties": {
+            "security-severity": "6.1",
+            "strix_vuln_class_hash": "8f4a174bba02921d10e6bd7e210365637918524a8d008578587971b2a9ca08b4",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0004",
+              "severity": "medium",
+              "cvss": 6.1,
+              "timestamp": "2026-09-27 20:27:31 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-53666",
+              "cwe": "CWE-470",
+              "impact": "In an application using the affected Framework/Data SSR hydration mode and attacker-controlled serialized errors, a victim browser can perform an unintended outbound request and expose limited client-side data. This Vite app appears to use declarative client-side routing, which reduces applicability but does not remove the vulnerable pinned version.",
+              "technical_analysis": "`react-router-dom@6.30.6` depends on `react-router@6.30.6`, which is in the advisory's affected `6.4.0` through `<7.18.0` range. Trivy reports `CVE-2026-53666` with CVSS `6.1`; OSV/NVD describe constructor injection through `deserializeErrors()` during SSR hydration. Application code imports `BrowserRouter`, `Routes`, route components, `Link`, and navigation hooks, but no SSR hydration or `deserializeErrors` symbol was found.",
+              "remediation_steps": "Upgrade the direct `react-router-dom` dependency to a release that resolves `react-router` to `7.18.0` or later, regenerate the lockfile, and run the route-guard test suite. If the application must remain on v6, confirm that SSR/data hydration is not enabled and monitor the vendor's supported backport guidance.",
+              "dependency_metadata": {
+                "package_name": "react-router",
+                "installed_version": "6.30.6",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "7.18.0",
+                "introduced_by": "react-router-dom@6.30.6",
+                "dependency_path": "react-router-dom@6.30.6 > react-router@6.30.6",
+                "reachability": "imported",
+                "reachability_evidence": "`src/App.tsx:5` imports `BrowserRouter`, `Routes`, and `Route` from `react-router-dom`; no `deserializeErrors`, SSR hydration, or Framework/Data mode usage was found under `src`."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-601",
+          "ruleIndex": 3,
+          "level": "warning",
+          "message": {
+            "text": "Open redirect in Stripe Checkout success and cancel URLs\n\nWhen `ALLOWED_ORIGIN` is unset, the checkout function treats `*` as permitting every origin. An authenticated subscription manager can therefore supply an arbitrary absolute `successUrl` or `cancelUrl`, causing Stripe Checkout to redirect users to an attacker-controlled site after payment or cancellation."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/functions/create-checkout-session/index.ts"
+                },
+                "region": {
+                  "startLine": 61,
+                  "endLine": 63,
+                  "snippet": {
+                    "text": "function isAllowedOrigin(origin: string) {\n  return allowedOrigins.includes(\"*\") || allowedOrigins.includes(origin);\n}"
+                  }
+                }
+              },
+              "message": {
+                "text": "Do not use the CORS wildcard for return URL authorization"
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/functions/create-checkout-session/index.ts"
+                },
+                "region": {
+                  "startLine": 69,
+                  "endLine": 80,
+                  "snippet": {
+                    "text": "function resolveAppBaseUrl(req: Request) {\n  const requestOrigin = normalizeUrl(req.headers.get(\"origin\") ?? \"\");\n  const siteUrl = normalizeUrl(\n    Deno.env.get(\"SITE_URL\") ?? Deno.env.get(\"APP_URL\") ?? \"\"\n  );\n\n  if (requestOrigin && isAllowedOrigin(requestOrigin)) return requestOrigin;\n  if (siteUrl && (allowedOrigins.length === 0 || isAllowedOrigin(siteUrl))) return siteUrl;\n  if (allowedOrigins.includes(\"*\")) return siteUrl || \"http://localhost:5173\";\n  if (allowedOrigins.length > 0) return allowedOrigins[0];\n\n  return siteUrl || \"http://localhost:5173\";\n}"
+                  }
+                }
+              },
+              "message": {
+                "text": "Use a trusted site origin for checkout base URLs"
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/functions/create-checkout-session/index.ts"
+                },
+                "region": {
+                  "startLine": 90,
+                  "endLine": 94,
+                  "snippet": {
+                    "text": "try {\n    const parsed = new URL(candidateUrl);\n    if (isAllowedOrigin(normalizeUrl(parsed.origin))) {\n      return parsed.toString();\n    }\n  } catch {"
+                  }
+                }
+              },
+              "message": {
+                "text": "Reject return URLs outside the trusted origin list"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "/supabase/functions/create-checkout-session/index.ts",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/functions/create-checkout-session/index.ts"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 61,
+                        "endLine": 63
+                      },
+                      "insertedContent": {
+                        "text": "function isAllowedOrigin(origin: string) {\n  return allowedOrigins.includes(\"*\") || allowedOrigins.includes(origin);\n}"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/functions/create-checkout-session/index.ts"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 69,
+                        "endLine": 80
+                      },
+                      "insertedContent": {
+                        "text": "function resolveAppBaseUrl(req: Request) {\n  const requestOrigin = normalizeUrl(req.headers.get(\"origin\") ?? \"\");\n  const siteUrl = normalizeUrl(\n    Deno.env.get(\"SITE_URL\") ?? Deno.env.get(\"APP_URL\") ?? \"\"\n  );\n  const returnUrlOrigins = allowedOrigins.includes(\"*\")\n    ? (siteUrl ? [siteUrl] : [])\n    : allowedOrigins;\n\n  if (requestOrigin && returnUrlOrigins.includes(requestOrigin)) return requestOrigin;\n  if (siteUrl && returnUrlOrigins.includes(siteUrl)) return siteUrl;\n  if (returnUrlOrigins.length > 0) return returnUrlOrigins[0];\n\n  return siteUrl || \"http://localhost:5173\";\n}"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/functions/create-checkout-session/index.ts"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 90,
+                        "endLine": 94
+                      },
+                      "insertedContent": {
+                        "text": "try {\n    const parsed = new URL(candidateUrl);\n    const trustedOrigins = allowedOrigins.includes(\"*\")\n      ? [normalizeUrl(Deno.env.get(\"SITE_URL\") ?? Deno.env.get(\"APP_URL\") ?? \"\")]\n          .filter(Boolean)\n      : allowedOrigins;\n    if (trustedOrigins.includes(normalizeUrl(parsed.origin))) {\n      return parsed.toString();\n    }\n  } catch {"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Decouple CORS wildcard handling from payment return URL validation. Build a separate exact-origin allowlist for return URLs from explicit non-wildcard `ALLOWED_ORIGIN` values; when the setting is `*` or absent, use only the normalized `SITE_URL`/`APP_URL` origin as the trusted return origin. Never use an arbitrary request `Origin` as the checkout base URL, and reject every candidate whose parsed origin is not in that exact trusted list. Keep wildcard behavior only in `Access-Control-Allow-Origin` handling if development CORS requires it.",
+                "markdown": "Decouple CORS wildcard handling from payment return URL validation. Build a separate exact-origin allowlist for return URLs from explicit non-wildcard `ALLOWED_ORIGIN` values; when the setting is `*` or absent, use only the normalized `SITE_URL`/`APP_URL` origin as the trusted return origin. Never use an arbitrary request `Origin` as the checkout base URL, and reject every candidate whose parsed origin is not in that exact trusted list. Keep wildcard behavior only in `Access-Control-Allow-Origin` handling if development CORS requires it."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fdc6f6badfe1bb3841e4236c2157c36759b65faffbcda531bc67a6e4755db279"
+          },
+          "properties": {
+            "security-severity": "4.1",
+            "strix_vuln_class_hash": "d5a0a71b8944723e6b5716f77ea81aafadc8af9cf952fc35253e51aecad5ffec",
+            "strix": {
+              "id": "vuln-0005",
+              "severity": "medium",
+              "cvss": 4.1,
+              "timestamp": "2026-09-27 20:27:42 UTC",
+              "target": "/workspace/InventoryCtrl",
+              "endpoint": "/supabase/functions/create-checkout-session/index.ts",
+              "method": "POST",
+              "cwe": "CWE-601",
+              "impact": "A malicious or compromised subscription manager can create a legitimate Stripe Checkout link that sends customers to a phishing origin after checkout. Successful flows also append the Stripe `session_id` placeholder to the attacker-controlled URL, disclosing that checkout identifier to the external destination.",
+              "technical_analysis": "The function uses one origin predicate for both CORS and payment return URLs. `isAllowedOrigin()` returns `true` whenever `allowedOrigins` contains `*`. In the default configuration (`ALLOWED_ORIGIN` unset), `resolveReturnUrl()` therefore returns any parseable absolute URL, while `appendCheckoutSessionIdPlaceholder()` adds `session_id={CHECKOUT_SESSION_ID}` to attacker-controlled success URLs. The same wildcard also lets `resolveAppBaseUrl()` select the request `Origin`, so fallback URLs can be attacker-originated as well.",
+              "remediation_steps": "Decouple CORS wildcard handling from payment return URL validation. Build a separate exact-origin allowlist for return URLs from explicit non-wildcard `ALLOWED_ORIGIN` values; when the setting is `*` or absent, use only the normalized `SITE_URL`/`APP_URL` origin as the trusted return origin. Never use an arbitrary request `Origin` as the checkout base URL, and reject every candidate whose parsed origin is not in that exact trusted list. Keep wildcard behavior only in `Access-Control-Allow-Origin` handling if development CORS requires it.",
+              "poc": {
+                "description": "1. Leave `ALLOWED_ORIGIN` unset (the default configuration) and configure valid Stripe and Supabase credentials.\n2. Authenticate as a permitted `master_admin` or eligible billing owner.\n3. Send `POST /supabase/functions/create-checkout-session` with a valid plan and `successUrl` set to `https://attacker.example/phish` (and optionally `cancelUrl` set to `https://attacker.example/cancel`).\n4. Observe the Stripe Checkout session request receives `success_url=https://attacker.example/phish?session_id={CHECKOUT_SESSION_ID}` and `cancel_url=https://attacker.example/cancel` instead of a trusted application origin.\n5. Complete or cancel checkout and observe the browser is redirected to the attacker-controlled origin.",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-79",
+          "ruleIndex": 1,
+          "level": "warning",
+          "message": {
+            "text": "Stored XSS in QR print templates via item title and subtitle\n\nThe QR print handlers in **Manage** and **Dashboard** interpolate attacker-controlled item title and subtitle values directly into an HTML document written to a hidden same-origin iframe. A user who can create or edit an item can execute script when another user prints its QR code."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pages/Manage.tsx"
+                },
+                "region": {
+                  "startLine": 600,
+                  "endLine": 643
+                }
+              },
+              "message": {
+                "text": "Escape title and subtitle before writing the Manage QR print document"
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pages/Dashboard.tsx"
+                },
+                "region": {
+                  "startLine": 516,
+                  "endLine": 559
+                }
+              },
+              "message": {
+                "text": "Escape title and subtitle before writing the Dashboard QR print document"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "QR print workflow in `src/pages/Manage.tsx` and `src/pages/Dashboard.tsx`",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "src/pages/Manage.tsx"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 600,
+                        "endLine": 643
+                      },
+                      "insertedContent": {
+                        "text": "const escapeHtml = (value: string) =>\n        value.replace(/[&<>\"']/g, (character) => {\n          switch (character) {\n            case \"&\":\n              return \"&amp;\";\n            case \"<\":\n              return \"&lt;\";\n            case \">\":\n              return \"&gt;\";\n            case \"\\\"\":\n              return \"&quot;\";\n            case \"'\":\n              return \"&#39;\";\n            default:\n              return character;\n          }\n        });\n\n      iframeDoc.open();\n      iframeDoc.write(`\n        <!DOCTYPE html>\n        <html>\n          <head>\n            <title>Print QR Code - ${escapeHtml(title)}</title>\n            <style>\n              * { margin: 0; padding: 0; box-sizing: border-box; }\n              body {\n                font-family: Arial, sans-serif;\n                display: flex;\n                flex-direction: column;\n                align-items: center;\n                justify-content: center;\n                min-height: 100vh;\n                padding: 20px;\n              }\n              .qr-container { text-align: center; }\n              .qr-code { margin-bottom: 20px; }\n              .qr-code img { width: 200px; height: 200px; }\n              .item-code { font-size: 24px; font-weight: bold; font-family: monospace; margin-bottom: 8px; }\n              .item-desc { font-size: 14px; color: #666; }\n              @media print {\n                body { margin: 0; padding: 0; }\n                @page { margin: 0; }\n              }\n            </style>\n          </head>\n          <body>\n            <div class=\"qr-container\">\n              <div class=\"qr-code\"><img src=\"${dataUrl}\" alt=\"QR Code\" /></div>\n              <div class=\"item-code\">${escapeHtml(title)}</div>\n              ${subtitle ? `<div class=\"item-desc\">${escapeHtml(subtitle)}</div>` : ''}\n            </div>\n            <script>\n              window.onload = function() {\n                window.print();\n                setTimeout(function() { window.close(); }, 100);\n              }\n            </script>\n          </body>\n        </html>\n      `);\n      iframeDoc.close();"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "artifactLocation": {
+                    "uri": "src/pages/Dashboard.tsx"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 516,
+                        "endLine": 559
+                      },
+                      "insertedContent": {
+                        "text": "const escapeHtml = (value: string) =>\n          value.replace(/[&<>\"']/g, (character) => {\n            switch (character) {\n              case \"&\":\n                return \"&amp;\";\n              case \"<\":\n                return \"&lt;\";\n              case \">\":\n                return \"&gt;\";\n              case \"\\\"\":\n                return \"&quot;\";\n              case \"'\":\n                return \"&#39;\";\n              default:\n                return character;\n            }\n          });\n\n        iframeDoc.open();\n        iframeDoc.write(`\n          <!DOCTYPE html>\n          <html>\n            <head>\n              <title>Print QR Code - ${escapeHtml(title)}</title>\n              <style>\n                * { margin: 0; padding: 0; box-sizing: border-box; }\n                body {\n                  font-family: Arial, sans-serif;\n                  display: flex;\n                  flex-direction: column;\n                  align-items: center;\n                  justify-content: center;\n                  min-height: 100vh;\n                  padding: 20px;\n                }\n                .qr-container { text-align: center; }\n                .qr-code { margin-bottom: 20px; }\n                .qr-code img { width: 200px; height: 200px; }\n                .item-code { font-size: 24px; font-weight: bold; font-family: monospace; margin-bottom: 8px; }\n                .item-desc { font-size: 14px; color: #666; }\n                @media print {\n                  body { margin: 0; padding: 0; }\n                  @page { margin: 0; }\n                }\n              </style>\n            </head>\n            <body>\n              <div class=\"qr-container\">\n                <div class=\"qr-code\"><img src=\"${dataUrl}\" alt=\"QR Code\" /></div>\n                <div class=\"item-code\">${escapeHtml(title)}</div>\n                ${subtitle ? `<div class=\"item-desc\">${escapeHtml(subtitle)}</div>` : ''}\n              </div>\n              <script>\n                window.onload = function() {\n                  window.print();\n                  setTimeout(function() { window.close(); }, 100);\n                }\n              </script>\n            </body>\n          </html>\n        `);\n        iframeDoc.close();"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "HTML-escape every untrusted value before inserting it into the print document. Apply the same escaping helper to `title` and `subtitle` in both handlers, and retain the static print markup and script separately from user data where possible. Do not rely on the hidden iframe or same-origin assumptions as an XSS defense.",
+                "markdown": "HTML-escape every untrusted value before inserting it into the print document. Apply the same escaping helper to `title` and `subtitle` in both handlers, and retain the static print markup and script separately from user data where possible. Do not rely on the hidden iframe or same-origin assumptions as an XSS defense."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "24ee7b0df2a24010968e02e2f38623db52670ec3dd4bcb06293d75d457e5338f"
+          },
+          "properties": {
+            "security-severity": "4.6",
+            "strix_vuln_class_hash": "841d192a59e6812ef6a771cf84fa82963f628884ed58037aa16b7e6cdd3695f8",
+            "strix": {
+              "id": "vuln-0006",
+              "severity": "medium",
+              "cvss": 4.6,
+              "timestamp": "2026-09-27 20:27:49 UTC",
+              "target": "InventoryCtrl React SPA",
+              "endpoint": "QR print workflow in `src/pages/Manage.tsx` and `src/pages/Dashboard.tsx`",
+              "method": "Client-side print action",
+              "cwe": "CWE-79",
+              "impact": "A malicious item can execute JavaScript in the application's origin when a victim opens the QR dialog and prints the item. The demonstrated payload modifies the parent document, proving script execution in the same-origin print workflow; this can enable actions as the victim and access data available to that origin.",
+              "technical_analysis": "Both handlers call `iframeDoc.write()` with a template literal containing unescaped `title` and `subtitle` values in HTML `<title>` and element-text contexts. Because the iframe is same-origin and the document is closed with `iframeDoc.close()`, HTML parser execution occurs before the print callback. Closing the title element permits markup/script injection from `title`; HTML event-handler markup in `subtitle` also executes. HTML-escape all dynamic values before interpolation, including `&`, `<`, `>`, `\"`, and `'`.",
+              "remediation_steps": "HTML-escape every untrusted value before inserting it into the print document. Apply the same escaping helper to `title` and `subtitle` in both handlers, and retain the static print markup and script separately from user data where possible. Do not rely on the hidden iframe or same-origin assumptions as an XSS defense.",
+              "poc": {
+                "description": "1. Create or edit an inventory item with the title payload shown in the PoC and the subtitle payload shown in the PoC.\n2. Open the item QR dialog in either the Manage or Dashboard page.\n3. Trigger the QR print action so the handler writes and closes its hidden same-origin iframe.\n4. Inspect the parent document and observe that the `data-qr-probe` attributes are set, demonstrating execution of both payloads.",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-601",
+          "ruleIndex": 3,
+          "level": "warning",
+          "message": {
+            "text": "CVE-2026-53669 in react-router 6.30.6\n\nThe root `package-lock.json` pins `react-router` **6.30.6**, introduced by `react-router-dom`, within the affected `<7.18.0` range for **CVE-2026-53669**. Backslash handling in `<Link>` and `useNavigate` can enable open redirects; the advisory fixes this in `7.18.0`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "e5ee66711df1911158794c0051a1a43aefa15495ee5bd608825ccbc618d84eca"
+          },
+          "properties": {
+            "security-severity": "6.1",
+            "strix_vuln_class_hash": "3931d22bce327fb304b6d521586ad3082856c21e6cc28d4df9dbb051817a1c60",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0007",
+              "severity": "medium",
+              "cvss": 6.1,
+              "timestamp": "2026-09-27 20:27:52 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-53669",
+              "cwe": "CWE-601",
+              "impact": "Where attacker-controlled destinations reach vulnerable navigation helpers, a victim can be sent to an attacker-controlled origin, enabling phishing and redirect-based token leakage. The repository uses these navigation APIs, although reachability of attacker-controlled destinations was not established.",
+              "technical_analysis": "`react-router-dom@6.30.6` depends on `react-router@6.30.6`; Trivy reports `CVE-2026-53669`, fixed in `7.18.0`, with NVD CVSS `6.1`. OSV/NVD describe open redirects caused by backslashes in `<Link>` and `useNavigate`. Application imports these components and hooks, including `useNavigate` in multiple pages; no complete attacker-controlled destination flow was proven.",
+              "remediation_steps": "Upgrade the direct `react-router-dom` dependency to a release resolving `react-router` to `7.18.0` or later, regenerate `package-lock.json`, and test all externally influenced navigation destinations. Independently validate and allowlist destinations before passing them to `Link` or `useNavigate`.",
+              "dependency_metadata": {
+                "package_name": "react-router",
+                "installed_version": "6.30.6",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "7.18.0",
+                "introduced_by": "react-router-dom@6.30.6",
+                "dependency_path": "react-router-dom@6.30.6 > react-router@6.30.6",
+                "reachability": "imported",
+                "reachability_evidence": "`src/App.tsx:5` imports route components and `src/pages/Subscribe.tsx:2` imports `useNavigate`; no advisory-specific vulnerable symbol beyond these routing APIs was isolated."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-79",
+          "ruleIndex": 1,
+          "level": "warning",
+          "message": {
+            "text": "Stored HTML injection in trial lifecycle notification emails\n\nOrganization names are attacker-controlled at signup and are inserted into outbound trial notification HTML without context-appropriate encoding. A crafted name can break the intended markup and add attacker-controlled links or remote images to trusted emails sent to organization members."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/functions/trial-lifecycle-notifier/index.ts"
+                },
+                "region": {
+                  "startLine": 47,
+                  "endLine": 79,
+                  "snippet": {
+                    "text": "function buildEmail(orgName: string, trialEndsAt: string, kind: NotificationKind) {\n  const endDate = formatDate(trialEndsAt);\n\n  if (kind === \"expired\") {\n    return {\n      subject: `Your ${orgName} trial has expired`,\n      html: `\n        <p>Hello,</p>\n        <p>Your free trial for <strong>${orgName}</strong> has expired.</p>\n        <p>Your account is now locked until a paid subscription is activated.</p>\n        <p><a href=\"${subscribeUrl}\">Subscribe now to restore access</a></p>\n        <p>Trial ended on: ${endDate}</p>\n      `,\n    };\n  }\n\n  const days = kind === \"warning_3d\" ? 3 : kind === \"warning_2d\" ? 2 : 1;\n  return {\n    subject: `${days} day${days === 1 ? \"\" : \"s\"} left in your ${orgName} trial`,\n    html: `\n      <p>Hello,</p>\n      <p>Your free trial for <strong>${orgName}</strong> will expire in <strong>${days} day${days === 1 ? \"\" : \"s\"}</strong>.</p>\n      <p>Trial end date: ${endDate}</p>\n      <p><a href=\"${subscribeUrl}\">Choose a plan to avoid interruption</a></p>\n    `,\n  };\n}"
+                  }
+                }
+              },
+              "message": {
+                "text": "Encode organization names in notification HTML and subjects"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "/functions/v1/trial-lifecycle-notifier",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/functions/trial-lifecycle-notifier/index.ts"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 47,
+                        "endLine": 79
+                      },
+                      "insertedContent": {
+                        "text": "function escapeHtml(value: string): string {\n  return value\n    .replaceAll(\"&\", \"&amp;\")\n    .replaceAll(\"<\", \"&lt;\")\n    .replaceAll(\">\", \"&gt;\")\n    .replaceAll('\"', \"&quot;\")\n    .replaceAll(\"'\", \"&#39;\");\n}\n\nfunction sanitizeSubject(value: string): string {\n  return value.replace(/[\\u0000-\\u001F\\u007F-\\u009F]/g, \" \").trim();\n}\n\nfunction buildEmail(orgName: string, trialEndsAt: string, kind: NotificationKind) {\n  const endDate = formatDate(trialEndsAt);\n  const safeOrgName = escapeHtml(orgName);\n  const subjectOrgName = sanitizeSubject(orgName);\n\n  if (kind === \"expired\") {\n    return {\n      subject: `Your ${subjectOrgName} trial has expired`,\n      html: `\n        <p>Hello,</p>\n        <p>Your free trial for <strong>${safeOrgName}</strong> has expired.</p>\n        <p>Your account is now locked until a paid subscription is activated.</p>\n        <p><a href=\"${subscribeUrl}\">Subscribe now to restore access</a></p>\n        <p>Trial ended on: ${endDate}</p>\n      `,\n    };\n  }\n\n  const days = kind === \"warning_3d\" ? 3 : kind === \"warning_2d\" ? 2 : 1;\n  return {\n    subject: `${days} day${days === 1 ? \"\" : \"s\"} left in your ${subjectOrgName} trial`,\n    html: `\n      <p>Hello,</p>\n      <p>Your free trial for <strong>${safeOrgName}</strong> will expire in <strong>${days} day${days === 1 ? \"\" : \"s\"}</strong>.</p>\n      <p>Trial end date: ${endDate}</p>\n      <p><a href=\"${subscribeUrl}\">Choose a plan to avoid interruption</a></p>\n    `,\n  };\n}"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Use context-specific output encoding for every organization name rendered into email HTML, including `&`, `<`, `>`, quotes, and apostrophes. Treat the subject as plain text and remove carriage returns, line feeds, and other control characters before passing it to the mail library. Keep the subscription URL separately trusted and validate it as configuration rather than incorporating organization-controlled data into the URL.",
+                "markdown": "Use context-specific output encoding for every organization name rendered into email HTML, including `&`, `<`, `>`, quotes, and apostrophes. Treat the subject as plain text and remove carriage returns, line feeds, and other control characters before passing it to the mail library. Keep the subscription URL separately trusted and validate it as configuration rather than incorporating organization-controlled data into the URL."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "d2a402739df0f2b7562e00cba30cab03fc34d3b46d21c548e914929e92ce0fac"
+          },
+          "properties": {
+            "security-severity": "4.3",
+            "strix_vuln_class_hash": "c1970d707122a878889ab40238190063dbbc83ece2b43965e2c3c47f9df204ff",
+            "strix": {
+              "id": "vuln-0008",
+              "severity": "medium",
+              "cvss": 4.3,
+              "timestamp": "2026-09-27 20:27:52 UTC",
+              "target": "InventoryCtrl repository",
+              "endpoint": "/functions/v1/trial-lifecycle-notifier",
+              "method": "POST",
+              "cwe": "CWE-79",
+              "impact": "A recipient who opens a notification email can see attacker-controlled HTML presented within a trusted application email, including a deceptive link or tracking image. This enables phishing and recipient interaction under the application's trusted sender context; the demonstrated scope is the organization members receiving the notification.",
+              "technical_analysis": "The trial notifier loads `organizations.name` and passes it to `buildEmail`. Before the fix, both the subject and HTML body interpolated `orgName` directly. In the HTML context, a value such as `</strong><a href=\"https://attacker.example/phish\">Review account</a><img src=\"https://attacker.example/pixel\">` closes the intended element and creates attacker-controlled markup. Organization names originate from the public signup flow and are persisted by the `handle_new_user` trigger, so the value remains attacker-controlled when the scheduled notifier sends mail. The fix applies entity encoding to the HTML body and removes control characters from the subject while leaving the trusted, environment-derived subscription URL unchanged.",
+              "remediation_steps": "Use context-specific output encoding for every organization name rendered into email HTML, including `&`, `<`, `>`, quotes, and apostrophes. Treat the subject as plain text and remove carriage returns, line feeds, and other control characters before passing it to the mail library. Keep the subscription URL separately trusted and validate it as configuration rather than incorporating organization-controlled data into the URL.",
+              "poc": {
+                "description": "1. Create an organization through the signup flow with an organization name containing a closing tag followed by an anchor and image element.\n2. Allow the trial lifecycle notifier to process the organization and send its warning or expiration notification.\n3. Open the resulting email as an organization member.\n4. Observe that, before the fix, the injected anchor and image are interpreted as email HTML rather than displayed as organization-name text.\n5. Confirm after the fix that the same value appears as encoded text and no attacker-controlled link or image element is created.",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-863",
+          "ruleIndex": 4,
+          "level": "warning",
+          "message": {
+            "text": "Authenticated users can self-promote and switch organizations through profile updates\n\nThe `profiles_update_own` RLS policy permits an authenticated user to update every column in their own profile. Because the profile trigger only rejects non-owners assigning `master_admin`, a normal user can directly set `role` to `admin` and change `organization_id` to another organization, bypassing the role-management RPC and tenant boundary."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/migrations/20260629000000_enforce_single_master_admin_per_org.sql"
+                },
+                "region": {
+                  "startLine": 100,
+                  "endLine": 103,
+                  "snippet": {
+                    "text": "DECLARE\n  new_owner_user_id UUID;\n  old_owner_user_id UUID;\nBEGIN"
+                  }
+                }
+              },
+              "message": {
+                "text": "Track the authenticated actor in the profile trigger"
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/migrations/20260629000000_enforce_single_master_admin_per_org.sql"
+                },
+                "region": {
+                  "startLine": 117,
+                  "endLine": 128,
+                  "snippet": {
+                    "text": "IF TG_OP = 'UPDATE' AND OLD.organization_id IS NOT NULL THEN\n    SELECT o.owner_user_id\n      INTO old_owner_user_id\n    FROM public.organizations o\n    WHERE o.id = OLD.organization_id;\n\n    IF OLD.id = old_owner_user_id\n       AND NEW.organization_id IS DISTINCT FROM OLD.organization_id\n    THEN\n      RAISE EXCEPTION 'Cannot move the organization owner to another organization';\n    END IF;\n  END IF;"
+                  }
+                }
+              },
+              "message": {
+                "text": "Reject self-service role and organization changes"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "/rest/v1/profiles",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/migrations/20260629000000_enforce_single_master_admin_per_org.sql"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 100,
+                        "endLine": 103
+                      },
+                      "insertedContent": {
+                        "text": "DECLARE\n  new_owner_user_id UUID;\n  old_owner_user_id UUID;\n  actor_user_id UUID := auth.uid();\n  actor_role public.user_role;\n  actor_organization_id UUID;\nBEGIN"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/migrations/20260629000000_enforce_single_master_admin_per_org.sql"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 117,
+                        "endLine": 128
+                      },
+                      "insertedContent": {
+                        "text": "IF TG_OP = 'UPDATE' AND actor_user_id IS NOT NULL THEN\n    IF NEW.organization_id IS DISTINCT FROM OLD.organization_id THEN\n      RAISE EXCEPTION 'Organization membership is managed by trusted server functions';\n    END IF;\n\n    IF NEW.role IS DISTINCT FROM OLD.role THEN\n      IF actor_user_id = OLD.id THEN\n        RAISE EXCEPTION 'Users cannot change their own role';\n      END IF;\n\n      SELECT p.role, p.organization_id\n        INTO actor_role, actor_organization_id\n      FROM public.profiles p\n      WHERE p.id = actor_user_id;\n\n      IF actor_role IS DISTINCT FROM 'master_admin'::public.user_role\n         OR actor_organization_id IS DISTINCT FROM OLD.organization_id\n      THEN\n        RAISE EXCEPTION 'Only a master_admin in the target organization can change roles';\n      END IF;\n    END IF;\n  END IF;\n\n  IF TG_OP = 'UPDATE' AND OLD.organization_id IS NOT NULL THEN\n    SELECT o.owner_user_id\n      INTO old_owner_user_id\n    FROM public.organizations o\n    WHERE o.id = OLD.organization_id;\n\n    IF OLD.id = old_owner_user_id\n       AND NEW.organization_id IS DISTINCT FROM OLD.organization_id\n    THEN\n      RAISE EXCEPTION 'Cannot move the organization owner to another organization';\n    END IF;\n  END IF;"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Restrict profile self-service updates to non-authoritative fields such as `full_name` and `label_format`. Enforce immutability of `role` and `organization_id` in a `BEFORE UPDATE` trigger for all authenticated callers, and allow role changes only through a server-side function that verifies an existing `master_admin` actor and same-organization target. Consider revoking column-level `UPDATE` privileges for `role`, `organization_id`, `id`, and timestamp/ownership columns from the `authenticated` role, granting only the explicitly self-editable columns. Keep trusted service-role provisioning paths narrowly scoped and audit all role or organization changes.",
+                "markdown": "Restrict profile self-service updates to non-authoritative fields such as `full_name` and `label_format`. Enforce immutability of `role` and `organization_id` in a `BEFORE UPDATE` trigger for all authenticated callers, and allow role changes only through a server-side function that verifies an existing `master_admin` actor and same-organization target. Consider revoking column-level `UPDATE` privileges for `role`, `organization_id`, `id`, and timestamp/ownership columns from the `authenticated` role, granting only the explicitly self-editable columns. Keep trusted service-role provisioning paths narrowly scoped and audit all role or organization changes."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "138660de5c16a666af20e0342cff7a36b089c92a2422ae600551fdf1e3a7a0ea"
+          },
+          "properties": {
+            "security-severity": "5.4",
+            "strix_vuln_class_hash": "dd75bb51f065223f1404a80f9d8420742d852fea515cd6415fecd2a0b137d107",
+            "strix": {
+              "id": "vuln-0009",
+              "severity": "medium",
+              "cvss": 5.4,
+              "timestamp": "2026-09-27 20:28:02 UTC",
+              "target": "InventoryCtrl Supabase database",
+              "endpoint": "/rest/v1/profiles",
+              "method": "PATCH",
+              "cwe": "CWE-863",
+              "impact": "A low-privilege authenticated user can promote their own profile to `admin` and bind it to an arbitrary organization identifier accepted by the foreign key. The resulting profile is evaluated as an administrator by organization-scoped RLS policies, enabling unauthorized access and modification of that organization’s inventory and administrative data. Repeating the update with other organization identifiers permits cross-tenant privilege escalation.",
+              "technical_analysis": "The final RLS cleanup migration creates `profiles_update_own` with only an identity predicate for both `USING` and `WITH CHECK`:\n\n```sql title=supabase/migrations/20260303000000_rls_cleanup_and_optimize.sql startLineNumber=227 endLineNumber=231\n-- Own profile update\nCREATE POLICY \"profiles_update_own\" ON public.profiles\n  FOR UPDATE\n  USING (id = (SELECT auth.uid()))\n  WITH CHECK (id = (SELECT auth.uid()));\n```\n\nThis permits the row owner to write `role` and `organization_id` in addition to display fields. The later `enforce_single_master_admin` trigger only rejects a non-owner setting `role = 'master_admin'`; it does not reject changing a normal user to `admin`, nor moving that user to a different organization. The existing owner check only protects the organization owner profile, so it does not protect ordinary members. The application’s administrative RLS predicates trust `profiles.role` and `profiles.organization_id`, making those two mutable columns authorization inputs. The intended `update_user_role` RPC is therefore bypassed by a direct PostgREST update.\n\nThe inline fix adds an authenticated-actor guard to the profile trigger. Self-updates cannot change `role` or `organization_id`; role changes are permitted only when the authenticated actor is an existing `master_admin` in the target’s current organization (the trusted role-management RPC path). Organization membership remains immutable for authenticated requests, while service-role operations used by trusted invitation and provisioning flows retain their existing behavior.",
+              "remediation_steps": "Restrict profile self-service updates to non-authoritative fields such as `full_name` and `label_format`. Enforce immutability of `role` and `organization_id` in a `BEFORE UPDATE` trigger for all authenticated callers, and allow role changes only through a server-side function that verifies an existing `master_admin` actor and same-organization target. Consider revoking column-level `UPDATE` privileges for `role`, `organization_id`, `id`, and timestamp/ownership columns from the `authenticated` role, granting only the explicitly self-editable columns. Keep trusted service-role provisioning paths narrowly scoped and audit all role or organization changes.",
+              "poc": {
+                "description": "1. Authenticate as a normal, non-owner account and obtain its access token, profile UUID, and a valid organization UUID.\n2. Send an authenticated `PATCH` request to `/rest/v1/profiles?id=eq.<own-profile-uuid>` with `role` set to `admin` and `organization_id` set to the selected organization UUID.\n3. Request the updated profile with `Prefer: return=representation` and verify that the response contains `role: admin` and the selected `organization_id`.\n4. Use the same session to request organization-scoped records or perform an administrator-only write; authorization is evaluated using the forged profile values.\n5. Repeat with another organization UUID to demonstrate that the profile can be rebound across tenant boundaries. A properly constrained implementation must reject the profile update before the role or organization changes.",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-863",
+          "ruleIndex": 4,
+          "level": "warning",
+          "message": {
+            "text": "Accepted invitation tokens can replay and overwrite organization membership\n\nThe invitation acceptance function does not require a non-preview invitation to remain `pending`. A user who reuses a previously accepted token can cause the service-role path to overwrite their existing profile organization, role, and name with values from the stale invitation."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/functions/accept-invitation/index.ts"
+                },
+                "region": {
+                  "startLine": 126,
+                  "endLine": 137,
+                  "snippet": {
+                    "text": "// 5. Check expiration\n    if (\n      invitation.status === \"expired\" ||\n      (invitation.status === \"pending\" &&\n        new Date(invitation.expires_at) < new Date())\n    ) {\n      return jsonResponse(\n        { success: false, code: \"expired\", error: \"This invitation has expired\" },\n        cors,\n        410,\n      );\n    }"
+                  }
+                }
+              },
+              "message": {
+                "text": "Require pending status before non-preview acceptance"
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/functions/accept-invitation/index.ts"
+                },
+                "region": {
+                  "startLine": 233,
+                  "endLine": 241,
+                  "snippet": {
+                    "text": "} else {\n      const { error: updateError } = await adminClient\n        .from(\"profiles\")\n        .update({\n          organization_id: invitation.organization_id,\n          role: invitationRole,\n          full_name: resolvedFullName,\n        })\n        .eq(\"id\", user.id);"
+                  }
+                }
+              },
+              "message": {
+                "text": "Existing profile mutation reached by replay"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "/functions/v1/accept-invitation",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "supabase/functions/accept-invitation/index.ts"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 126,
+                        "endLine": 137
+                      },
+                      "insertedContent": {
+                        "text": "// 5. Check expiration\n    if (\n      invitation.status === \"expired\" ||\n      (invitation.status === \"pending\" &&\n        new Date(invitation.expires_at) < new Date())\n    ) {\n      return jsonResponse(\n        { success: false, code: \"expired\", error: \"This invitation has expired\" },\n        cors,\n        410,\n      );\n    }\n\n    if (!previewOnly && invitation.status !== \"pending\") {\n      return jsonResponse(\n        {\n          success: false,\n          code: \"already_accepted\",\n          error: \"This invitation has already been accepted\",\n        },\n        cors,\n        409,\n      );\n    }"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "Before any non-preview acceptance side effect, require the invitation row to have `status = 'pending'`; return a non-success response such as `409` for an already accepted invitation. Keep preview handling read-only and allow it to report the current invitation status after the existing authenticated email-match check. To close the concurrent replay window, consume the invitation with an atomic conditional update from `pending` to `accepted` and continue only when exactly one row was changed, or enforce the equivalent invariant in a transaction before mutating the profile.",
+                "markdown": "Before any non-preview acceptance side effect, require the invitation row to have `status = 'pending'`; return a non-success response such as `409` for an already accepted invitation. Keep preview handling read-only and allow it to report the current invitation status after the existing authenticated email-match check. To close the concurrent replay window, consume the invitation with an atomic conditional update from `pending` to `accepted` and continue only when exactly one row was changed, or enforce the equivalent invariant in a transaction before mutating the profile."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "c7e8d651e91657adbad247f789e788620b7ac9a89dadd363427bf1b0520c4140"
+          },
+          "properties": {
+            "security-severity": "5.4",
+            "strix_vuln_class_hash": "3f81cb9590e9d6496267d9110b90f4487e6aae0aae126eab3f92a79265283836",
+            "strix": {
+              "id": "vuln-0010",
+              "severity": "medium",
+              "cvss": 5.4,
+              "timestamp": "2026-09-27 20:28:03 UTC",
+              "target": "InventoryCtrl",
+              "endpoint": "/functions/v1/accept-invitation",
+              "method": "POST",
+              "cwe": "CWE-863",
+              "impact": "An authenticated user can replay a stale invitation and durably change their tenant membership and assigned role. If the stale invitation carried an elevated role, the replay can restore that role and expose the user to the invited organization under permissions that should have been consumed with the first acceptance.",
+              "technical_analysis": "The function authenticates the caller and verifies that the invitation email matches the caller. Its status check only rejects `expired` invitations and pending invitations whose expiration time has elapsed; an invitation with `status = 'accepted'` therefore continues into the acceptance path. After requiring `fullName`, the function looks up the caller's existing profile and unconditionally updates `organization_id`, `role`, and `full_name` from the stale invitation. The later invitation update is restricted to rows with `status = 'pending'`, so it does not consume the replayed row and does not undo the profile mutation. Preview requests are intentionally read-only and are used by the client to display already-accepted state; the fix should preserve that behavior while requiring `status = 'pending'` for every non-preview acceptance.",
+              "remediation_steps": "Before any non-preview acceptance side effect, require the invitation row to have `status = 'pending'`; return a non-success response such as `409` for an already accepted invitation. Keep preview handling read-only and allow it to report the current invitation status after the existing authenticated email-match check. To close the concurrent replay window, consume the invitation with an atomic conditional update from `pending` to `accepted` and continue only when exactly one row was changed, or enforce the equivalent invariant in a transaction before mutating the profile.",
+              "poc": {
+                "description": "1. Authenticate as the email address to which an invitation was issued and record the invitation token.\n2. Accept the invitation once, confirming that the invitation transitions to `accepted` and that the account has an established profile.\n3. Submit a second non-preview `POST` request to `/functions/v1/accept-invitation` with the same bearer token, the same invitation token, and a changed full name.\n4. Observe that the vulnerable implementation returns success even though the invitation is already `accepted`.\n5. Verify the account profile through the application or an authorized administrative view; the organization, role, and full name are overwritten from the stale invitation. A corrected implementation returns `409` with `code = 'already_accepted'` and performs no profile update.\n6. Submit the same token with `preview: true` to confirm that preview remains read-only and only returns invitation details.",
+                "script_available": true
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-400",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-12151 in undici 5.28.4\n\nThe root `package-lock.json` pins transitive `undici` **5.28.4**, affected by **CVE-2026-12151**, a WebSocket fragment-count denial of service. Fixed releases include `6.27.0`, `7.28.0`, and `8.5.0`."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "1723ca886fc25ee29a0bee57d12446684352c1b8f51c562b84fb92fd84882b18"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "2aa48519f1c39870dd6493bded7547e36261a91fe5d69c399d126e472d6da592",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0011",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-27 20:28:09 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-12151",
+              "cwe": "CWE-400",
+              "impact": "If a serverless runtime exposes the affected Undici WebSocket client, attacker-controlled fragmented frames can cause unbounded memory growth and terminate or exhaust the function.",
+              "technical_analysis": "`@vercel/node@5.10.2` pins `undici@5.28.4`; Trivy/OSV/NVD identify `CVE-2026-12151` as WebSocket fragment-count DoS, fixed at `6.27.0` and later, CVSS `7.5`. No `undici` import or WebSocket API usage appears in `src`, `api`, `scripts`, or `supabase`.",
+              "remediation_steps": "Upgrade or replace `@vercel/node` with a release that resolves Undici to a fixed version. If necessary, use a tested npm override for `undici` on a supported branch, regenerate the lockfile, and validate the serverless runtime.",
+              "dependency_metadata": {
+                "package_name": "undici",
+                "installed_version": "5.28.4",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "6.27.0",
+                "introduced_by": "@vercel/node@5.10.2",
+                "dependency_path": "@vercel/node@5.10.2 > undici@5.28.4",
+                "reachability": "not_imported",
+                "reachability_evidence": "No `undici` import/require or WebSocket client construction found under `src`, `api`, `scripts`, or `supabase`; lockfile confirms the transitive Vercel path."
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "CWE-409",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "CVE-2026-1526 in undici 5.28.4\n\nThe root `package-lock.json` pins transitive `undici` **5.28.4**, affected by **CVE-2026-1526**, where WebSocket permessage-deflate decompression can consume unbounded memory. Fixed releases include `6.24.0`, `7.24.0`, and later branches."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "SECURITY.md"
+                }
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "InventoryCtrl",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "bef125c3073c02a88bb60702e308470a8a0486a733948eb3cbc8bb233e165f71"
+          },
+          "properties": {
+            "security-severity": "7.5",
+            "strix_vuln_class_hash": "72f9fe9a0958d87e1a003afc1cb6ad8b60b59bbfde5846398a73f1fa248ef762",
+            "synthetic_location": true,
+            "strix": {
+              "id": "vuln-0012",
+              "severity": "high",
+              "cvss": 7.5,
+              "timestamp": "2026-09-27 20:28:19 UTC",
+              "target": "InventoryCtrl",
+              "cve": "CVE-2026-1526",
+              "cwe": "CWE-409",
+              "impact": "A reachable Undici WebSocket endpoint can be exhausted by crafted compressed frames, causing function crashes or denial of service.",
+              "technical_analysis": "`@vercel/node@5.10.2 > undici@5.28.4` is pinned in `package-lock.json`. Trivy and OSV/NVD report `CVE-2026-1526`, CVSS `7.5`, fixed at `6.24.0`; the affected behavior is unbounded memory consumption while decompressing WebSocket permessage-deflate frames. No `undici` or WebSocket import/use was found in application source.",
+              "remediation_steps": "Upgrade or replace `@vercel/node` with a release that resolves Undici to `6.24.0` or later, or apply a tested npm override and regenerate the lockfile. Confirm no vulnerable WebSocket path remains enabled in the deployed runtime.",
+              "dependency_metadata": {
+                "package_name": "undici",
+                "installed_version": "5.28.4",
+                "package_ecosystem": "npm",
+                "manifest_path": "package-lock.json",
+                "fixed_version": "6.24.0",
+                "introduced_by": "@vercel/node@5.10.2",
+                "dependency_path": "@vercel/node@5.10.2 > undici@5.28.4",
+                "reachability": "not_imported",
+                "reachability_evidence": "Static search of `src`, `api`, `scripts`, and `supabase` found no `undici` import or WebSocket client usage."
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "syntheticLocationCount": 6
+      }
+    }
+  ]
+}

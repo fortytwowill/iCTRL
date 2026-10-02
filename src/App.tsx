@@ -10,6 +10,7 @@ import {
   AdminRoute,
   BillingSubscribeRoute,
   MasterAdminBillingRoute,
+  PlatformAdminRoute,
   WriteAccessRoute,
 } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -29,6 +30,9 @@ import InputLogs from "./pages/InputLogs";
 import Manage from "./pages/Manage";
 import Configurations from "./pages/Configurations";
 import ProfileSettings from "./pages/ProfileSettings";
+import AdminAccounts from "./pages/admin/AdminAccounts";
+import AdminStatistics from "./pages/admin/AdminStatistics";
+import { AdminLayout } from "./components/admin/AdminLayout";
 import NotFound from "./pages/NotFound";
 import { initPostHog } from "./lib/analytics";
 
@@ -131,19 +135,23 @@ const App = () => (
                   </AdminRoute>
                 }
               />
-              <Route
-                path="/configurations"
-                element={
-                  <AdminRoute>
-                    <Configurations />
-                  </AdminRoute>
-                }
-              />
-            </Route>
-            
-            {/* 404 */}
-            <Route path="*" element={<NotFound />} />
-            </Routes>
+             <Route
+               path="/configurations"
+               element={
+                 <AdminRoute>
+                   <Configurations />
+                 </AdminRoute>
+               }
+             />
+           </Route>
+           <Route path="/admin" element={<PlatformAdminRoute><AdminLayout /></PlatformAdminRoute>}>
+             <Route index element={<Navigate to="/admin/accounts" replace />} />
+             <Route path="accounts" element={<AdminAccounts />} />
+             <Route path="statistics" element={<AdminStatistics />} />
+           </Route>
+           {/* 404 */}
+           <Route path="*" element={<NotFound />} />
+         </Routes>
           </AuthProvider>
         </BrowserRouter>
       </TooltipProvider>

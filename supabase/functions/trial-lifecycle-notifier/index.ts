@@ -44,15 +44,30 @@ function formatDate(value: string): string {
   }
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function sanitizeSubject(value: string): string {
+  return value.replace(/[\u0000-\u001F\u007F-\u009F]/g, " ").trim();
+}
+
 function buildEmail(orgName: string, trialEndsAt: string, kind: NotificationKind) {
   const endDate = formatDate(trialEndsAt);
+  const safeOrgName = escapeHtml(orgName);
+  const subjectOrgName = sanitizeSubject(orgName);
 
   if (kind === "expired") {
     return {
-      subject: `Your ${orgName} trial has expired`,
+      subject: `Your ${subjectOrgName} trial has expired`,
       html: `
         <p>Hello,</p>
-        <p>Your free trial for <strong>${orgName}</strong> has expired.</p>
+        <p>Your free trial for <strong>${safeOrgName}</strong> has expired.</p>
         <p>Your account is now locked until a paid subscription is activated.</p>
         <p><a href="${subscribeUrl}">Subscribe now to restore access</a></p>
         <p>Trial ended on: ${endDate}</p>
@@ -62,10 +77,10 @@ function buildEmail(orgName: string, trialEndsAt: string, kind: NotificationKind
 
   const days = kind === "warning_3d" ? 3 : kind === "warning_2d" ? 2 : 1;
   return {
-    subject: `${days} day${days === 1 ? "" : "s"} left in your ${orgName} trial`,
+    subject: `${days} day${days === 1 ? "" : "s"} left in your ${subjectOrgName} trial`,
     html: `
       <p>Hello,</p>
-      <p>Your free trial for <strong>${orgName}</strong> will expire in <strong>${days} day${days === 1 ? "" : "s"}</strong>.</p>
+      <p>Your free trial for <strong>${safeOrgName}</strong> will expire in <strong>${days} day${days === 1 ? "" : "s"}</strong>.</p>
       <p>Trial end date: ${endDate}</p>
       <p><a href="${subscribeUrl}">Choose a plan to avoid interruption</a></p>
     `,
