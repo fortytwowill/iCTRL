@@ -95,7 +95,7 @@ async function invokeEdgeFunction<T = any>(
   return { data: result.data as T, error: null };
 }
 
-export type UserRole = "admin" | "user" | "master_admin" | "read_only";
+export type UserRole = "admin" | "user" | "master_admin" | "read_only" | "platform_admin";
 
 export interface LabelFormatConfig {
   id: string; // "5160", "custom", etc.
@@ -164,7 +164,7 @@ export interface AuthContextType {
   changePassword: (currentPassword: string, newPassword: string) => Promise<{ error: Error | null }>;
   isAdmin: boolean;
   isMasterAdmin: boolean;
-  isReadOnly: boolean;
+  isPlatformAdmin: boolean;
   updateUserRole: (userId: string, newRole: UserRole) => Promise<{ error: Error | null }>;
   removeUser: (userId: string) => Promise<{ error: Error | null }>;
   fetchOrganizationUsers: () => Promise<OrganizationUser[]>;
@@ -828,7 +828,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const isMasterAdmin = profile?.role === "master_admin";
   const isAdmin = profile?.role === "admin" || profile?.role === "master_admin";
-  const isReadOnly = profile?.role === "read_only";
+ const isReadOnly = profile?.role === "read_only";
+  const isPlatformAdmin = profile?.role === "platform_admin";
 
   const value: AuthContextType = {
     user,
@@ -852,8 +853,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     changePassword,
     isAdmin,
     isMasterAdmin,
-    isReadOnly,
-    updateUserRole,
+    isPlatformAdmin,
+  isReadOnly,
     removeUser,
     fetchOrganizationUsers,
     inviteUser,

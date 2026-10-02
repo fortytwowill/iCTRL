@@ -71,11 +71,13 @@ function resolveAppBaseUrl(req: Request) {
   const siteUrl = normalizeUrl(
     Deno.env.get("SITE_URL") ?? Deno.env.get("APP_URL") ?? ""
   );
+  const returnUrlOrigins = allowedOrigins.includes("*")
+    ? (siteUrl ? [siteUrl] : [])
+    : allowedOrigins;
 
-  if (requestOrigin && isAllowedOrigin(requestOrigin)) return requestOrigin;
-  if (siteUrl && (allowedOrigins.length === 0 || isAllowedOrigin(siteUrl))) return siteUrl;
-  if (allowedOrigins.includes("*")) return siteUrl || "http://localhost:5173";
-  if (allowedOrigins.length > 0) return allowedOrigins[0];
+  if (requestOrigin && returnUrlOrigins.includes(requestOrigin)) return requestOrigin;
+  if (siteUrl && returnUrlOrigins.includes(siteUrl)) return siteUrl;
+  if (returnUrlOrigins.length > 0) return returnUrlOrigins[0];
 
   return siteUrl || "http://localhost:5173";
 }
@@ -89,7 +91,11 @@ function resolveReturnUrl(
 
   try {
     const parsed = new URL(candidateUrl);
-    if (isAllowedOrigin(normalizeUrl(parsed.origin))) {
+    const trustedOrigins = allowedOrigins.includes("*")
+      ? [normalizeUrl(Deno.env.get("SITE_URL") ?? Deno.env.get("APP_URL") ?? "")]
+          .filter(Boolean)
+      : allowedOrigins;
+    if (trustedOrigins.includes(normalizeUrl(parsed.origin))) {
       return parsed.toString();
     }
   } catch {

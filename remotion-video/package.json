@@ -15,10 +15,17 @@
     "build:6": "remotion render src/index.tsx Video6 out/video6.mp4",
     "preview": "remotion preview"
   },
-  "keywords": ["remotion", "video", "inventoryctrl"],
+  "keywords": [
+    "remotion",
+    "video",
+    "inventoryctrl"
+  ],
   "author": "",
   "license": "ISC",
   "type": "module",
+  "overrides": {
+    "loader-utils": "2.0.4"
+  },
   "dependencies": {
     "@remotion/bundler": "^4.0.441",
     "@remotion/cli": "^4.0.441",
