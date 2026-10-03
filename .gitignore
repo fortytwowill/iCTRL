@@ -33,3 +33,4 @@ bun.lockb
 *.sw?
 .vercel
 .env*.local
+.env*

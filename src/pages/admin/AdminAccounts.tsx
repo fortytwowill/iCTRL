@@ -20,60 +20,42 @@ interface AccountData extends Profile {
 }
 
 export default function AdminAccounts() {
-  const { isAdmin } = useAuth();
+ const { isPlatformAdmin } = useAuth();
   const [accounts, setAccounts] = useState<AccountData[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    if (!isAdmin) return;
+ if (!isPlatformAdmin) return;
     fetchAccounts();
-  }, [isAdmin]);
+ }, [isPlatformAdmin]);
 
   async function fetchAccounts() {
-    try {
-      setLoading(true);
-      // Fetch profiles with org and sub data
-      const { data: profiles, error } = await supabase
-        .from("profiles")
-        .select(`
-          *,
-          organizations ( * ),
-          subscriptions ( * )
-        `)
-        .is("deleted_at", null)
-        .order("created_at", { ascending: false });
+ try {
+ setLoading(true);
+ const { data, error } = await supabase.rpc("admin_list_accounts");
+ if (error) throw error;
+ setAccounts(data || []);
+ } catch (err) {
+ console.error(err);
+ toast.error("Failed to load accounts");
+ } finally {
+ setLoading(false);
+ }
 
-      if (error) throw error;
-
-      // Enrich with email from auth (requires service role or edge function in real prod, 
-      // but for this UI we'll rely on what's available or mock for now if needed. 
-      // In a real scenario, we'd use an Edge Function to get emails securely).
-      // For now, we'll just show what we have.
-      
-      setAccounts(profiles || []);
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to load accounts");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleExtendTrial(orgId: string) {
-    try {
-      const { data, error } = await supabase.rpc("admin_extend_trial", {
-        p_organization_id: orgId,
-        p_days: 7,
-      });
-      if (error) throw error;
-      toast.success("Trial extended by 7 days");
-      fetchAccounts();
-    } catch (err) {
-      toast.error("Failed to extend trial");
-    }
-  }
-
+ async function handleExtendTrial(orgId: string) {
+   try {
+     const { data, error } = await supabase.rpc("admin_extend_trial", {
+       p_organization_id: orgId,
+       p_days: 7,
+     });
+     if (error) throw error;
+     toast.success("Trial extended by 7 days");
+     fetchAccounts();
+   } catch (err) {
+     toast.error("Failed to extend trial");
+   }
+ }
   async function handleFreeAccount(orgId: string) {
     try {
       const { data, error } = await supabase.rpc("admin_free_account", {
@@ -95,66 +77,68 @@ export default function AdminAccounts() {
   if (loading) return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Search className="h-4 w-4 text-gray-500" />
-        <Input
-          placeholder="Search by name or ID..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="max-w-sm"
-        />
-      </div>
-
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Organization</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Trial Ends</TableHead>
-            <TableHead>Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {filteredAccounts.map((acc) => (
-            <TableRow key={acc.id}>
-              <TableCell>{acc.full_name || "—"}</TableCell>
-              <TableCell>{acc.organization?.name || "—"}</TableCell>
-              <TableCell>
-                <Badge variant={acc.subscription?.status === "active" ? "default" : "secondary"}>
-                  {acc.organization?.subscription_status || "none"}
-                </Badge>
-              </TableCell>
-              <TableCell>
-                {acc.organization?.trial_ends_at 
-                  ? new Date(acc.organization.trial_ends_at).toLocaleDateString() 
-                  : "—"}
-              </TableCell>
-              <TableCell className="space-x-2">
-                {acc.organization && (
-                  <>
-                    <Button 
-                      size="sm" 
-                      variant="outline" 
-                      onClick={() => handleExtendTrial(acc.organization.id)}
-                    >
-                      +7d Trial
-                    </Button>
-                    <Button 
-                      size="sm" 
-                      variant="destructive" 
-                      onClick={() => handleFreeAccount(acc.organization.id)}
-                    >
-                      Free
-                    </Button>
-                  </>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+ <div className="space-y-6">
+ <div className="flex items-center gap-4 bg-card p-4 rounded-lg border shadow-sm">
+ <Search className="h-5 w-5 text-muted-foreground" />
+ <Input
+ placeholder="Search by name or ID..."
+ value={search}
+ onChange={(e) => setSearch(e.target.value)}
+ className="max-w-md"
+ />
+ </div>
+ <div className="bg-card rounded-lg border shadow-sm overflow-hidden">
+ <Table>
+ <TableHeader className="bg-muted/50">
+ <TableRow>
+ <TableHead className="font-semibold text-foreground">Name</TableHead>
+ <TableHead className="font-semibold text-foreground">Organization</TableHead>
+ <TableHead className="font-semibold text-foreground">Status</TableHead>
+ <TableHead className="font-semibold text-foreground">Trial Ends</TableHead>
+ <TableHead className="font-semibold text-foreground">Actions</TableHead>
+ </TableRow>
+ </TableHeader>
+ <TableBody>
+ {filteredAccounts.map((acc) => (
+ <TableRow key={acc.id} className="hover:bg-muted/50">
+ <TableCell className="font-medium">{acc.full_name || "—"}</TableCell>
+ <TableCell>{acc.organization?.name || "—"}</TableCell>
+ <TableCell>
+ <Badge variant={acc.organization?.subscription_status === "active" ? "default" : "secondary"} className={acc.organization?.subscription_status === "trialing" ? "bg-yellow-100 text-yellow-800 hover:bg-yellow-100 dark:bg-yellow-900 dark:text-yellow-200" : ""}>
+ {acc.organization?.subscription_status || "none"}
+ </Badge>
+ </TableCell>
+ <TableCell>
+ {acc.organization?.trial_ends_at
+ ? new Date(acc.organization.trial_ends_at).toLocaleDateString()
+ : "—"}
+ </TableCell>
+ <TableCell className="space-x-2">
+ {acc.organization && (
+ <>
+ <Button
+ size="sm"
+ variant="outline"
+ onClick={() => handleExtendTrial(acc.organization.id)}
+ >
+ +7d Trial
+ </Button>
+ <Button
+ size="sm"
+ variant="destructive"
+ onClick={() => handleFreeAccount(acc.organization.id)}
+ >
+ Free
+ </Button>
+ </>
+ )}
+ </TableCell>
+ </TableRow>
+ ))}
+ </TableBody>
+ </Table>
+ </div>
+ </div>
     </div>
   );
 }

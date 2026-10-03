@@ -16,33 +16,17 @@ export default function AdminStatistics() {
     fetchStats();
   }, []);
 
-  async function fetchStats() {
-    try {
-      const { count: totalOrgs } = await supabase
-        .from("organizations")
-        .select("*", { count: "exact", head: true });
-
-      const { count: activeTrials } = await supabase
-        .from("organizations")
-        .select("*", { count: "exact", head: true })
-        .eq("subscription_status", "trialing");
-
-      const { count: totalUsers } = await supabase
-        .from("profiles")
-        .select("*", { count: "exact", head: true })
-        .is("deleted_at", null);
-
-      setStats({
-        totalOrgs: totalOrgs || 0,
-        activeTrials: activeTrials || 0,
-        totalUsers: totalUsers || 0,
-      });
-    } catch (err) {
-      toast.error("Failed to load statistics");
-    } finally {
-      setLoading(false);
-    }
-  }
+ async function fetchStats() {
+   try {
+     const { data, error } = await supabase.rpc("admin_get_statistics");
+     if (error) throw error;
+     setStats(data);
+   } catch (err) {
+     toast.error("Failed to load statistics");
+   } finally {
+     setLoading(false);
+   }
+ }
 
   if (loading) return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
@@ -50,7 +34,7 @@ export default function AdminStatistics() {
     <div className="grid gap-4 md:grid-cols-3">
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-gray-500">Total Organizations</CardTitle>
+       <CardTitle className="text-sm font-medium text-muted-foreground">Total Organizations</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-3xl font-bold">{stats?.totalOrgs}</div>
@@ -58,18 +42,18 @@ export default function AdminStatistics() {
       </Card>
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-gray-500">Active Trials</CardTitle>
+       <CardTitle className="text-sm font-medium text-muted-foreground">Active Trials</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-3xl font-bold text-yellow-600">{stats?.activeTrials}</div>
+         <div className="text-3xl font-bold text-chart-2">{stats?.activeTrials}</div>
         </CardContent>
       </Card>
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-gray-500">Total Users</CardTitle>
+       <CardTitle className="text-sm font-medium text-muted-foreground">Total Users</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-3xl font-bold text-indigo-600">{stats?.totalUsers}</div>
+         <div className="text-3xl font-bold text-primary">{stats?.totalUsers}</div>
         </CardContent>
       </Card>
     </div>
