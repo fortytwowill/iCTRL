@@ -2,7 +2,6 @@ import { ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Users, BarChart3, LogOut, Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
@@ -45,10 +44,10 @@ export function AdminLayout({ children }: AdminLayoutProps) {
  );
 
  return (
- <div className="flex min-h-screen bg-background">
- {/* Mobile Header */}
- <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-card border-b flex items-center justify-between px-4 z-50">
- <h2 className="text-lg font-bold text-foreground">Admin Panel</h2>
+    <div className="flex min-h-screen bg-background industrial-grid">
+      {/* Mobile Header */}
+      <div className="md:hidden fixed top-0 left-0 right-0 h-16 glass-card border-b border-border/50 flex items-center justify-between px-4 z-50">
+        <h2 className="text-lg font-bold text-foreground">Admin Panel</h2>
  <Sheet open={isOpen} onOpenChange={setIsOpen}>
  <SheetTrigger asChild>
  <Button variant="ghost" size="icon">
@@ -68,9 +67,9 @@ export function AdminLayout({ children }: AdminLayoutProps) {
  </Sheet>
  </div>
 
- {/* Sidebar */}
- <aside className="w-64 border-r bg-card hidden md:block fixed h-full">
- <div className="p-6">
+      {/* Sidebar */}
+      <aside className="w-64 border-r border-border/50 glass-card hidden md:block fixed h-full">
+        <div className="p-6">
  <h2 className="mb-6 text-xl font-bold text-foreground">Admin Panel</h2>
  <NavLinks />
  <div className="mt-8 pt-8 border-t">
@@ -85,7 +84,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
  {/* Main Content */}
  <main className="flex-1 md:ml-64 p-4 md:p-8 mt-16 md:mt-0">
  <header className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
- <h1 className="text-2xl font-bold text-foreground">Platform Administration</h1>
+          <h1 className="text-2xl font-bold gradient-text">Platform Administration</h1>
  <div className="flex items-center gap-4">
  <span className="text-sm text-muted-foreground">{user?.email}</span>
  <Button variant="outline" size="sm" asChild>
@@ -93,11 +92,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
  </Button>
  </div>
  </header>
- <Card>
- <CardContent className="p-6">
- {children}
- </CardContent>
- </Card>
+        {children}
  </main>
  </div>
  );

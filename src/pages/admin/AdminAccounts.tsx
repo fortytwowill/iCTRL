@@ -65,9 +65,11 @@ export default function AdminAccounts() {
  if (error) throw error;
  toast.success("Account deleted successfully");
  fetchAccounts();
- } catch (err) {
- toast.error("Failed to delete account");
- }
+    } catch (err) {
+      toast.error("Failed to delete account");
+    }
+  }
+
   async function handleFreeAccount(orgId: string) {
     try {
       const { data, error } = await supabase.rpc("admin_free_account", {
@@ -90,20 +92,25 @@ export default function AdminAccounts() {
 
  return (
  <div className="space-y-6">
- <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-card p-4 rounded-lg border shadow-sm">
- <div className="flex items-center gap-2 w-full sm:w-auto">
- <Search className="h-5 w-5 text-muted-foreground" />
- <Input
- placeholder="Search by name or ID..."
- value={search}
- onChange={(e) => setSearch(e.target.value)}
- className="max-w-md"
- />
- </div>
- </div>
- <div className="bg-card rounded-lg border shadow-sm overflow-hidden">
- <div className="overflow-x-auto">
- <Table>
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 glass-card p-4 rounded-xl border border-border/50">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Search className="h-5 w-5 text-muted-foreground" />
+          <Input
+            placeholder="Search by name or ID..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="max-w-md"
+          />
+        </div>
+      </div>
+      {filteredAccounts.length === 0 ? (
+        <div className="glass-card rounded-xl border border-border/50 py-12 text-center text-muted-foreground">
+          No accounts found
+        </div>
+      ) : (
+        <div className="glass-card rounded-xl border border-border/50 overflow-hidden">
+          <div className="overflow-x-auto">
+            <Table className="min-w-[800px]">
  <TableHeader className="bg-muted/50">
  <TableRow>
  <TableHead className="font-semibold text-foreground">Name</TableHead>
@@ -118,11 +125,11 @@ export default function AdminAccounts() {
  <TableRow key={acc.id} className="hover:bg-muted/50">
  <TableCell className="font-medium">{acc.full_name || "—"}</TableCell>
  <TableCell>{acc.organization?.name || "—"}</TableCell>
- <TableCell>
- <Badge variant={acc.organization?.subscription_status === "active" ? "default" : "secondary"} className={acc.organization?.subscription_status === "trialing" ? "bg-yellow-100 text-yellow-800 hover:bg-yellow-100 dark:bg-yellow-900 dark:text-yellow-200" : ""}>
- {acc.organization?.subscription_status || "none"}
- </Badge>
- </TableCell>
+            <TableCell>
+              <Badge variant={acc.organization?.subscription_status === "active" ? "default" : "secondary"} className={acc.organization?.subscription_status === "trialing" ? "bg-warning/20 text-warning-foreground hover:bg-warning/30" : ""}>
+                {acc.organization?.subscription_status || "none"}
+              </Badge>
+            </TableCell>
  <TableCell>
  {acc.organization?.trial_ends_at
  ? new Date(acc.organization.trial_ends_at).toLocaleDateString()
@@ -138,30 +145,30 @@ export default function AdminAccounts() {
  >
  +7d Trial
  </Button>
- <Button
- size="sm"
- variant="destructive"
- onClick={() => handleFreeAccount(acc.organization.id)}
- >
- Free
- </Button>
- <Button
- size="sm"
- variant="secondary"
- onClick={() => handleDeleteAccount(acc.id)}
- >
- Delete
- </Button>
- </div>
- )}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => handleFreeAccount(acc.organization.id)}
+                  >
+                    Free
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => handleDeleteAccount(acc.id)}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              )}
  </TableCell>
  </TableRow>
  ))}
  </TableBody>
- </Table>
- </div>
- </div>
- </div>
-    </div>
-  );
+              </Table>
+            </div>
+          </div>
+        )}
+      </div>
+    );
 }

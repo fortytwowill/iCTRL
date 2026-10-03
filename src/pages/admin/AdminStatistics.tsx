@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -30,32 +29,28 @@ export default function AdminStatistics() {
 
   if (loading) return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
+  if (!stats) {
+    return (
+      <div className="glass-card rounded-xl border border-border/50 py-12 text-center text-muted-foreground">
+        Failed to load statistics
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-4 md:grid-cols-3">
-      <Card>
-        <CardHeader className="pb-2">
-       <CardTitle className="text-sm font-medium text-muted-foreground">Total Organizations</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-3xl font-bold">{stats?.totalOrgs}</div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader className="pb-2">
-       <CardTitle className="text-sm font-medium text-muted-foreground">Active Trials</CardTitle>
-        </CardHeader>
-        <CardContent>
-         <div className="text-3xl font-bold text-chart-2">{stats?.activeTrials}</div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader className="pb-2">
-       <CardTitle className="text-sm font-medium text-muted-foreground">Total Users</CardTitle>
-        </CardHeader>
-        <CardContent>
-         <div className="text-3xl font-bold text-primary">{stats?.totalUsers}</div>
-        </CardContent>
-      </Card>
+      <div className="glass-card rounded-xl border border-border/50 p-6">
+        <div className="text-sm font-medium text-muted-foreground">Total Organizations</div>
+        <div className="mt-2 text-3xl font-bold">{stats.totalOrgs}</div>
+      </div>
+      <div className="glass-card rounded-xl border border-border/50 p-6">
+        <div className="text-sm font-medium text-muted-foreground">Active Trials</div>
+        <div className="mt-2 text-3xl font-bold text-primary">{stats.activeTrials}</div>
+      </div>
+      <div className="glass-card rounded-xl border border-border/50 p-6">
+        <div className="text-sm font-medium text-muted-foreground">Total Users</div>
+        <div className="mt-2 text-3xl font-bold text-primary">{stats.totalUsers}</div>
+      </div>
     </div>
   );
 }
