@@ -123,7 +123,14 @@ export default function AdminAccounts() {
  <TableBody>
  {filteredAccounts.map((acc) => (
  <TableRow key={acc.id} className="hover:bg-muted/50">
- <TableCell className="font-medium">{acc.full_name || "—"}</TableCell>
+            <TableCell className="font-medium">
+              <div>
+                <div>{acc.full_name || acc.email || "—"}</div>
+                {acc.full_name && acc.email && (
+                  <div className="text-xs text-muted-foreground">{acc.email}</div>
+                )}
+              </div>
+            </TableCell>
  <TableCell>{acc.organization?.name || "—"}</TableCell>
             <TableCell>
               <Badge variant={acc.organization?.subscription_status === "active" ? "default" : "secondary"} className={acc.organization?.subscription_status === "trialing" ? "bg-warning/20 text-warning-foreground hover:bg-warning/30" : ""}>
@@ -135,33 +142,35 @@ export default function AdminAccounts() {
  ? new Date(acc.organization.trial_ends_at).toLocaleDateString()
  : "—"}
  </TableCell>
- <TableCell className="space-x-2">
- {acc.organization && (
- <div className="flex flex-wrap gap-2">
- <Button
- size="sm"
- variant="outline"
- onClick={() => handleExtendTrial(acc.organization.id)}
- >
- +7d Trial
- </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => handleFreeAccount(acc.organization.id)}
-                  >
-                    Free
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => handleDeleteAccount(acc.id)}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              )}
- </TableCell>
+            <TableCell className="space-x-2">
+              <div className="flex flex-wrap gap-2">
+                {acc.organization && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleExtendTrial(acc.organization.id)}
+                    >
+                      +7d Trial
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => handleFreeAccount(acc.organization.id)}
+                    >
+                      Free
+                    </Button>
+                  </>
+                )}
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => handleDeleteAccount(acc.id)}
+                >
+                  Delete
+                </Button>
+              </div>
+            </TableCell>
  </TableRow>
  ))}
  </TableBody>
