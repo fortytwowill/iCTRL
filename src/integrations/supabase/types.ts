@@ -707,11 +707,31 @@ export type Database = {
         Args: { p_invitation_id: string }
         Returns: void
       }
+      admin_list_accounts: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_get_statistics: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_extend_trial: {
+        Args: { p_organization_id: string; p_days: number }
+        Returns: void
+      }
+      admin_delete_account: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
+      admin_free_account: {
+        Args: { p_organization_id: string }
+        Returns: void
+      }
     }
     Enums: {
       abc_classification: "A" | "B" | "C"
       entry_type: "added_item" | "restock" | "checkout" | "return"
-      user_role: "admin" | "user" | "master_admin" | "read_only"
+      user_role: "admin" | "user" | "master_admin" | "read_only" | "platform_admin"
     }
     CompositeTypes: {
       [_ in never]: never
