@@ -30,7 +30,7 @@ export default function AdminAccounts() {
     fetchAccounts();
  }, [isPlatformAdmin]);
 
-  async function fetchAccounts() {
+ async function fetchAccounts() {
  try {
  setLoading(true);
  const { data, error } = await supabase.rpc("admin_list_accounts");
@@ -42,7 +42,7 @@ export default function AdminAccounts() {
  } finally {
  setLoading(false);
  }
-
+ }
  async function handleExtendTrial(orgId: string) {
    try {
      const { data, error } = await supabase.rpc("admin_extend_trial", {
@@ -55,6 +55,18 @@ export default function AdminAccounts() {
    } catch (err) {
      toast.error("Failed to extend trial");
    }
+ }
+ async function handleDeleteAccount(userId: string) {
+ if (!confirm("Are you sure you want to delete this account? This action cannot be undone.")) return;
+ try {
+ const { error } = await supabase.rpc("admin_delete_account", {
+ p_user_id: userId,
+ });
+ if (error) throw error;
+ toast.success("Account deleted successfully");
+ fetchAccounts();
+ } catch (err) {
+ toast.error("Failed to delete account");
  }
   async function handleFreeAccount(orgId: string) {
     try {
@@ -76,9 +88,10 @@ export default function AdminAccounts() {
 
   if (loading) return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
-  return (
+ return (
  <div className="space-y-6">
- <div className="flex items-center gap-4 bg-card p-4 rounded-lg border shadow-sm">
+ <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-card p-4 rounded-lg border shadow-sm">
+ <div className="flex items-center gap-2 w-full sm:w-auto">
  <Search className="h-5 w-5 text-muted-foreground" />
  <Input
  placeholder="Search by name or ID..."
@@ -87,7 +100,9 @@ export default function AdminAccounts() {
  className="max-w-md"
  />
  </div>
+ </div>
  <div className="bg-card rounded-lg border shadow-sm overflow-hidden">
+ <div className="overflow-x-auto">
  <Table>
  <TableHeader className="bg-muted/50">
  <TableRow>
@@ -115,7 +130,7 @@ export default function AdminAccounts() {
  </TableCell>
  <TableCell className="space-x-2">
  {acc.organization && (
- <>
+ <div className="flex flex-wrap gap-2">
  <Button
  size="sm"
  variant="outline"
@@ -130,13 +145,21 @@ export default function AdminAccounts() {
  >
  Free
  </Button>
- </>
+ <Button
+ size="sm"
+ variant="secondary"
+ onClick={() => handleDeleteAccount(acc.id)}
+ >
+ Delete
+ </Button>
+ </div>
  )}
  </TableCell>
  </TableRow>
  ))}
  </TableBody>
  </Table>
+ </div>
  </div>
  </div>
     </div>
