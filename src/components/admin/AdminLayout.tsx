@@ -1,12 +1,12 @@
 import { ReactNode, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Users, BarChart3, LogOut, Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 interface AdminLayoutProps {
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function AdminLayout({ children }: AdminLayoutProps) {
@@ -92,7 +92,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
  </Button>
  </div>
  </header>
-        {children}
+        {children ?? <Outlet />}
  </main>
  </div>
  );
