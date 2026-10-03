@@ -20,7 +20,7 @@ interface AccountData extends Profile {
 }
 
 export default function AdminAccounts() {
- const { isPlatformAdmin } = useAuth();
+ const { user, isPlatformAdmin } = useAuth();
   const [accounts, setAccounts] = useState<AccountData[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -162,13 +162,15 @@ export default function AdminAccounts() {
                     </Button>
                   </>
                 )}
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => handleDeleteAccount(acc.id)}
-                >
-                  Delete
-                </Button>
+ {acc.id !== user?.id && (
+ <Button
+ size="sm"
+ variant="destructive"
+ onClick={() => handleDeleteAccount(acc.id)}
+ >
+ Delete
+ </Button>
+ )}
               </div>
             </TableCell>
  </TableRow>
