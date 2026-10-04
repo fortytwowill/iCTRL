@@ -747,6 +747,10 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: void
       }
+      admin_list_organizations: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
     }
     Enums: {
       abc_classification: "A" | "B" | "C"
