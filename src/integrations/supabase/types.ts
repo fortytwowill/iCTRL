@@ -719,6 +719,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      admin_debug_auth: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       admin_extend_trial: {
         Args: { p_organization_id: string; p_days: number }
         Returns: void
