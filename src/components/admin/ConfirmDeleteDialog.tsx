@@ -23,7 +23,7 @@ export function ConfirmDeleteDialog({
   loading = false,
 }: ConfirmDeleteDialogProps) {
   const [inputValue, setInputValue] = useState("");
-  const isValid = inputValue.trim().toUpperCase() === confirmWord.toUpperCase();
+  const isValid = inputValue.trim() === confirmWord;
 
   const handleConfirm = () => {
     if (isValid && !loading) {
