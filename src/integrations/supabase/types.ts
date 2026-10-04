@@ -621,6 +621,10 @@ export type Database = {
         Args: { p_org_id: string }
         Returns: string
       }
+      admin_set_trial_end_date: {
+        Args: { p_organization_id: string; p_trial_ends_at: string }
+        Returns: Json
+      }
       get_org_subscription: {
         Args: Record<PropertyKey, never>
         Returns: {
