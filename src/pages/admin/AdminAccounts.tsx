@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Loader2, Search, CalendarIcon, Building2, Users } from "lucide-react";
+import { Loader2, Search, CalendarIcon, Building2, Users, Trash2 } from "lucide-react";
 import { ExtendTrialDialog } from "@/components/admin/ExtendTrialDialog";
+import { ConfirmDeleteDialog } from "@/components/admin/ConfirmDeleteDialog";
 
 interface OrganizationData {
   id: string;
@@ -33,6 +34,8 @@ export default function AdminAccounts() {
   const [search, setSearch] = useState("");
   const [extendTrialTarget, setExtendTrialTarget] = useState<{ orgId: string; orgName: string; trialEndsAt?: string | null } | null>(null);
   const [extendingTrial, setExtendingTrial] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (isPlatformAdmin) fetchOrganizations();
@@ -80,6 +83,23 @@ export default function AdminAccounts() {
       toast.error(message);
     } finally {
       setExtendingTrial(false);
+    }
+  }
+
+  async function handleDeleteOrganization() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const { error } = await supabase.rpc("admin_delete_organization", { p_organization_id: deleteTarget.id });
+      if (error) throw error;
+      toast.success(`Organization "${deleteTarget.name}" deleted`);
+      setDeleteTarget(null);
+      await fetchOrganizations();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to delete organization";
+      toast.error(message);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -148,8 +168,8 @@ export default function AdminAccounts() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge 
-                        variant={org.subscription?.status === "active" ? "default" : "secondary"} 
+                      <Badge
+                        variant={org.subscription?.status === "active" ? "default" : "secondary"}
                         className={org.subscription?.status === "trialing" ? "bg-warning/20 text-warning-foreground hover:bg-warning/30" : ""}
                       >
                         {org.subscription?.status || "none"}
@@ -181,6 +201,13 @@ export default function AdminAccounts() {
                         >
                           Free
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => setDeleteTarget({ id: org.id, name: org.name })}
+                        >
+                          <Trash2 className="mr-1 h-3 w-3" /> Delete
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -199,6 +226,16 @@ export default function AdminAccounts() {
           currentTrialEndsAt={extendTrialTarget.trialEndsAt}
           onConfirm={handleSetTrialEndDate}
           loading={extendingTrial}
+        />
+      )}
+      {deleteTarget && (
+        <ConfirmDeleteDialog
+          open={!!deleteTarget}
+          onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+          title="Delete Organization"
+          description={`Are you sure you want to delete "${deleteTarget?.name}"? This will soft-delete the organization and all associated data.`}
+          onConfirm={handleDeleteOrganization}
+          loading={deleting}
         />
       )}
     </div>
