@@ -32,6 +32,7 @@ import Configurations from "./pages/Configurations";
 import ProfileSettings from "./pages/ProfileSettings";
 import AdminAccounts from "./pages/admin/AdminAccounts";
 import AdminStatistics from "./pages/admin/AdminStatistics";
+import AdminAdmins from "./pages/admin/AdminAdmins";
 import { AdminLayout } from "./components/admin/AdminLayout";
 import NotFound from "./pages/NotFound";
 import { initPostHog } from "./lib/analytics";
@@ -148,6 +149,7 @@ const App = () => (
              <Route index element={<Navigate to="/admin/accounts" replace />} />
              <Route path="accounts" element={<AdminAccounts />} />
              <Route path="statistics" element={<AdminStatistics />} />
+            <Route path="admins" element={<AdminAdmins />} />
            </Route>
            {/* 404 */}
            <Route path="*" element={<NotFound />} />

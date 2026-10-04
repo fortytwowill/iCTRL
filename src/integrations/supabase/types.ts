@@ -731,6 +731,22 @@ export type Database = {
         Args: { p_organization_id: string }
         Returns: void
       }
+      admin_list_platform_admins: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_promote_to_platform_admin: {
+        Args: { p_user_id: string }
+        Returns: void
+      }
+      admin_promote_by_email: {
+        Args: { p_email: string }
+        Returns: void
+      }
+      admin_delete_platform_admin: {
+        Args: { p_user_id: string }
+        Returns: void
+      }
     }
     Enums: {
       abc_classification: "A" | "B" | "C"

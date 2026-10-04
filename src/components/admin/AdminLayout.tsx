@@ -2,7 +2,7 @@ import { ReactNode, useState } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Users, BarChart3, LogOut, Menu } from "lucide-react";
+import { Users, BarChart3, LogOut, Menu, Shield } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -18,6 +18,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   const navItems = [
     { label: "Accounts", href: "/admin/accounts", icon: Users },
     { label: "Statistics", href: "/admin/statistics", icon: BarChart3 },
+    { label: "Admins", href: "/admin/admins", icon: Shield },
   ];
 
   const NavLinks = () => (

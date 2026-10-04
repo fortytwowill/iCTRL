@@ -8,6 +8,7 @@ export default function AdminStatistics() {
     totalOrgs: number;
     activeTrials: number;
     totalUsers: number;
+    totalItems: number;
   } | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -38,7 +39,7 @@ export default function AdminStatistics() {
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       <div className="glass-card rounded-xl border border-border/50 p-6">
         <div className="text-sm font-medium text-muted-foreground">Total Organizations</div>
         <div className="mt-2 text-3xl font-bold">{stats.totalOrgs}</div>
@@ -50,6 +51,10 @@ export default function AdminStatistics() {
       <div className="glass-card rounded-xl border border-border/50 p-6">
         <div className="text-sm font-medium text-muted-foreground">Total Users</div>
         <div className="mt-2 text-3xl font-bold text-primary">{stats.totalUsers}</div>
+      </div>
+      <div className="glass-card rounded-xl border border-border/50 p-6">
+        <div className="text-sm font-medium text-muted-foreground">Total Items</div>
+        <div className="mt-2 text-3xl font-bold">{stats.totalItems}</div>
       </div>
     </div>
   );
