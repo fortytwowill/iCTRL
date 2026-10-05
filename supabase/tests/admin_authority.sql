@@ -11,6 +11,7 @@ DECLARE
   tenant_email text := 'authority-' || tenant_owner::text || '@example.invalid';
   invitation_email text := 'invite-' || platform_owner::text || '@example.invalid';
   trial_end timestamptz := now() + interval '30 days';
+  saved_end timestamptz;
   document_id uuid;
   affected integer;
   audit_count integer;
@@ -71,16 +72,41 @@ BEGIN
   ASSERT date_rejected, 'A null trial date was accepted';
 
   PERFORM public.admin_set_trial_end_date(tenant_org, trial_end);
+  EXECUTE 'RESET ROLE';
+  ASSERT ((SELECT trial_ends_at FROM public.organizations WHERE id = tenant_org)
+    = (SELECT trial_ends_at FROM public.subscriptions WHERE organization_id = tenant_org)),
+    'Organization and subscription trial timestamps diverged';
+  ASSERT (SELECT status = 'trialing' FROM public.subscriptions WHERE organization_id = tenant_org),
+    'Subscription is not trialing after set_trial_end_date';
+
+  saved_end := trial_end + interval '12 hours';
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  PERFORM public.admin_set_trial_end_date(tenant_org, saved_end);
+  EXECUTE 'RESET ROLE';
+  ASSERT ((SELECT trial_ends_at FROM public.organizations WHERE id = tenant_org) = saved_end
+    AND (SELECT trial_ends_at FROM public.subscriptions WHERE organization_id = tenant_org) = saved_end),
+    'Existing subscription was not updated by a second trial date save';
+
+  PERFORM set_config('request.jwt.claim.sub', tenant_owner::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', tenant_owner, 'role', 'authenticated')::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  ASSERT public.get_trial_ends_at() = saved_end, 'Tenant-visible trial end does not match the saved admin date';
+  ASSERT public.get_effective_plan() = 'trial', 'Tenant effective plan is not trial during the trial window';
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('request.jwt.claim.sub', platform_owner::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', platform_owner, 'role', 'authenticated')::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+
   PERFORM public.admin_promote_by_email(upper(tenant_email));
   EXECUTE 'RESET ROLE';
   ASSERT (SELECT is_platform_admin AND role = 'master_admin' AND organization_id = tenant_org
     FROM public.profiles WHERE id = tenant_owner), 'Promotion changed tenant role or membership';
-  ASSERT (SELECT trial_ends_at = trial_end FROM public.subscriptions WHERE organization_id = tenant_org), 'Trial date did not persist';
+  ASSERT (SELECT trial_ends_at = saved_end FROM public.subscriptions WHERE organization_id = tenant_org), 'Trial date did not persist';
   ASSERT EXISTS (SELECT 1 FROM public.organization_invitations
     WHERE email = invitation_email AND organization_id = platform_org AND role = 'user'), 'Organization invitation was not created';
   SELECT count(*) INTO audit_count FROM public.platform_admin_audit_log
   WHERE admin_id = platform_owner AND target_organization_id = tenant_org AND action = 'set_trial_end_date';
-  ASSERT audit_count = 1, 'Trial mutation has no matching audit event';
+  ASSERT audit_count = 2, 'Trial mutations have no matching audit events';
   ASSERT EXISTS (SELECT 1 FROM public.platform_admin_audit_log
     WHERE admin_id = platform_owner AND target_user_id = tenant_owner AND action = 'promote_admin_by_email'), 'Promotion has no matching audit event';
 
@@ -134,6 +160,13 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', platform_owner::text, true);
   PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', platform_owner, 'role', 'authenticated')::text, true);
   PERFORM public.admin_extend_trial(tenant_org, 7);
+  EXECUTE 'RESET ROLE';
+  ASSERT ((SELECT trial_ends_at FROM public.organizations WHERE id = tenant_org)
+    = (SELECT trial_ends_at FROM public.subscriptions WHERE organization_id = tenant_org)
+    AND (SELECT trial_ends_at FROM public.subscriptions WHERE organization_id = tenant_org)
+      = saved_end + interval '7 days'),
+    'Extend trial did not add exactly 7 days in sync across organization and subscription';
+  EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM public.admin_free_account(tenant_org);
   items_before_delete := (public.admin_get_statistics()->>'total_items')::bigint;
   PERFORM public.admin_delete_organization(tenant_org);

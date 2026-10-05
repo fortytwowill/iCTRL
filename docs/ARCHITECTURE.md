@@ -35,6 +35,10 @@ InventoryCTRL is a React SPA backed by Supabase:
 - `supabase/functions/stripe-webhook/index.ts`
 - `supabase/migrations/*subscriptions*.sql`
 
+### Admin trial RPCs
+
+`admin_set_trial_end_date` and `admin_extend_trial` atomically update both `organizations.trial_ends_at` and `subscriptions.trial_ends_at` (with matching subscription status), so the trial banner and `get_trial_ends_at` always match the admin-set date. Day-based extensions round partial days up to full 24h periods. Refresh the page after an admin edits a trial date to see the change. Reconciliation is limited to organizations currently in trial with an audited `set_trial_end_date` date.
+
 ### Auth expectations
 
 - `create-checkout-session`: authenticated call (JWT required).
