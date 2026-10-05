@@ -138,8 +138,12 @@ export default function LabelFormatSettings() {
       const { error } = await updateLabelFormat(formatToSave);
       if (error) throw error;
       toast.success("Label format saved successfully.");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to save label format.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : "Failed to save label format."
+      );
     } finally {
       setIsSaving(false);
     }

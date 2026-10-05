@@ -53,8 +53,16 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
+function isControlCode(code: number): boolean {
+  return (code >= 0x00 && code <= 0x1f) || (code >= 0x7f && code <= 0x9f);
+}
+
 function sanitizeSubject(value: string): string {
-  return value.replace(/[\u0000-\u001F\u007F-\u009F]/g, " ").trim();
+  return (
+    Array.from(value)
+      .map((ch) => (isControlCode(ch.codePointAt(0) ?? 0) ? " " : ch))
+      .join("") || ""
+  ).trim();
 }
 
 function buildEmail(orgName: string, trialEndsAt: string, kind: NotificationKind) {

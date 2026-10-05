@@ -45,7 +45,8 @@ export default function AdminAccounts() {
     try {
       const { data, error } = await supabase.rpc("admin_list_organizations");
       if (error) throw error;
-      setOrganizations(data ?? []);
+      if (!Array.isArray(data)) throw new Error("Malformed organizations payload");
+      setOrganizations(data as unknown as OrganizationData[]);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to load organizations";
       toast.error(message);

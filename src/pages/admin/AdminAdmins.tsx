@@ -32,7 +32,8 @@ export default function AdminAdmins() {
     try {
       const { data, error } = await supabase.rpc("admin_list_platform_admins");
       if (error) throw error;
-      setAdmins(data ?? []);
+      if (!Array.isArray(data)) throw new Error("Malformed platform admins payload");
+      setAdmins(data as unknown as PlatformAdmin[]);
     } catch (err) {
       toast.error("Failed to load platform admins");
     } finally {
@@ -151,7 +152,7 @@ export default function AdminAdmins() {
           open={!!deleteTarget}
           onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
           title={`Remove ${deleteTarget.email}?`}
-          description="This will revoke platform admin privileges and soft-delete the account. This action cannot be undone."
+          description="This will revoke platform admin privileges. Organization membership and role will remain unchanged."
           onConfirm={handleDelete}
           loading={deleting}
         />

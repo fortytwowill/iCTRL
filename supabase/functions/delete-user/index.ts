@@ -17,22 +17,6 @@ Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
   const corsHeaders = buildCorsHeaders(origin);
 
-const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
-
-function buildCorsHeaders(origin: string | null) {
-  const allowOrigin = origin || allowedOrigin || "*";
-  return {
-    "Access-Control-Allow-Origin": allowOrigin,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    Vary: "Origin",
-  };
-}
-
-Deno.serve(async (req) => {
-  const origin = req.headers.get("origin");
-  const corsHeaders = buildCorsHeaders(origin);
-
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }

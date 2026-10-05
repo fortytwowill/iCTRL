@@ -16,6 +16,33 @@ InventoryCTRL is a multi-tenant inventory management system built with React, Ty
 - Stripe subscription billing via Supabase Edge Functions
 - PostHog product analytics instrumentation
 
+## Administration and Verification
+
+Organization permissions use `profiles.role` (`master_admin`, `admin`, `user`, or `read_only`).
+Platform access uses the separate, protected `profiles.is_platform_admin` flag.
+A platform administrator can remain their organization's owner and `master_admin`;
+an ordinary organization owner does not receive cross-organization permissions.
+Platform promotion and revocation preserve organization membership and role.
+
+Admin actions run through guarded `SECURITY DEFINER` RPCs, not direct access to
+`auth.users`. Terms acceptance remains required and belongs to the signed-in user.
+Do not change applied migrations: migration `20261004000014` corrects the earlier
+recursive policies and mismatched audit inserts.
+
+Run the frontend suite with `npm test`. After applying migrations, exercise actual
+database roles and mutations with the rollback-only regression:
+
+```bash
+npx supabase db query --linked --file supabase/tests/admin_authority.sql
+```
+
+The database regression creates isolated fixtures and rolls back all changes.
+It checks both admin scopes, tenant isolation, legal status, invitations, trial
+changes, platform promotion/revocation, organization deletion, and audit records.
+
+Migration `20261004000015` supplies the existing Total Items card from actual
+inventory counts, excluding soft-deleted organizations.
+
 ## Quick Start
 
 ```bash

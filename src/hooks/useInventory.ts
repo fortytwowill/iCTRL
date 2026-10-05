@@ -339,15 +339,27 @@ function buildTransactionLogQuery(
   // With an active category filter the items embed is !inner so nonmatching or
   // missing related items are excluded before pagination and availability,
   // exactly as the previous client-side post-fetch filter did.
-  const select =
-    projection === "rows"
-      ? `*,
+  const table = supabase.from("transaction_logs");
+  // Each .select call takes a plain literal branch so supabase-js generic
+  // inference resolves per branch; the dates+category branch keeps
+  // items!inner(category) because eq("items.category", …) needs the embed
+  // in the select to restrict parent rows (PostgREST embedded filtering).
+  let query;
+  if (projection === "rows") {
+    query = category
+      ? table.select(`*,
         profile:profiles!transaction_logs_user_id_fkey(id, full_name),
         projects(*),
-        ${category ? "items!inner" : "items"}(*, vendors(id, name, contact_info))`
-      : `created_at${category ? ", items!inner(category)" : ""}`;
-
-  let query = supabase.from("transaction_logs").select(select);
+        items!inner(*, vendors(id, name, contact_info))`)
+      : table.select(`*,
+        profile:profiles!transaction_logs_user_id_fkey(id, full_name),
+        projects(*),
+        items(*, vendors(id, name, contact_info))`);
+  } else {
+    query = category
+      ? table.select("created_at, items!inner(category)")
+      : table.select("created_at");
+  }
 
   if (filters.entryTypes && filters.entryTypes.length > 0) {
     query = query.in("entry_type", filters.entryTypes as readonly ("added_item" | "restock" | "checkout" | "return")[]);
@@ -462,8 +474,8 @@ export function useTransactionLogDateBounds(
       ]);
       if (earliest.error) throw earliest.error;
       if (latest.error) throw latest.error;
-      const earliestAt = (earliest.data?.[0] as { created_at: string } | undefined)?.created_at;
-      const latestAt = (latest.data?.[0] as { created_at: string } | undefined)?.created_at;
+      const earliestAt = earliest.data?.[0]?.created_at;
+      const latestAt = latest.data?.[0]?.created_at;
       if (!earliestAt || !latestAt) return null;
       return { earliest: earliestAt, latest: latestAt };
     },

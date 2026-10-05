@@ -3,7 +3,7 @@ import React from "react";
 interface SectionProps {
   title?: string;
   level?: 1 | 2 | 3;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }
 
 function Section({ title, level = 2, children }: SectionProps) {

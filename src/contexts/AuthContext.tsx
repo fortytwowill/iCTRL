@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
+import { z } from "zod";
 import { User, Session, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { buildPublicAppUrl } from "@/lib/authUrls";
@@ -20,8 +21,9 @@ import {
   trackLogout,
   trackSignup,
 } from "@/lib/analytics";
+import type { OrganizationInvitation } from "@/integrations/supabase/types";
 
-async function invokeEdgeFunction<T = any>(
+async function invokeEdgeFunction<T = unknown>(
   functionName: string,
   body: Record<string, unknown>
 ): Promise<{ data: T | null; error: Error | null }> {
@@ -60,11 +62,10 @@ async function invokeEdgeFunction<T = any>(
   
   // Check for 401 Unauthorized - might indicate stale token
   if (result.error) {
-    const isUnauthorized = 
+    const isUnauthorized =
       (result.error instanceof FunctionsHttpError && result.error.context?.status === 401) ||
-      (result.error as any)?.context?.status === 401 ||
-      (result.error as any)?.message?.includes("Invalid JWT") ||
-      (result.error as any)?.message?.includes("401");
+      result.error.message.includes("Invalid JWT") ||
+      result.error.message.includes("401");
     
     if (isUnauthorized) {
       console.log(`Received 401 from ${functionName}, refreshing session and retrying...`);
@@ -95,7 +96,10 @@ async function invokeEdgeFunction<T = any>(
   return { data: result.data as T, error: null };
 }
 
-export type UserRole = "admin" | "user" | "master_admin" | "read_only" | "platform_admin";
+// `platform_admin` remains in the DB enum until dropped (migrations immutable);
+// it is no longer an application-selectable org role — platform access uses
+// profiles.is_platform_admin.
+export type UserRole = "admin" | "user" | "master_admin" | "read_only";
 
 export interface LabelFormatConfig {
   id: string; // "5160", "custom", etc.
@@ -127,10 +131,37 @@ export interface LabelFormatConfig {
 
 export interface Profile {
   id: string;
-  organization_id: string;
+  organization_id: string | null;
   role: UserRole;
+  is_platform_admin: boolean;
   full_name: string | null;
   label_format?: LabelFormatConfig | null;
+}
+
+// App-selectable org roles after the DB cutover. The DB enum still carries the
+// legacy fifth value "platform_admin"; profiles rows must never surface it here.
+const orgRoleSchema = z.enum(["admin", "user", "master_admin", "read_only"]);
+
+// Guards the optional label_format JSON stored on profiles rows: authenticated
+// DB content is untrusted and may be any Json. Invalid values decode to null.
+const labelFormatSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  unit: z.enum(["mm", "in"]),
+  sheet: z.object({ width: z.number(), height: z.number() }),
+  label: z.object({ width: z.number(), height: z.number() }),
+  grid: z.object({ columns: z.number(), rows: z.number() }),
+  margins: z.object({
+    top: z.number(),
+    bottom: z.number(),
+    left: z.number(),
+    right: z.number(),
+  }),
+  gap: z.object({ horizontal: z.number(), vertical: z.number() }),
+});
+
+function isLabelFormatConfig(value: unknown): value is LabelFormatConfig {
+  return labelFormatSchema.safeParse(value).success;
 }
 
 export interface OrganizationUser {
@@ -165,6 +196,7 @@ export interface AuthContextType {
   isAdmin: boolean;
   isMasterAdmin: boolean;
   isPlatformAdmin: boolean;
+  isReadOnly: boolean;
   updateUserRole: (userId: string, newRole: UserRole) => Promise<{ error: Error | null }>;
   removeUser: (userId: string) => Promise<{ error: Error | null }>;
   fetchOrganizationUsers: () => Promise<OrganizationUser[]>;
@@ -175,7 +207,7 @@ export interface AuthContextType {
     message?: string;
     invitationId?: string;
   }>;
-  fetchOrganizationInvitations: () => Promise<any[]>;
+  fetchOrganizationInvitations: () => Promise<OrganizationInvitation[]>;
   deleteInvitation: (invitationId: string) => Promise<{ error: Error | null }>;
   checkOrganizationNameExists: (name: string) => Promise<boolean>;
 }
@@ -259,6 +291,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, profile]);
 
   const fetchTermsStatusDirect = useCallback(async () => {
+    // Scope the acceptance lookup to the signed-in user explicitly; do not
+    // rely on RLS to isolate one user's legal acceptances from another's.
+    const {
+      data: { session: currentSession },
+    } = await supabase.auth.getSession();
+    const currentUserId = currentSession?.user?.id ?? null;
+
     const { data: documentRow, error: documentError } = await supabase
       .from("legal_document_versions")
       .select("id, document_key, version, title, body_markdown, summary_bullets, effective_at")
@@ -276,10 +315,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return normalizeTermsStatus(null);
     }
 
+    if (!currentUserId) {
+      return normalizeTermsStatus({
+        ...documentRow,
+        accepted_at: null,
+      });
+    }
+
     const { data: acceptanceRow, error: acceptanceError } = await supabase
       .from("user_legal_acceptances")
       .select("accepted_at")
       .eq("document_version_id", documentRow.id)
+      .eq("user_id", currentUserId)
       .order("accepted_at", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -342,8 +389,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw error;
       }
 
+      // get_required_terms_status RETURNS TABLE exposes the document id as
+      // document_id; normalizeLegalDocument expects the legal_document_versions
+      // row key `id`. Map it explicitly here — RPC columns are nullable, so
+      // nulls collapse to undefined to match the normaliser's Partial input.
       const statusRow = Array.isArray(data) ? data[0] : data;
-      let normalizedStatus = normalizeTermsStatus(statusRow ?? null);
+      const rpcRow = statusRow
+        ? {
+            id: statusRow.document_id ?? undefined,
+            document_key: statusRow.document_key ?? undefined,
+            version: statusRow.version ?? undefined,
+            title: statusRow.title ?? undefined,
+            body_markdown: statusRow.body_markdown ?? undefined,
+            summary_bullets: statusRow.summary_bullets,
+            effective_at: statusRow.effective_at ?? undefined,
+            accepted_at: statusRow.accepted_at,
+            needs_acceptance: statusRow.needs_acceptance,
+          }
+        : null;
+      let normalizedStatus = normalizeTermsStatus(rpcRow);
 
       if (normalizedStatus.source === "fallback" && !isLocalTermsFallbackEnabled()) {
         normalizedStatus = await fetchTermsStatusDirect();
@@ -405,8 +469,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .eq("id", userId)
         .single();
 
-      if (error) throw error;
-      const nextProfile = data as Profile;
+      if (error || !data) throw error ?? new Error("Profile not found.");
+
+      const roleResult = orgRoleSchema.safeParse(data.role);
+      if (!roleResult.success) {
+        throw new Error(`Profile has unrecognized org role "${String(data.role)}".`);
+      }
+
+      // label_format is optional display config; invalid stored values must not
+      // block sign-in or trip the legal-terms redirect. Normalize to null so
+      // consumers fall back to the default format, and leave the DB row untouched.
+      const labelFormat = isLabelFormatConfig(data.label_format) ? data.label_format : null;
+      if (labelFormat === null && data.label_format != null) {
+        console.warn("Ignoring invalid stored label_format.");
+      }
+
+      const nextProfile: Profile = {
+        id: data.id,
+        organization_id: data.organization_id,
+        role: roleResult.data,
+        is_platform_admin: data.is_platform_admin,
+        full_name: data.full_name,
+        label_format: labelFormat,
+      };
       setProfile(nextProfile);
 
       if (nextProfile.organization_id) {
@@ -434,6 +519,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         needsAcceptance: true,
         acceptedAt: null,
         document: null,
+        source: "remote",
         error: "Your account could not be prepared for access. Please sign in again.",
       });
     } finally {
@@ -558,7 +644,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const { error } = await supabase
         .from("profiles")
-        .update({ label_format: format as any })
+        // Spread converts the interface into an object-literal type that is
+        // assignable to the jsonb column's Json type without a cast.
+        .update({ label_format: { ...format } })
         .eq("id", user.id);
 
       if (error) throw error;
@@ -677,7 +765,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const [{ data, error }, { data: invitationData, error: invitationError }] = await Promise.all([
         supabase.rpc("get_organization_users"),
-        (supabase.rpc as any)("get_organization_invitations"),
+        supabase.rpc("get_organization_invitations"),
       ]);
 
       if (error) throw error;
@@ -691,7 +779,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const pendingEmails = new Set(
-        ((invitationData || []) as Array<{ email?: string; status?: string }>)
+        (invitationData || [])
           .filter((invitation) => (invitation.status || "").trim().toLowerCase() === "pending")
           .map((invitation) => (invitation.email || "").trim().toLowerCase())
           .filter(Boolean)
@@ -780,9 +868,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const fetchOrganizationInvitations = async () => {
+  const fetchOrganizationInvitations = async (): Promise<OrganizationInvitation[]> => {
     try {
-      const { data, error } = await (supabase.rpc as any)("get_organization_invitations");
+      const { data, error } = await supabase.rpc("get_organization_invitations");
       if (error) throw error;
       return data || [];
     } catch (error) {
@@ -815,7 +903,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const checkOrganizationNameExists = async (name: string) => {
     try {
-      const { data, error } = await (supabase.rpc as any)("check_organization_name_exists", {
+      const { data, error } = await supabase.rpc("check_organization_name_exists", {
         p_org_name: name,
       });
       if (error) throw error;
@@ -829,7 +917,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isMasterAdmin = profile?.role === "master_admin";
   const isAdmin = profile?.role === "admin" || profile?.role === "master_admin";
  const isReadOnly = profile?.role === "read_only";
-  const isPlatformAdmin = profile?.role === "platform_admin";
+  const isPlatformAdmin = profile?.is_platform_admin === true;
 
   const value: AuthContextType = {
     user,
@@ -854,7 +942,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isAdmin,
     isMasterAdmin,
     isPlatformAdmin,
-  isReadOnly,
+    isReadOnly,
+    updateUserRole,
     removeUser,
     fetchOrganizationUsers,
     inviteUser,

@@ -97,9 +97,10 @@ export default function Login() {
 
   const clearAuthCallbackState = useCallback(() => {
     const nextSearchParams = new URLSearchParams(location.search);
-    const removedRecoveryParam = nextSearchParams.delete("recovery");
+    const hadRecoveryParam = nextSearchParams.has("recovery");
+    nextSearchParams.delete("recovery");
 
-    if (!location.hash && !removedRecoveryParam) {
+    if (!location.hash && !hadRecoveryParam) {
       return;
     }
 

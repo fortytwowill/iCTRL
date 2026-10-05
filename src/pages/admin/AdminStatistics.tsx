@@ -16,17 +16,36 @@ export default function AdminStatistics() {
     fetchStats();
   }, []);
 
- async function fetchStats() {
-   try {
-     const { data, error } = await supabase.rpc("admin_get_statistics");
-     if (error) throw error;
-     setStats(data);
-   } catch (err) {
-     toast.error("Failed to load statistics");
-   } finally {
-     setLoading(false);
-   }
- }
+  async function fetchStats() {
+    try {
+      const { data, error } = await supabase.rpc("admin_get_statistics");
+      if (error) throw error;
+      // admin_get_statistics returns jsonb_build_object with snake_case keys
+      // (20261004000014_separate_platform_admin_authority.sql; total_items added
+      // by migration015).
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new Error("Malformed statistics payload");
+      }
+      if (
+        typeof data.total_organizations !== "number" ||
+        typeof data.total_users !== "number" ||
+        typeof data.active_trials !== "number" ||
+        typeof data.total_items !== "number"
+      ) {
+        throw new Error("Malformed statistics payload");
+      }
+      setStats({
+        totalOrgs: data.total_organizations,
+        totalUsers: data.total_users,
+        activeTrials: data.active_trials,
+        totalItems: data.total_items,
+      });
+    } catch (err) {
+      toast.error("Failed to load statistics");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   if (loading) return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 

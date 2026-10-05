@@ -103,7 +103,7 @@ function parseCSVText(text: string): RawRow[] {
 }
 
 function autoDetectMapping(headers: string[]): Record<DbColumnKey, string> {
-  const normalized = (s: string) => s.toLowerCase().replace(/[\s_\-]/g, "");
+  const normalized = (s: string) => s.toLowerCase().replace(/[\s_-]/g, "");
   const mapping: Record<string, string> = {};
 
   const patterns: Record<DbColumnKey, string[]> = {

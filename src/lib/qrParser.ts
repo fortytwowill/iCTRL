@@ -119,11 +119,26 @@ export function validateQRForStep(
 }
 
 /**
+ * Resolve the native AudioContext constructor, with Safari's vendor-prefixed
+ * webkitAudioContext as a fallback. Returns undefined when unsupported.
+ */
+function getAudioContextCtor(): typeof AudioContext | undefined {
+  if (typeof window.AudioContext === "function") return window.AudioContext;
+  const safariWindow: Window & { webkitAudioContext?: typeof AudioContext } = window;
+  if (typeof safariWindow.webkitAudioContext === "function") {
+    return safariWindow.webkitAudioContext;
+  }
+  return undefined;
+}
+
+/**
  * Play a beep sound for successful scan feedback
  */
 export function playSuccessBeep(): void {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const Ctx = getAudioContextCtor();
+    if (!Ctx) throw new Error("AudioContext not supported");
+    const audioContext = new Ctx();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
 
@@ -149,7 +164,9 @@ export function playSuccessBeep(): void {
  */
 export function playErrorBeep(): void {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const Ctx = getAudioContextCtor();
+    if (!Ctx) throw new Error("AudioContext not supported");
+    const audioContext = new Ctx();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
 

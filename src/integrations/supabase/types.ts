@@ -46,6 +46,7 @@ export type Database = {
           vendor_id: string | null
           initial_quantity: number | null
           item_code: string
+          organization_id: string | null
           optimal_inventory: number | null
           restock_level: number | null
           unit_value: number | null
@@ -61,6 +62,7 @@ export type Database = {
           vendor_id?: string | null
           initial_quantity?: number | null
           item_code: string
+          organization_id?: string | null
           optimal_inventory?: number | null
           restock_level?: number | null
           unit_value?: number | null
@@ -76,6 +78,7 @@ export type Database = {
           vendor_id?: string | null
           initial_quantity?: number | null
           item_code?: string
+          organization_id?: string | null
           optimal_inventory?: number | null
           restock_level?: number | null
           unit_value?: number | null
@@ -360,24 +363,33 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          deleted_at: string | null
           full_name: string | null
           id: string
+          is_platform_admin: boolean
+          label_format: Json | null
           organization_id: string | null
           role: Database["public"]["Enums"]["user_role"]
           updated_at: string
         }
         Insert: {
           created_at?: string
+          deleted_at?: string | null
           full_name?: string | null
           id: string
+          is_platform_admin?: boolean
+          label_format?: Json | null
           organization_id?: string | null
           role?: Database["public"]["Enums"]["user_role"]
           updated_at?: string
         }
         Update: {
           created_at?: string
+          deleted_at?: string | null
           full_name?: string | null
           id?: string
+          is_platform_admin?: boolean
+          label_format?: Json | null
           organization_id?: string | null
           role?: Database["public"]["Enums"]["user_role"]
           updated_at?: string
@@ -428,6 +440,7 @@ export type Database = {
           created_at: string
           id: string
           key: string
+          organization_id: string | null
           updated_at: string
           value: Json
         }
@@ -435,6 +448,7 @@ export type Database = {
           created_at?: string
           id?: string
           key: string
+          organization_id?: string | null
           updated_at?: string
           value?: Json
         }
@@ -442,6 +456,7 @@ export type Database = {
           created_at?: string
           id?: string
           key?: string
+          organization_id?: string | null
           updated_at?: string
           value?: Json
         }
@@ -565,6 +580,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["user_role"]
       }
+      is_platform_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       get_current_organization_id: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -684,8 +703,8 @@ export type Database = {
         Returns: Json
       }
       check_organization_name_exists: {
-        Args: { org_name: string }
-        Returns: { exists: boolean }[]
+        Args: { p_org_name: string }
+        Returns: { org_exists: boolean }[]
       }
       invite_user: {
         Args: {
@@ -893,7 +912,7 @@ export const Constants = {
     Enums: {
       abc_classification: ["A", "B", "C"],
       entry_type: ["added_item", "restock", "checkout", "return"],
-      user_role: ["admin", "user", "master_admin", "read_only"],
+      user_role: ["admin", "user", "master_admin", "read_only", "platform_admin"],
     },
   },
 } as const
@@ -903,7 +922,9 @@ export interface OrganizationInvitation {
   id: string
   email: string
   role: string
-  status: "pending" | "accepted" | "expired"
+  // status is a free-text column in the live schema and get_organization_invitations
+  // returns text; callers compare against "pending" explicitly.
+  status: string
   expires_at: string
   created_at: string
   invited_by_name: string | null

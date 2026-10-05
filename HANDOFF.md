@@ -1,29 +1,43 @@
 # Project Handoff
 
-## Current Status
-- The core application (InventoryCTRL) is fully functional as a React (Vite) + Supabase application deployed on Vercel (`https://www.ictrl.app`).
-- **Platform Admin Panel (`/admin`) is live, verified, and operational** for users with the `platform_admin` role (`willgomes@duck.com`).
-- Accounts catalogue and statistical analytics disclose accurate live data directly from Supabase Security Definer RPCs.
+## Objective
 
-## Recent Changes (October 3, 2026)
-- **Platform Admin Panel Redesign & Repairs:**
-  - **Syntax & Component Repairs:** Resolved unclosed brace in `src/pages/admin/AdminAccounts.tsx`, corrected action button variants (`Free` $\rightarrow$ `secondary`, `Delete` $\rightarrow$ `destructive`), and converted hardcoded badges to the platform `--warning` design token.
-  - **Platform UI Alignment:** Redesigned `src/components/admin/AdminLayout.tsx` using `industrial-grid`, `glass-card`, and `gradient-text`. Converted `src/pages/admin/AdminStatistics.tsx` into responsive glass tiles and mapped metrics to theme colour tokens.
-  - **Route Mounting Fix:** Resolved root cause where `AdminLayout.tsx` rendered static `{children}` instead of `{children ?? <Outlet />}` for React Router v6 nested routes, enabling `<AdminAccounts />` and `<AdminStatistics />` to mount and execute data-fetching lifecycle hooks.
-  - **PostgreSQL Aggregate Fix:** Solved PostgreSQL error `42803` in `admin_list_accounts()` by moving `ORDER BY p.created_at DESC` inside `jsonb_agg(...)` and hardening authorization checks with `IS DISTINCT FROM 'platform_admin'`. Applied via migration `20261003000003_fix_admin_list_accounts.sql` to live Supabase.
-  - **Type Definitions:** Registered all 5 admin RPC signatures and added `platform_admin` to the `user_role` enum in `src/integrations/supabase/types.ts`.
-  - **Unassigned Account Actions & Email Fallbacks (PR #36):** Decoupled the Delete action from the organization requirement so unassigned profiles can be managed. Added email fallback display (`acc.full_name || acc.email`) with secondary email subtext for unnamed accounts.
-  - **Self-Delete Protection (PR #37):** Wrapped the Delete action button in an `{acc.id !== user?.id && <Button ...>Delete</Button>}` guard, preventing the logged-in platform administrator from deleting their own account.
+Restore platform administration while preserving Will's CapyCo ownership and organization `master_admin` role; eliminate the false legal-acceptance redirect.
 
-## Live Verification Evidence
-- **Accounts Page (`https://www.ictrl.app/admin/accounts`):** Renders all 38 active non-deleted database account records with status badges, trial expiry dates, and management action buttons. Unassigned accounts (35 total) expose the `Delete` button and email fallbacks, while assigned accounts display `+7d Trial`, `Free`, and `Delete`. The logged-in admin (`willgomes@duck.com`) row correctly conceals the `Delete` button.
-- **Statistics Page (`https://www.ictrl.app/admin/statistics`):** Displays real-time counts matching direct database queries: Total Organizations (6), Active Trials (5), Total Users (38).
-- **Audit Logging:** Verified actions triggered via the admin UI (`extend_trial` and `free_account`) record audit entries in `public.platform_admin_audit_log`.
-- **Mobile & Theme Support:** Verified mobile responsive layout with navigation drawer at viewport width <768px and seamless theme switching between light and dark modes.
+## Current state
 
-## Pull Requests Landed
-- PR #33: Initial admin panel redesign, syntax fixes, and layout cleanup.
-- PR #34: PostgreSQL 42803 aggregate error resolution and Supabase type registrations.
-- PR #35: Nested route `<Outlet />` fix in `AdminLayout.tsx`.
-- PR #36: Enable delete action and email display for accounts without organization.
-- PR #37: Self-delete protection guard for logged-in platform administrator.
+Migrations `20261004000014` and `20261004000015` are applied. The completed repair is on `fix/admin-org-authority`; publication and production-asset verification are pending. Real authenticated API calls confirm Will remains CapyCo `master_admin`, has platform access, and has accepted the active terms.
+
+## What changed
+
+- Platform authority uses protected `profiles.is_platform_admin`, independently of organization `profiles.role`. Platform promotion and revocation preserve membership, organization role, and ownership.
+- Migration 014 removes recursive policies introduced by 012, restores guarded `SECURITY DEFINER` admin RPCs, fixes audit-column mismatches, revokes authenticated reads of `auth.users`, protects platform-privilege writes, and restores the legal-status return contract. Applied migrations 008–013 remain unchanged.
+- Migration 015 preserves the existing Total Items metric and excludes items in soft-deleted organizations.
+- Frontend adapts the legal RPC's `document_id` to the normalizer's `id`, explicitly scopes the direct acceptance lookup to the signed-in user, and derives platform access only from the flag. No terms acceptance is bypassed or fabricated.
+- User-approved baseline repairs remove all lint/typecheck errors while retaining category-filtered transaction queries, password-recovery routing, and existing UI content.
+- Separately authorized shared scanner correction: `~/.claude/skills/ship-gate/scripts/secret-scan.sh` no longer mistakes source-code variable references for credential literals. Its adjacent `secret-scan.test.sh` checks 11 positive/negative cases. These workstation files are outside this project PR.
+
+## Validation
+
+- Before repair: signed-in `/admin` redirected to `/legal/accept`; browser and authenticated SQL reported `42P17` profile-policy recursion.
+- `npx tsc --noEmit -p tsconfig.app.json`: PASS.
+- Full frontend suite: 18 files, 86 tests passed. Lint: zero errors, existing warnings remain. Production Vite build: PASS.
+- Rollback-only PostgreSQL regression passes role separation, tenant/legal isolation, settings/invitations, audited trial/promotion/revocation/deletion, escalation/deleted-user denial, and deleted-tenant inventory counts.
+- Local browser against the live database saved a trial date, promoted an isolated registered account while preserving its `master_admin` role, soft-deleted its test organization, and revoked only its platform privilege. All four audit actions were observed. The test account, organization, and test audit rows were removed; customer organizations were not changed.
+- Signed-in CapyCo UI exposes the Master Admin badge, Invite User dialog, and writable management controls without the false legal redirect.
+- Real category-filtered transaction-list and both date-bound GET requests return HTTP 200 with the required inner join preserved.
+- Exact transpiled delete-user rejection paths passed with stubbed Supabase clients; notifier sanitization/HTML escaping and real browser QR/audio paths passed. The stubbed edge check is not a live deletion claim.
+- Independent complete-diff review: approved after corrections. CodeRabbit unavailable (exit 1, invalid organization); OCR unavailable (exit 1, no configured endpoint). Strix must be rerun against the committed repair; its earlier dirty-tree scan covered the old commit, not this implementation.
+
+## Key files
+
+- `supabase/migrations/20261004000014_separate_platform_admin_authority.sql`
+- `supabase/migrations/20261004000015_restore_admin_inventory_statistic.sql`
+- `supabase/tests/admin_authority.sql`
+- `src/contexts/AuthContext.tsx`
+- `src/integrations/supabase/types.ts`
+- `src/test/platformAdminAccess.test.tsx`
+
+## Next steps
+
+Run the corrected gate, commit the reviewed branch, scan the committed change, publish through a PR, and verify the actual production deployment. Do not infer deployment success from a fixed delay.
