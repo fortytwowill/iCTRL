@@ -27,7 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useItems, useABCThresholds, useCategories } from "@/hooks/useInventory";
+ import { useItems, useABCThresholds, useCategories } from "@/hooks/useInventory";
 import { isLowStock, getLowStockThreshold, isOverstock, ABCThresholds, Item } from "@/types/inventory";
 import { exportDashboardInventoryToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
@@ -48,6 +48,7 @@ import {
 } from "@/lib/analytics";
 import { useAuth } from "@/contexts/AuthContext";
 import { PREDEFINED_FORMATS } from "@/components/profile/LabelFormatSettings";
+ import { LowStockBanner } from "@/components/common/LowStockBanner";
 
 const DASHBOARD_VIEWED_SESSION_KEY = "analytics_dashboard_viewed";
 
@@ -629,6 +630,7 @@ export default function Dashboard() {
             Export
           </Button>
         </div>
+ <LowStockBanner />
       </div>
 
       {/* Stats Cards */}

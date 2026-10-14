@@ -3,7 +3,7 @@ import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   Package, ScanLine, ClipboardList, Settings,
   ArrowDownLeft, ArrowUpRight, ChevronDown, Menu, LogOut,
-  CreditCard, Zap, Clock, User,
+  CreditCard, Zap, Clock, User, MapPin, Box, CalendarClock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -28,9 +28,15 @@ import { fullWidthClassName } from "react-remove-scroll-bar";
 import { usePlanStatus } from "@/hooks/usePlanStatus";
 import { BugReportDialog } from "@/components/bug-report/BugReportDialog";
 
+
 const mainNavItems = [
   { path: "/", label: "Inventory", icon: Package },
   { path: "/scanner", label: "Scanner", icon: ScanLine },
+  { path: "/serial-batch", label: "Serial / Batch", icon: ClipboardList },
+  { path: "/purchase-orders", label: "Purchase Orders", icon: ArrowDownLeft },
+  { path: "/locations", label: "Locations", icon: MapPin },
+  { path: "/bundles", label: "Bundles", icon: Box },
+  { path: "/reports", label: "Reports", icon: CalendarClock },
 ];
 
 const logSubItems = [

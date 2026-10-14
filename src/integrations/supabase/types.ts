@@ -571,6 +571,102 @@ export type Database = {
           }
         ]
       }
+      purchase_orders: {
+        Row: {
+          id: string
+          organization_id: string
+          po_number: string
+          vendor_id: string | null
+          status: string
+          order_date: string
+          expected_delivery: string | null
+          total_amount: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id?: string
+          po_number: string
+          vendor_id?: string | null
+          status?: string
+          order_date?: string
+          expected_delivery?: string | null
+          total_amount?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          po_number?: string
+          vendor_id?: string | null
+          status?: string
+          order_date?: string
+          expected_delivery?: string | null
+          total_amount?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_orders_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_orders_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      po_line_items: {
+        Row: {
+          id: string
+          purchase_order_id: string
+          item_code: string
+          quantity: number
+          unit_price: number
+          received_quantity: number
+        }
+        Insert: {
+          id?: string
+          purchase_order_id: string
+          item_code: string
+          quantity: number
+          unit_price: number
+          received_quantity?: number
+        }
+        Update: {
+          id?: string
+          purchase_order_id?: string
+          item_code?: string
+          quantity?: number
+          unit_price?: number
+          received_quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "po_line_items_purchase_order_id_fkey"
+            columns: ["purchase_order_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "po_line_items_item_code_fkey"
+            columns: ["item_code"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["item_code"]
+          }
+        ]
+      }
     }
     Views: {
       [_ in never]: never

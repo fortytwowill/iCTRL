@@ -35,6 +35,11 @@ import AdminStatistics from "./pages/admin/AdminStatistics";
 import AdminAdmins from "./pages/admin/AdminAdmins";
 import { AdminLayout } from "./components/admin/AdminLayout";
 import NotFound from "./pages/NotFound";
+import SerialBatch from "./pages/SerialBatch";
+import PurchaseOrders from "./pages/PurchaseOrders";
+import Locations from "./pages/Locations";
+import Bundles from "./pages/Bundles";
+import ScheduledReports from "./pages/ScheduledReports";
 import { initPostHog } from "./lib/analytics";
 
 const queryClient = new QueryClient({
@@ -144,6 +149,11 @@ const App = () => (
                  </AdminRoute>
                }
              />
+              <Route path="/serial-batch" element={<SerialBatch />} />
+              <Route path="/purchase-orders" element={<PurchaseOrders />} />
+              <Route path="/locations" element={<Locations />} />
+              <Route path="/bundles" element={<Bundles />} />
+              <Route path="/reports" element={<ScheduledReports />} />
            </Route>
            <Route path="/admin" element={<PlatformAdminRoute><AdminLayout /></PlatformAdminRoute>}>
              <Route index element={<Navigate to="/admin/accounts" replace />} />

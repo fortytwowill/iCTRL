@@ -10,6 +10,14 @@ import {
   ABCThresholds,
   Category,
   Vendor,
+  InventoryAlert,
+  SerialNumber,
+  BatchLot,
+  PurchaseOrder,
+  POLineItem,
+  Location,
+  ItemBundle,
+  ScheduledReport,
 } from "@/types/inventory";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -998,5 +1006,293 @@ export function useUpdateProjectLabel() {
       toast.success("Project label updated successfully");
     },
     onError: (error) => toast.error(`Failed to update label: ${error.message}`),
+  });
+}
+// Low Stock Alerts
+export function useLowStockAlerts() {
+ return useQuery({
+ queryKey: ["inventory_alerts"],
+ queryFn: async () => {
+ const { data, error } = await supabase
+ .from("inventory_alerts")
+ .select("*")
+ .eq("is_dismissed", false)
+ .order("created_at", { ascending: false });
+ if (error) throw error;
+ return data as InventoryAlert[];
+ },
+ });
+}
+
+export function useDismissAlert() {
+ const queryClient = useQueryClient();
+ return useMutation({
+ mutationFn: async (alertId: string) => {
+ const { error } = await supabase
+ .from("inventory_alerts")
+ .update({ is_dismissed: true, dismissed_at: new Date().toISOString() })
+ .eq("id", alertId);
+ if (error) throw error;
+ },
+ onSuccess: () => {
+ queryClient.invalidateQueries({ queryKey: ["inventory_alerts"] });
+ toast.success("Alert dismissed");
+ },
+ onError: (error) => {
+ toast.error(`Failed to dismiss alert: ${error.message}`);
+ },
+ });
+}
+
+// Serial Numbers
+export function useSerialNumbers() {
+  return useQuery({
+    queryKey: ["serial_numbers"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("serial_numbers")
+        .select("*, items(description)")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data as (SerialNumber & { items?: { description: string } })[];
+    },
+  });
+}
+export function useCreateSerial() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (serial: Omit<SerialNumber, "id" | "created_at" | "updated_at">) => {
+      const { error } = await supabase.from("serial_numbers").insert(serial);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["serial_numbers"] });
+      toast.success("Serial number added");
+    },
+    onError: (error) => toast.error(`Failed to add serial: ${error.message}`),
+  });
+}
+// Batch Lots
+export function useBatchLots() {
+  return useQuery({
+    queryKey: ["batch_lots"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("batch_lots")
+        .select("*, items(description)")
+        .order("expiry_date", { ascending: true });
+      if (error) throw error;
+      return data as (BatchLot & { items?: { description: string } })[];
+    },
+  });
+}
+export function useCreateBatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (batch: Omit<BatchLot, "id" | "created_at" | "updated_at">) => {
+      const { error } = await supabase.from("batch_lots").insert(batch);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["batch_lots"] });
+      toast.success("Batch lot added");
+    },
+    onError: (error) => toast.error(`Failed to add batch: ${error.message}`),
+  });
+}
+// Purchase Orders
+export function usePurchaseOrders() {
+  return useQuery({
+    queryKey: ["purchase_orders"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("purchase_orders")
+        .select("*, vendors(name), po_line_items(*)")
+        .order("order_date", { ascending: false });
+      if (error) throw error;
+      return data as (PurchaseOrder & { vendors?: { name: string }; po_line_items?: POLineItem[] })[];
+    },
+  });
+}
+export function useCreatePO() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (po: { po_number: string; vendor_id: string | null; line_items: Omit<POLineItem, "id" | "purchase_order_id">[] }) => {
+      const { data: poData, error: poError } = await supabase
+        .from("purchase_orders")
+        .insert({ po_number: po.po_number, vendor_id: po.vendor_id, status: "draft" })
+        .select()
+        .single();
+      if (poError) throw poError;
+      const lines = po.line_items.map(l => ({ ...l, purchase_order_id: poData.id }));
+      const { error: lineError } = await supabase.from("po_line_items").insert(lines);
+      if (lineError) throw lineError;
+      return poData;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["purchase_orders"] });
+      toast.success("Purchase order created");
+    },
+    onError: (error) => toast.error(`Failed to create PO: ${error.message}`),
+  });
+}
+export function useReceivePO() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ poId, lineItems }: { poId: string; lineItems: { id: string; received_quantity: number }[] }) => {
+      for (const item of lineItems) {
+        await supabase.from("po_line_items").update({ received_quantity: item.received_quantity }).eq("id", item.id);
+      }
+      const { error } = await supabase.from("purchase_orders").update({ status: "received" }).eq("id", poId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["purchase_orders"] });
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      toast.success("PO received and inventory updated");
+    },
+    onError: (error) => toast.error(`Failed to receive PO: ${error.message}`),
+  });
+}
+
+// Locations
+export function useLocations() {
+  return useQuery({
+    queryKey: ["locations"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("locations")
+        .select("*")
+        .order("name");
+      if (error) throw error;
+      return data as Location[];
+    },
+  });
+}
+export function useCreateLocation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (loc: Omit<Location, "id" | "created_at" | "updated_at">) => {
+      const orgId = await getCurrentOrganizationId();
+      const { error } = await supabase.from("locations").insert({ ...loc, organization_id: orgId });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["locations"] });
+      toast.success("Location added");
+    },
+    onError: (error) => toast.error(`Failed to add location: ${error.message}`),
+  });
+}
+export function useUpdateLocation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      name,
+      address,
+      is_active,
+    }: {
+      id: string;
+      name: string;
+      address?: string | null;
+      is_active: boolean;
+    }) => {
+      const { data, error } = await supabase
+        .from("locations")
+        .update({
+          name: name.trim(),
+          address: address?.trim() || null,
+          is_active,
+        })
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data as Location;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["locations"] });
+      toast.success("Location updated successfully");
+    },
+    onError: (error) => toast.error(`Failed to update location: ${error.message}`),
+  });
+}
+export function useDeleteLocation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("locations").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["locations"] });
+      toast.success("Location deleted successfully");
+    },
+    onError: (error) => toast.error(`Failed to delete location: ${error.message}`),
+  });
+}
+// Item Bundles
+export interface ItemBundleWithItems extends ItemBundle {
+  bundle_item: { description: string } | null;
+  component_item: { description: string } | null;
+}
+export function useItemBundles() {
+  return useQuery({
+    queryKey: ["item_bundles"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("item_bundles")
+        .select("*, bundle_item:items!bundle_item_code(description), component_item:items!component_item_code(description)")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data as unknown as ItemBundleWithItems[]; // Supabase join shape not inferable
+    },
+  });
+}
+export function useCreateBundle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (bundle: Omit<ItemBundle, "id" | "created_at">) => {
+      const orgId = await getCurrentOrganizationId();
+      const { error } = await supabase.from("item_bundles").insert({ ...bundle, organization_id: orgId });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["item_bundles"] });
+      toast.success("Bundle created");
+    },
+    onError: (error) => toast.error(`Failed to create bundle: ${error.message}`),
+  });
+}
+// Scheduled Reports
+export function useScheduledReports() {
+  return useQuery({
+    queryKey: ["scheduled_reports"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("scheduled_reports")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data as ScheduledReport[];
+    },
+  });
+}
+export function useCreateScheduledReport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (report: Omit<ScheduledReport, "id" | "organization_id" | "user_id" | "created_at" | "updated_at" | "last_run_at">) => {
+      const orgId = await getCurrentOrganizationId();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+      const { error } = await supabase.from("scheduled_reports").insert({ ...report, organization_id: orgId, user_id: user.id });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["scheduled_reports"] });
+      toast.success("Report scheduled");
+    },
+    onError: (error) => toast.error(`Failed to schedule report: ${error.message}`),
   });
 }

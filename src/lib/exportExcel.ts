@@ -3,7 +3,7 @@
 // xlsx/SheetJS package which has unpatched HIGH + MEDIUM vulnerabilities.
 
 import ExcelJS from 'exceljs';
-import { TransactionLog, Item } from '@/types/inventory';
+import { TransactionLog, Item, PurchaseOrder, POLineItem } from '@/types/inventory';
 import { format } from 'date-fns';
 
 // ─── Public row-shape interfaces (unchanged — callers are unaffected) ─────────
@@ -463,6 +463,79 @@ export async function exportProjectItemsToExcel(
   });
 
   worksheet.getCell('A1').note = `Project: ${projectName}`;
+
+  const dateStr = format(new Date(), 'yyyy-MM-dd_HH-mm');
+  await triggerDownload(workbook, `${filename}_${dateStr}.xlsx`);
+}
+
+/** Input shape for PO export — extends PurchaseOrder with line items and resolved vendor name. */
+export interface PurchaseOrderExportRow {
+  po: PurchaseOrder;
+  lineItems: POLineItem[];
+  vendorName?: string;
+}
+
+/**
+ * Exports purchase orders to an `.xlsx` file with two sheets:
+ * - Sheet 1 "PO Summary": po_number, vendor, status, order_date, total
+ * - Sheet 2 "PO Line Items": po_number, item_code, quantity, unit_price, received
+ * Triggers a browser download.
+ */
+export async function exportPurchaseOrdersToExcel(
+  rows: PurchaseOrderExportRow[],
+  filename: string = 'purchase_orders'
+): Promise<void> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'IMStool';
+  workbook.created = new Date();
+
+  // ── Sheet 1: PO Summary ────────────────────────────────────────────────────
+  const summarySheet = workbook.addWorksheet('PO Summary');
+  summarySheet.columns = [
+    { header: 'PO Number', key: 'PONumber',   width: 18 },
+    { header: 'Vendor',    key: 'Vendor',     width: 24 },
+    { header: 'Status',    key: 'Status',     width: 14 },
+    { header: 'Order Date',key: 'OrderDate',  width: 14 },
+    { header: 'Total',     key: 'Total',      width: 14 },
+  ];
+  styleHeaderRow(summarySheet);
+
+  for (const row of rows) {
+    summarySheet.addRow({
+      PONumber: row.po.po_number,
+      Vendor: row.vendorName ?? row.po.vendor_id ?? '-',
+      Status: row.po.status,
+      OrderDate: row.po.order_date,
+      Total: row.po.total_amount,
+    });
+  }
+  summarySheet.getColumn('Total').alignment = { horizontal: 'right' };
+
+  // ── Sheet 2: PO Line Items ─────────────────────────────────────────────────
+  const lineItemsSheet = workbook.addWorksheet('PO Line Items');
+  lineItemsSheet.columns = [
+    { header: 'PO Number', key: 'PONumber',  width: 18 },
+    { header: 'Item Code', key: 'ItemCode',  width: 18 },
+    { header: 'Quantity',  key: 'Quantity',  width: 12 },
+    { header: 'Unit Price',key: 'UnitPrice', width: 14 },
+    { header: 'Received',  key: 'Received',  width: 12 },
+  ];
+  styleHeaderRow(lineItemsSheet);
+
+  for (const row of rows) {
+    for (const li of row.lineItems) {
+      lineItemsSheet.addRow({
+        PONumber: row.po.po_number,
+        ItemCode: li.item_code,
+        Quantity: li.quantity,
+        UnitPrice: li.unit_price,
+        Received: li.received_quantity,
+      });
+    }
+  }
+  ['Quantity', 'UnitPrice', 'Received'].forEach((key) => {
+    lineItemsSheet.getColumn(key).alignment = { horizontal: 'right' };
+  });
 
   const dateStr = format(new Date(), 'yyyy-MM-dd_HH-mm');
   await triggerDownload(workbook, `${filename}_${dateStr}.xlsx`);
