@@ -279,6 +279,22 @@ export default function AcceptInvitation() {
       } catch {
         // ignore
       }
+ // 4b. Assign default location if none exists for the org
+ try {
+ const { data: existingLocs } = await supabase
+ .from("locations")
+ .select("id")
+ .limit(1);
+
+ if (!existingLocs || existingLocs.length === 0) {
+ await supabase.from("locations").insert({
+ name: "Main Warehouse",
+ is_active: true,
+ });
+ }
+ } catch {
+ // Ignore location creation errors during onboarding
+ }
 
       setStatus("success");
       redirectTimerRef.current = window.setTimeout(

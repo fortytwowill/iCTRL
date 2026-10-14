@@ -53,7 +53,6 @@ import {
 } from "@/components/ui/tooltip";
 import {
   useItems,
-  useCreateItem,
   useUpdateItem,
   useDeleteItem,
   useRestockItem,
@@ -71,6 +70,7 @@ import {
   useDeleteVendor,
   useABCThresholds,
   useProjectLabel,
+  useLocations,
 } from "@/hooks/useInventory";
 import { Item, Project, ABCClassification, Category, Vendor, isLowStock } from "@/types/inventory";
 import {
@@ -137,6 +137,7 @@ function ItemForm({
     restock_level: item?.restock_level || 0,
     abc_curve: item?.abc_curve || "C" as ABCClassification,
     optimal_inventory: item !== undefined && item.optimal_inventory !== null ? String(item.optimal_inventory) : "",
+    location_id: item?.location_id || null,
     unit_value: item !== undefined && item.unit_value !== null ? Number(item.unit_value).toFixed(2) : "",
   });
 
@@ -152,6 +153,7 @@ function ItemForm({
       // For new items, amount = initial_quantity
       amount: Number(item ? formData.amount : formData.initial_quantity) || 0,
       initial_quantity: Number(formData.initial_quantity) || 0,
+      location_id: formData.location_id || null,
       optimal_inventory: Number(formData.optimal_inventory) || 0,
       unit_value: Number(formData.unit_value) || 0,
     });
@@ -211,6 +213,27 @@ function ItemForm({
           </SelectContent>
         </Select>
       </div>
+ <div>
+ <Label htmlFor="location_id">Location</Label>
+ <Select
+ value={formData.location_id || "__none__"}
+ onValueChange={(value) =>
+ setFormData((f) => ({ ...f, location_id: value === "__none__" ? null : value }))
+ }
+ >
+ <SelectTrigger id="location_id">
+ <SelectValue placeholder="Select location" />
+ </SelectTrigger>
+ <SelectContent>
+ <SelectItem value="__none__">No location</SelectItem>
+ {locations?.map((loc) => (
+ <SelectItem key={loc.id} value={loc.id}>
+ {loc.name}
+ </SelectItem>
+ ))}
+ </SelectContent>
+ </Select>
+ </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -546,6 +569,19 @@ function ProjectForm({
   );
 }
 
+const escapeHtml = (value: string) =>
+  value.replace(
+    /[&<>"']/g,
+    (character) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      } as Record<string, string>)[character] ?? character,
+  );
+
 // QR Code Dialog Component - for Item only
 function QRCodeDialog({
   open,
@@ -582,6 +618,8 @@ function QRCodeDialog({
 
     try {
       const dataUrl = qrRef.current.toDataURL("image/png");
+      const escapedTitle = escapeHtml(title);
+      const escapedSubtitle = subtitle ? escapeHtml(subtitle) : "";
 
       // Create hidden iframe for printing
       const iframe = document.createElement('iframe');
@@ -602,7 +640,7 @@ function QRCodeDialog({
         <!DOCTYPE html>
         <html>
           <head>
-            <title>Print QR Code - ${title}</title>
+            <title>Print QR Code - ${escapedTitle}</title>
             <style>
               * { margin: 0; padding: 0; box-sizing: border-box; }
               body {
@@ -628,8 +666,8 @@ function QRCodeDialog({
           <body>
             <div class="qr-container">
               <div class="qr-code"><img src="${dataUrl}" alt="QR Code" /></div>
-              <div class="item-code">${title}</div>
-              ${subtitle ? `<div class="item-desc">${subtitle}</div>` : ''}
+              <div class="item-code">${escapedTitle}</div>
+              ${escapedSubtitle ? `<div class="item-desc">${escapedSubtitle}</div>` : ''}
             </div>
             <script>
               window.onload = function() {
@@ -691,6 +729,7 @@ function QRCodeDialog({
 
 export default function Manage() {
   const { canWrite } = useCanWrite();
+ const { data: locations } = useLocations();
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
   const [restockDialogOpen, setRestockDialogOpen] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
@@ -1109,6 +1148,7 @@ export default function Manage() {
                         <TableHead className="w-[120px]">Code</TableHead>
                         <TableHead className="min-w-[250px] w-[40%]">Description</TableHead>
                         <TableHead className="hidden md:table-cell w-[160px]">Category</TableHead>
+ <TableHead className="hidden md:table-cell w-[120px]">Location</TableHead>
                         <TableHead className="hidden lg:table-cell w-[180px]">Vendor</TableHead>
                         <TableHead className="text-center w-[50px]">ABC</TableHead>
                         <TableHead className="text-right w-[60px]">Qty</TableHead>
@@ -1122,6 +1162,7 @@ export default function Manage() {
                           <TableRow key={i}>
                             <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                             <TableCell><Skeleton className="h-4 w-full" /></TableCell>
+ <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
                             <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
                             <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                             <TableCell><Skeleton className="h-6 w-8 mx-auto" /></TableCell>
@@ -1132,7 +1173,7 @@ export default function Manage() {
                         ))
                       ) : totalFilteredItems === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+ <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                             {search ? "No items match your search" : "No items yet"}
                           </TableCell>
                         </TableRow>
@@ -1154,7 +1195,9 @@ export default function Manage() {
                             </TableCell>
                             <TableCell className="hidden md:table-cell text-xs text-muted-foreground truncate max-w-[100px]" title={item.category || "-"}>
                               {item.category || "-"}
-                            </TableCell>
+ <TableCell className="hidden md:table-cell text-xs text-muted-foreground truncate max-w-[120px]" title={item.locations?.name || "-"}>
+ {item.locations?.name || "-"}
+ </TableCell>
                             <TableCell className="hidden lg:table-cell text-xs text-muted-foreground truncate max-w-[180px]" title={item.vendors?.name || "-"}>
                               {item.vendors?.name || "-"}
                             </TableCell>

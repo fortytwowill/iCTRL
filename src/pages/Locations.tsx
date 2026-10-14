@@ -106,7 +106,7 @@ export default function Locations() {
   const createLocation = useCreateLocation();
   const updateLocation = useUpdateLocation();
   const deleteLocation = useDeleteLocation();
-  const canWrite = useCanWrite();
+  const { canWrite } = useCanWrite();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState<Location | undefined>();

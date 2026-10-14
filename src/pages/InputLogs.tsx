@@ -329,6 +329,11 @@ export default function InputLogs() {
                           {log.items.category}
                         </span>
                       )}
+                       {log.items?.locations?.name && (
+                         <span className="text-xs bg-muted px-2 py-0.5 rounded">
+                           {log.items.locations.name}
+                         </span>
+                       )}
                     </div>
                   </div>
                 </div>

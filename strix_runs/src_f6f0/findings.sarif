@@ -1,0 +1,164 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Strix",
+          "informationUri": "https://strix.ai",
+          "rules": [
+            {
+              "id": "CWE-79",
+              "name": "Stored XSS in QR code print document",
+              "shortDescription": {
+                "text": "Stored XSS in QR code print document"
+              },
+              "fullDescription": {
+                "text": "The QR code print flow writes item-controlled `title` and `subtitle` values directly into a same-origin iframe's HTML document. A stored description can break out of the intended element and execute script when a user prints the QR code."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "help": {
+                "text": "The QR code print flow writes item-controlled `title` and `subtitle` values directly into a same-origin iframe's HTML document. A stored description can break out of the intended element and execute script when a user prints the QR code.\n\nAn authenticated user who stores a crafted item description can execute JavaScript in the same-origin print iframe when another user opens the QR print flow. The payload can access the parent application's DOM and JavaScript context, enabling actions and data access available to the victim's session.\n\nHTML-encode every user-controlled value before inserting it into the string passed to `document.write`, including values used in element text and the `<title>` element. Keep the encoder limited to the required HTML characters and apply it consistently to both `title` and `subtitle`; do not interpolate raw item data into the print template. Prefer constructing the iframe DOM with `textContent` and element attributes instead of assembling HTML strings when practical.",
+                "markdown": "The QR code print flow writes item-controlled `title` and `subtitle` values directly into a same-origin iframe's HTML document. A stored description can break out of the intended element and execute script when a user prints the QR code.\n\nAn authenticated user who stores a crafted item description can execute JavaScript in the same-origin print iframe when another user opens the QR print flow. The payload can access the parent application's DOM and JavaScript context, enabling actions and data access available to the victim's session.\n\nHTML-encode every user-controlled value before inserting it into the string passed to `document.write`, including values used in element text and the `<title>` element. Keep the encoder limited to the required HTML characters and apply it consistently to both `title` and `subtitle`; do not interpolate raw item data into the print template. Prefer constructing the iframe DOM with `textContent` and element attributes instead of assembling HTML strings when practical."
+              },
+              "properties": {
+                "security-severity": "4.6",
+                "tags": [
+                  "security",
+                  "CWE-79",
+                  "stride:T",
+                  "stride:I"
+                ]
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/79.html"
+            }
+          ],
+          "version": "1.5.3"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CWE-79",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "Stored XSS in QR code print document\n\nThe QR code print flow writes item-controlled `title` and `subtitle` values directly into a same-origin iframe's HTML document. A stored description can break out of the intended element and execute script when a user prints the QR code."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pages/Manage.tsx"
+                },
+                "region": {
+                  "startLine": 605,
+                  "endLine": 605,
+                  "snippet": {
+                    "text": "<title>Print QR Code - ${escapedTitle}</title>"
+                  }
+                }
+              },
+              "message": {
+                "text": "Encode item title in print document title"
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pages/Manage.tsx"
+                },
+                "region": {
+                  "startLine": 631,
+                  "endLine": 632,
+                  "snippet": {
+                    "text": "<div class=\"item-code\">${escapedTitle}</div>\n              ${escapedSubtitle ? `<div class=\"item-desc\">${escapedSubtitle}</div>` : ''}"
+                  }
+                }
+              },
+              "message": {
+                "text": "Encode item title and description in print body"
+              }
+            },
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "Manage QR code print flow (`QRCodeDialog.handlePrint`)",
+                  "kind": "endpoint"
+                }
+              ]
+            }
+          ],
+          "fixes": [
+            {
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "pages/Manage.tsx"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 605,
+                        "endLine": 605
+                      },
+                      "insertedContent": {
+                        "text": "<title>Print QR Code - ${escapedTitle}</title>"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "artifactLocation": {
+                    "uri": "pages/Manage.tsx"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 631,
+                        "endLine": 632
+                      },
+                      "insertedContent": {
+                        "text": "<div class=\"item-code\">${escapedTitle}</div>\n              ${escapedSubtitle ? `<div class=\"item-desc\">${escapedSubtitle}</div>` : ''}"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "description": {
+                "text": "HTML-encode every user-controlled value before inserting it into the string passed to `document.write`, including values used in element text and the `<title>` element. Keep the encoder limited to the required HTML characters and apply it consistently to both `title` and `subtitle`; do not interpolate raw item data into the print template. Prefer constructing the iframe DOM with `textContent` and element attributes instead of assembling HTML strings when practical.",
+                "markdown": "HTML-encode every user-controlled value before inserting it into the string passed to `document.write`, including values used in element text and the `<title>` element. Keep the encoder limited to the required HTML characters and apply it consistently to both `title` and `subtitle`; do not interpolate raw item data into the print template. Prefer constructing the iframe DOM with `textContent` and element attributes instead of assembling HTML strings when practical."
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "51bc12af9d75031aeff42306a54aabdbd6dee659a2b1bbb224af7d2ba659b3ae"
+          },
+          "properties": {
+            "security-severity": "4.6",
+            "strix_vuln_class_hash": "841d192a59e6812ef6a771cf84fa82963f628884ed58037aa16b7e6cdd3695f8",
+            "strix": {
+              "id": "vuln-0001",
+              "severity": "medium",
+              "cvss": 4.6,
+              "timestamp": "2026-10-14 12:12:35 UTC",
+              "target": "InventoryCtrl web application",
+              "endpoint": "Manage QR code print flow (`QRCodeDialog.handlePrint`)",
+              "method": "CLIENT-SIDE PRINT ACTION",
+              "cwe": "CWE-79",
+              "impact": "An authenticated user who stores a crafted item description can execute JavaScript in the same-origin print iframe when another user opens the QR print flow. The payload can access the parent application's DOM and JavaScript context, enabling actions and data access available to the victim's session.",
+              "technical_analysis": "`QRCodeDialog.handlePrint` constructs an HTML document with `iframeDoc.write` and interpolates `title` into the document title and item-code element and `subtitle` into an item-description element. Before the fix, these values were not HTML-encoded, so a description such as `</div><script>window.parent.__qr_xss=1</script><div>` terminated the intended container and introduced an executable script. The iframe is same-origin, so `window.parent` is script-accessible. The fix encodes `&`, `<`, `>`, `\"`, and `'` before interpolation, preventing attacker-controlled text from becoming markup.",
+              "remediation_steps": "HTML-encode every user-controlled value before inserting it into the string passed to `document.write`, including values used in element text and the `<title>` element. Keep the encoder limited to the required HTML characters and apply it consistently to both `title` and `subtitle`; do not interpolate raw item data into the print template. Prefer constructing the iframe DOM with `textContent` and element attributes instead of assembling HTML strings when practical.",
+              "poc": {
+                "description": "1. Authenticate as a user who can create or edit inventory items.\n2. Save an item with a description containing an HTML-breaking payload that closes the description element and adds a script assigning a marker on `window.parent`.\n3. Open the item’s QR code dialog and activate the print action.\n4. Observe that, before the fix, the hidden same-origin print iframe parses and executes the injected script, setting the marker on the parent page.\n5. Repeat after the fix and observe that the payload is rendered as text and no injected script element is created.",
+                "script_available": true
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

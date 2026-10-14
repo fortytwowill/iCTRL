@@ -27,7 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
- import { useItems, useABCThresholds, useCategories } from "@/hooks/useInventory";
+ import { useItems, useABCThresholds, useCategories, useLocations, usePurchaseOrders } from "@/hooks/useInventory";
 import { isLowStock, getLowStockThreshold, isOverstock, ABCThresholds, Item } from "@/types/inventory";
 import { exportDashboardInventoryToExcel } from "@/lib/exportExcel";
 import { cn } from "@/lib/utils";
@@ -57,6 +57,7 @@ export default function Dashboard() {
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [abcFilter, setAbcFilter] = useState<string>("");
   const [stockFilter, setStockFilter] = useState<string>("");
+ const [locationFilter, setLocationFilter] = useState<string>("");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrItem, setQrItem] = useState<Item | undefined>();
@@ -71,6 +72,8 @@ export default function Dashboard() {
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
   const { data: categories } = useCategories();
+ const { data: locations } = useLocations();
+ const { data: purchaseOrders } = usePurchaseOrders();
 
   const defaultThresholds: ABCThresholds = { A: 30, B: 20, C: 10 };
   const activeThresholds = thresholds || defaultThresholds;
@@ -123,9 +126,12 @@ export default function Dashboard() {
         matchesStock = item.amount > 0 && !isLowStock(item, activeThresholds) && !isOverstock(item);
       }
 
-      return matchesSearch && matchesCategory && matchesABC && matchesStock;
+ // Location filter
+ const matchesLocation = !locationFilter || locationFilter === "all" || item.location_id === locationFilter;
+
+ return matchesSearch && matchesCategory && matchesABC && matchesStock && matchesLocation;
     });
-  }, [items, search, categoryFilter, abcFilter, stockFilter, activeThresholds]);
+ }, [items, search, categoryFilter, abcFilter, stockFilter, activeThresholds, locationFilter]);
 
   const stats = useMemo(() => {
     const total = items?.length ?? 0;
@@ -629,6 +635,21 @@ export default function Dashboard() {
             <Download className="h-4 w-4 mr-2" />
             Export
           </Button>
+ <Button asChild variant="outline" className="shrink-0 self-start sm:self-auto">
+ <a href="/serial-batch">Serial/Batch</a>
+ </Button>
+ <Button asChild variant="outline" className="shrink-0 self-start sm:self-auto">
+ <a href="/purchase-orders">Purchase Orders</a>
+ </Button>
+ <Button asChild variant="outline" className="shrink-0 self-start sm:self-auto">
+ <a href="/locations">Locations</a>
+ </Button>
+ <Button asChild variant="outline" className="shrink-0 self-start sm:self-auto">
+ <a href="/bundles">Bundles</a>
+ </Button>
+ <Button asChild variant="outline" className="shrink-0 self-start sm:self-auto">
+ <a href="/reports">Reports</a>
+ </Button>
         </div>
  <LowStockBanner />
       </div>
@@ -686,6 +707,15 @@ export default function Dashboard() {
             </div>
           </CardContent>
         </Card>
+       <Card className="glass-card">
+         <CardHeader className="flex flex-row items-center justify-between pb-2">
+           <CardTitle className="text-sm font-medium text-muted-foreground">Purchase Orders</CardTitle>
+           <Package className="h-4 w-4 text-primary" />
+         </CardHeader>
+         <CardContent>
+           <div className="text-2xl font-bold">{purchaseOrders?.length || 0}</div>
+         </CardContent>
+       </Card>
       </div>
 
       {/* Filters */}
@@ -748,6 +778,19 @@ export default function Dashboard() {
               <SelectItem value="overstock">Overstock</SelectItem>
             </SelectContent>
           </Select>
+           <Select value={locationFilter} onValueChange={setLocationFilter}>
+             <SelectTrigger className="w-[140px]">
+               <SelectValue placeholder="Location" />
+             </SelectTrigger>
+             <SelectContent>
+               <SelectItem value="all">All Locations</SelectItem>
+               {locations?.map((loc) => (
+                 <SelectItem key={loc.id} value={loc.id}>
+                   {loc.name}
+                 </SelectItem>
+               ))}
+             </SelectContent>
+           </Select>
 
           <div className="flex border rounded-md">
             <Button

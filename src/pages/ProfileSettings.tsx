@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { trackPasswordChanged, trackProfileNameUpdated } from "@/lib/analytics";
 import LabelFormatSettings from "@/components/profile/LabelFormatSettings";
+ import { Switch } from "@/components/ui/switch";
 
 function meetsPasswordRequirements(value: string) {
   return (
@@ -107,6 +108,38 @@ export default function ProfileSettings() {
       setIsChangingPassword(false);
     }
   };
+ {/* Notification Preferences */}
+ <Card className="glass-card">
+ <CardHeader>
+ <CardTitle className="flex items-center gap-2">
+ <UserIcon className="h-5 w-5" />
+ Notification Preferences
+ </CardTitle>
+ <CardDescription>
+ Configure how you receive inventory alerts and reports
+ </CardDescription>
+ </CardHeader>
+ <CardContent className="space-y-4">
+ <div className="flex items-center justify-between">
+ <div className="space-y-0.5">
+ <Label htmlFor="low-stock-alerts">Low Stock Alerts</Label>
+ <p className="text-xs text-muted-foreground">
+ Receive notifications when items fall below reorder point
+ </p>
+ </div>
+ <Switch id="low-stock-alerts" defaultChecked />
+ </div>
+ <div className="flex items-center justify-between">
+ <div className="space-y-0.5">
+ <Label htmlFor="scheduled-reports">Scheduled Reports</Label>
+ <p className="text-xs text-muted-foreground">
+ Receive automated inventory summaries via email
+ </p>
+ </div>
+ <Switch id="scheduled-reports" defaultChecked />
+ </div>
+ </CardContent>
+ </Card>
 
   return (
     <div className="space-y-6">

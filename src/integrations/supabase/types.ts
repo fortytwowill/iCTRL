@@ -51,6 +51,7 @@ export type Database = {
           restock_level: number | null
           unit_value: number | null
           updated_at: string
+          location_id: string | null
         }
         Insert: {
           abc_curve?: Database["public"]["Enums"]["abc_classification"] | null
@@ -66,6 +67,7 @@ export type Database = {
           optimal_inventory?: number | null
           restock_level?: number | null
           unit_value?: number | null
+          location_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -81,6 +83,7 @@ export type Database = {
           organization_id?: string | null
           optimal_inventory?: number | null
           restock_level?: number | null
+          location_id?: string | null
           unit_value?: number | null
           updated_at?: string
         }
@@ -91,7 +94,14 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vendors"
             referencedColumns: ["id"]
-          }
+          },
+          {
+            foreignKeyName: "items_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
         ]
       }
       legal_document_versions: {

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "vuln-0001",
+    "title": "Stored XSS in QR code print document",
+    "severity": "medium",
+    "timestamp": "2026-10-14 12:12:35 UTC",
+    "description": "The QR code print flow writes item-controlled `title` and `subtitle` values directly into a same-origin iframe's HTML document. A stored description can break out of the intended element and execute script when a user prints the QR code.",
+    "impact": "An authenticated user who stores a crafted item description can execute JavaScript in the same-origin print iframe when another user opens the QR print flow. The payload can access the parent application's DOM and JavaScript context, enabling actions and data access available to the victim's session.",
+    "target": "InventoryCtrl web application",
+    "technical_analysis": "`QRCodeDialog.handlePrint` constructs an HTML document with `iframeDoc.write` and interpolates `title` into the document title and item-code element and `subtitle` into an item-description element. Before the fix, these values were not HTML-encoded, so a description such as `</div><script>window.parent.__qr_xss=1</script><div>` terminated the intended container and introduced an executable script. The iframe is same-origin, so `window.parent` is script-accessible. The fix encodes `&`, `<`, `>`, `\"`, and `'` before interpolation, preventing attacker-controlled text from becoming markup.",
+    "poc_description": "1. Authenticate as a user who can create or edit inventory items.\n2. Save an item with a description containing an HTML-breaking payload that closes the description element and adds a script assigning a marker on `window.parent`.\n3. Open the item’s QR code dialog and activate the print action.\n4. Observe that, before the fix, the hidden same-origin print iframe parses and executes the injected script, setting the marker on the parent page.\n5. Repeat after the fix and observe that the payload is rendered as text and no injected script element is created.",
+    "poc_script_code": "```html\n<!-- Description value stored in the item record before the fix -->\n</div><script>window.parent.__qr_xss=1</script><div>\n```\n\n```javascript\n// Minimal reproduction of the vulnerable interpolation before the fix.\nconst description = '</div><script>window.parent.__qr_xss=1</script><div>';\niframeDoc.write(`<div class=\"item-desc\">${description}</div>`);\n// The iframe parser creates a script element and executes it in the same-origin context.\n```",
+    "remediation_steps": "HTML-encode every user-controlled value before inserting it into the string passed to `document.write`, including values used in element text and the `<title>` element. Keep the encoder limited to the required HTML characters and apply it consistently to both `title` and `subtitle`; do not interpolate raw item data into the print template. Prefer constructing the iframe DOM with `textContent` and element attributes instead of assembling HTML strings when practical.",
+    "evidence": "The pre-fix print template contained direct interpolations:\n\n```tsx\n<title>Print QR Code - ${title}</title>\n<div class=\"item-code\">${title}</div>\n${subtitle ? `<div class=\"item-desc\">${subtitle}</div>` : ''}\n```\n\nUsing the stored description `</div><script>window.parent.__qr_xss=1</script><div>` caused the injected script to execute and set `window.parent.__qr_xss`. After the patch, the focused regression harness confirmed:\n\n```text\nPASS: dynamic print interpolation uses escaped values\nPASS: crafted subtitle yields no parsed script element\n```",
+    "assumptions": "Assumes an authenticated low-privilege user can create or edit an inventory item and a victim can be induced to open that item's QR print dialog. The demonstrated script executes in the same-origin application context.",
+    "fix_effort": "low",
+    "cvss": 4.6,
+    "cvss_breakdown": {
+      "attack_vector": "N",
+      "attack_complexity": "L",
+      "privileges_required": "L",
+      "user_interaction": "R",
+      "scope": "U",
+      "confidentiality": "L",
+      "integrity": "L",
+      "availability": "N"
+    },
+    "endpoint": "Manage QR code print flow (`QRCodeDialog.handlePrint`)",
+    "method": "CLIENT-SIDE PRINT ACTION",
+    "cwe": "CWE-79",
+    "code_locations": [
+      {
+        "file": "pages/Manage.tsx",
+        "start_line": 605,
+        "end_line": 605,
+        "snippet": "            <title>Print QR Code - ${escapedTitle}</title>",
+        "label": "Encode item title in print document title",
+        "fix_before": "            <title>Print QR Code - ${title}</title>",
+        "fix_after": "            <title>Print QR Code - ${escapedTitle}</title>"
+      },
+      {
+        "file": "pages/Manage.tsx",
+        "start_line": 631,
+        "end_line": 632,
+        "snippet": "              <div class=\"item-code\">${escapedTitle}</div>\n              ${escapedSubtitle ? `<div class=\"item-desc\">${escapedSubtitle}</div>` : ''}",
+        "label": "Encode item title and description in print body",
+        "fix_before": "              <div class=\"item-code\">${title}</div>\n              ${subtitle ? `<div class=\"item-desc\">${subtitle}</div>` : ''}",
+        "fix_after": "              <div class=\"item-code\">${escapedTitle}</div>\n              ${escapedSubtitle ? `<div class=\"item-desc\">${escapedSubtitle}</div>` : ''}"
+      }
+    ],
+    "fix_pr_body": "## Summary\nEncode item-controlled values before inserting them into the QR print iframe HTML.\n\n## Rationale\nThe print template is parsed as HTML in a same-origin iframe. Raw `title` and `subtitle` values can therefore terminate the intended elements and inject executable markup. The implementation now applies `escapeHtml` to both values before interpolation, preserving display text while preventing element and script injection.",
+    "finding_class": "dynamic",
+    "agent_id": "9e164682",
+    "agent_name": "QR XSS Reporting"
+  }
+]

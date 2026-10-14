@@ -151,7 +151,14 @@ const App = () => (
              />
               <Route path="/serial-batch" element={<SerialBatch />} />
               <Route path="/purchase-orders" element={<PurchaseOrders />} />
-              <Route path="/locations" element={<Locations />} />
+              <Route
+                path="/locations"
+                element={
+                  <WriteAccessRoute>
+                    <Locations />
+                  </WriteAccessRoute>
+                }
+              />
               <Route path="/bundles" element={<Bundles />} />
               <Route path="/reports" element={<ScheduledReports />} />
            </Route>

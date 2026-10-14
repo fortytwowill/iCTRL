@@ -43,6 +43,7 @@ interface MappedItem {
   unit_value: number | null;
   vendor_code: string | null;
   abc_curve: "A" | "B" | "C" | null;
+   location_id: string | null;
   // Generated
   item_code: string;
   _rowIndex: number;
@@ -60,6 +61,7 @@ const DB_COLUMNS = [
   { key: "unit_value",        label: "Unit Value ($)",       required: false, type: "number"  },
   { key: "vendor_code",label: "Vendor Code",   required: false, type: "string"  },
   { key: "abc_curve",         label: "ABC Classification",  required: false, type: "abc"     },
+   { key: "location_id", label: "Location ID", required: false, type: "string" },
 ] as const;
 
 type DbColumnKey = typeof DB_COLUMNS[number]["key"];
@@ -447,7 +449,35 @@ export default function SetupWizard() {
     } catch {
       // Continue with server-enforced checks if plan lookup fails.
     }
+    // Ensure a default location exists for imported items
+    const { data: existingLocations } = await supabase
+      .from("locations")
+      .select("id")
+      .limit(1);
 
+    let defaultLocationId: string | null = existingLocations?.[0]?.id || null;
+
+    if (!defaultLocationId) {
+      const { data: newLoc, error: locError } = await supabase
+        .from("locations")
+        .insert({ name: "Main Warehouse", is_active: true })
+        .select("id")
+        .single();
+
+      if (locError) {
+        console.error("Failed to create default location:", locError);
+      } else {
+        defaultLocationId = newLoc.id;
+      }
+    }
+
+    // Assign default location to items missing one
+    if (defaultLocationId) {
+      validItems = validItems.map((item) => ({
+        ...item,
+        location_id: item.location_id || defaultLocationId,
+      }));
+    }
     setIsImporting(true);
     setImportProgress(0);
     setImportErrors([]);

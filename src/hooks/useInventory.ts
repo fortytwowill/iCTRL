@@ -53,7 +53,7 @@ export function useItems() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("items")
-        .select("*, vendors(id, name, contact_info)")
+        .select("*, vendors(id, name, contact_info), locations(id, name)")
         .order("item_code");
       if (error) throw error;
       return data as Item[];
@@ -358,11 +358,11 @@ function buildTransactionLogQuery(
       ? table.select(`*,
         profile:profiles!transaction_logs_user_id_fkey(id, full_name),
         projects(*),
-        items!inner(*, vendors(id, name, contact_info))`)
+        items!inner(*, vendors(id, name, contact_info), locations(id, name))`)
       : table.select(`*,
         profile:profiles!transaction_logs_user_id_fkey(id, full_name),
         projects(*),
-        items(*, vendors(id, name, contact_info))`);
+        items(*, vendors(id, name, contact_info), locations(id, name))`);
   } else {
     query = category
       ? table.select("created_at, items!inner(category)")

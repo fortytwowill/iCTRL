@@ -30,6 +30,7 @@ export interface Item {
   unit_value: number;
   created_at: string;
   reorder_point: number | null;
+  location_id: string | null;
   updated_at: string;
   vendors?: Pick<Vendor, "id" | "name" | "contact_info"> | null;
 }
