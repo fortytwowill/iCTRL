@@ -1,5 +1,5 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, Group, Stack, Text } from "@mantine/core";
 import { ScannedCheckoutItem } from "@/types/inventory";
 
 interface ScannedItemsListProps {
@@ -15,69 +15,74 @@ export function ScannedItemsList({
 }: ScannedItemsListProps) {
   if (items.length === 0) {
     return (
-      <div className="text-center py-8 text-muted-foreground">
-        <p className="text-sm">No items scanned yet</p>
-        <p className="text-xs mt-1">Scan item barcodes to add them</p>
-      </div>
+      <Stack align="center" py="xl" gap="xs">
+        <Text size="sm" c="dimmed">No items scanned yet</Text>
+        <Text size="xs" c="dimmed">Scan item barcodes to add them</Text>
+      </Stack>
     );
   }
 
   return (
-    <div className="space-y-2">
+    <Stack gap="xs">
       {items.map(({ item, quantity }) => (
-        <div
+        <Group
           key={item.item_code}
-          className="flex items-center gap-2 rounded-lg border bg-card px-2.5 py-2 success-flash"
+          className="success-flash"
+          justify="space-between"
+          p="xs"
+          style={{ borderRadius: "var(--mantine-radius-lg)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-card)" }}
+          wrap="nowrap"
         >
-          <div className="flex-1 min-w-0">
-            <p className="truncate text-xs font-medium sm:text-sm">{item.description}</p>
-            <p className="text-xs text-muted-foreground font-mono">{item.item_code}</p>
-            <p className="text-xs text-muted-foreground mt-1">
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Text size="sm" fw={500} truncate>{item.description}</Text>
+            <Text size="xs" c="dimmed" ff="monospace">{item.item_code}</Text>
+            <Text size="xs" c="dimmed" mt={4}>
               Available: <strong>{item.amount}</strong>
-            </p>
+            </Text>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <Group gap={4} wrap="nowrap">
             <Button
-              variant="outline"
-              size="icon"
-              className="h-6.5 w-6.5"
+              variant="default"
+              size="compact-sm"
               onClick={() => onUpdateQuantity(item.item_code, -1)}
               disabled={quantity <= 1}
               aria-label={`Decrease quantity for ${item.item_code}`}
+              p={4}
             >
-              <Minus className="h-3 w-3" />
+              <Minus size={12} />
             </Button>
-            <span className="w-6 text-center text-xs font-bold sm:text-sm">{quantity}</span>
+            <Text size="sm" fw={700} w={24} ta="center">{quantity}</Text>
             <Button
-              variant="outline"
-              size="icon"
-              className="h-6.5 w-6.5"
+              variant="default"
+              size="compact-sm"
               onClick={() => onUpdateQuantity(item.item_code, 1)}
               disabled={quantity >= item.amount}
               aria-label={`Increase quantity for ${item.item_code}`}
+              p={4}
             >
-              <Plus className="h-3 w-3" />
+              <Plus size={12} />
             </Button>
             <Button
-              variant="ghost"
-              size="icon"
-              className="h-6.5 w-6.5 text-destructive hover:text-destructive"
+              variant="subtle"
+              color="red"
+              size="compact-sm"
               onClick={() => onRemove(item.item_code)}
               aria-label={`Remove ${item.item_code} from checkout`}
+              p={4}
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 size={14} />
             </Button>
-          </div>
-        </div>
+          </Group>
+        </Group>
       ))}
 
-      <div className="flex items-center justify-between border-t pt-2">
-        <span className="text-sm text-muted-foreground">Total items:</span>
-        <span className="text-sm font-bold">
+      <Group justify="space-between" pt="xs" style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}>
+        <Text size="sm" c="dimmed">Total items:</Text>
+        <Text size="sm" fw={700}>
           {items.reduce((sum, { quantity }) => sum + quantity, 0)}
-        </span>
-      </div>
-    </div>
+        </Text>
+      </Group>
+    </Stack>
   );
 }

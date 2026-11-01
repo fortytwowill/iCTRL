@@ -1,16 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Save } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Modal, Button, TextInput, Select, Stack, Group, NumberInput, Text } from "@mantine/core";
 import { TransactionLog } from "@/types/inventory";
 import { useCategories, useItems, useProjects, useUpdateTransactionLog } from "@/hooks/useInventory";
 
@@ -50,27 +40,21 @@ export function TransactionLogEditDialog({
   const [itemCategory, setItemCategory] = useState("");
 
   useEffect(() => {
-    if (!log || !open) return;
-    const initialTransactionType = (log.transaction_type || "checkout") as TransactionType;
-    const initialEntryType =
-      (log.entry_type as EditEntryType | null) ||
-      (initialTransactionType === "checkout" ? "checkout" : "restock");
-
-    setItemCode(log.item_code);
-    setProjectId(log.project_id || "");
-    setQuantity(log.quantity || 1);
-    setTransactionType(initialTransactionType);
-    setEntryType(initialEntryType);
-    setCreatedAtLocal(toLocalDateTimeInput(log.created_at));
-    setItemCategory(log.items?.category || "");
+    if (log && open) {
+      setItemCode(log.item_code);
+      setProjectId(log.project_id || "");
+      setQuantity(log.quantity);
+      setCreatedAtLocal(toLocalDateTimeInput(log.created_at));
+      setItemCategory(log.items?.category || "");
+      setTransactionType(log.entry_type === "checkout" ? "checkout" : "restock");
+      setEntryType(log.entry_type as EditEntryType);
+    }
   }, [log, open]);
 
   useEffect(() => {
     if (transactionType === "checkout") {
       setEntryType("checkout");
-      return;
-    }
-    if (entryType === "checkout") {
+    } else if (entryType === "checkout") {
       setEntryType("restock");
     }
   }, [transactionType, entryType]);
@@ -81,8 +65,9 @@ export function TransactionLogEditDialog({
   );
 
   useEffect(() => {
-    if (!selectedItem) return;
-    setItemCategory(selectedItem.category || "");
+    if (selectedItem?.category && !itemCategory) {
+      setItemCategory(selectedItem.category);
+    }
   }, [selectedItem]);
 
   if (!log) return null;
@@ -91,165 +76,105 @@ export function TransactionLogEditDialog({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (quantity <= 0) return;
+    if (!itemCode || !quantity || quantity <= 0) return;
     if (isProjectRequired && !projectId) return;
 
-    await updateTransactionLog.mutateAsync({
-      logId: log.id,
-      itemCode,
-      projectId: projectId || null,
+    const updated = await updateTransactionLog.mutateAsync({
+      id: log.id,
+      item_code: itemCode,
+      project_id: projectId || null,
       quantity,
-      transactionType,
-      entryType,
-      createdAt: createdAtLocal ? new Date(createdAtLocal).toISOString() : null,
-      itemCategory: itemCategory.trim() || null,
+      entry_type: entryType,
+      created_at: new Date(createdAtLocal).toISOString(),
     });
 
     onOpenChange(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Edit Transaction Log</DialogTitle>
-        </DialogHeader>
+    <Modal opened={open} onClose={() => onOpenChange(false)} title="Edit Transaction Log" size="lg">
+      <form onSubmit={handleSubmit}>
+        <Stack gap="md">
+          <Group grow>
+            <Select
+              label="Item"
+              value={itemCode}
+              onChange={(v) => setItemCode(v || "")}
+              data={items?.map((i) => ({ value: i.item_code, label: `${i.item_code} — ${i.description}` })) || []}
+              searchable
+              required
+            />
+            <TextInput
+              label="Category"
+              value={itemCategory}
+              onChange={(e) => setItemCategory(e.target.value)}
+              placeholder="Category"
+            />
+          </Group>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="rounded-lg border border-border/60 bg-secondary/20 p-3 space-y-1">
-            <p className="text-xs text-muted-foreground">Transaction ID</p>
-            <p className="font-mono text-sm break-all">{log.id}</p>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-item">Item</Label>
-              <Select value={itemCode} onValueChange={setItemCode}>
-                <SelectTrigger id="edit-item">
-                  <SelectValue placeholder="Select item" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(items || []).map((item) => (
-                    <SelectItem key={item.item_code} value={item.item_code}>
-                      {item.item_code} - {item.description}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-category">Category</Label>
-              <Input
-                id="edit-category"
-                value={itemCategory}
-                onChange={(e) => setItemCategory(e.target.value)}
-                list="category-options"
-                placeholder="Category"
-              />
-              <datalist id="category-options">
-                {(categories || []).map((category) => (
-                  <option key={category.id} value={category.name} />
-                ))}
-              </datalist>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-type">Transaction Type</Label>
-              <Select
-                value={transactionType}
-                onValueChange={(value) => setTransactionType(value as TransactionType)}
-              >
-                <SelectTrigger id="edit-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="checkout">checkout</SelectItem>
-                  <SelectItem value="restock">restock</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-entry-type">Entry Type</Label>
-              <Select
-                value={entryType}
-                onValueChange={(value) => setEntryType(value as EditEntryType)}
-                disabled={transactionType === "checkout"}
-              >
-                <SelectTrigger id="edit-entry-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {transactionType === "checkout" ? (
-                    <SelectItem value="checkout">checkout</SelectItem>
-                  ) : (
-                    <>
-                      <SelectItem value="added_item">added_item</SelectItem>
-                      <SelectItem value="restock">restock</SelectItem>
-                      <SelectItem value="return">return</SelectItem>
-                    </>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-project">{projectLabel || "Project"}</Label>
-              <Select value={projectId || "__none__"} onValueChange={(value) => setProjectId(value === "__none__" ? "" : value)}>
-                <SelectTrigger id="edit-project">
-                  <SelectValue placeholder={`Select ${(projectLabel || "project").toLowerCase()}`} />
-                </SelectTrigger>
-                <SelectContent>
-                  {!isProjectRequired && (
-                    <SelectItem value="__none__">No {(projectLabel || "project").toLowerCase()}</SelectItem>
-                  )}
-                  {(projects || []).map((project) => (
-                    <SelectItem key={project.project_id} value={project.project_id}>
-                      {project.project_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-qty">Quantity</Label>
-              <Input
-                id="edit-qty"
-                type="number"
-                min={1}
-                value={quantity}
-                onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value, 10) || 1))}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-created-at">Transaction Date / Time</Label>
-            <Input
-              id="edit-created-at"
+          <Group grow>
+            <NumberInput
+              label="Quantity"
+              value={quantity}
+              onChange={(v) => setQuantity(typeof v === "number" ? v : 1)}
+              min={1}
+              required
+            />
+            <TextInput
+              label="Created At"
               type="datetime-local"
               value={createdAtLocal}
               onChange={(e) => setCreatedAtLocal(e.target.value)}
+              required
             />
-          </div>
+          </Group>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Group grow>
+            <Select
+              label="Transaction Type"
+              value={transactionType}
+              onChange={(v) => setTransactionType((v as TransactionType) || "checkout")}
+              data={[
+                { value: "checkout", label: "Checkout" },
+                { value: "restock", label: "Restock" },
+              ]}
+              required
+            />
+            <Select
+              label="Entry Type"
+              value={entryType}
+              onChange={(v) => setEntryType((v as EditEntryType) || "checkout")}
+              data={[
+                { value: "added_item", label: "Added Item" },
+                { value: "restock", label: "Restock" },
+                { value: "checkout", label: "Checkout" },
+                { value: "return", label: "Return" },
+              ]}
+              required
+            />
+          </Group>
+
+          <Select
+            label={`${projectLabel || "Project"} ${isProjectRequired ? "*" : ""}`}
+            value={projectId || null}
+            onChange={(v) => setProjectId(v || "")}
+            data={projects?.map((p) => ({ value: p.project_id, label: p.project_name })) || []}
+            searchable
+            clearable
+            required={isProjectRequired}
+            disabled={!isProjectRequired}
+          />
+
+          <Group justify="flex-end" gap="sm" mt="md">
+            <Button variant="default" type="button" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={updateTransactionLog.isPending || !itemCode || (isProjectRequired && !projectId)}>
-              <Save className="h-4 w-4 mr-2" />
+            <Button type="submit" disabled={updateTransactionLog.isPending} leftSection={<Save size={16} />}>
               {updateTransactionLog.isPending ? "Saving..." : "Save Changes"}
             </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+          </Group>
+        </Stack>
+      </form>
+    </Modal>
   );
 }

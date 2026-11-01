@@ -1,40 +1,10 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, Mail, Clock, FileText } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
+import { Button, Card, TextInput, Select, Table, Badge, Skeleton, Switch, Modal, Text, Group, Stack } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { supabase } from "@/integrations/supabase/client";
 import type { ScheduledReport } from "@/types/inventory";
-import { toast } from "sonner";
-
-// ponytail: inline hooks — scheduled report queries are simple, avoids cross-file coordination.
-// Upgrade to useInventory.ts if reused elsewhere.
 
 const REPORT_TYPES = [
   { value: "inventory_summary", label: "Inventory Summary" },
@@ -98,9 +68,9 @@ function useCreateScheduledReport() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["scheduled_reports"] });
-      toast.success("Report schedule created");
+      notifications.show({ title: "Success", message: "Report schedule created", color: "green" });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => notifications.show({ title: "Error", message: err.message, color: "red" }),
   });
 }
 
@@ -117,7 +87,7 @@ function useToggleScheduledReport() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["scheduled_reports"] });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => notifications.show({ title: "Error", message: err.message, color: "red" }),
   });
 }
 
@@ -133,14 +103,12 @@ function useDeleteScheduledReport() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["scheduled_reports"] });
-      toast.success("Report schedule deleted");
+      notifications.show({ title: "Success", message: "Report schedule deleted", color: "green" });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => notifications.show({ title: "Error", message: err.message, color: "red" }),
   });
 }
 
-// Named helpers kept: lookup-with-fallback is a non-obvious formula that benefits from
-// a stable name at multiple call sites. Inlining would duplicate the find+?? pattern.
 function formatReportType(type: ScheduledReport["report_type"]): string {
   return REPORT_TYPES.find((r) => r.value === type)?.label ?? type;
 }
@@ -164,10 +132,15 @@ export default function ScheduledReports() {
     const emails = formEmails
       .split(",")
       .map((e) => e.trim())
- const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
- const invalidEmails = emails.filter(e => !emailRegex.test(e));
+      .filter((e) => e.length > 0);
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const invalidEmails = emails.filter(e => !emailRegex.test(e));
     if (emails.length === 0) {
-      toast.error("Enter at least one email recipient");
+      notifications.show({ title: "Error", message: "Enter at least one email recipient", color: "red" });
+      return;
+    }
+    if (invalidEmails.length > 0) {
+      notifications.show({ title: "Error", message: `Invalid email format: ${invalidEmails.join(", ")}`, color: "red" });
       return;
     }
     createReport.mutate(
@@ -184,171 +157,133 @@ export default function ScheduledReports() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <Stack gap="lg">
+      <Group justify="space-between" align="center" wrap="wrap" gap="md">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Scheduled Reports</h1>
-          <p className="text-muted-foreground">
+          <Text size="xl" fw={700}>Scheduled Reports</Text>
+          <Text size="sm" c="dimmed">
             Configure automated report delivery to your team.
-          </p>
+          </Text>
         </div>
-        <Button onClick={() => setDialogOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
+        <Button onClick={() => setDialogOpen(true)} leftSection={<Plus size={16} />}>
           Add Report
         </Button>
-      </div>
+      </Group>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
+      <Card withBorder padding="md">
+        <Stack gap="md">
+          <Text size="lg" fw={500} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <FileText size={20} />
             Report Schedules
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+          </Text>
+          
           {isLoading ? (
-            <div className="space-y-3">
+            <Stack gap="sm">
               {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-12 w-full" />
+                <Skeleton key={i} height={48} />
               ))}
-            </div>
+            </Stack>
           ) : !reports || reports.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              No scheduled reports yet. Click &quot;Add Report&quot; to create one.
-            </div>
+            <Text c="dimmed" py="xl" ta="center">
+              No scheduled reports yet. Click "Add Report" to create one.
+            </Text>
           ) : (
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Report Type</TableHead>
-                  <TableHead>Frequency</TableHead>
-                  <TableHead>Recipients</TableHead>
-                  <TableHead>Last Run</TableHead>
-                  <TableHead className="w-[80px]">Active</TableHead>
-                  <TableHead className="w-[60px]" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Report Type</Table.Th>
+                  <Table.Th>Frequency</Table.Th>
+                  <Table.Th>Recipients</Table.Th>
+                  <Table.Th>Last Run</Table.Th>
+                  <Table.Th style={{ width: 80 }}>Active</Table.Th>
+                  <Table.Th style={{ width: 60 }} />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
                 {reports.map((report) => (
-                  <TableRow key={report.id}>
-                    <TableCell className="font-medium">
+                  <Table.Tr key={report.id}>
+                    <Table.Td fw={500}>
                       {formatReportType(report.report_type)}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="flex w-fit items-center gap-1">
-                        <Clock className="h-3 w-3" />
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge variant="outline" leftSection={<Clock size={12} />}>
                         {formatFrequency(report.frequency)}
                       </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap={4} wrap="wrap">
                         {report.email_recipients.map((email, i) => (
-                          <Badge key={i} variant="secondary" className="text-xs">
-                            <Mail className="mr-1 h-3 w-3" />
+                          <Badge key={i} variant="light" size="xs" leftSection={<Mail size={12} />}>
                             {email}
                           </Badge>
                         ))}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground text-sm">
+                      </Group>
+                    </Table.Td>
+                    <Table.Td c="dimmed" style={{ fontSize: 14 }}>
                       {report.last_run_at
                         ? new Date(report.last_run_at).toLocaleDateString()
                         : "Never"}
-                    </TableCell>
-                    <TableCell>
+                    </Table.Td>
+                    <Table.Td>
                       <Switch
                         checked={report.is_active}
-                        onCheckedChange={(checked) =>
-                          toggleReport.mutate({ id: report.id, is_active: checked })
+                        onChange={(e) =>
+                          toggleReport.mutate({ id: report.id, is_active: e.currentTarget.checked })
                         }
                       />
-                    </TableCell>
-                    <TableCell>
+                    </Table.Td>
+                    <Table.Td>
                       <Button
-                        variant="ghost"
-                        size="icon"
+                        variant="subtle"
+                        color="red"
+                        size="compact-sm"
                         onClick={() => deleteReport.mutate(report.id)}
-                        className="text-destructive hover:text-destructive"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 size={16} />
                       </Button>
-                    </TableCell>
-                  </TableRow>
+                    </Table.Td>
+                  </Table.Tr>
                 ))}
-              </TableBody>
+              </Table.Tbody>
             </Table>
           )}
-        </CardContent>
+        </Stack>
       </Card>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Add Scheduled Report</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 pt-2">
-            <div className="space-y-2">
-              <Label htmlFor="report-type">Report Type</Label>
-              <Select
-                value={formType}
-                onValueChange={(v) => setFormType(v as ScheduledReport["report_type"])}
-              >
-                <SelectTrigger id="report-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {REPORT_TYPES.map((rt) => (
-                    <SelectItem key={rt.value} value={rt.value}>
-                      {rt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+      <Modal opened={dialogOpen} onClose={() => setDialogOpen(false)} title="Add Scheduled Report">
+        <Stack gap="md" py="sm">
+          <Select
+            label="Report Type"
+            value={formType}
+            onChange={(v) => setFormType((v as ScheduledReport["report_type"]) || "inventory_summary")}
+            data={REPORT_TYPES.map((rt) => ({ value: rt.value, label: rt.label }))}
+          />
 
-            <div className="space-y-2">
-              <Label htmlFor="frequency">Frequency</Label>
-              <Select
-                value={formFreq}
-                onValueChange={(v) => setFormFreq(v as ScheduledReport["frequency"])}
-              >
-                <SelectTrigger id="frequency">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {FREQUENCIES.map((f) => (
-                    <SelectItem key={f.value} value={f.value}>
-                      {f.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          <Select
+            label="Frequency"
+            value={formFreq}
+            onChange={(v) => setFormFreq((v as ScheduledReport["frequency"]) || "daily")}
+            data={FREQUENCIES.map((f) => ({ value: f.value, label: f.label }))}
+          />
 
-            <div className="space-y-2">
-              <Label htmlFor="emails">Email Recipients</Label>
-              <Input
-                id="emails"
-                placeholder="admin@example.com, manager@example.com"
-                value={formEmails}
-                onChange={(e) => setFormEmails(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Separate multiple emails with commas.
-              </p>
-            </div>
+          <TextInput
+            label="Email Recipients"
+            placeholder="admin@example.com, manager@example.com"
+            value={formEmails}
+            onChange={(e) => setFormEmails(e.target.value)}
+            description="Separate multiple emails with commas."
+          />
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleCreate} disabled={createReport.isPending}>
-                {createReport.isPending ? "Creating…" : "Create Schedule"}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+          <Group justify="flex-end" gap="sm" mt="md">
+            <Button variant="default" onClick={() => setDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleCreate} disabled={createReport.isPending}>
+              {createReport.isPending ? "Creating…" : "Create Schedule"}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </Stack>
   );
 }

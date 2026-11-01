@@ -1,29 +1,8 @@
 import * as React from 'react';
 import { format, parseISO } from 'date-fns';
 import { CalendarIcon } from 'lucide-react';
-import { DateRange } from 'react-day-picker';
 
-import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Button, Select, Modal, TextInput, Stack, Group, Text, DatePickerInput } from '@mantine/core';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { LogDateBounds, LogPeriod, parseLogDate } from '@/lib/logPeriod';
 
@@ -47,13 +26,11 @@ export function LogPeriodPicker({
   const [open, setOpen] = React.useState(false);
   const [draftStart, setDraftStart] = React.useState<string>('');
   const [draftEnd, setDraftEnd] = React.useState<string>('');
-  const [draftRange, setDraftRange] = React.useState<DateRange | undefined>();
-  const [draftMonth, setDraftMonth] = React.useState<Date | undefined>();
+  const [draftRange, setDraftRange] = React.useState<[Date | null, Date | null]>([null, null]);
   const [applyError, setApplyError] = React.useState<string | null>(null);
 
   const wide = useMediaQuery('(min-width: 768px)');
 
-  // Initialize draft from applied value when opening
   React.useEffect(() => {
     if (open) {
       if (value) {
@@ -61,24 +38,29 @@ export function LogPeriodPicker({
         setDraftEnd(value.endDate);
         const start = parseLogDate(value.startDate);
         const end = parseLogDate(value.endDate);
-        setDraftRange({ from: start || undefined, to: end || undefined });
-        setDraftMonth(start || undefined);
+        setDraftRange([start || null, end || null]);
       } else {
         setDraftStart('');
         setDraftEnd('');
-        setDraftRange(undefined);
-        // Default to latest available record's month if no value
-        if (bounds?.latest) {
-          setDraftMonth(parseISO(bounds.latest));
-        }
+        setDraftRange([null, null]);
       }
       setApplyError(null);
     }
   }, [open, value, bounds]);
 
-  // Derive year bounds for jump controls
+  const minDate = React.useMemo(() => {
+    if (bounds?.earliest) return parseISO(bounds.earliest);
+    if (value?.startDate) return parseLogDate(value.startDate) || undefined;
+    return undefined;
+  }, [bounds, value]);
+
+  const maxDate = React.useMemo(() => {
+    if (bounds?.latest) return parseISO(bounds.latest);
+    if (value?.endDate) return parseLogDate(value.endDate) || undefined;
+    return undefined;
+  }, [bounds, value]);
+
   const minYear = React.useMemo(() => {
-    if (!bounds && !value) return new Date().getFullYear() - 5;
     const years: number[] = [];
     if (bounds?.earliest) years.push(parseISO(bounds.earliest).getFullYear());
     if (bounds?.latest) years.push(parseISO(bounds.latest).getFullYear());
@@ -88,7 +70,6 @@ export function LogPeriodPicker({
   }, [bounds, value]);
 
   const maxYear = React.useMemo(() => {
-    if (!bounds && !value) return new Date().getFullYear() + 1;
     const years: number[] = [];
     if (bounds?.earliest) years.push(parseISO(bounds.earliest).getFullYear());
     if (bounds?.latest) years.push(parseISO(bounds.latest).getFullYear());
@@ -97,25 +78,16 @@ export function LogPeriodPicker({
     return years.length ? Math.max(...years) : new Date().getFullYear() + 1;
   }, [bounds, value]);
 
-  const years = React.useMemo(
-    () => Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i),
-    [minYear, maxYear]
-  );
-
-  const months = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'
-  ];
-
-  const handleSelect = (range: DateRange | undefined) => {
-    setDraftRange(range);
-    if (range?.from) {
-      setDraftStart(format(range.from, 'yyyy-MM-dd'));
+  const handleRangeChange = (val: [Date | null, Date | null]) => {
+    setDraftRange(val);
+    if (val[0]) {
+      setDraftStart(format(val[0], 'yyyy-MM-dd'));
+    } else {
+      setDraftStart('');
     }
-    if (range?.to) {
-      setDraftEnd(format(range.to, 'yyyy-MM-dd'));
-    } else if (range?.from && !range.to) {
-      // Clear end if only from is selected (partial range)
+    if (val[1]) {
+      setDraftEnd(format(val[1], 'yyyy-MM-dd'));
+    } else {
       setDraftEnd('');
     }
   };
@@ -125,8 +97,7 @@ export function LogPeriodPicker({
     setDraftStart(val);
     const date = parseLogDate(val);
     if (date) {
-      setDraftRange(prev => ({ ...prev, from: date }));
-      if (!draftMonth) setDraftMonth(date);
+      setDraftRange(prev => [date, prev[1]]);
     }
   };
 
@@ -135,23 +106,7 @@ export function LogPeriodPicker({
     setDraftEnd(val);
     const date = parseLogDate(val);
     if (date) {
-      setDraftRange(prev => ({ ...prev, to: date }));
-    }
-  };
-
-  const handleMonthJump = (monthIndex: string) => {
-    if (draftMonth) {
-      const newMonth = new Date(draftMonth);
-      newMonth.setMonth(parseInt(monthIndex));
-      setDraftMonth(newMonth);
-    }
-  };
-
-  const handleYearJump = (year: string) => {
-    if (draftMonth) {
-      const newMonth = new Date(draftMonth);
-      newMonth.setFullYear(parseInt(year));
-      setDraftMonth(newMonth);
+      setDraftRange(prev => [prev[0], date]);
     }
   };
 
@@ -197,146 +152,93 @@ export function LogPeriodPicker({
   }, [draftStart, draftEnd, startValid, endValid]);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" className="w-full justify-start text-left font-normal">
-          <CalendarIcon className="mr-2 h-4 w-4" />
-          {triggerLabel}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[48rem] max-h-[calc(100dvh-2rem)] overflow-y-auto p-3 md:p-6">
-        <DialogHeader>
-          <DialogTitle>Choose period</DialogTitle>
-          <DialogDescription>
-            Filter the logs and export the same period. Both dates are included. Dates use your local timezone.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4 py-4">
+    <>
+      <Button variant="default" onClick={() => setOpen(true)} fullWidth style={{ justifyContent: 'flex-start' }}>
+        <CalendarIcon size={16} style={{ marginRight: 8 }} />
+        {triggerLabel}
+      </Button>
+      <Modal opened={open} onClose={() => setOpen(false)} title="Choose period" size={wide ? "xl" : "md"}>
+        <Stack gap="md">
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading available dates…</p>
+            <Text size="sm" c="dimmed">Loading available dates…</Text>
           ) : error ? (
-            <div className="space-y-2">
-              <p className="text-sm text-destructive">Couldn't load available dates.</p>
-              <Button variant="outline" size="sm" onClick={onRetry}>
+            <Stack gap="xs">
+              <Text size="sm" c="red">Couldn't load available dates.</Text>
+              <Button variant="default" size="xs" onClick={onRetry}>
                 Retry
               </Button>
-            </div>
+            </Stack>
           ) : !bounds ? (
-            <p className="text-sm text-muted-foreground">No logs available for the current filters.</p>
+            <Text size="sm" c="dimmed">No logs available for the current filters.</Text>
           ) : (
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">{availabilityLabel}</p>
-              <p className="text-xs text-muted-foreground">Some dates within this span may have no logs.</p>
-            </div>
+            <Stack gap="xs">
+              <Text size="sm" c="dimmed">{availabilityLabel}</Text>
+              <Text size="xs" c="dimmed">Some dates within this span may have no logs.</Text>
+            </Stack>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="start-date">Start date</Label>
-              <Input
-                id="start-date"
-                type="date"
-                value={draftStart}
-                onChange={handleStartChange}
-                disabled={isLoading || !!error}
-                min={`${minYear}-01-01`}
-                max={`${maxYear}-12-31`}
-                aria-invalid={!!applyError && !draftStart}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="end-date">End date</Label>
-              <Input
-                id="end-date"
-                type="date"
-                value={draftEnd}
-                onChange={handleEndChange}
-                disabled={isLoading || !!error}
-                min={`${minYear}-01-01`}
-                max={`${maxYear}-12-31`}
-                aria-invalid={!!applyError && !draftEnd}
-              />
-            </div>
-          </div>
+          <Group grow>
+            <TextInput
+              label="Start date"
+              type="date"
+              value={draftStart}
+              onChange={handleStartChange}
+              disabled={isLoading || !!error}
+              min={`${minYear}-01-01`}
+              max={`${maxYear}-12-31`}
+              error={!!applyError && !draftStart}
+            />
+            <TextInput
+              label="End date"
+              type="date"
+              value={draftEnd}
+              onChange={handleEndChange}
+              disabled={isLoading || !!error}
+              min={`${minYear}-01-01`}
+              max={`${maxYear}-12-31`}
+              error={!!applyError && !draftEnd}
+            />
+          </Group>
 
           {applyError && (
-            <p className="text-sm text-destructive" role="alert">
+            <Text size="sm" c="red" role="alert">
               {applyError}
-            </p>
+            </Text>
           )}
 
-          <div className="space-y-2">
-            <div className="flex gap-2">
-              <Select onValueChange={handleMonthJump} disabled={!draftMonth}>
-                <SelectTrigger className="w-[140px]">
-                  <SelectValue placeholder="Jump to month" />
-                </SelectTrigger>
-                <SelectContent>
-                  {months.map((m, i) => (
-                    <SelectItem key={m} value={String(i)}>
-                      {m}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select onValueChange={handleYearJump} disabled={!draftMonth}>
-                <SelectTrigger className="w-[100px]">
-                  <SelectValue placeholder="Jump to year" />
-                </SelectTrigger>
-                <SelectContent>
-                  {years.map(y => (
-                    <SelectItem key={y} value={String(y)}>
-                      {y}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <Calendar
-              mode="range"
-              selected={draftRange}
-              onSelect={handleSelect}
-              month={draftMonth}
-              onMonthChange={setDraftMonth}
-              numberOfMonths={wide ? 2 : 1}
-              fromYear={minYear}
-              toYear={maxYear}
-              showOutsideDays
-              fixedWeeks
-              disabled={[
-                { before: new Date(minYear, 0, 1) },
-                { after: new Date(maxYear, 11, 31) },
-              ]}
-              classNames={{
-                head_cell: "h-11 w-11 text-center font-normal",
-                cell: "h-11 w-11 text-center p-0",
-                day: "h-11 w-11 p-0",
-              }}
-            />
-          </div>
+          <DatePickerInput
+            type="range"
+            label="Calendar"
+            placeholder="Pick dates range"
+            value={draftRange}
+            onChange={handleRangeChange}
+            minDate={minDate}
+            maxDate={maxDate}
+            numberOfColumns={wide ? 2 : 1}
+            size="md"
+          />
 
           <div aria-live="polite" className="sr-only">
-            {draftRange?.from && draftRange?.to
-              ? `Selected period: ${format(draftRange.from, 'MMM d, yyyy')} to ${format(draftRange.to, 'MMM d, yyyy')}`
-              : draftRange?.from
-              ? `Start date selected: ${format(draftRange.from, 'MMM d, yyyy')}. Select end date.`
+            {draftRange[0] && draftRange[1]
+              ? `Selected period: ${format(draftRange[0], 'MMM d, yyyy')} to ${format(draftRange[1], 'MMM d, yyyy')}`
+              : draftRange[0]
+              ? `Start date selected: ${format(draftRange[0], 'MMM d, yyyy')}. Select end date.`
               : 'No dates selected.'}
           </div>
-        </div>
 
-        <DialogFooter className="flex-col sm:flex-row gap-2">
-          <Button variant="outline" onClick={handleAllDates}>
-            All dates
-          </Button>
-          <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
-          <Button onClick={handleApply} disabled={isApplyDisabled}>
-            Apply period
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <Group justify="flex-end" gap="xs" mt="md">
+            <Button variant="default" onClick={handleAllDates}>
+              All dates
+            </Button>
+            <Button variant="default" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleApply} disabled={isApplyDisabled}>
+              Apply period
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </>
   );
 }

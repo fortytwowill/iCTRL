@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Camera, CameraOff, Keyboard } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { Button, TextInput, Text, Stack, Group } from "@mantine/core";
 import { useItems } from "@/hooks/useInventory";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
@@ -130,26 +128,29 @@ function ScannerContainer({
 
   return (
     <div
-      className={cn(
-        "relative overflow-hidden rounded-xl border-2 border-dashed",
-        isScanning ? "border-primary scanner-pulse" : "border-border",
-      )}
-      style={{ minHeight: 280 }}
+      style={{
+        position: "relative",
+        overflow: "hidden",
+        borderRadius: "var(--mantine-radius-xl)",
+        border: `2px dashed ${isScanning ? "var(--mantine-color-blue-filled)" : "var(--mantine-color-default-border)"}`,
+        minHeight: 280,
+      }}
+      className={isScanning ? "scanner-pulse" : undefined}
     >
       {/* The ONLY element html5-qrcode is allowed to mutate */}
-      <div id={targetIdRef.current} className="absolute inset-0" />
+      <div id={targetIdRef.current} style={{ position: "absolute", inset: 0 }} />
 
       {!isScanning && (
-        <div className="absolute inset-0 flex items-center justify-center bg-secondary/50">
-          <div className="text-center">
-            <Camera className="h-12 w-12 mx-auto mb-2 text-muted-foreground animate-pulse" />
-            <p className="text-sm text-muted-foreground">Starting camera...</p>
+        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "var(--mantine-color-gray-light-hover)" }}>
+          <div style={{ textAlign: "center" }}>
+            <Camera size={48} style={{ margin: "0 auto 8px", color: "var(--mantine-color-dimmed)" }} className="animate-pulse" />
+            <Text size="sm" c="dimmed">Starting camera...</Text>
           </div>
         </div>
       )}
 
       {isScanning && (
-        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent scan-line" />
+        <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 4, background: "linear-gradient(to right, transparent, var(--mantine-color-blue-filled), transparent)" }} className="scan-line" />
       )}
     </div>
   );
@@ -219,18 +220,18 @@ export function BarcodeScanner({
   };
 
   return (
-    <div className={cn("space-y-4", className)}>
+    <Stack gap="md" className={className}>
       {/* Mode Toggle */}
-      <div className="flex gap-2">
-        <Button variant={useCamera ? "default" : "outline"} size="sm" onClick={activateCamera} className="flex-1">
-          <Camera className="h-4 w-4 mr-2" />
+      <Group gap="xs">
+        <Button variant={useCamera ? "filled" : "default"} size="compact-sm" onClick={activateCamera} style={{ flex: 1 }}>
+          <Camera size={16} style={{ marginRight: 8 }} />
           Camera
         </Button>
-        <Button variant={!useCamera ? "default" : "outline"} size="sm" onClick={activateManual} className="flex-1">
-          <Keyboard className="h-4 w-4 mr-2" />
+        <Button variant={!useCamera ? "filled" : "default"} size="compact-sm" onClick={activateManual} style={{ flex: 1 }}>
+          <Keyboard size={16} style={{ marginRight: 8 }} />
           Manual
         </Button>
-      </div>
+      </Group>
 
       {/* Scanner View */}
       {useCamera && isActive && !scannerError ? (
@@ -245,14 +246,19 @@ export function BarcodeScanner({
       {/* Scanner Error */}
       {scannerError && useCamera && (
         <div
-          className="relative overflow-hidden rounded-xl border-2 border-dashed border-border"
-          style={{ minHeight: 280 }}
+          style={{
+            position: "relative",
+            overflow: "hidden",
+            borderRadius: "var(--mantine-radius-xl)",
+            border: "2px dashed var(--mantine-color-default-border)",
+            minHeight: 280,
+          }}
         >
-          <div className="absolute inset-0 flex items-center justify-center bg-secondary/50">
-            <div className="text-center p-4">
-              <CameraOff className="h-12 w-12 mx-auto mb-2 text-destructive" />
-              <p className="text-sm text-destructive">{scannerError}</p>
-              <Button variant="outline" size="sm" onClick={activateManual} className="mt-4">
+          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "var(--mantine-color-gray-light-hover)" }}>
+            <div style={{ textAlign: "center", padding: 16 }}>
+              <CameraOff size={48} style={{ margin: "0 auto 8px", color: "var(--mantine-color-red-filled)" }} />
+              <Text size="sm" c="red">{scannerError}</Text>
+              <Button variant="default" size="compact-sm" onClick={activateManual} mt="md">
                 Use Manual Entry
               </Button>
             </div>
@@ -262,43 +268,43 @@ export function BarcodeScanner({
 
       {/* Manual Entry */}
       {(!useCamera || !isActive) && (
-        <form onSubmit={handleManualSubmit} className="flex flex-col gap-2 sm:flex-row relative">
-          <div className="relative w-full sm:flex-1">
-            <Input
-              type="text"
+        <form onSubmit={handleManualSubmit} style={{ display: "flex", flexDirection: "column", gap: 8, position: "relative" }} className="sm:flex-row">
+          <div style={{ position: "relative", flex: 1 }}>
+            <TextInput
               value={manualCode}
-              onChange={(e) => setManualCode(e.target.value)}
+              onChange={(e) => setManualCode(e.currentTarget.value)}
               onFocus={() => setIsFocused(true)}
               onBlur={() => {
                 // Delay hiding dropdown so clicks can register on the <li> elements
                 setTimeout(() => setIsFocused(false), 150);
               }}
               placeholder={placeholder}
-              className="w-full"
               autoFocus
             />
             {/* Auto-complete Dropdown */}
             {isFocused && filteredItems.length > 0 && (
-              <ul className="absolute left-0 mt-1 w-full max-h-[300px] overflow-auto rounded-md border border-border bg-popover shadow-md z-50">
+              <ul style={{ position: "absolute", left: 0, marginTop: 4, width: "100%", maxHeight: 300, overflow: "auto", borderRadius: "var(--mantine-radius-md)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-body)", boxShadow: "var(--mantine-shadow-md)", zIndex: 50 }}>
                 {filteredItems.map((item) => (
                   <li
                     key={item.item_code}
-                    className="cursor-pointer px-3 py-2 text-sm text-popover-foreground hover:bg-muted"
+                    style={{ cursor: "pointer", padding: "8px 12px", fontSize: 14, color: "var(--mantine-color-text)" }}
                     onMouseDown={(e) => {
                       e.preventDefault(); // Prevents input from losing focus immediately BEFORE the click fires
                       setManualCode("");
                       onScan(item.item_code);
                     }}
+                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "var(--mantine-color-gray-light-hover)"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "transparent"; }}
                   >
-                    <div className="font-semibold flex items-center gap-2">
+                    <div style={{ fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
                       <span>{item.item_code}</span>
                       {item.vendor_code && (
-                        <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground overflow-hidden text-ellipsis whitespace-nowrap max-w-[120px]">
+                        <span style={{ borderRadius: "var(--mantine-radius-sm)", backgroundColor: "var(--mantine-color-gray-light)", padding: "2px 6px", fontSize: 10, fontWeight: 500, color: "var(--mantine-color-dimmed)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 120 }}>
                           {item.vendor_code}
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-muted-foreground truncate">{item.description}</div>
+                    <div style={{ fontSize: 12, color: "var(--mantine-color-dimmed)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</div>
                   </li>
                 ))}
               </ul>
@@ -306,16 +312,16 @@ export function BarcodeScanner({
             
             {/* No items found visual cue */}
             {isFocused && manualCode.trim().length > 0 && filteredItems.length === 0 && items && (
-              <div className="absolute left-0 mt-1 w-full rounded-md border border-border bg-popover shadow-md z-50 p-3 text-sm text-muted-foreground text-center">
+              <div style={{ position: "absolute", left: 0, marginTop: 4, width: "100%", borderRadius: "var(--mantine-radius-md)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-body)", boxShadow: "var(--mantine-shadow-md)", zIndex: 50, padding: 12, fontSize: 14, color: "var(--mantine-color-dimmed)", textAlign: "center" }}>
                 No items found
               </div>
             )}
           </div>
-          <Button type="submit" className="w-full sm:w-auto" disabled={!manualCode.trim()}>
+          <Button type="submit" disabled={!manualCode.trim()}>
             Enter
           </Button>
         </form>
       )}
-    </div>
+    </Stack>
   );
 }

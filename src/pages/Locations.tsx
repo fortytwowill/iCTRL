@@ -1,36 +1,6 @@
 import { useState } from "react";
 import { MapPin, Plus, Pencil, Trash2, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Button, Card, TextInput, Switch, Table, Badge, Skeleton, Modal, Text, Group, Stack, ActionIcon } from "@mantine/core";
 import {
   useLocations,
   useCreateLocation,
@@ -61,42 +31,35 @@ function LocationForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="loc-name">Name</Label>
-        <Input
-          id="loc-name"
+    <form onSubmit={handleSubmit}>
+      <Stack gap="md">
+        <TextInput
+          label="Name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g. Main Warehouse"
           required
         />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="loc-address">Address</Label>
-        <Input
-          id="loc-address"
+        <TextInput
+          label="Address"
           value={address}
           onChange={(e) => setAddress(e.target.value)}
           placeholder="e.g. 123 Industrial Blvd"
         />
-      </div>
-      <div className="flex items-center space-x-2">
         <Switch
-          id="loc-active"
+          label="Active"
           checked={isActive}
-          onCheckedChange={setIsActive}
+          onChange={(e) => setIsActive(e.currentTarget.checked)}
         />
-        <Label htmlFor="loc-active">Active</Label>
-      </div>
-      <div className="flex justify-end gap-2 pt-2">
-        <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!name.trim()}>
-          {location ? "Update" : "Create"}
-        </Button>
-      </div>
+        <Group justify="flex-end" gap="sm" mt="md">
+          <Button variant="default" type="button" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={!name.trim()}>
+            {location ? "Update" : "Create"}
+          </Button>
+        </Group>
+      </Stack>
     </form>
   );
 }
@@ -145,126 +108,104 @@ export default function Locations() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <Stack gap="lg">
+      <Group justify="space-between" align="center" wrap="wrap" gap="md">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <MapPin className="h-6 w-6 text-teal-600" />
+          <Text size="xl" fw={700} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <MapPin size={24} color="var(--mantine-color-teal-6)" />
             Locations
-          </h1>
-          <p className="text-muted-foreground">Manage warehouses and storage locations</p>
+          </Text>
+          <Text size="sm" c="dimmed">Manage warehouses and storage locations</Text>
         </div>
         {canWrite && (
-          <Button onClick={handleCreate}>
-            <Plus className="mr-2 h-4 w-4" />
+          <Button onClick={handleCreate} leftSection={<Plus size={16} />}>
             Add Location
           </Button>
         )}
-      </div>
+      </Group>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>All Locations</CardTitle>
-            <div className="relative w-64">
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search locations..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-8"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
+      <Card withBorder padding="md">
+        <Stack gap="md">
+          <Group justify="space-between" align="center" wrap="wrap" gap="md">
+            <Text size="lg" fw={500}>All Locations</Text>
+            <TextInput
+              placeholder="Search locations..."
+              leftSection={<Search size={16} />}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              w={256}
+            />
+          </Group>
+          
           {isLoading ? (
-            <div className="space-y-2">
+            <Stack gap="xs">
               {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-12 w-full" />
+                <Skeleton key={i} height={48} />
               ))}
-            </div>
+            </Stack>
           ) : filtered.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
+            <Text ta="center" c="dimmed" py="xl">
               {search ? "No locations match your search." : "No locations yet. Add one to get started."}
-            </div>
+            </Text>
           ) : (
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Address</TableHead>
-                  <TableHead>Status</TableHead>
-                  {canWrite && <TableHead className="text-right">Actions</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Name</Table.Th>
+                  <Table.Th>Address</Table.Th>
+                  <Table.Th>Status</Table.Th>
+                  {canWrite && <Table.Th style={{ textAlign: "right" }}>Actions</Table.Th>}
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
                 {filtered.map((loc) => (
-                  <TableRow key={loc.id}>
-                    <TableCell className="font-medium">{loc.name}</TableCell>
-                    <TableCell>{loc.address || "—"}</TableCell>
-                    <TableCell>
-                      <Badge variant={loc.is_active ? "default" : "secondary"}>
+                  <Table.Tr key={loc.id}>
+                    <Table.Td fw={500}>{loc.name}</Table.Td>
+                    <Table.Td>{loc.address || "—"}</Table.Td>
+                    <Table.Td>
+                      <Badge color={loc.is_active ? "teal" : "gray"}>
                         {loc.is_active ? "Active" : "Inactive"}
                       </Badge>
-                    </TableCell>
+                    </Table.Td>
                     {canWrite && (
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleEdit(loc)}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setDeleteTarget(loc)}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </TableCell>
+                      <Table.Td style={{ textAlign: "right" }}>
+                        <Group gap="xs" justify="flex-end">
+                          <ActionIcon variant="subtle" onClick={() => handleEdit(loc)}>
+                            <Pencil size={16} />
+                          </ActionIcon>
+                          <ActionIcon variant="subtle" color="red" onClick={() => setDeleteTarget(loc)}>
+                            <Trash2 size={16} />
+                          </ActionIcon>
+                        </Group>
+                      </Table.Td>
                     )}
-                  </TableRow>
+                  </Table.Tr>
                 ))}
-              </TableBody>
+              </Table.Tbody>
             </Table>
           )}
-        </CardContent>
+        </Stack>
       </Card>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{editingLocation ? "Edit Location" : "Add Location"}</DialogTitle>
-          </DialogHeader>
-          <LocationForm
-            location={editingLocation}
-            onSubmit={handleSubmit}
-            onClose={() => setDialogOpen(false)}
-          />
-        </DialogContent>
-      </Dialog>
+      <Modal opened={dialogOpen} onClose={() => setDialogOpen(false)} title={editingLocation ? "Edit Location" : "Add Location"}>
+        <LocationForm
+          location={editingLocation}
+          onSubmit={handleSubmit}
+          onClose={() => setDialogOpen(false)}
+        />
+      </Modal>
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Location</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete "{deleteTarget?.name}"? This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+      <Modal opened={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Delete Location">
+        <Stack gap="md">
+          <Text>
+            Are you sure you want to delete "{deleteTarget?.name}"? This action cannot be undone.
+          </Text>
+          <Group justify="flex-end" gap="sm">
+            <Button variant="default" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button color="red" onClick={confirmDelete}>Delete</Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </Stack>
   );
 }

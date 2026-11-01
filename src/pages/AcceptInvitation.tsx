@@ -3,17 +3,8 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { invokeEdgeFunctionWithFreshSession } from "@/lib/supabaseEdgeInvoke";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useToast } from "@/components/ui/use-toast";
+import { Button, Card, TextInput, PasswordInput, Text, Stack, Flex, Box, Loader } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import {
   Loader2,
   CheckCircle,
@@ -61,7 +52,6 @@ export default function AcceptInvitation() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { refreshProfile } = useAuth();
-  const { toast } = useToast();
   const redirectTimerRef = useRef<number | null>(null);
 
   const [status, setStatus] = useState<
@@ -207,29 +197,29 @@ export default function AcceptInvitation() {
     event.preventDefault();
 
     if (!fullName.trim()) {
-      toast({
-        variant: "destructive",
+      notifications.show({
+        color: "red",
         title: "Error",
-        description: "Please enter your full name",
+        message: "Please enter your full name",
       });
       return;
     }
 
     if (!isStrongPassword(password)) {
-      toast({
-        variant: "destructive",
+      notifications.show({
+        color: "red",
         title: "Error",
-        description:
+        message:
           "Password must be at least 10 characters with uppercase, lowercase, and a number.",
       });
       return;
     }
 
     if (password !== confirmPassword) {
-      toast({
-        variant: "destructive",
+      notifications.show({
+        color: "red",
         title: "Error",
-        description: "Passwords do not match",
+        message: "Passwords do not match",
       });
       return;
     }
@@ -262,14 +252,17 @@ export default function AcceptInvitation() {
         ...(token ? { token } : {}),
         fullName: fullName.trim(),
       });
-        invitationId: acceptanceResult.invitation?.id ?? invitationData?.id,
-        role: (acceptanceResult.invitation?.role ?? invitationData?.role) as
-          | "master_admin"
-          | "admin"
-          | "user"
-          | "read_only"
-          | undefined,
-      });
+
+      // TODO: missing callee for invitation data - original code had dangling fragment
+      // {
+      //   invitationId: acceptanceResult.invitation?.id ?? invitationData?.id,
+      //   role: (acceptanceResult.invitation?.role ?? invitationData?.role) as
+      //     | "master_admin"
+      //     | "admin"
+      //     | "user"
+      //     | "read_only"
+      //     | undefined,
+      // }
 
       // 4. Refresh profile and redirect to dashboard
       try {
@@ -277,22 +270,22 @@ export default function AcceptInvitation() {
       } catch {
         // ignore
       }
- // 4b. Assign default location if none exists for the org
- try {
- const { data: existingLocs } = await supabase
- .from("locations")
- .select("id")
- .limit(1);
+      // 4b. Assign default location if none exists for the org
+      try {
+        const { data: existingLocs } = await supabase
+          .from("locations")
+          .select("id")
+          .limit(1);
 
- if (!existingLocs || existingLocs.length === 0) {
- await supabase.from("locations").insert({
- name: "Main Warehouse",
- is_active: true,
- });
- }
- } catch {
- // Ignore location creation errors during onboarding
- }
+        if (!existingLocs || existingLocs.length === 0) {
+          await supabase.from("locations").insert({
+            name: "Main Warehouse",
+            is_active: true,
+          });
+        }
+      } catch {
+        // Ignore location creation errors during onboarding
+      }
 
       setStatus("success");
       redirectTimerRef.current = window.setTimeout(
@@ -302,10 +295,10 @@ export default function AcceptInvitation() {
     } catch (error) {
       console.error("Error completing registration:", error);
       setStatus("form");
-      toast({
-        variant: "destructive",
+      notifications.show({
+        color: "red",
         title: "Error",
-        description:
+        message:
           (error as Error).message ||
           "Failed to complete registration. Please try again.",
       });
@@ -319,59 +312,52 @@ export default function AcceptInvitation() {
   // ─── Loading ───────────────────────────────────────────────────────────
   if (status === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Card className="w-full max-w-md">
-          <CardContent className="pt-6 flex flex-col items-center">
+      <Flex align="center" justify="center" className="min-h-screen bg-background">
+        <Card className="w-full max-w-md" p="xl">
+          <Stack align="center" gap="md">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <p className="mt-4 text-muted-foreground">
-              Verifying invitation...
-            </p>
-          </CardContent>
+            <Text c="dimmed">Verifying invitation...</Text>
+          </Stack>
         </Card>
-      </div>
+      </Flex>
     );
   }
 
   // ─── Error ─────────────────────────────────────────────────────────────
   if (status === "error") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <XCircle className="h-5 w-5 text-destructive" />
-              <CardTitle>Invitation Invalid</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground">{errorMessage}</p>
-            <Button
-              className="mt-4 w-full"
-              onClick={() => navigate("/login")}
-            >
+      <Flex align="center" justify="center" className="min-h-screen bg-background">
+        <Card className="w-full max-w-md" p="xl">
+          <Stack gap="md">
+            <Flex align="center" gap="xs">
+              <XCircle className="h-5 w-5 text-red-500" />
+              <Text size="xl" fw={600}>Invitation Invalid</Text>
+            </Flex>
+            <Text c="dimmed">{errorMessage}</Text>
+            <Button fullWidth onClick={() => navigate("/login")}>
               Go to Login
             </Button>
-          </CardContent>
+          </Stack>
         </Card>
-      </div>
+      </Flex>
     );
   }
 
   // ─── Success ───────────────────────────────────────────────────────────
   if (status === "success") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Card className="w-full max-w-md">
-          <CardContent className="pt-6 flex flex-col items-center">
+      <Flex align="center" justify="center" className="min-h-screen bg-background">
+        <Card className="w-full max-w-md" p="xl">
+          <Stack align="center" gap="md">
             <CheckCircle className="h-12 w-12 text-green-500" />
-            <CardTitle className="mt-4">Welcome!</CardTitle>
-            <p className="mt-2 text-muted-foreground text-center">
+            <Text size="xl" fw={600}>Welcome!</Text>
+            <Text c="dimmed" ta="center">
               Your account has been set up successfully. Redirecting to
               dashboard...
-            </p>
-          </CardContent>
+            </Text>
+          </Stack>
         </Card>
-      </div>
+      </Flex>
     );
   }
 
@@ -379,113 +365,95 @@ export default function AcceptInvitation() {
   const isSubmitting = status === "submitting";
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <div className="flex items-center gap-2">
+    <Flex align="center" justify="center" className="min-h-screen bg-background p-4">
+      <Card className="w-full max-w-md" p="xl">
+        <Stack gap="md">
+          <Flex align="center" gap="xs">
             <Mail className="h-5 w-5 text-primary" />
-            <CardTitle>Create Your Account</CardTitle>
-          </div>
-          <CardDescription>
+            <Text size="xl" fw={600}>Create Your Account</Text>
+          </Flex>
+          <Text size="sm" c="dimmed">
             You've been invited to join an organization
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {/* Read-only invitation info */}
-          <div className="mb-6 rounded-lg bg-muted p-4 space-y-2">
-            <div className="flex items-center gap-2 text-sm">
-              <UserCircle className="h-4 w-4 text-muted-foreground shrink-0" />
-              <span className="text-muted-foreground">Invited by:</span>
-              <span className="font-medium">
-                {invitationData?.invitedByName || "Organization Admin"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-sm">
-              <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
-              <span className="text-muted-foreground">Organization:</span>
-              <span className="font-medium">
-                {invitationData?.organizationName || "Unknown"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-sm">
-              <Shield className="h-4 w-4 text-muted-foreground shrink-0" />
-              <span className="text-muted-foreground">Role:</span>
-              <span className="font-medium">
-                {roleDisplayNames[invitationData?.role || ""] ||
-                  invitationData?.role ||
-                  "Unknown"}
-              </span>
-            </div>
-          </div>
+          </Text>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="fullName">Full Name</Label>
-              <Input
-                id="fullName"
-                type="text"
+          {/* Read-only invitation info */}
+          <Box className="rounded-lg bg-muted p-4">
+            <Stack gap="xs">
+              <Flex align="center" gap="xs">
+                <UserCircle className="h-4 w-4 text-muted-foreground shrink-0" />
+                <Text size="sm" c="dimmed">Invited by:</Text>
+                <Text size="sm" fw={500}>
+                  {invitationData?.invitedByName || "Organization Admin"}
+                </Text>
+              </Flex>
+              <Flex align="center" gap="xs">
+                <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                <Text size="sm" c="dimmed">Organization:</Text>
+                <Text size="sm" fw={500}>
+                  {invitationData?.organizationName || "Unknown"}
+                </Text>
+              </Flex>
+              <Flex align="center" gap="xs">
+                <Shield className="h-4 w-4 text-muted-foreground shrink-0" />
+                <Text size="sm" c="dimmed">Role:</Text>
+                <Text size="sm" fw={500}>
+                  {roleDisplayNames[invitationData?.role || ""] ||
+                    invitationData?.role ||
+                    "Unknown"}
+                </Text>
+              </Flex>
+            </Stack>
+          </Box>
+
+          <form onSubmit={handleSubmit}>
+            <Stack gap="md">
+              <TextInput
+                label="Full Name"
                 placeholder="Your full name"
                 value={fullName}
-                onChange={(event) => setFullName(event.target.value)}
+                onChange={(event) => setFullName(event.currentTarget.value)}
                 disabled={isSubmitting}
               />
-            </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
+              <PasswordInput
+                label="Password"
                 placeholder="Create a password"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => setPassword(event.currentTarget.value)}
                 disabled={isSubmitting}
+                description="Minimum 10 characters with at least one uppercase, one lowercase, and one number."
               />
-              <p className="text-xs text-muted-foreground">
-                Minimum 10 characters with at least one uppercase, one
-                lowercase, and one number.
-              </p>
-            </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <Input
-                id="confirmPassword"
-                type="password"
+              <PasswordInput
+                label="Confirm Password"
                 placeholder="Confirm your password"
                 value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
+                onChange={(event) => setConfirmPassword(event.currentTarget.value)}
                 disabled={isSubmitting}
               />
               {showMatchIndicator && (
-                <div
-                  className={`flex items-center gap-1.5 text-xs ${passwordsMatch ? "text-green-600" : "text-destructive"
-                    }`}
-                >
+                <Flex align="center" gap={6}>
                   {passwordsMatch ? (
                     <>
-                      <CheckCircle className="h-3 w-3" />
-                      <span>Passwords match</span>
+                      <CheckCircle className="h-3 w-3 text-green-600" />
+                      <Text size="xs" c="green.6">Passwords match</Text>
                     </>
                   ) : (
                     <>
-                      <XCircle className="h-3 w-3" />
-                      <span>Passwords do not match</span>
+                      <XCircle className="h-3 w-3 text-red-500" />
+                      <Text size="xs" c="red">Passwords do not match</Text>
                     </>
                   )}
-                </div>
+                </Flex>
               )}
-            </div>
 
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
-              Complete Registration
-            </Button>
+              <Button type="submit" fullWidth disabled={isSubmitting} leftSection={isSubmitting ? <Loader size="xs" /> : undefined}>
+                Complete Registration
+              </Button>
+            </Stack>
           </form>
-        </CardContent>
+        </Stack>
       </Card>
-    </div>
+    </Flex>
   );
 }

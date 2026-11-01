@@ -19,7 +19,7 @@ import {
   ItemBundle,
   ScheduledReport,
 } from "@/types/inventory";
-import { toast } from "sonner";
+import { notifications } from "@mantine/notifications";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   getLogPeriodBounds,
@@ -96,15 +96,15 @@ export function useCreateItem() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
-      toast.success("Item created successfully");
+      notifications.show({ color: "green", title: "Success", message: "Item created successfully" });
     },
     onError: (error) => {
       const msg = error.message || "";
       if (msg.toLowerCase().includes("plan item limit reached")) {
-        toast.error("Plan item limit reached. Upgrade your plan to add more items.");
+        notifications.show({ color: "red", title: "Error", message: "Plan item limit reached. Upgrade your plan to add more items." });
         return;
       }
-      toast.error(`Failed to create item: ${msg}`);
+      notifications.show({ color: "red", title: "Error", message: `Failed to create item: ${msg}` });
     },
   });
 }
@@ -139,9 +139,9 @@ export function useUpdateItem() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
-      toast.success("Item updated successfully");
+      notifications.show({ color: "green", title: "Success", message: "Item updated successfully" });
     },
-    onError: (error) => toast.error(`Failed to update item: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to update item: ${error.message}` }),
   });
 }
 
@@ -154,9 +154,9 @@ export function useDeleteItem() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
-      toast.success("Item deleted successfully");
+      notifications.show({ color: "green", title: "Success", message: "Item deleted successfully" });
     },
-    onError: (error) => toast.error(`Failed to delete item: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to delete item: ${error.message}` }),
   });
 }
 
@@ -213,9 +213,9 @@ export function useRestockItem() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
-      toast.success(`Stock updated to ${data.newAmount} units`);
+      notifications.show({ color: "green", title: "Success", message: `Stock updated to ${data.newAmount} units` });
     },
-    onError: (error) => toast.error(`Restock failed: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Restock failed: ${error.message}` }),
   });
 }
 
@@ -260,9 +260,9 @@ export function useCreateProject() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
-      toast.success("Project created successfully");
+      notifications.show({ color: "green", title: "Success", message: "Project created successfully" });
     },
-    onError: (error) => toast.error(`Failed to create project: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to create project: ${error.message}` }),
   });
 }
 
@@ -299,9 +299,9 @@ export function useUpdateProject() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
-      toast.success("Project updated successfully");
+      notifications.show({ color: "green", title: "Success", message: "Project updated successfully" });
     },
-    onError: (error) => toast.error(`Failed to update project: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to update project: ${error.message}` }),
   });
 }
 
@@ -314,9 +314,9 @@ export function useDeleteProject() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
-      toast.success("Project deleted successfully");
+      notifications.show({ color: "green", title: "Success", message: "Project deleted successfully" });
     },
-    onError: (error) => toast.error(`Failed to delete project: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to delete project: ${error.message}` }),
   });
 }
 
@@ -531,9 +531,9 @@ export function useUpdateTransactionLog() {
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
       queryClient.invalidateQueries({ queryKey: ["item_return_allocations"] });
-      toast.success("Transaction updated successfully");
+      notifications.show({ color: "green", title: "Success", message: "Transaction updated successfully" });
     },
-    onError: (error) => toast.error(`Failed to update transaction: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to update transaction: ${error.message}` }),
   });
 }
 
@@ -565,7 +565,7 @@ export function useCheckoutItem() {
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
     },
-    onError: (error) => toast.error(`Checkout failed: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Checkout failed: ${error.message}` }),
   });
 }
 
@@ -603,7 +603,7 @@ export function useCheckoutItemsBatch() {
       queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
       queryClient.invalidateQueries({ queryKey: ["item_return_allocations"] });
     },
-    onError: (error) => toast.error(`Checkout failed: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Checkout failed: ${error.message}` }),
   });
 }
 
@@ -638,7 +638,7 @@ export function useReturnItem() {
       queryClient.invalidateQueries({ queryKey: ["transaction_logs"] });
       queryClient.invalidateQueries({ queryKey: ["item_return_allocations"] });
     },
-    onError: (error) => toast.error(`Return failed: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Return failed: ${error.message}` }),
   });
 }
 
@@ -768,9 +768,9 @@ export function useUpdateABCThresholds() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings"] });
-      toast.success("ABC thresholds updated successfully");
+      notifications.show({ color: "green", title: "Success", message: "ABC thresholds updated successfully" });
     },
-    onError: (error) => toast.error(`Failed to update thresholds: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to update thresholds: ${error.message}` }),
   });
 }
 
@@ -803,9 +803,9 @@ export function useCreateCategory() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["categories"] });
-      toast.success("Category created successfully");
+      notifications.show({ color: "green", title: "Success", message: "Category created successfully" });
     },
-    onError: (error) => toast.error(`Failed to create category: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to create category: ${error.message}` }),
   });
 }
 
@@ -824,9 +824,9 @@ export function useUpdateCategory() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["categories"] });
-      toast.success("Category updated successfully");
+      notifications.show({ color: "green", title: "Success", message: "Category updated successfully" });
     },
-    onError: (error) => toast.error(`Failed to update category: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to update category: ${error.message}` }),
   });
 }
 
@@ -839,9 +839,9 @@ export function useDeleteCategory() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["categories"] });
-      toast.success("Category deleted successfully");
+      notifications.show({ color: "green", title: "Success", message: "Category deleted successfully" });
     },
-    onError: (error) => toast.error(`Failed to delete category: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to delete category: ${error.message}` }),
   });
 }
 
@@ -879,9 +879,9 @@ export function useCreateVendor() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vendors"] });
-      toast.success("Vendor created successfully");
+      notifications.show({ color: "green", title: "Success", message: "Vendor created successfully" });
     },
-    onError: (error) => toast.error(`Failed to create vendor: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to create vendor: ${error.message}` }),
   });
 }
 
@@ -912,9 +912,9 @@ export function useUpdateVendor() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vendors"] });
       queryClient.invalidateQueries({ queryKey: ["items"] });
-      toast.success("Vendor updated successfully");
+      notifications.show({ color: "green", title: "Success", message: "Vendor updated successfully" });
     },
-    onError: (error) => toast.error(`Failed to update vendor: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to update vendor: ${error.message}` }),
   });
 }
 
@@ -928,9 +928,9 @@ export function useDeleteVendor() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vendors"] });
       queryClient.invalidateQueries({ queryKey: ["items"] });
-      toast.success("Vendor deleted successfully");
+      notifications.show({ color: "green", title: "Success", message: "Vendor deleted successfully" });
     },
-    onError: (error) => toast.error(`Failed to delete vendor: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to delete vendor: ${error.message}` }),
   });
 }
 
@@ -1003,9 +1003,9 @@ export function useUpdateProjectLabel() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings"] });
-      toast.success("Project label updated successfully");
+      notifications.show({ color: "green", title: "Success", message: "Project label updated successfully" });
     },
-    onError: (error) => toast.error(`Failed to update label: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to update label: ${error.message}` }),
   });
 }
 // Low Stock Alerts
@@ -1036,10 +1036,10 @@ export function useDismissAlert() {
  },
  onSuccess: () => {
  queryClient.invalidateQueries({ queryKey: ["inventory_alerts"] });
- toast.success("Alert dismissed");
+ notifications.show({ color: "green", title: "Success", message: "Alert dismissed" });
  },
  onError: (error) => {
- toast.error(`Failed to dismiss alert: ${error.message}`);
+ notifications.show({ color: "red", title: "Error", message: `Failed to dismiss alert: ${error.message}` });
  },
  });
 }
@@ -1067,9 +1067,9 @@ export function useCreateSerial() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["serial_numbers"] });
-      toast.success("Serial number added");
+      notifications.show({ color: "green", title: "Success", message: "Serial number added" });
     },
-    onError: (error) => toast.error(`Failed to add serial: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to add serial: ${error.message}` }),
   });
 }
 // Batch Lots
@@ -1095,9 +1095,9 @@ export function useCreateBatch() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["batch_lots"] });
-      toast.success("Batch lot added");
+      notifications.show({ color: "green", title: "Success", message: "Batch lot added" });
     },
-    onError: (error) => toast.error(`Failed to add batch: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to add batch: ${error.message}` }),
   });
 }
 // Purchase Orders
@@ -1131,9 +1131,9 @@ export function useCreatePO() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["purchase_orders"] });
-      toast.success("Purchase order created");
+      notifications.show({ color: "green", title: "Success", message: "Purchase order created" });
     },
-    onError: (error) => toast.error(`Failed to create PO: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to create PO: ${error.message}` }),
   });
 }
 export function useReceivePO() {
@@ -1149,9 +1149,9 @@ export function useReceivePO() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["purchase_orders"] });
       queryClient.invalidateQueries({ queryKey: ["items"] });
-      toast.success("PO received and inventory updated");
+      notifications.show({ color: "green", title: "Success", message: "PO received and inventory updated" });
     },
-    onError: (error) => toast.error(`Failed to receive PO: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to receive PO: ${error.message}` }),
   });
 }
 
@@ -1179,9 +1179,9 @@ export function useCreateLocation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["locations"] });
-      toast.success("Location added");
+      notifications.show({ color: "green", title: "Success", message: "Location added" });
     },
-    onError: (error) => toast.error(`Failed to add location: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to add location: ${error.message}` }),
   });
 }
 export function useUpdateLocation() {
@@ -1213,9 +1213,9 @@ export function useUpdateLocation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["locations"] });
-      toast.success("Location updated successfully");
+      notifications.show({ color: "green", title: "Success", message: "Location updated successfully" });
     },
-    onError: (error) => toast.error(`Failed to update location: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to update location: ${error.message}` }),
   });
 }
 export function useDeleteLocation() {
@@ -1227,9 +1227,9 @@ export function useDeleteLocation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["locations"] });
-      toast.success("Location deleted successfully");
+      notifications.show({ color: "green", title: "Success", message: "Location deleted successfully" });
     },
-    onError: (error) => toast.error(`Failed to delete location: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to delete location: ${error.message}` }),
   });
 }
 // Item Bundles
@@ -1260,9 +1260,9 @@ export function useCreateBundle() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["item_bundles"] });
-      toast.success("Bundle created");
+      notifications.show({ color: "green", title: "Success", message: "Bundle created" });
     },
-    onError: (error) => toast.error(`Failed to create bundle: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to create bundle: ${error.message}` }),
   });
 }
 // Scheduled Reports
@@ -1291,8 +1291,8 @@ export function useCreateScheduledReport() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["scheduled_reports"] });
-      toast.success("Report scheduled");
+      notifications.show({ color: "green", title: "Success", message: "Report scheduled" });
     },
-    onError: (error) => toast.error(`Failed to schedule report: ${error.message}`),
+    onError: (error) => notifications.show({ color: "red", title: "Error", message: `Failed to schedule report: ${error.message}` }),
   });
 }
