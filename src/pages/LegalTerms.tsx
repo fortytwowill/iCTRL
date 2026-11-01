@@ -48,49 +48,51 @@ export default function LegalTerms() {
           </Card.Section>
 
           <Card.Section p="xl" style={{ maxHeight: "68vh", overflowY: "auto" }}>
-            <h2>1. Acceptance of Terms</h2>
-            <p>
-              By accessing or using iCTRL ("the Software"), you agree to be bound by these Terms and Conditions.
-              If you do not agree to these terms, do not use the Software.
-            </p>
+            <TypographyStylesProvider>
+              <h2>1. Acceptance of Terms</h2>
+              <p>
+                By accessing or using iCTRL ("the Software"), you agree to be bound by these Terms and Conditions.
+                If you do not agree to these terms, do not use the Software.
+              </p>
 
-            <h2>2. License</h2>
-            <p>
-              iCTRL is released under the MIT License. You are free to use, copy, modify, merge, publish,
-              distribute, sublicense, and/or sell copies of the Software, subject to the conditions of the MIT License.
-            </p>
+              <h2>2. License</h2>
+              <p>
+                iCTRL is released under the MIT License. You are free to use, copy, modify, merge, publish,
+                distribute, sublicense, and/or sell copies of the Software, subject to the conditions of the MIT License.
+              </p>
 
-            <h2>3. Self-Hosting Responsibility</h2>
-            <p>
-              iCTRL is designed to be self-hosted. You are responsible for the security, maintenance, backups,
-              and compliance of your own deployment. The iCTRL contributors provide no warranty regarding
-              the operation of your instance.
-            </p>
+              <h2>3. Self-Hosting Responsibility</h2>
+              <p>
+                iCTRL is designed to be self-hosted. You are responsible for the security, maintenance, backups,
+                and compliance of your own deployment. The iCTRL contributors provide no warranty regarding
+                the operation of your instance.
+              </p>
 
-            <h2>4. Data Privacy</h2>
-            <p>
-              All data stored in your iCTRL instance remains under your control. The Software does not transmit
-              operational data to external servers unless you explicitly configure third-party integrations.
-            </p>
+              <h2>4. Data Privacy</h2>
+              <p>
+                All data stored in your iCTRL instance remains under your control. The Software does not transmit
+                operational data to external servers unless you explicitly configure third-party integrations.
+              </p>
 
-            <h2>5. Disclaimer of Warranty</h2>
-            <p>
-              THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
-              BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-              NONINFRINGEMENT.
-            </p>
+              <h2>5. Disclaimer of Warranty</h2>
+              <p>
+                THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+                BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+                NONINFRINGEMENT.
+              </p>
 
-            <h2>6. Limitation of Liability</h2>
-            <p>
-              IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-              LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-              CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-            </p>
+              <h2>6. Limitation of Liability</h2>
+              <p>
+                IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+                LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+                CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+              </p>
 
-            <h2>7. Contact</h2>
-            <p>
-              For questions about these terms, please open an issue on the iCTRL GitHub repository.
-            </p>
+              <h2>7. Contact</h2>
+              <p>
+                For questions about these terms, please open an issue on the iCTRL GitHub repository.
+              </p>
+            </TypographyStylesProvider>
           </Card.Section>
         </Card>
       </Box>
