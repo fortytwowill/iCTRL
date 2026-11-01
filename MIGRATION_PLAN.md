@@ -50,12 +50,13 @@ Fork/copy InventoryCtrl (local clone at `/Volumes/External/WILL/InventoryCtrl`, 
 - Typecheck is clean (`npm run typecheck` exits 0).
 - **Status**: Verified.
 
-### 🚫 Step 9: Publish (BLOCKED)
-- **Status**: **BLOCKED**. The current GitHub account (`JoyciAkira`) lacks permission to create repositories in the `fortytwowill` organization. 
-- **Action Required**: User must either grant `JoyciAkira` "Create repositories" permission in the `fortytwowill` org, or authorize pushing to a different organization/personal account.
+### ✅ Step 9: Publish
+- Created `fortytwowill/iCTRL` repository on GitHub.
+- Pushed all migration steps (1-8) to the `feat/step5-github-publish` branch.
+- **Status**: Complete.
 
 ---
 
 ## Next Actions
-1. Resolve GitHub repository creation blocker (Step 9).
-2. Run full local E2E verification (Step 8) if further changes are made.
+1. Open a Pull Request from `feat/step5-github-publish` to `main` in the `fortytwowill/iCTRL` repository.
+2. Configure GitHub Actions for CI/CD if desired.
