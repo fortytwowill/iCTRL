@@ -53,7 +53,11 @@ import {
 } from "@/components/common/ListPaginationControls";
 import { useAuth } from "@/contexts/AuthContext";
 import { PREDEFINED_FORMATS } from "@/components/profile/LabelFormatSettings";
-import { LowStockBanner } from "@/components/common/LowStockBanner";
+import { PuterAIAssistant } from "@/components/PuterAIAssistant";
+
+ const DASHBOARD_VIEWED_SESSION_KEY = "analytics_dashboard_viewed";
+
+export default function Dashboard() { … }
 
 const DASHBOARD_VIEWED_SESSION_KEY = "analytics_dashboard_viewed";
 
@@ -728,6 +732,7 @@ export default function Dashboard() {
           <Button component="a" href="/reports" variant="default">
             Reports
           </Button>
+          <PuterAIAssistant />
         </Group>
       </Flex>
       <LowStockBanner />

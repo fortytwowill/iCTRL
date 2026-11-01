@@ -16,9 +16,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY package.json package-lock.json* pnpm-lock.yaml* ./
-RUN if [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile; \
-    elif [ -f package-lock.json ]; then npm ci; \
-    else npm install; fi
+RUN if [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile --prod; \
+    elif [ -f package-lock.json ]; then npm ci --omit=dev; \
+    else npm install --omit=dev; fi
 
 COPY server/ ./server/
 COPY --from=frontend /app/dist ./dist
