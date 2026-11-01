@@ -945,7 +945,7 @@ export default function Dashboard() {
       {viewMode === "table" ? (
         <Card withBorder padding={0} radius="md">
           <div style={{ overflowX: "auto" }}>
-            <Table striped highlightOnHover miw={1100}>
+            <Table withTableBorder miw={1100}>
               <Table.Thead>
                 <Table.Tr>
                   {selectionMode && (
