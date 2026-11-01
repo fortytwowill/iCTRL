@@ -3,12 +3,12 @@ FROM node:20-alpine AS frontend
 WORKDIR /app
 COPY package.json package-lock.json* pnpm-lock.yaml* ./
 RUN if [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile; \
-    elif [ -f package-lock.json ]; then npm ci; \
-    else npm install; fi
+ elif [ -f package-lock.json ]; then npm ci; \
+ else npm install; fi
 COPY . .
 RUN if [ -f pnpm-lock.yaml ]; then pnpm build; \
-    elif [ -f package-lock.json ]; then npm run build; \
-    else npm run build; fi
+ elif [ -f package-lock.json ]; then npm run build; \
+ else npm run build; fi
 
 # Stage 2: Production
 FROM node:20-alpine AS production
@@ -17,8 +17,8 @@ ENV NODE_ENV=production
 
 COPY package.json package-lock.json* pnpm-lock.yaml* ./
 RUN if [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile --prod; \
-    elif [ -f package-lock.json ]; then npm ci --omit=dev; \
-    else npm install --omit=dev; fi
+ elif [ -f package-lock.json ]; then npm ci --omit=dev; \
+ else npm install --omit=dev; fi
 
 COPY server/ ./server/
 COPY --from=frontend /app/dist ./dist
