@@ -13,7 +13,9 @@ import inventoryRouter from "./src/routes/inventory.js";
 import projectsRouter from "./src/routes/projects.js";
 import vendorsRouter from "./src/routes/vendors.js";
 import locationsRouter from "./src/routes/locations.js";
-import purchaseOrdersRouter from "./src/routes/purchase-orders.js";
+ import categoriesRouter from "./src/routes/categories.js";
+ import locationsRouter from "./src/routes/locations.js";
+ import usersRouter from "./src/routes/users.js";
 import serialBatchRouter from "./src/routes/serial-batch.js";
 import scheduledReportsRouter from "./src/routes/scheduled-reports.js";
 import bugReportsRouter from "./src/routes/bug-reports.js";
@@ -34,7 +36,9 @@ app.use("/api/locations", locationsRouter);
 app.use("/api/purchase-orders", purchaseOrdersRouter);
 app.use("/api/serial-batch", serialBatchRouter);
 app.use("/api/scheduled-reports", scheduledReportsRouter);
-app.use("/api/bug-reports", bugReportsRouter);
+ app.use("/api/categories", categoriesRouter);
+ app.use("/api/locations", locationsRouter);
+ app.use("/api/users", usersRouter);
 app.use("/api/settings", settingsRouter);
 
 // Serve Vite SPA build in production
