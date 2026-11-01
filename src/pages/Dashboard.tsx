@@ -38,14 +38,6 @@ import {
 } from "@/components/common/ListPaginationControls";
 import { toast } from "sonner";
 import {
-  trackBulkOperation,
-  trackChartInteraction,
-  trackDashboardViewed,
-  trackExportRequested,
-  trackFilterApplied,
-  trackQRCodeGenerated,
-  trackSearchPerformed,
-} from "@/lib/analytics";
 import { useAuth } from "@/contexts/AuthContext";
 import { PREDEFINED_FORMATS } from "@/components/profile/LabelFormatSettings";
  import { LowStockBanner } from "@/components/common/LowStockBanner";
@@ -167,7 +159,6 @@ export default function Dashboard() {
   useEffect(() => {
     const hasTrackedInSession = window.sessionStorage.getItem(DASHBOARD_VIEWED_SESSION_KEY) === "1";
     if (!hasTrackedInSession) {
-      trackDashboardViewed({ viewMode });
       window.sessionStorage.setItem(DASHBOARD_VIEWED_SESSION_KEY, "1");
     }
   }, [viewMode]);
@@ -177,7 +168,6 @@ export default function Dashboard() {
     if (!trimmedQuery) return;
 
     const timeoutId = window.setTimeout(() => {
-      trackSearchPerformed({
         queryLength: trimmedQuery.length,
         resultCount: filteredItems?.length ?? 0,
       });
@@ -192,7 +182,6 @@ export default function Dashboard() {
     ).length;
     if (activeFilterCount === 0) return;
 
-    trackFilterApplied({
       filterType: "dashboard",
       filterCount: activeFilterCount,
     });
@@ -225,7 +214,6 @@ export default function Dashboard() {
 
   const handleExport = async () => {
     if (filteredItems) {
-      trackExportRequested({
         exportType: "excel",
         recordCount: filteredItems.length,
         sourcePage: "dashboard",
@@ -256,7 +244,6 @@ export default function Dashboard() {
 
   const handlePrintSelectedQRCodes = () => {
     if (selectedItems.length === 0) return;
-    trackBulkOperation({
       operationType: "bulk_qr_print",
       affectedCount: selectedItems.length,
     });
@@ -799,7 +786,6 @@ export default function Dashboard() {
               className="rounded-r-none"
               onClick={() => {
                 setViewMode("table");
-                trackChartInteraction({ chartType: "inventory_view_mode", action: "filter" });
               }}
             >
               <List className="h-4 w-4" />
@@ -810,7 +796,6 @@ export default function Dashboard() {
               className="rounded-l-none"
               onClick={() => {
                 setViewMode("grid");
-                trackChartInteraction({ chartType: "inventory_view_mode", action: "filter" });
               }}
             >
               <LayoutGrid className="h-4 w-4" />
@@ -953,7 +938,6 @@ export default function Dashboard() {
                                 onClick={() => {
                                   setQrItem(item);
                                   setQrDialogOpen(true);
-                                  trackQRCodeGenerated({
                                     sourcePage: "dashboard",
                                     itemCode: item.item_code,
                                   });
@@ -1067,7 +1051,6 @@ export default function Dashboard() {
                           onClick={() => {
                             setQrItem(item);
                             setQrDialogOpen(true);
-                            trackQRCodeGenerated({
                               sourcePage: "dashboard",
                               itemCode: item.item_code,
                             });

@@ -7,7 +7,6 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { trackPasswordChanged, trackProfileNameUpdated } from "@/lib/analytics";
 import LabelFormatSettings from "@/components/profile/LabelFormatSettings";
  import { Switch } from "@/components/ui/switch";
 
@@ -81,7 +80,6 @@ export default function ProfileSettings() {
         toast.error(error.message);
         return;
       }
-      trackProfileNameUpdated();
       toast.success("Profile updated successfully.");
     } finally {
       setIsSavingName(false);
@@ -102,7 +100,6 @@ export default function ProfileSettings() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      trackPasswordChanged();
       toast.success("Password updated successfully.");
     } finally {
       setIsChangingPassword(false);

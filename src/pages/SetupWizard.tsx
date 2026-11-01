@@ -17,14 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { getPlanLimitsSnapshot } from "@/lib/planLimits";
 import {
-  trackWizardStepStarted,
-  trackWizardStepCompleted,
-  trackWizardAbandoned,
-  trackWizardCompleted,
-  trackItemCreated,
-} from "@/lib/analytics";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type WizardStep = "upload" | "map" | "configure" | "preview" | "import";
@@ -225,14 +218,12 @@ export default function SetupWizard() {
 
   // Track wizard opened
   useEffect(() => {
-    trackWizardStepStarted(1, 'upload');
   }, []);
 
   // Track step changes
   useEffect(() => {
     const stepIndex = STEPS.findIndex(s => s.key === step);
     if (stepIndex > 0) {
-      trackWizardStepCompleted(stepIndex, STEPS[stepIndex - 1].key);
     }
   }, [step]);
 
@@ -242,12 +233,10 @@ export default function SetupWizard() {
       const totalTime = Date.now() - wizardStartTimeRef.current;
       if (importResult.success > 0) {
         hasCompletedWizardRef.current = true;
-        trackWizardCompleted({
           totalSteps: STEPS.length,
           totalTimeSpentMs: totalTime,
         });
         // Track items created
-        trackItemCreated({
           itemCount: importResult.success,
           hasImage: false,
         });
@@ -261,7 +250,6 @@ export default function SetupWizard() {
       hasTrackedAbandonmentRef.current = true;
 
       const stepIndex = STEPS.findIndex((currentStep) => currentStep.key === currentStepRef.current);
-      trackWizardAbandoned({
         lastCompletedStep: Math.max(0, stepIndex),
         totalTimeSpentMs: Date.now() - wizardStartTimeRef.current,
       });
@@ -431,7 +419,6 @@ export default function SetupWizard() {
     if (validItems.length === 0) return;
 
     try {
-      const snapshot = await getPlanLimitsSnapshot();
       if (
         snapshot.maxItems !== null &&
         snapshot.currentItems + validItems.length > snapshot.maxItems

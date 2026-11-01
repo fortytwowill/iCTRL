@@ -1,13 +1,12 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   Package, ScanLine, ClipboardList, Settings,
   ArrowDownLeft, ArrowUpRight, ChevronDown, Menu, LogOut,
-  CreditCard, Zap, Clock, User, MapPin, Box, CalendarClock,
+  User, MapPin, Box, CalendarClock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,12 +21,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { getPlanDefinition, isPaidPlan } from "@/lib/planCatalog";
-import { shouldShowBillingNav, shouldShowBillingPlanCta } from "@/lib/billingAccess";
 import { fullWidthClassName } from "react-remove-scroll-bar";
-import { usePlanStatus } from "@/hooks/usePlanStatus";
 import { BugReportDialog } from "@/components/bug-report/BugReportDialog";
-
 
 const mainNavItems = [
   { path: "/", label: "Inventory", icon: Package },
@@ -49,94 +44,13 @@ const settingsSubItems = [
   { path: "/configurations", label: "Configurations", icon: Settings },
 ];
 
-// ─── Plan Banner (handles trial, expired, pending states) ─────────────────────
-function PlanBanner({
-  plan,
-  daysLeft,
-  showBillingCta,
-}: {
-  plan: string;
-  daysLeft: number | null;
-  showBillingCta: boolean;
-}) {
-  // Active trial with days remaining
-  if (plan === "trial" && daysLeft !== null) {
-    const urgent = daysLeft <= 3;
-    return (
-      <div className={cn(
-        "flex items-center justify-between px-4 py-2 text-sm",
-        urgent
-          ? "bg-destructive/10 border-b border-destructive/20 text-destructive"
-          : "bg-amber-500/10 border-b border-amber-500/20 text-amber-700 dark:text-amber-400"
-      )}>
-        <div className="flex items-center gap-2">
-          <Clock className="h-3.5 w-3.5 shrink-0" />
-          <span>
-            {`Free trial — ${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining.`}
-          </span>
-        </div>
-        {showBillingCta && (
-          <Link
-            to="/subscribe"
-            className={cn(
-              "flex items-center gap-1 font-semibold ml-4 shrink-0 hover:underline",
-              urgent ? "text-destructive" : "text-amber-700 dark:text-amber-400"
-            )}
-          >
-            <Zap className="h-3 w-3" /> Upgrade now
-          </Link>
-        )}
-      </div>
-    );
-  }
-
-  // Trial expired — read-only mode
-  if (plan === "expired") {
-    return (
-      <div className="flex items-center justify-between px-4 py-2 text-sm bg-destructive/10 border-b border-destructive/20 text-destructive">
-        <div className="flex items-center gap-2">
-          <Zap className="h-3.5 w-3.5 shrink-0" />
-          <span>
-            <strong>Trial expired.</strong> Your data is safe — subscribe to restore full access and editing.
-          </span>
-        </div>
-        {showBillingCta && (
-          <Link
-            to="/subscribe"
-            className="flex items-center gap-1 font-semibold ml-4 shrink-0 hover:underline text-destructive"
-          >
-            Subscribe now →
-          </Link>
-        )}
-      </div>
-    );
-  }
-
-  return null;
-}
-
 export function AppLayout({ children }: { children?: ReactNode }) {
   const location = useLocation();
-  const { signOut, user, profile, isAdmin, isReadOnly, role } = useAuth();
+  const { signOut, user, profile, isAdmin, isReadOnly, role: _role } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { plan, daysLeft } = usePlanStatus();
-  const visibleMainNavItems = isReadOnly || plan === "expired"
-    ? mainNavItems.filter((item) => item.path !== "/scanner")
-    : mainNavItems;
 
   const isLogsActive = location.pathname.startsWith("/logs");
   const isSettingsActive = location.pathname === "/manage" || location.pathname === "/configurations";
-  const showPlanBanner = plan !== null && ["trial", "expired"].includes(plan);
-  const canSeeBillingNav = shouldShowBillingNav(role);
-  const canSeeBillingCta = shouldShowBillingPlanCta(role);
-  const billingBadgeLabel =
-    plan === "trial"
-      ? "Trial"
-      : plan === "expired"
-        ? "Expired"
-        : isPaidPlan(plan)
-          ? getPlanDefinition(plan)?.name ?? null
-          : null;
   const userDisplayName = profile?.full_name?.trim() || user?.email?.split("@")[0] || "User";
 
   const NavLink = ({ path, label, icon: Icon, onClick }: { path: string; label: string; icon: React.ElementType; onClick?: () => void }) => {
@@ -162,20 +76,17 @@ export function AppLayout({ children }: { children?: ReactNode }) {
     <div className="min-h-screen bg-background industrial-grid">
       {/* Header */}
       <header className="sticky top-0 z-50 glass-card border-b" style={{ top: 0 }}>
-        {showPlanBanner && plan && (
-          <PlanBanner plan={plan} daysLeft={daysLeft} showBillingCta={canSeeBillingCta} />
-        )}
         <div className="container flex h-14 items-center justify-between px-4">
           <Link to="/" className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
               <Package className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="text-lg font-bold gradient-text">InventoryCTRL</span>
+            <span className="text-lg font-bold gradient-text">iCTRL</span>
           </Link>
           
           {/* Desktop Nav */}
           <nav className="hidden md:flex items-center gap-1">
-            {visibleMainNavItems.map((item) => (
+            {mainNavItems.map((item) => (
               <NavLink key={item.path} {...item} />
             ))}
 
@@ -269,20 +180,6 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                     Profile Settings
                   </Link>
                 </DropdownMenuItem>
-                {canSeeBillingNav && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
-                      <Link to="/billing-plan" className="flex items-center gap-2">
-                        <CreditCard className="h-4 w-4" />
-                        Billing & Plan
-                        {billingBadgeLabel && (
-                          <span className="ml-auto text-xs text-amber-500 font-medium">{billingBadgeLabel}</span>
-                        )}
-                      </Link>
-                    </DropdownMenuItem>
-                  </>
-                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-destructive" onClick={() => signOut()}>
                   <LogOut className="mr-2 h-4 w-4" />
@@ -308,7 +205,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                   <ThemeToggle />
                 </div>
 
-                {visibleMainNavItems.map((item) => (
+                {mainNavItems.map((item) => (
                   <NavLink key={item.path} {...item} onClick={() => setMobileMenuOpen(false)} />
                 ))}
                 
@@ -342,14 +239,6 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                   icon={User}
                   onClick={() => setMobileMenuOpen(false)}
                 />
-                {canSeeBillingNav && (
-                  <NavLink
-                    path="/billing-plan"
-                    label="Billing & Plan"
-                    icon={CreditCard}
-                    onClick={() => setMobileMenuOpen(false)}
-                  />
-                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -377,7 +266,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         <div className="flex items-center justify-around py-2">
           {[
             { path: "/", label: "Inventory", icon: Package },
-            ...(isReadOnly || plan === "expired" ? [] : [{ path: "/scanner", label: "Scanner", icon: ScanLine }]),
+            ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: ScanLine }]),
             { path: "/logs/output", label: "Logs", icon: ClipboardList },
             ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: Settings }] : []),
           ].map((item) => {

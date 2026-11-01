@@ -32,12 +32,6 @@ import {
 } from "@/lib/qrParser";
 import {
   type ScanType,
-  trackScanStarted,
-  trackScanSuccess,
-  trackScanFailed,
-  trackScanTypeChanged,
-  trackSessionCompleted,
-} from "@/lib/analytics";
 
 const SCAN_COOLDOWN_MS = 1500;
 type ScannerMode = "checkout" | "return";
@@ -154,7 +148,6 @@ export default function Scanner() {
   const handleModeChange = (nextMode: ScannerMode) => {
     if (nextMode === "return" && !canUseReturnMode) return;
     if (nextMode === mode) return;
-    trackScanTypeChanged(modeToScanType(nextMode), modeToScanType(mode));
     setMode(nextMode);
     handleReset();
   };
@@ -232,7 +225,6 @@ export default function Scanner() {
           if (item.amount <= 0) {
             playErrorBeep();
             toast.error("Item out of stock!");
-            trackScanFailed({ errorType: "out_of_stock", scanType: modeToScanType(mode) });
             return;
           }
 
@@ -245,7 +237,6 @@ export default function Scanner() {
 
         playSuccessBeep();
         toast.success(`Item found: ${item.description}`);
-        trackScanSuccess({
           scanType: modeToScanType(mode),
           itemCount: 1,
           scanDurationMs: Date.now() - scanStartTime,
@@ -255,7 +246,6 @@ export default function Scanner() {
         toast.error(
           `Code ${lookupValue} not found in the registry. Please check if the item is registered.`
         );
-        trackScanFailed({ errorType: "not_found", scanType: modeToScanType(mode) });
       } finally {
         setIsProcessing(false);
       }
@@ -281,7 +271,6 @@ export default function Scanner() {
       );
 
       if (checkoutSessionStartedAtRef.current !== null) {
-        trackSessionCompleted({
           totalItems: result.total_quantity,
           scanType: modeToScanType("checkout"),
           sessionDurationMs: Date.now() - checkoutSessionStartedAtRef.current,

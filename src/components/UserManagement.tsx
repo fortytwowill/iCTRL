@@ -9,7 +9,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/use-toast";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getPlanLimitsSnapshot, isUserLimitReached } from "@/lib/planLimits";
 import {
   Dialog,
   DialogContent,
@@ -23,10 +22,6 @@ import {
   PageSizeSelector,
 } from "@/components/common/ListPaginationControls";
 import {
-  trackInvitationCanceled,
-  trackInvitationSent,
-  trackPersonnelAdded,
-} from "@/lib/analytics";
 import { useCanWrite } from "@/hooks/useCanWrite";
 
 const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color: string }> = {
@@ -111,8 +106,6 @@ export default function UserManagement() {
 
   const refreshUserLimit = async () => {
     try {
-      const snapshot = await getPlanLimitsSnapshot();
-      const reached = isUserLimitReached(snapshot);
       setUserLimitReached(reached);
       if (reached) {
         const seatsUsed = snapshot.currentUsers + snapshot.pendingInvitations;
@@ -200,8 +193,6 @@ export default function UserManagement() {
         title: "Invitation Sent",
         description: `Invitation email sent to ${inviteEmail}. In development mode, check Supabase Dashboard → Email → Inbucket to view the email.`,
       });
-      trackPersonnelAdded();
-      trackInvitationSent({ role: inviteRole });
       setInviteEmail("");
       setInviteRole("read_only");
       setInviteDialogOpen(false);
@@ -225,7 +216,6 @@ export default function UserManagement() {
         title: "Success",
         description: "Invitation cancelled successfully",
       });
-      trackInvitationCanceled({ invitationId });
       await loadInvitations();
       await refreshUserLimit();
     }

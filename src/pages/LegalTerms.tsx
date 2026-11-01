@@ -1,67 +1,11 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Loader2, Package } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { Package } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { MarkdownDocument } from "@/components/legal/MarkdownDocument";
-import {
-  TERMS_DOCUMENT_KEY,
-  TERMS_DOCUMENT_TITLE,
-  getFallbackTermsDocument,
-  normalizeLegalDocument,
-  type LegalDocument,
-} from "@/lib/legalTerms";
+import { TERMS_DOCUMENT_TITLE } from "@/lib/legalTerms";
 
 export default function LegalTerms() {
-  const [document, setDocument] = useState<LegalDocument | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let isActive = true;
-
-    const loadTerms = async () => {
-      setIsLoading(true);
-
-      const { data, error: requestError } = await supabase
-        .from("legal_document_versions")
-        .select("id, document_key, version, title, body_markdown, summary_bullets, effective_at")
-        .eq("document_key", TERMS_DOCUMENT_KEY)
-        .eq("is_active", true)
-        .order("effective_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (!isActive) {
-        return;
-      }
-
-      if (requestError) {
-        console.error("Error loading legal terms:", requestError);
-        setDocument(getFallbackTermsDocument());
-        setIsLoading(false);
-        return;
-      }
-
-      const nextDocument = normalizeLegalDocument(data);
-      if (!nextDocument) {
-        setDocument(getFallbackTermsDocument());
-        setIsLoading(false);
-        return;
-      }
-
-      setDocument(nextDocument);
-      setIsLoading(false);
-    };
-
-    void loadTerms();
-
-    return () => {
-      isActive = false;
-    };
-  }, []);
-
   return (
     <div className="min-h-screen bg-background industrial-grid">
       <header className="border-b border-border/60 bg-background/90 backdrop-blur">
@@ -71,8 +15,8 @@ export default function LegalTerms() {
               <Package className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-medium text-muted-foreground">InventoryCTRL</p>
-              <p className="text-lg font-semibold text-foreground">Terms and Conditions</p>
+              <p className="text-sm font-medium text-muted-foreground">iCTRL</p>
+              <p className="text-lg font-semibold text-foreground">{TERMS_DOCUMENT_TITLE}</p>
             </div>
           </Link>
           <ThemeToggle />
@@ -85,48 +29,74 @@ export default function LegalTerms() {
             <div className="flex flex-col gap-6 px-6 py-6 sm:px-8 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl space-y-3">
                 <p className="text-xs font-semibold uppercase tracking-[0.28em] text-primary/90">
-                  Legal Agreement
+                  Legal Document
                 </p>
                 <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-                  {document?.title ?? TERMS_DOCUMENT_TITLE}
+                  {TERMS_DOCUMENT_TITLE}
                 </h1>
                 <p className="max-w-xl text-sm leading-6 text-muted-foreground">
-                  Review the current Terms and Conditions for access to InventoryCTRL.
+                  Review the terms governing your use of iCTRL.
                 </p>
               </div>
-
             </div>
           </div>
 
-          <CardContent className="p-0">
-            {isLoading ? (
-              <div className="flex min-h-[340px] items-center justify-center gap-3 px-6 py-12 text-muted-foreground">
-                <Loader2 className="h-5 w-5 animate-spin" />
-                <span>Loading current terms...</span>
-              </div>
-            ) : document ? (
-              <>
-                <div className="relative">
-                  <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-gradient-to-b from-background via-background/92 to-transparent" />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-gradient-to-t from-background via-background/92 to-transparent" />
-                  <div className="max-h-[68vh] overflow-y-auto px-6 py-6 sm:px-8">
-                    <MarkdownDocument markdown={document.bodyMarkdown} />
-                  </div>
-                </div>
-              </>
-            ) : null}
-          </CardContent>
-
-          <div className="flex flex-col gap-3 border-t border-border/60 bg-background/70 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-            <p className="text-xs text-muted-foreground">
-              This page is read-only. Acceptance is handled in the first-use agreement flow.
+          <div className="max-h-[68vh] overflow-y-auto px-6 py-6 sm:px-8 prose prose-sm dark:prose-invert max-w-none">
+            <h2>1. Acceptance of Terms</h2>
+            <p>
+              By accessing or using iCTRL ("the Software"), you agree to be bound by these Terms and Conditions.
+              If you do not agree to these terms, do not use the Software.
             </p>
-            <Button asChild variant="outline">
-              <Link to="/login?mode=signin">Back to Sign In</Link>
-            </Button>
+
+            <h2>2. License</h2>
+            <p>
+              iCTRL is released under the MIT License. You are free to use, copy, modify, merge, publish,
+              distribute, sublicense, and/or sell copies of the Software, subject to the conditions of the MIT License.
+            </p>
+
+            <h2>3. Self-Hosting Responsibility</h2>
+            <p>
+              iCTRL is designed to be self-hosted. You are responsible for the security, maintenance, backups,
+              and compliance of your own deployment. The iCTRL contributors provide no warranty regarding
+              the operation of your instance.
+            </p>
+
+            <h2>4. Data Privacy</h2>
+            <p>
+              All data stored in your iCTRL instance remains under your control. The Software does not transmit
+              operational data to external servers unless you explicitly configure third-party integrations.
+            </p>
+
+            <h2>5. Disclaimer of Warranty</h2>
+            <p>
+              THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+              BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+              NONINFRINGEMENT.
+            </p>
+
+            <h2>6. Limitation of Liability</h2>
+            <p>
+              IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+              LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+              CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+            </p>
+
+            <h2>7. Contact</h2>
+            <p>
+              For questions about these terms, please open an issue on the iCTRL GitHub repository.
+            </p>
           </div>
         </Card>
       </main>
+
+      <div className="flex flex-col gap-3 border-t border-border/60 bg-background/70 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+        <p className="text-xs text-muted-foreground">
+          This page is read-only. For inquiries, open an issue on GitHub.
+        </p>
+        <Button asChild variant="outline">
+          <Link to="/login?mode=signin">Back to Sign In</Link>
+        </Button>
+      </div>
     </div>
   );
 }

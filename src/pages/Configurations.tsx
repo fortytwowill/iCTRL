@@ -13,7 +13,6 @@ import { ABCThresholds } from "@/types/inventory";
 import { cn } from "@/lib/utils";
 import UserManagement from "@/components/UserManagement";
 import { useCanWrite } from "@/hooks/useCanWrite";
-import { trackSettingsChanged } from "@/lib/analytics";
 
 export default function Configurations() {
   const { canWrite } = useCanWrite();
@@ -46,7 +45,6 @@ export default function Configurations() {
   const handleSaveThresholds = () => {
     updateThresholds.mutate(formData, {
       onSuccess: () => {
-        trackSettingsChanged({
           settingCategory: "abc_thresholds",
           settingKey: "abc_thresholds",
         });
@@ -57,7 +55,6 @@ export default function Configurations() {
   const handleSaveLabel = () => {
     updateProjectLabel.mutate(labelValue, {
       onSuccess: () => {
-        trackSettingsChanged({
           settingCategory: "custom_labels",
           settingKey: "project_label",
         });

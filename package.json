@@ -1,7 +1,7 @@
 {
-  "name": "vite_react_shadcn_ts",
+  "name": "ictl",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "overrides": {
     "protobufjs": "7.5.9",
@@ -9,7 +9,11 @@
     "lodash": "4.18.1"
   },
   "scripts": {
-    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "dev:server": "tsx watch server/index.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx server/db/migrate.ts",
+    "dev": "concurrently -n web,api -c blue,green \"vite\" \"npm run dev:server\"",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
@@ -62,7 +66,6 @@
     "input-otp": "^1.4.2",
     "lucide-react": "^0.476.0",
     "next-themes": "^0.4.6",
-    "posthog-js": "^1.351.4",
     "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
     "react-day-picker": "^8.10.1",
@@ -88,6 +91,7 @@
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react-swc": "^3.11.0",
     "autoprefixer": "^10.4.21",
+    "concurrently": "^9.1.0",
     "eslint": "^9.32.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
@@ -98,6 +102,7 @@
     "postcss": "^8.5.12",
     "supabase": "^2.76.15",
     "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.0",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.38.0",
     "vite": "^5.4.19",

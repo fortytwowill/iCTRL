@@ -23,7 +23,6 @@ import {
   Building2,
   Shield,
 } from "lucide-react";
-import { trackInvitationAccepted } from "@/lib/analytics";
 
 type InvitationPreview = {
   id: string;
@@ -263,7 +262,6 @@ export default function AcceptInvitation() {
         ...(token ? { token } : {}),
         fullName: fullName.trim(),
       });
-      trackInvitationAccepted({
         invitationId: acceptanceResult.invitation?.id ?? invitationData?.id,
         role: (acceptanceResult.invitation?.role ?? invitationData?.role) as
           | "master_admin"

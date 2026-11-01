@@ -88,29 +88,12 @@ import { exportProjectItemsToExcel } from "@/lib/exportExcel";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useCanWrite } from "@/hooks/useCanWrite";
-import { getPlanLimitsSnapshot, isItemLimitReached } from "@/lib/planLimits";
 import {
   DEFAULT_PAGE_SIZE,
   PageNavigation,
   PageSizeSelector,
 } from "@/components/common/ListPaginationControls";
 import {
-  trackCategoryCreated,
-  trackExportRequested,
-  trackItemDeleted,
-  trackItemUpdated,
-  trackProjectCreated,
-  trackQRCodeGenerated,
-  trackSearchPerformed,
-  trackCategoryDeleted,
-  trackCategoryUpdated,
-  trackItemRestocked,
-  trackProjectDeleted,
-  trackProjectItemsExported,
-  trackProjectUpdated,
-  trackVendorCreated,
-  trackVendorUpdated,
-} from "@/lib/analytics";
 
 // Item Form - Full edit support for all item fields
 function ItemForm({
@@ -786,8 +769,6 @@ export default function Manage() {
   useEffect(() => {
     const refreshItemLimit = async () => {
       try {
-        const snapshot = await getPlanLimitsSnapshot();
-        const reached = isItemLimitReached(snapshot);
         setItemLimitReached(reached);
         if (reached) {
           setItemLimitMessage(
@@ -870,7 +851,6 @@ export default function Manage() {
     if (!trimmedQuery) return;
 
     const timeoutId = window.setTimeout(() => {
-      trackSearchPerformed({
         queryLength: trimmedQuery.length,
         resultCount: filteredItems?.length ?? 0,
       });
@@ -904,19 +884,16 @@ export default function Manage() {
     if (deleteConfirm.type === "item") {
       deleteItem.mutate(deleteConfirm.id, {
         onSuccess: () => {
-          trackItemDeleted({ itemCount: 1 });
         },
       });
     } else if (deleteConfirm.type === "project") {
       deleteProject.mutate(deleteConfirm.id, {
         onSuccess: () => {
-          trackProjectDeleted({ projectId: deleteConfirm.id });
         },
       });
     } else if (deleteConfirm.type === "category") {
       deleteCategory.mutate(deleteConfirm.id, {
         onSuccess: () => {
-          trackCategoryDeleted({ categoryId: deleteConfirm.id });
         },
       });
     } else if (deleteConfirm.type === "vendor") {
@@ -932,7 +909,6 @@ export default function Manage() {
         quantity,
       }, {
         onSuccess: () => {
-          trackItemRestocked({
             itemCode: restockingItem.item_code,
             quantity,
           });
@@ -963,11 +939,9 @@ export default function Manage() {
       return;
     }
 
-    trackProjectItemsExported({
       projectName: project.project_name,
       itemCount: data.length,
     });
-    trackExportRequested({
       exportType: "excel",
       recordCount: data.length,
       sourcePage: "manage",
@@ -1100,7 +1074,6 @@ export default function Manage() {
                               { ...data, original_item_code: editingItem.item_code },
                               {
                                 onSuccess: () => {
-                                  trackItemUpdated({ fieldCount: Math.max(1, updatedFieldCount) });
                                 },
                               }
                             );
@@ -1225,7 +1198,6 @@ export default function Manage() {
                                   onClick={() => {
                                     setQrItem(item);
                                     setQrDialogOpen(true);
-                                    trackQRCodeGenerated({
                                       sourcePage: "manage",
                                       itemCode: item.item_code,
                                     });
@@ -1343,14 +1315,12 @@ export default function Manage() {
                               { id: editingCategory.id, name },
                               {
                                 onSuccess: () => {
-                                  trackCategoryUpdated({ categoryId: editingCategory.id });
                                 },
                               }
                             );
                           } else {
                             createCategory.mutate(name, {
                               onSuccess: () => {
-                                trackCategoryCreated();
                               },
                             });
                           }
@@ -1487,14 +1457,12 @@ export default function Manage() {
                               { ...data, project_id: editingProject.project_id },
                               {
                                 onSuccess: () => {
-                                  trackProjectUpdated({ projectId: editingProject.project_id });
                                 },
                               }
                             );
                           } else {
                             createProject.mutate(data, {
                               onSuccess: () => {
-                                trackProjectCreated();
                               },
                             });
                           }
@@ -1667,14 +1635,12 @@ export default function Manage() {
                               { id: editingVendor.id, ...data },
                               {
                                 onSuccess: () => {
-                                  trackVendorUpdated({ vendorId: editingVendor.id });
                                 },
                               }
                             );
                           } else {
                             createVendor.mutate(data, {
                               onSuccess: () => {
-                                trackVendorCreated({ vendorName: data.name });
                               },
                             });
                           }

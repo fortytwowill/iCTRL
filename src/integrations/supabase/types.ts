@@ -208,33 +208,6 @@ export type Database = {
         }
         Relationships: []
       }
-      plan_limits: {
-        Row: {
-          plan: string
-          max_users: number | null
-          max_items: number | null
-          max_locations: number | null
-          user_roles: boolean
-          api_access: boolean
-        }
-        Insert: {
-          plan: string
-          max_users?: number | null
-          max_items?: number | null
-          max_locations?: number | null
-          user_roles?: boolean
-          api_access?: boolean
-        }
-        Update: {
-          plan?: string
-          max_users?: number | null
-          max_items?: number | null
-          max_locations?: number | null
-          user_roles?: boolean
-          api_access?: boolean
-        }
-        Relationships: []
-      }
       subscriptions: {
         Row: {
           cancel_at_period_end: boolean
@@ -250,9 +223,6 @@ export type Database = {
           pending_downgrade_plan: string | null
           plan: string
           status: string
-          stripe_customer_id: string | null
-          stripe_schedule_id: string | null
-          stripe_subscription_id: string | null
           trial_ends_at: string | null
           updated_at: string
         }
@@ -270,9 +240,6 @@ export type Database = {
           pending_downgrade_plan?: string | null
           plan?: string
           status?: string
-          stripe_customer_id?: string | null
-          stripe_schedule_id?: string | null
-          stripe_subscription_id?: string | null
           trial_ends_at?: string | null
           updated_at?: string
         }
@@ -290,9 +257,6 @@ export type Database = {
           pending_downgrade_plan?: string | null
           plan?: string
           status?: string
-          stripe_customer_id?: string | null
-          stripe_schedule_id?: string | null
-          stripe_subscription_id?: string | null
           trial_ends_at?: string | null
           updated_at?: string
         }

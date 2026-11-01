@@ -28,11 +28,6 @@ import { useCanWrite } from "@/hooks/useCanWrite";
 import { TransactionLog } from "@/types/inventory";
 import { TransactionLogEditDialog } from "@/components/transactions/TransactionLogEditDialog";
 import {
-  trackDateRangeChanged,
-  trackExportRequested,
-  trackFilterApplied,
-  trackLogsViewed,
-} from "@/lib/analytics";
 
 const OUTPUT_LOGS_VIEWED_SESSION_KEY = "analytics_logs_viewed_output";
 
@@ -101,7 +96,6 @@ export default function OutputLogs() {
   useEffect(() => {
     const hasTrackedInSession = window.sessionStorage.getItem(OUTPUT_LOGS_VIEWED_SESSION_KEY) === "1";
     if (!hasTrackedInSession) {
-      trackLogsViewed("output");
       window.sessionStorage.setItem(OUTPUT_LOGS_VIEWED_SESSION_KEY, "1");
     }
   }, []);
@@ -117,7 +111,6 @@ export default function OutputLogs() {
       .length;
     if (activeFilterCount === 0) return;
 
-    trackFilterApplied({
       filterType: "output_logs",
       filterCount: activeFilterCount,
     });
@@ -127,7 +120,6 @@ export default function OutputLogs() {
     setPeriod(next);
     if (next) {
       const bounds = getLogPeriodBounds(next);
-      trackDateRangeChanged({
         startDate: bounds.startInclusive,
         endDate: new Date(new Date(bounds.endExclusive).getTime() - 1).toISOString(),
       });
@@ -147,7 +139,6 @@ export default function OutputLogs() {
 
   const handleExport = async () => {
     if (!logs || logs.length === 0 || isExporting) return;
-    trackExportRequested({
       exportType: "excel",
       recordCount: logs.length,
       sourcePage: "output_logs",
