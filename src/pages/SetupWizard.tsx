@@ -3,21 +3,14 @@ import { useNavigate } from "react-router-dom";
 import ExcelJS from "exceljs";
 import {
   Upload, FileSpreadsheet, ArrowRight, ArrowLeft,
-  CheckCircle2, XCircle, AlertTriangle, Loader2,
+  CheckCircle2, XCircle, AlertTriangle,
   Settings2, Eye, Download, RotateCcw, Package
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
 import {
+  Button, Card, TextInput, Text, Badge, Progress, Divider,
+  Select, Switch, Group, Stack, Box, ThemeIcon, Paper, Loader
+} from "@mantine/core";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type WizardStep = "upload" | "map" | "configure" | "preview" | "import";
@@ -36,7 +29,7 @@ interface MappedItem {
   unit_value: number | null;
   vendor_code: string | null;
   abc_curve: "A" | "B" | "C" | null;
-   location_id: string | null;
+  location_id: string | null;
   // Generated
   item_code: string;
   _rowIndex: number;
@@ -52,9 +45,9 @@ const DB_COLUMNS = [
   { key: "optimal_inventory", label: "Optimal Inventory",   required: false, type: "number"  },
   { key: "restock_level",     label: "Restock Level",       required: false, type: "number"  },
   { key: "unit_value",        label: "Unit Value ($)",       required: false, type: "number"  },
-  { key: "vendor_code",label: "Vendor Code",   required: false, type: "string"  },
+  { key: "vendor_code",       label: "Vendor Code",         required: false, type: "string"  },
   { key: "abc_curve",         label: "ABC Classification",  required: false, type: "abc"     },
-   { key: "location_id", label: "Location ID", required: false, type: "string" },
+  { key: "location_id",       label: "Location ID",         required: false, type: "string"  },
 ] as const;
 
 type DbColumnKey = typeof DB_COLUMNS[number]["key"];
@@ -109,7 +102,7 @@ function autoDetectMapping(headers: string[]): Record<DbColumnKey, string> {
     optimal_inventory: ["optimalinventory", "optimal", "optqty", "targetstock"],
     restock_level:     ["restocklevel", "reorder", "reorderpoint", "minstock", "minimum"],
     unit_value:        ["unitvalue", "price", "cost", "unitcost", "unitprice", "value"],
-    vendor_code:["vendorcode", "vendor", "suppliercode", "externalitemcode", "externalcode", "oldcode", "sku", "partno", "partnumber", "barcode"],
+    vendor_code:       ["vendorcode", "vendor", "suppliercode", "externalitemcode", "externalcode", "oldcode", "sku", "partno", "partnumber", "barcode"],
     abc_curve:         ["abccurve", "abc", "abcclass", "abcclassification", "curve"],
   };
 
@@ -154,27 +147,38 @@ const STEPS: { key: WizardStep; label: string }[] = [
 function StepIndicator({ current }: { current: WizardStep }) {
   const idx = STEPS.findIndex((s) => s.key === current);
   return (
-    <div className="flex items-center justify-center gap-0 mb-8">
+    <Group justify="center" gap={0} mb="xl">
       {STEPS.map((step, i) => (
-        <div key={step.key} className="flex items-center">
-          <div className={cn(
-            "flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-colors",
-            i < idx  ? "bg-primary text-primary-foreground"
-            : i === idx ? "bg-primary text-primary-foreground ring-2 ring-primary ring-offset-2 ring-offset-background"
-            : "bg-muted text-muted-foreground"
-          )}>
-            {i < idx ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
-          </div>
-          <span className={cn(
-            "hidden sm:block ml-1.5 mr-3 text-xs",
-            i === idx ? "text-foreground font-medium" : "text-muted-foreground"
-          )}>{step.label}</span>
+        <Group key={step.key} gap={0} align="center">
+          <ThemeIcon
+            size={32}
+            radius="xl"
+            variant={i <= idx ? "filled" : "light"}
+            color={i <= idx ? "blue" : "gray"}
+            style={{ flexShrink: 0 }}
+          >
+            {i < idx ? <CheckCircle2 size={16} /> : <Text size="xs" fw={700}>{i + 1}</Text>}
+          </ThemeIcon>
+          <Text
+            size="xs"
+            fw={i === idx ? 500 : 400}
+            c={i === idx ? "dimmed" : "dimmed"}
+            ml={4}
+            mr={12}
+            display={{ base: "none", sm: "block" }}
+          >
+            {step.label}
+          </Text>
           {i < STEPS.length - 1 && (
-            <div className={cn("h-px w-6 sm:w-8 mr-1.5", i < idx ? "bg-primary" : "bg-border")} />
+            <Box
+              style={{ height: 1, width: 24, flexShrink: 0 }}
+              bg={i < idx ? "blue" : "gray.3"}
+              mr={6}
+            />
           )}
-        </div>
+        </Group>
       ))}
-    </div>
+    </Group>
   );
 }
 
@@ -233,13 +237,6 @@ export default function SetupWizard() {
       const totalTime = Date.now() - wizardStartTimeRef.current;
       if (importResult.success > 0) {
         hasCompletedWizardRef.current = true;
-          totalSteps: STEPS.length,
-          totalTimeSpentMs: totalTime,
-        });
-        // Track items created
-          itemCount: importResult.success,
-          hasImage: false,
-        });
       }
     }
   }, [importResult]);
@@ -248,11 +245,6 @@ export default function SetupWizard() {
     const captureWizardAbandonment = () => {
       if (hasCompletedWizardRef.current || hasTrackedAbandonmentRef.current) return;
       hasTrackedAbandonmentRef.current = true;
-
-      const stepIndex = STEPS.findIndex((currentStep) => currentStep.key === currentStepRef.current);
-        lastCompletedStep: Math.max(0, stepIndex),
-        totalTimeSpentMs: Date.now() - wizardStartTimeRef.current,
-      });
     };
 
     const handleBeforeUnload = () => {
@@ -284,27 +276,23 @@ export default function SetupWizard() {
         let hdrs: string[];
 
         if (ext === "csv") {
-          // ── CSV: use inline parser ──────────────────────────────────────
           const rows = parseCSVText(data as string);
           if (rows.length === 0) { setUploadError("The file appears to be empty."); return; }
           hdrs = Object.keys(rows[0]);
           json = rows;
         } else {
-          // ── XLSX/XLS: use ExcelJS ──────────────────────────────────────
           const workbook = new ExcelJS.Workbook();
           await workbook.xlsx.load(data as ArrayBuffer);
 
           const worksheet = workbook.worksheets[0];
           if (!worksheet) { setUploadError("The file appears to be empty."); return; }
 
-          // Extract headers from row 1
           hdrs = [];
           worksheet.getRow(1).eachCell({ includeEmpty: false }, (cell, colIndex) => {
             hdrs[colIndex - 1] = String(cell.value ?? "");
           });
           hdrs = hdrs.filter(Boolean);
 
-          // Extract data rows
           json = [];
           worksheet.eachRow((row, rowNumber) => {
             if (rowNumber === 1) return;
@@ -316,10 +304,8 @@ export default function SetupWizard() {
               if (val === null || val === undefined) {
                 obj[header] = null;
               } else if (typeof val === "object" && "result" in val) {
-                // Formula cell — use its computed result
                 obj[header] = (val as ExcelJS.CellFormulaValue).result as string | number;
               } else if (typeof val === "object" && "richText" in val) {
-                // Rich text cell
                 obj[header] = (val as ExcelJS.CellRichTextValue).richText?.map((r) => r.text).join("") ?? null;
               } else if (val instanceof Date) {
                 obj[header] = val.toISOString();
@@ -419,20 +405,7 @@ export default function SetupWizard() {
     if (validItems.length === 0) return;
 
     try {
-      if (
-        snapshot.maxItems !== null &&
-        snapshot.currentItems + validItems.length > snapshot.maxItems
-      ) {
-        setImportResult({
-          success: 0,
-          failed: validItems.length,
-        });
-        setImportErrors([
-          `Plan item limit reached. You can store up to ${snapshot.maxItems} items on your current plan. Upgrade to import more items.`,
-        ]);
-        setStep("import");
-        return;
-      }
+      // Plan limit check removed — open source, no tiers
     } catch {
       // Continue with server-enforced checks if plan lookup fails.
     }
@@ -459,8 +432,9 @@ export default function SetupWizard() {
     }
 
     // Assign default location to items missing one
+    let processedItems = validItems;
     if (defaultLocationId) {
-      validItems = validItems.map((item) => ({
+      processedItems = validItems.map((item) => ({
         ...item,
         location_id: item.location_id || defaultLocationId,
       }));
@@ -473,8 +447,8 @@ export default function SetupWizard() {
     let successCount = 0;
     const errorMsgs: string[] = [];
 
-    for (let i = 0; i < validItems.length; i += BATCH) {
-      const batch = validItems.slice(i, i + BATCH).map(({ _rowIndex, _errors, ...item }) => item);
+    for (let i = 0; i < processedItems.length; i += BATCH) {
+      const batch = processedItems.slice(i, i + BATCH).map(({ _rowIndex, _errors, ...item }) => item);
 
       const { error } = await supabase.from("items").insert(batch);
 
@@ -484,10 +458,10 @@ export default function SetupWizard() {
         successCount += batch.length;
       }
 
-      setImportProgress(Math.min(100, Math.round(((i + BATCH) / validItems.length) * 100)));
+      setImportProgress(Math.min(100, Math.round(((i + BATCH) / processedItems.length) * 100)));
     }
 
-    setImportResult({ success: successCount, failed: validItems.length - successCount });
+    setImportResult({ success: successCount, failed: processedItems.length - successCount });
     setImportErrors(errorMsgs);
     setIsImporting(false);
     setStep("import");
@@ -522,283 +496,291 @@ export default function SetupWizard() {
 
   // ─────────────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-background industrial-grid">
-      <div className="max-w-4xl mx-auto px-4 py-10">
+    <Box style={{ minHeight: "100vh" }}>
+      <Box maw={800} mx="auto" px="md" py={40}>
 
         {/* Header */}
-        <div className="text-center mb-8">
-          <div className="flex justify-center mb-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary">
-              <Package className="h-6 w-6 text-primary-foreground" />
-            </div>
-          </div>
-          <h1 className="text-3xl font-bold gradient-text">Inventory Setup Wizard</h1>
-          <p className="text-muted-foreground mt-1">
+        <Stack align="center" mb="xl" ta="center">
+          <ThemeIcon size={48} radius="md" variant="filled" color="blue">
+            <Package size={24} />
+          </ThemeIcon>
+          <Text size="xl" fw={700}>Inventory Setup Wizard</Text>
+          <Text c="dimmed" mt={4}>
             Import your existing inventory, generate SKU codes, and classify items automatically.
-          </p>
-        </div>
+          </Text>
+        </Stack>
 
         <StepIndicator current={step} />
 
         {/* ── Step: Upload ── */}
         {step === "upload" && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Upload Your Inventory File</CardTitle>
-              <CardDescription>
-                Accepts CSV (.csv) or Excel (.xlsx, .xls) files.
-                Not sure about the format?{" "}
-                <button type="button" onClick={() => downloadTemplate().catch(console.error)} className="text-primary underline cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm">
-                  Download the template
-                </button>.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div
+          <Card withBorder shadow="sm" p="lg" radius="md">
+            <Stack gap="md">
+              <div>
+                <Text size="lg" fw={600}>Upload Your Inventory File</Text>
+                <Text size="sm" c="dimmed" mt={4}>
+                  Accepts CSV (.csv) or Excel (.xlsx, .xls) files.
+                  Not sure about the format?{" "}
+                  <Text
+                    component="button"
+                    type="button"
+                    onClick={() => downloadTemplate().catch(console.error)}
+                    c="blue"
+                    td="underline"
+                    style={{ cursor: "pointer", border: "none", background: "none", padding: 0, font: "inherit" }}
+                    size="sm"
+                  >
+                    Download the template
+                  </Text>.
+                </Text>
+              </div>
+
+              <Paper
+                withBorder
+                p="xl"
+                radius="md"
+                style={{
+                  borderStyle: "dashed",
+                  borderWidth: 2,
+                  cursor: "pointer",
+                  borderColor: isDragging ? "var(--mantine-color-blue-filled)" : undefined,
+                  backgroundColor: isDragging ? "var(--mantine-color-blue-light)" : undefined,
+                }}
                 onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={cn(
-                  "flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-12 cursor-pointer transition-colors",
-                  isDragging
-                    ? "border-primary bg-primary/5"
-                    : "border-border hover:border-primary/50 hover:bg-accent/30"
-                )}
               >
-                <FileSpreadsheet className={cn("h-12 w-12", isDragging ? "text-primary" : "text-muted-foreground")} />
-                <div className="text-center">
-                  <p className="font-medium">Drop your file here</p>
-                  <p className="text-sm text-muted-foreground">or click to browse</p>
-                </div>
-                <Badge variant="secondary">CSV · XLSX · XLS</Badge>
-              </div>
+                <Stack align="center" gap="sm">
+                  <FileSpreadsheet size={48} color={isDragging ? "var(--mantine-color-blue-filled)" : "var(--mantine-color-dimmed)"} />
+                  <div style={{ textAlign: "center" }}>
+                    <Text fw={500}>Drop your file here</Text>
+                    <Text size="sm" c="dimmed">or click to browse</Text>
+                  </div>
+                  <Badge variant="light" color="gray">CSV · XLSX · XLS</Badge>
+                </Stack>
+              </Paper>
+
               <input
                 ref={fileInputRef}
                 type="file"
                 accept=".csv,.xlsx,.xls"
-                className="hidden"
+                style={{ display: "none" }}
                 onChange={handleFileInput}
               />
+
               {uploadError && (
-                <div className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 rounded-md p-3">
-                  <XCircle className="h-4 w-4 shrink-0" />
-                  {uploadError}
-                </div>
+                <Paper bg="red.0" p="sm" radius="sm" withBorder>
+                  <Group gap="xs" align="center">
+                    <XCircle size={16} color="var(--mantine-color-red-filled)" />
+                    <Text size="sm" c="red">{uploadError}</Text>
+                  </Group>
+                </Paper>
               )}
-            </CardContent>
+            </Stack>
           </Card>
         )}
 
         {/* ── Step: Map columns ── */}
         {step === "map" && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Map Your Columns</CardTitle>
-              <CardDescription>
-                We auto-detected column mappings from <strong>{fileName}</strong> ({rawRows.length} rows).
-                Adjust any mismatches below.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {DB_COLUMNS.map((col) => (
-                <div key={col.key} className="grid grid-cols-2 items-center gap-4">
-                  <div className="flex items-center gap-2">
-                    <Label className="text-sm">{col.label}</Label>
-                    {col.required && <Badge variant="destructive" className="text-xs py-0">Required</Badge>}
-                  </div>
-                  <Select
-                    value={mapping[col.key] ?? "__none__"}
-                    onValueChange={(v) =>
-                      setMapping((prev) => ({ ...prev, [col.key]: v === "__none__" ? "" : v }))
-                    }
-                  >
-                    <SelectTrigger className="h-8 text-sm">
-                      <SelectValue placeholder="— not mapped —" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__none__">— not mapped —</SelectItem>
-                      {headers.map((h) => (
-                        <SelectItem key={h} value={h}>{h}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ))}
-              <Separator className="my-4" />
-              <div className="flex justify-between">
-                <Button variant="outline" onClick={() => setStep("upload")}>
-                  <ArrowLeft className="h-4 w-4 mr-1" /> Back
+          <Card withBorder shadow="sm" p="lg" radius="md">
+            <Stack gap="md">
+              <div>
+                <Text size="lg" fw={600}>Map Your Columns</Text>
+                <Text size="sm" c="dimmed" mt={4}>
+                  We auto-detected column mappings from <strong>{fileName}</strong> ({rawRows.length} rows).
+                  Adjust any mismatches below.
+                </Text>
+              </div>
+
+              <Stack gap="sm">
+                {DB_COLUMNS.map((col) => (
+                  <Group key={col.key} justify="space-between" align="center" wrap="nowrap">
+                    <Group gap="xs" align="center">
+                      <Text size="sm" fw={500}>{col.label}</Text>
+                      {col.required && <Badge color="red" variant="light" size="xs">Required</Badge>}
+                    </Group>
+                    <Select
+                      value={mapping[col.key] ?? "__none__"}
+                      onChange={(v) =>
+                        setMapping((prev) => ({ ...prev, [col.key]: v === "__none__" ? "" : (v ?? "") }))
+                      }
+                      data={[
+                        { value: "__none__", label: "— not mapped —" },
+                        ...headers.map((h) => ({ value: h, label: h })),
+                      ]}
+                      size="xs"
+                      w={220}
+                    />
+                  </Group>
+                ))}
+              </Stack>
+
+              <Divider my="sm" />
+
+              <Group justify="space-between">
+                <Button variant="outline" leftSection={<ArrowLeft size={16} />} onClick={() => setStep("upload")}>
+                  Back
                 </Button>
                 <Button
+                  rightSection={<ArrowRight size={16} />}
                   onClick={() => setStep("configure")}
                   disabled={!mapping["description"]}
                 >
-                  Continue <ArrowRight className="h-4 w-4 ml-1" />
+                  Continue
                 </Button>
-              </div>
-            </CardContent>
+              </Group>
+            </Stack>
           </Card>
         )}
 
         {/* ── Step: Configure SKU ── */}
         {step === "configure" && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Settings2 className="h-5 w-5 text-primary" /> SKU Configuration
-              </CardTitle>
-              <CardDescription>
-                Set how internal SKU codes will be generated for your items.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <Label htmlFor="skuPrefix">SKU Prefix</Label>
-                  <Input
-                    id="skuPrefix"
-                    value={skuPrefix}
-                    onChange={(e) => setSkuPrefix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
-                    maxLength={8}
-                    placeholder="INV"
-                  />
-                  <p className="text-xs text-muted-foreground">Letters and numbers only (max 8 chars)</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="skuStart">Starting Number</Label>
-                  <Input
-                    id="skuStart"
-                    type="number"
-                    min={1}
-                    value={skuStart}
-                    onChange={(e) => setSkuStart(Math.max(1, parseInt(e.target.value) || 1))}
-                  />
-                  <p className="text-xs text-muted-foreground">First item will be this number</p>
-                </div>
+          <Card withBorder shadow="sm" p="lg" radius="md">
+            <Stack gap="lg">
+              <div>
+                <Group gap="xs" align="center">
+                  <Settings2 size={20} color="var(--mantine-color-blue-filled)" />
+                  <Text size="lg" fw={600}>SKU Configuration</Text>
+                </Group>
+                <Text size="sm" c="dimmed" mt={4}>
+                  Set how internal SKU codes will be generated for your items.
+                </Text>
               </div>
 
+              <Group grow gap="lg">
+                <TextInput
+                  label="SKU Prefix"
+                  value={skuPrefix}
+                  onChange={(e) => setSkuPrefix(e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                  maxLength={8}
+                  placeholder="INV"
+                  description="Letters and numbers only (max 8 chars)"
+                />
+                <TextInput
+                  label="Starting Number"
+                  type="number"
+                  min={1}
+                  value={skuStart}
+                  onChange={(e) => setSkuStart(Math.max(1, parseInt(e.currentTarget.value) || 1))}
+                  description="First item will be this number"
+                />
+              </Group>
+
               {/* Preview */}
-              <div className="rounded-lg bg-muted/50 p-4">
-                <p className="text-xs text-muted-foreground mb-2">Preview (first 3 codes):</p>
-                <div className="flex gap-2 flex-wrap">
+              <Paper bg="gray.0" p="md" radius="sm">
+                <Text size="xs" c="dimmed" mb="xs">Preview (first 3 codes):</Text>
+                <Group gap="xs" wrap="wrap">
                   {[0, 1, 2].map((i) => (
-                    <Badge key={i} variant="secondary" className="font-mono">
+                    <Badge key={i} variant="light" color="gray" style={{ fontFamily: "monospace" }}>
                       {generateSku(skuPrefix || "INV", i, skuStart)}
                     </Badge>
                   ))}
-                </div>
-              </div>
+                </Group>
+              </Paper>
 
-              <Separator />
+              <Divider />
 
               {/* ABC auto-calculation */}
-              <div className="flex items-center justify-between rounded-lg border p-4">
-                <div className="space-y-0.5">
-                  <Label className="text-sm font-medium">Auto-calculate ABC Classification</Label>
-                  <p className="text-xs text-muted-foreground">
-                    Overrides any ABC values in your file.
-                    Calculated from unit value × quantity (A ≥ $1,000 · B ≥ $200 · C &lt; $200).
-                  </p>
-                </div>
-                <Switch checked={autoAbc} onCheckedChange={setAutoAbc} />
-              </div>
+              <Paper withBorder p="md" radius="sm">
+                <Group justify="space-between" align="center" wrap="nowrap">
+                  <div>
+                    <Text size="sm" fw={500}>Auto-calculate ABC Classification</Text>
+                    <Text size="xs" c="dimmed" mt={2}>
+                      Overrides any ABC values in your file.
+                      Calculated from unit value × quantity (A ≥ $1,000 · B ≥ $200 · C &lt; $200).
+                    </Text>
+                  </div>
+                  <Switch checked={autoAbc} onChange={(e) => setAutoAbc(e.currentTarget.checked)} />
+                </Group>
+              </Paper>
 
-              <Separator />
-              <div className="flex justify-between">
-                <Button variant="outline" onClick={() => setStep("map")}>
-                  <ArrowLeft className="h-4 w-4 mr-1" /> Back
+              <Divider />
+
+              <Group justify="space-between">
+                <Button variant="outline" leftSection={<ArrowLeft size={16} />} onClick={() => setStep("map")}>
+                  Back
                 </Button>
-                <Button onClick={buildPreview}>
-                  <Eye className="h-4 w-4 mr-1" /> Preview Data
+                <Button leftSection={<Eye size={16} />} onClick={buildPreview}>
+                  Preview Data
                 </Button>
-              </div>
-            </CardContent>
+              </Group>
+            </Stack>
           </Card>
         )}
 
         {/* ── Step: Preview ── */}
         {step === "preview" && (
-          <div className="space-y-4">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
+          <Stack gap="md">
+            <Card withBorder shadow="sm" p="lg" radius="md">
+              <Stack gap="md">
+                <Group justify="space-between" align="flex-start" wrap="wrap">
                   <div>
-                    <CardTitle className="flex items-center gap-2">
-                      <Eye className="h-5 w-5 text-primary" /> Data Preview
-                    </CardTitle>
-                    <CardDescription>
+                    <Group gap="xs" align="center">
+                      <Eye size={20} color="var(--mantine-color-blue-filled)" />
+                      <Text size="lg" fw={600}>Data Preview</Text>
+                    </Group>
+                    <Text size="sm" c="dimmed" mt={4}>
                       Showing {previewItems.length} items.{" "}
                       {previewItems.filter((i) => i._errors.length > 0).length > 0 && (
-                        <span className="text-destructive font-medium">
+                        <Text component="span" c="red" fw={500} size="sm">
                           {previewItems.filter((i) => i._errors.length > 0).length} rows have errors and will be skipped.
-                        </span>
+                        </Text>
                       )}
-                    </CardDescription>
+                    </Text>
                   </div>
-                  <div className="flex gap-2">
-                    <Badge variant="secondary">{previewItems.filter((i) => i._errors.length === 0).length} valid</Badge>
+                  <Group gap="xs">
+                    <Badge variant="light" color="green">{previewItems.filter((i) => i._errors.length === 0).length} valid</Badge>
                     {previewItems.filter((i) => i._errors.length > 0).length > 0 && (
-                      <Badge variant="destructive">{previewItems.filter((i) => i._errors.length > 0).length} errors</Badge>
+                      <Badge variant="light" color="red">{previewItems.filter((i) => i._errors.length > 0).length} errors</Badge>
                     )}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-auto rounded-lg border">
-                  <table className="w-full text-xs">
-                    <thead className="bg-muted/50 text-muted-foreground">
+                  </Group>
+                </Group>
+
+                <Box style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
+                    <thead style={{ backgroundColor: "var(--mantine-color-gray-0)", color: "var(--mantine-color-dimmed)" }}>
                       <tr>
-                        <th className="px-3 py-2 text-left">#</th>
-                        <th className="px-3 py-2 text-left">SKU</th>
-                        <th className="px-3 py-2 text-left">Description</th>
-                        <th className="px-3 py-2 text-left">Qty</th>
-                        <th className="px-3 py-2 text-left">Unit Value</th>
-                        <th className="px-3 py-2 text-left">ABC</th>
-                        <th className="px-3 py-2 text-left">Category</th>
-                        <th className="px-3 py-2 text-left">Vendor Code</th>
-                        <th className="px-3 py-2 text-left">Status</th>
+                        {["#", "SKU", "Description", "Qty", "Unit Value", "ABC", "Category", "Vendor Code", "Status"].map((h) => (
+                          <th key={h} style={{ padding: "8px 12px", textAlign: "left", borderBottom: "1px solid var(--mantine-color-default-border)" }}>{h}</th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
                       {previewItems.slice(0, 100).map((item) => (
                         <tr
                           key={item._rowIndex}
-                          className={cn(
-                            "border-t",
-                            item._errors.length > 0 ? "bg-destructive/5" : "hover:bg-muted/30"
-                          )}
+                          style={{
+                            borderTop: "1px solid var(--mantine-color-default-border)",
+                            backgroundColor: item._errors.length > 0 ? "var(--mantine-color-red-0)" : undefined,
+                          }}
                         >
-                          <td className="px-3 py-1.5 text-muted-foreground">{item._rowIndex}</td>
-                          <td className="px-3 py-1.5 font-mono font-medium text-primary">{item.item_code}</td>
-                          <td className="px-3 py-1.5 max-w-[180px] truncate">{item.description || "—"}</td>
-                          <td className="px-3 py-1.5">{item.amount}</td>
-                          <td className="px-3 py-1.5">{item.unit_value != null ? `$${item.unit_value}` : "—"}</td>
-                          <td className="px-3 py-1.5">
+                          <td style={{ padding: "6px 12px", color: "var(--mantine-color-dimmed)" }}>{item._rowIndex}</td>
+                          <td style={{ padding: "6px 12px", fontFamily: "monospace", fontWeight: 500, color: "var(--mantine-color-blue-filled)" }}>{item.item_code}</td>
+                          <td style={{ padding: "6px 12px", maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description || "—"}</td>
+                          <td style={{ padding: "6px 12px" }}>{item.amount}</td>
+                          <td style={{ padding: "6px 12px" }}>{item.unit_value != null ? `$${item.unit_value}` : "—"}</td>
+                          <td style={{ padding: "6px 12px" }}>
                             {item.abc_curve && (
                               <Badge
-                                variant="secondary"
-                                className={cn(
-                                  "text-xs",
-                                  item.abc_curve === "A" && "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-                                  item.abc_curve === "B" && "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
-                                  item.abc_curve === "C" && "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                                )}
+                                variant="light"
+                                size="xs"
+                                color={item.abc_curve === "A" ? "green" : item.abc_curve === "B" ? "yellow" : "gray"}
                               >
                                 {item.abc_curve}
                               </Badge>
                             )}
                           </td>
-                          <td className="px-3 py-1.5 text-muted-foreground">{item.category ?? "—"}</td>
-                          <td className="px-3 py-1.5 text-muted-foreground font-mono text-xs">{item.vendor_code ?? "—"}</td>
-                          <td className="px-3 py-1.5">
+                          <td style={{ padding: "6px 12px", color: "var(--mantine-color-dimmed)" }}>{item.category ?? "—"}</td>
+                          <td style={{ padding: "6px 12px", color: "var(--mantine-color-dimmed)", fontFamily: "monospace", fontSize: 11 }}>{item.vendor_code ?? "—"}</td>
+                          <td style={{ padding: "6px 12px" }}>
                             {item._errors.length > 0 ? (
-                              <div className="flex items-center gap-1 text-destructive">
-                                <XCircle className="h-3.5 w-3.5" />
-                                <span className="text-xs">{item._errors[0]}</span>
-                              </div>
+                              <Group gap={4} align="center">
+                                <XCircle size={14} color="var(--mantine-color-red-filled)" />
+                                <Text size="xs" c="red">{item._errors[0]}</Text>
+                              </Group>
                             ) : (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
+                              <CheckCircle2 size={14} color="var(--mantine-color-green-filled)" />
                             )}
                           </td>
                         </tr>
@@ -806,101 +788,120 @@ export default function SetupWizard() {
                     </tbody>
                   </table>
                   {previewItems.length > 100 && (
-                    <p className="text-center text-xs text-muted-foreground py-3">
+                    <Text ta="center" size="xs" c="dimmed" py="sm">
                       Showing first 100 of {previewItems.length} rows
-                    </p>
+                    </Text>
                   )}
-                </div>
-              </CardContent>
+                </Box>
+              </Stack>
             </Card>
 
-            <div className="flex justify-between">
-              <Button variant="outline" onClick={() => setStep("configure")}>
-                <ArrowLeft className="h-4 w-4 mr-1" /> Back
+            <Group justify="space-between">
+              <Button variant="outline" leftSection={<ArrowLeft size={16} />} onClick={() => setStep("configure")}>
+                Back
               </Button>
               <Button
+                rightSection={<ArrowRight size={16} />}
                 onClick={handleImport}
                 disabled={previewItems.filter((i) => i._errors.length === 0).length === 0}
               >
                 Import {previewItems.filter((i) => i._errors.length === 0).length} Items
-                <ArrowRight className="h-4 w-4 ml-1" />
               </Button>
-            </div>
-          </div>
+            </Group>
+          </Stack>
         )}
 
         {/* ── Step: Import result ── */}
         {step === "import" && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
+          <Card withBorder shadow="sm" p="lg" radius="md">
+            <Stack gap="lg">
+              <Group gap="xs" align="center">
                 {isImporting ? (
-                  <><Loader2 className="h-5 w-5 animate-spin text-primary" /> Importing...</>
+                  <>
+                    <Loader size={20} color="blue" />
+                    <Text size="lg" fw={600}>Importing...</Text>
+                  </>
                 ) : importResult?.failed === 0 ? (
-                  <><CheckCircle2 className="h-5 w-5 text-green-500" /> Import Complete!</>
+                  <>
+                    <CheckCircle2 size={20} color="var(--mantine-color-green-filled)" />
+                    <Text size="lg" fw={600}>Import Complete!</Text>
+                  </>
                 ) : (
-                  <><AlertTriangle className="h-5 w-5 text-amber-500" /> Import Finished with Errors</>
+                  <>
+                    <AlertTriangle size={20} color="var(--mantine-color-orange-filled)" />
+                    <Text size="lg" fw={600}>Import Finished with Errors</Text>
+                  </>
                 )}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
+              </Group>
+
               {isImporting && (
-                <div className="space-y-2">
-                  <Progress value={importProgress} />
-                  <p className="text-sm text-muted-foreground text-center">{importProgress}% complete</p>
-                </div>
+                <Stack gap="xs">
+                  <Progress value={importProgress} animated />
+                  <Text size="sm" c="dimmed" ta="center">{importProgress}% complete</Text>
+                </Stack>
               )}
 
               {!isImporting && importResult && (
                 <>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="rounded-lg border bg-green-50 dark:bg-green-900/20 p-4 text-center">
-                      <p className="text-3xl font-bold text-green-600 dark:text-green-400">{importResult.success}</p>
-                      <p className="text-sm text-muted-foreground mt-1">Items imported successfully</p>
-                    </div>
-                    <div className={cn(
-                      "rounded-lg border p-4 text-center",
-                      importResult.failed > 0 ? "bg-red-50 dark:bg-red-900/20" : "bg-muted"
-                    )}>
-                      <p className={cn(
-                        "text-3xl font-bold",
-                        importResult.failed > 0 ? "text-destructive" : "text-muted-foreground"
-                      )}>{importResult.failed}</p>
-                      <p className="text-sm text-muted-foreground mt-1">Failed</p>
-                    </div>
-                  </div>
+                  <Group grow gap="md">
+                    <Paper withBorder p="md" radius="sm" bg="green.0" ta="center">
+                      <Text size="32px" fw={700} c="green">{importResult.success}</Text>
+                      <Text size="sm" c="dimmed" mt={4}>Items imported successfully</Text>
+                    </Paper>
+                    <Paper
+                      withBorder
+                      p="md"
+                      radius="sm"
+                      bg={importResult.failed > 0 ? "red.0" : "gray.0"}
+                      ta="center"
+                    >
+                      <Text
+                        size="32px"
+                        fw={700}
+                        c={importResult.failed > 0 ? "red" : "dimmed"}
+                      >{importResult.failed}</Text>
+                      <Text size="sm" c="dimmed" mt={4}>Failed</Text>
+                    </Paper>
+                  </Group>
 
                   {importErrors.length > 0 && (
-                    <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3 space-y-1">
-                      <p className="text-xs font-medium text-destructive">Errors:</p>
-                      {importErrors.map((e, i) => (
-                        <p key={i} className="text-xs text-destructive/80">{e}</p>
-                      ))}
-                    </div>
+                    <Paper bg="red.0" p="sm" radius="sm" withBorder>
+                      <Stack gap={4}>
+                        <Text size="xs" fw={500} c="red">Errors:</Text>
+                        {importErrors.map((e, i) => (
+                          <Text key={i} size="xs" c="red" opacity={0.8}>{e}</Text>
+                        ))}
+                      </Stack>
+                    </Paper>
                   )}
 
-                  <div className="flex gap-3">
-                    <Button className="flex-1" onClick={() => navigate("/manage")}>
-                      <Package className="h-4 w-4 mr-1" /> View Inventory
+                  <Group gap="sm">
+                    <Button fullWidth leftSection={<Package size={16} />} onClick={() => navigate("/manage")}>
+                      View Inventory
                     </Button>
-                    <Button variant="outline" onClick={() => {
-                      setStep("upload");
-                      setFileName(null);
-                      setRawRows([]);
-                      setHeaders([]);
-                      setImportResult(null);
-                      setPreviewItems([]);
-                    }}>
-                      <RotateCcw className="h-4 w-4 mr-1" /> Import Another
+                    <Button
+                      fullWidth
+                      variant="outline"
+                      leftSection={<RotateCcw size={16} />}
+                      onClick={() => {
+                        setStep("upload");
+                        setFileName(null);
+                        setRawRows([]);
+                        setHeaders([]);
+                        setImportResult(null);
+                        setPreviewItems([]);
+                      }}
+                    >
+                      Import Another
                     </Button>
-                  </div>
+                  </Group>
                 </>
               )}
-            </CardContent>
+            </Stack>
           </Card>
         )}
 
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }

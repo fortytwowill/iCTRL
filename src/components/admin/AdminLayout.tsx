@@ -1,9 +1,11 @@
-import { ReactNode, useState } from "react";
+import { ReactNode } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
-import { Users, BarChart3, LogOut, Menu, Shield } from "lucide-react";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { IconUsers, IconChartBar, IconLogout, IconShield } from "@tabler/icons-react";
+import {
+  AppShell, Burger, Group, Text, NavLink as MantineNavLink, Box, Button,
+} from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 interface AdminLayoutProps {
@@ -13,93 +15,81 @@ interface AdminLayoutProps {
 export function AdminLayout({ children }: AdminLayoutProps) {
   const { user } = useAuth();
   const location = useLocation();
-  const [isOpen, setIsOpen] = useState(false);
+  const [opened, { toggle }] = useDisclosure();
 
   const navItems = [
-    { label: "Accounts", href: "/admin/accounts", icon: Users },
-    { label: "Statistics", href: "/admin/statistics", icon: BarChart3 },
-    { label: "Admins", href: "/admin/admins", icon: Shield },
+    { label: "Accounts", href: "/admin/accounts", icon: IconUsers },
+    { label: "Statistics", href: "/admin/statistics", icon: IconChartBar },
+    { label: "Admins", href: "/admin/admins", icon: IconShield },
   ];
 
-  const NavLinks = () => (
-    <nav className="space-y-2">
-      {navItems.map((item) => {
-        const Icon = item.icon;
-        const isActive = location.pathname === item.href;
-        return (
-          <Link
-            key={item.href}
-            to={item.href}
-            onClick={() => setIsOpen(false)}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-              isActive
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            }`}
-          >
-            <Icon className="h-5 w-5" />
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-
   return (
-    <div className="flex min-h-screen bg-background industrial-grid">
-      {/* Mobile Header */}
-      <div className="md:hidden fixed top-0 left-0 right-0 h-16 glass-card border-b border-border/50 flex items-center justify-between px-4 z-50">
-        <h2 className="text-lg font-bold text-foreground">Admin Panel</h2>
-        <Sheet open={isOpen} onOpenChange={setIsOpen}>
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="icon">
-              <Menu className="h-6 w-6" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="w-64 p-6">
-            <h2 className="mb-6 text-xl font-bold text-foreground">Admin Panel</h2>
-            <NavLinks />
-            <div className="mt-4">
-              <ThemeToggle />
-            </div>
-            <div className="mt-8 pt-8 border-t">
-              <Link to="/" className="flex items-center gap-3 text-sm text-muted-foreground hover:text-foreground">
-                <LogOut className="h-5 w-5" />
-                Back to App
-              </Link>
-            </div>
-          </SheetContent>
-        </Sheet>
-      </div>
+    <AppShell
+      header={{ height: 60 }}
+      navbar={{ width: 260, breakpoint: "sm", collapsed: { desktop: false, mobile: !opened } }}
+      padding="md"
+    >
+      <AppShell.Header>
+        <Group h="100%" px="md" justify="space-between">
+          <Group gap="md">
+            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
+            <Text size="lg" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>
+              Admin Panel
+            </Text>
+          </Group>
 
-      {/* Sidebar */}
-      <aside className="w-64 border-r border-border/50 glass-card hidden md:block fixed h-full">
-        <div className="p-6">
-          <h2 className="mb-6 text-xl font-bold text-foreground">Admin Panel</h2>
-          <NavLinks />
-          <div className="mt-8 pt-8 border-t">
-            <Link to="/" className="flex items-center gap-3 text-sm text-muted-foreground hover:text-foreground">
-              <LogOut className="h-5 w-5" />
-              Back to App
-            </Link>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 md:ml-64 p-4 md:p-8 mt-16 md:mt-0">
-        <header className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold gradient-text">Platform Administration</h1>
-          <div className="flex items-center gap-4">
+          <Group visibleFrom="sm" gap="md">
             <ThemeToggle />
-            <span className="text-sm text-muted-foreground">{user?.email}</span>
-            <Button variant="outline" size="sm" asChild>
-              <Link to="/">Exit Admin</Link>
+            <Text size="sm" c="dimmed">{user?.email}</Text>
+            <Button component={Link} to="/" variant="outline" size="xs">
+              Exit Admin
             </Button>
-          </div>
-        </header>
+          </Group>
+        </Group>
+      </AppShell.Header>
+
+      <AppShell.Navbar p="md" style={{ display: "flex", flexDirection: "column" }}>
+        <Box>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <MantineNavLink
+                key={item.href}
+                component={Link}
+                to={item.href}
+                label={item.label}
+                leftSection={<Icon size={18} />}
+                active={location.pathname === item.href}
+                variant="filled"
+                color="blue"
+                onClick={() => { if (opened) toggle(); }}
+              />
+            );
+          })}
+        </Box>
+        <Box mt="auto" pt="xl" className="border-t border-gray-200 dark:border-gray-800" style={{ borderTopWidth: 1, borderTopStyle: "solid" }}>
+          <MantineNavLink
+            component={Link}
+            to="/"
+            label="Back to App"
+            leftSection={<IconLogout size={18} />}
+            color="red"
+            variant="light"
+          />
+        </Box>
+      </AppShell.Navbar>
+
+      <AppShell.Main>
+        <Group justify="space-between" mb="xl" wrap={{ base: "wrap", sm: "nowrap" }}>
+          <Text size="xl" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>
+            Platform Administration
+          </Text>
+          <Group gap="md" hiddenFrom="sm">
+            <ThemeToggle />
+          </Group>
+        </Group>
         {children ?? <Outlet />}
-      </main>
-    </div>
+      </AppShell.Main>
+    </AppShell>
   );
 }

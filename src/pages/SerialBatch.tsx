@@ -1,48 +1,18 @@
 import { useState } from "react";
 import { Plus, Hash, Box, AlertTriangle } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button, Card, TextInput, Select, Table, Badge, Skeleton, Modal, Tabs, Text, Group, Stack } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
 import type { SerialNumber, BatchLot } from "@/types/inventory";
-
-// --- Inline hooks (ponytail: no separate hook file yet, add when reuse needed) ---
-
 
 function useSerialNumbers() {
   return useQuery({
     queryKey: ["serial-numbers"],
     queryFn: async () => {
- const { data: orgId, error: orgError } = await supabase.rpc("get_current_organization_id");
- if (orgError) throw orgError;
- if (!orgId) throw new Error("No organization found");
+      const { data: orgId, error: orgError } = await supabase.rpc("get_current_organization_id");
+      if (orgError) throw orgError;
+      if (!orgId) throw new Error("No organization found");
       const { data, error } = await supabase
         .from("serial_numbers")
         .select("*")
@@ -71,9 +41,9 @@ function useCreateSerial() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["serial-numbers"] });
-      toast.success("Serial number created");
+      notifications.show({ title: "Success", message: "Serial number created", color: "green" });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => notifications.show({ title: "Error", message: e.message, color: "red" }),
   });
 }
 
@@ -89,9 +59,9 @@ function useUpdateSerialStatus() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["serial-numbers"] });
-      toast.success("Status updated");
+      notifications.show({ title: "Success", message: "Status updated", color: "green" });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => notifications.show({ title: "Error", message: e.message, color: "red" }),
   });
 }
 
@@ -117,6 +87,9 @@ function useCreateBatch() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { item_code: string; lot_number: string; quantity: number; expiry_date: string | null }) => {
+      const { data: orgId, error: orgError } = await supabase.rpc("get_current_organization_id");
+      if (orgError) throw orgError;
+      if (!orgId) throw new Error("No organization found");
       const { data, error } = await supabase
         .from("batch_lots")
         .insert({ organization_id: orgId, ...input })
@@ -127,19 +100,17 @@ function useCreateBatch() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["batch-lots"] });
-      toast.success("Batch lot created");
+      notifications.show({ title: "Success", message: "Batch lot created", color: "green" });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => notifications.show({ title: "Error", message: e.message, color: "red" }),
   });
 }
 
-// --- Sub-components ---
-
 const STATUS_COLORS: Record<SerialNumber["status"], string> = {
-  available: "bg-emerald-100 text-emerald-800",
-  sold: "bg-slate-100 text-slate-800",
-  returned: "bg-amber-100 text-amber-800",
-  defective: "bg-red-100 text-red-800",
+  available: "emerald",
+  sold: "gray",
+  returned: "yellow",
+  defective: "red",
 };
 
 function CreateSerialDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
@@ -150,7 +121,7 @@ function CreateSerialDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!itemCode.trim() || !serialNumber.trim()) {
-      toast.error("Item code and serial number are required");
+      notifications.show({ title: "Error", message: "Item code and serial number are required", color: "red" });
       return;
     }
     create.mutate({ item_code: itemCode.trim(), serial_number: serialNumber.trim() }, {
@@ -159,25 +130,18 @@ function CreateSerialDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>Add Serial Number</DialogTitle></DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="serial-item-code">Item Code</Label>
-            <Input id="serial-item-code" value={itemCode} onChange={e => setItemCode(e.target.value)} placeholder="e.g. WDG-001" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="serial-number">Serial Number</Label>
-            <Input id="serial-number" value={serialNumber} onChange={e => setSerialNumber(e.target.value)} placeholder="e.g. SN-2026-0001" />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+    <Modal opened={open} onClose={() => onOpenChange(false)} title="Add Serial Number">
+      <form onSubmit={handleSubmit}>
+        <Stack gap="md">
+          <TextInput label="Item Code" value={itemCode} onChange={e => setItemCode(e.target.value)} placeholder="e.g. WDG-001" />
+          <TextInput label="Serial Number" value={serialNumber} onChange={e => setSerialNumber(e.target.value)} placeholder="e.g. SN-2026-0001" />
+          <Group justify="flex-end" gap="sm">
+            <Button variant="default" type="button" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={create.isPending}>{create.isPending ? "Creating…" : "Create"}</Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+          </Group>
+        </Stack>
+      </form>
+    </Modal>
   );
 }
 
@@ -191,12 +155,12 @@ function CreateBatchDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!itemCode.trim() || !lotNumber.trim() || !quantity) {
-      toast.error("Item code, lot number, and quantity are required");
+      notifications.show({ title: "Error", message: "Item code, lot number, and quantity are required", color: "red" });
       return;
     }
     const qty = parseInt(quantity, 10);
     if (isNaN(qty) || qty <= 0) {
-      toast.error("Quantity must be a positive number");
+      notifications.show({ title: "Error", message: "Quantity must be a positive number", color: "red" });
       return;
     }
     create.mutate({
@@ -210,37 +174,22 @@ function CreateBatchDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>Add Batch Lot</DialogTitle></DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="batch-item-code">Item Code</Label>
-            <Input id="batch-item-code" value={itemCode} onChange={e => setItemCode(e.target.value)} placeholder="e.g. WDG-001" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="lot-number">Lot Number</Label>
-            <Input id="lot-number" value={lotNumber} onChange={e => setLotNumber(e.target.value)} placeholder="e.g. LOT-2026-A" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="batch-qty">Quantity</Label>
-            <Input id="batch-qty" type="number" min="1" value={quantity} onChange={e => setQuantity(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="expiry-date">Expiry Date (optional)</Label>
-            <Input id="expiry-date" type="date" value={expiryDate} onChange={e => setExpiryDate(e.target.value)} />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+    <Modal opened={open} onClose={() => onOpenChange(false)} title="Add Batch Lot">
+      <form onSubmit={handleSubmit}>
+        <Stack gap="md">
+          <TextInput label="Item Code" value={itemCode} onChange={e => setItemCode(e.target.value)} placeholder="e.g. WDG-001" />
+          <TextInput label="Lot Number" value={lotNumber} onChange={e => setLotNumber(e.target.value)} placeholder="e.g. LOT-2026-A" />
+          <TextInput label="Quantity" type="number" min={1} value={quantity} onChange={e => setQuantity(e.target.value)} />
+          <TextInput label="Expiry Date (optional)" type="date" value={expiryDate} onChange={e => setExpiryDate(e.target.value)} />
+          <Group justify="flex-end" gap="sm">
+            <Button variant="default" type="button" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={create.isPending}>{create.isPending ? "Creating…" : "Create"}</Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+          </Group>
+        </Stack>
+      </form>
+    </Modal>
   );
 }
-
-// --- Main Page ---
 
 export default function SerialBatch() {
   const [serialDialogOpen, setSerialDialogOpen] = useState(false);
@@ -256,116 +205,111 @@ export default function SerialBatch() {
   };
 
   return (
-    <div className="space-y-6">
+    <Stack gap="lg">
       <Tabs defaultValue="serials">
-        <TabsList>
-          <TabsTrigger value="serials"><Hash className="w-4 h-4 mr-2" />Serial Numbers</TabsTrigger>
-          <TabsTrigger value="batches"><Box className="w-4 h-4 mr-2" />Batch Lots</TabsTrigger>
-        </TabsList>
+        <Tabs.List>
+          <Tabs.Tab value="serials" leftSection={<Hash size={16} />}>Serial Numbers</Tabs.Tab>
+          <Tabs.Tab value="batches" leftSection={<Box size={16} />}>Batch Lots</Tabs.Tab>
+        </Tabs.List>
 
-        {/* Serial Numbers Tab */}
-        <TabsContent value="serials">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Serial Numbers</CardTitle>
-              <Button onClick={() => setSerialDialogOpen(true)}><Plus className="w-4 h-4 mr-2" />Add Serial</Button>
-            </CardHeader>
-            <CardContent>
-              {serials.isLoading ? (
-                <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
-              ) : !serials.data?.length ? (
-                <p className="text-muted-foreground py-8 text-center">No serial numbers recorded.</p>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Serial Number</TableHead>
-                      <TableHead>Item Code</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {serials.data.map(s => (
-                      <TableRow key={s.id}>
-                        <TableCell className="font-mono">{s.serial_number}</TableCell>
-                        <TableCell>{s.item_code}</TableCell>
-                        <TableCell>
-                          <Badge className={STATUS_COLORS[s.status]}>{s.status}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Select
-                            value={s.status}
-                            onValueChange={(v) => updateStatus.mutate({ id: s.id, status: v as SerialNumber["status"] })}
-                          >
-                            <SelectTrigger className="w-32 ml-auto"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="available">Available</SelectItem>
-                              <SelectItem value="sold">Sold</SelectItem>
-                              <SelectItem value="returned">Returned</SelectItem>
-                              <SelectItem value="defective">Defective</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
+        <Tabs.Panel value="serials" pt="md">
+          <Card withBorder padding="md">
+            <Group justify="space-between" align="center" mb="md">
+              <Text size="lg" fw={500}>Serial Numbers</Text>
+              <Button onClick={() => setSerialDialogOpen(true)} leftSection={<Plus size={16} />}>Add Serial</Button>
+            </Group>
+            {serials.isLoading ? (
+              <Stack gap="xs">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} height={40} />)}</Stack>
+            ) : !serials.data?.length ? (
+              <Text c="dimmed" py="xl" ta="center">No serial numbers recorded.</Text>
+            ) : (
+              <Table>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Serial Number</Table.Th>
+                    <Table.Th>Item Code</Table.Th>
+                    <Table.Th>Status</Table.Th>
+                    <Table.Th style={{ textAlign: "right" }}>Actions</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {serials.data.map(s => (
+                    <Table.Tr key={s.id}>
+                      <Table.Td ff="monospace">{s.serial_number}</Table.Td>
+                      <Table.Td>{s.item_code}</Table.Td>
+                      <Table.Td>
+                        <Badge color={STATUS_COLORS[s.status]}>{s.status}</Badge>
+                      </Table.Td>
+                      <Table.Td style={{ textAlign: "right" }}>
+                        <Select
+                          value={s.status}
+                          onChange={(v) => v && updateStatus.mutate({ id: s.id, status: v as SerialNumber["status"] })}
+                          data={[
+                            { value: "available", label: "Available" },
+                            { value: "sold", label: "Sold" },
+                            { value: "returned", label: "Returned" },
+                            { value: "defective", label: "Defective" },
+                          ]}
+                          w={128}
+                          ml="auto"
+                          allowDeselect={false}
+                        />
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            )}
           </Card>
-        </TabsContent>
+        </Tabs.Panel>
 
-        {/* Batch Lots Tab */}
-        <TabsContent value="batches">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Batch Lots</CardTitle>
-              <Button onClick={() => setBatchDialogOpen(true)}><Plus className="w-4 h-4 mr-2" />Add Batch</Button>
-            </CardHeader>
-            <CardContent>
-              {batches.isLoading ? (
-                <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
-              ) : !batches.data?.length ? (
-                <p className="text-muted-foreground py-8 text-center">No batch lots recorded.</p>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Lot Number</TableHead>
-                      <TableHead>Item Code</TableHead>
-                      <TableHead>Quantity</TableHead>
-                      <TableHead>Expiry Date</TableHead>
-                      <TableHead className="text-right">Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {batches.data.map(b => {
-                      const expired = isExpired(b.expiry_date);
-                      return (
-                        <TableRow key={b.id} className={expired ? "bg-red-50" : ""}>
-                          <TableCell className="font-mono">{b.lot_number}</TableCell>
-                          <TableCell>{b.item_code}</TableCell>
-                          <TableCell>{b.quantity}</TableCell>
-                          <TableCell>{b.expiry_date ?? "—"}</TableCell>
-                          <TableCell className="text-right">
-                            {expired && (
-                              <Badge variant="destructive"><AlertTriangle className="w-3 h-3 mr-1" />Expired</Badge>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
+        <Tabs.Panel value="batches" pt="md">
+          <Card withBorder padding="md">
+            <Group justify="space-between" align="center" mb="md">
+              <Text size="lg" fw={500}>Batch Lots</Text>
+              <Button onClick={() => setBatchDialogOpen(true)} leftSection={<Plus size={16} />}>Add Batch</Button>
+            </Group>
+            {batches.isLoading ? (
+              <Stack gap="xs">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} height={40} />)}</Stack>
+            ) : !batches.data?.length ? (
+              <Text c="dimmed" py="xl" ta="center">No batch lots recorded.</Text>
+            ) : (
+              <Table>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Lot Number</Table.Th>
+                    <Table.Th>Item Code</Table.Th>
+                    <Table.Th>Quantity</Table.Th>
+                    <Table.Th>Expiry Date</Table.Th>
+                    <Table.Th style={{ textAlign: "right" }}>Status</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {batches.data.map(b => {
+                    const expired = isExpired(b.expiry_date);
+                    return (
+                      <Table.Tr key={b.id} style={{ backgroundColor: expired ? "var(--mantine-color-red-0)" : undefined }}>
+                        <Table.Td ff="monospace">{b.lot_number}</Table.Td>
+                        <Table.Td>{b.item_code}</Table.Td>
+                        <Table.Td>{b.quantity}</Table.Td>
+                        <Table.Td>{b.expiry_date ?? "—"}</Table.Td>
+                        <Table.Td style={{ textAlign: "right" }}>
+                          {expired && (
+                            <Badge color="red" leftSection={<AlertTriangle size={12} />}>Expired</Badge>
+                          )}
+                        </Table.Td>
+                      </Table.Tr>
+                    );
+                  })}
+                </Table.Tbody>
+              </Table>
+            )}
           </Card>
-        </TabsContent>
+        </Tabs.Panel>
       </Tabs>
 
       <CreateSerialDialog open={serialDialogOpen} onOpenChange={setSerialDialogOpen} />
       <CreateBatchDialog open={batchDialogOpen} onOpenChange={setBatchDialogOpen} />
-    </div>
+    </Stack>
   );
 }

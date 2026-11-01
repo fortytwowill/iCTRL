@@ -1,14 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { User } from "@supabase/supabase-js";
-import { Package, Loader2, ArrowLeft, ShieldAlert, Timer, KeyRound, Mail, Building2, UserCircle2, CheckCircle2, Check, X, PartyPopper } from "lucide-react";
+import { Package, ArrowLeft, ShieldAlert, Timer, KeyRound, Mail, Building2, UserCircle2, CheckCircle2, Check, X, PartyPopper } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthCallbackType } from "@/lib/authUrls";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button, TextInput, PasswordInput, Text, Card, Stack, Group, Box } from "@mantine/core";
 
 // ─── CAPTCHA helpers ──────────────────────────────────────────────────────────
 type CaptchaChallenge = { a: number; b: number; op: "+" | "-" | "×"; answer: number };
@@ -93,7 +90,6 @@ export default function Login() {
   const [captchaError, setCaptchaError] = useState(false);
 
   const showCaptcha = failedAttempts >= MAX_ATTEMPTS_BEFORE_CAPTCHA && view === "signIn";
-  const trialExpiredParam = searchParams.get("trial") === "expired";
 
   const clearAuthCallbackState = useCallback(() => {
     const nextSearchParams = new URLSearchParams(location.search);
@@ -491,178 +487,157 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background industrial-grid p-4">
-      <Card className="w-full max-w-md glass-card">
-        <CardHeader className="space-y-4 text-center">
-          <div className="flex justify-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary">
+    <Box className="industrial-grid" style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "var(--mantine-spacing-md)", backgroundColor: "var(--mantine-color-body)" }}>
+      <Card w="100%" maw={448} padding="xl" radius="md" withBorder className="glass-card">
+        <Card.Section p="xl" ta="center">
+          <Group justify="center" mb="md">
+            <Box w={64} h={64} style={{ display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "var(--mantine-radius-xl)", backgroundColor: "var(--mantine-color-blue-filled)" }}>
               <Package className="h-8 w-8 text-primary-foreground" />
-            </div>
-          </div>
-          <div>
-            <CardTitle className="text-2xl font-bold gradient-text">
-              InventoryCTRL
-            </CardTitle>
-            <CardDescription className="mt-2">
-              {descriptions[view]}
-            </CardDescription>
-          </div>
-        </CardHeader>
+            </Box>
+          </Group>
+          <Text size="xl" fw={700} className="gradient-text">
+            InventoryCTRL
+          </Text>
+          <Text size="sm" c="dimmed" mt="xs">
+            {descriptions[view]}
+          </Text>
+        </Card.Section>
 
-        <CardContent>
-          {view === "signIn" && trialExpiredParam && (
-            <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive space-y-2">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 shrink-0" />
-                <span>Your free trial has expired. Your account is locked until you subscribe.</span>
-              </div>
-              <Link to="/subscribe" className="inline-flex text-sm font-semibold underline">
-                Go to Subscription Page
-              </Link>
-            </div>
-          )}
+        <Card.Section px="xl" pb="xl">
 
           {/* ── Back button for sub-views */}
           {(view === "forgotPassword" || view === "signUp") && (
-            <button
-              type="button"
-              className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors"
-              onClick={() => switchView("signIn")}
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to Sign In
-            </button>
+            <Group gap={4} mb="md">
+              <Text
+                component="button"
+                type="button"
+                size="sm"
+                c="dimmed"
+                style={{ cursor: "pointer", background: "none", border: "none", padding: 0, display: "flex", alignItems: "center", gap: 4 }}
+                onClick={() => switchView("signIn")}
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back to Sign In
+              </Text>
+            </Group>
           )}
 
           {/* ── Reset-sent confirmation */}
           {view === "resetSent" && (
-            <div className="space-y-4 text-center">
-              <div className="text-sm text-muted-foreground bg-muted p-4 rounded-md">
-                <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400 mx-auto mb-2" />
-                A password reset link has been sent to <strong>{email}</strong>. Please check your inbox (and spam folder).
-              </div>
-              <Button variant="outline" className="w-full" onClick={() => switchView("signIn")}>
+            <Stack align="center" gap="md">
+              <Box p="md" style={{ borderRadius: "var(--mantine-radius-md)", backgroundColor: "var(--mantine-color-default-hover)" }}>
+                <Text ta="center" size="sm" c="dimmed">
+                  <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400 mx-auto mb-2" />
+                  A password reset link has been sent to <strong>{email}</strong>. Please check your inbox (and spam folder).
+                </Text>
+              </Box>
+              <Button variant="outline" fullWidth onClick={() => switchView("signIn")}>
                 Back to Sign In
               </Button>
-            </div>
+            </Stack>
           )}
 
           {/* ── Password changed confirmation */}
           {view === "passwordChanged" && (
-            <div className="space-y-4 text-center">
-              <div className="text-sm text-green-700 bg-green-100 dark:bg-green-900/30 dark:text-green-400 p-4 rounded-md">
-                <PartyPopper className="h-5 w-5 mx-auto mb-2" />
-                Your password has been updated successfully! You can now sign in with your new password.
-              </div>
-              <Button className="w-full" onClick={() => switchView("signIn")}>
+            <Stack align="center" gap="md">
+              <Box p="md" style={{ borderRadius: "var(--mantine-radius-md)", backgroundColor: "var(--mantine-color-green-light)", color: "var(--mantine-color-green-text)" }}>
+                <Text ta="center" size="sm">
+                  <PartyPopper className="h-5 w-5 mx-auto mb-2" />
+                  Your password has been updated successfully! You can now sign in with your new password.
+                </Text>
+              </Box>
+              <Button fullWidth onClick={() => switchView("signIn")}>
                 Sign In
               </Button>
-            </div>
+            </Stack>
           )}
 
           {/* ── Main form (all other views) */}
           {view !== "resetSent" && view !== "passwordChanged" && (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <Stack component="form" onSubmit={handleSubmit} gap="md">
 
               {/* Full name & Organization name – sign up only */}
               {view === "signUp" && (
                 <>
-                  <div className="space-y-2">
-                    <Label htmlFor="fullName">Full Name</Label>
-                    <Input
-                      id="fullName"
-                      type="text"
-                      placeholder="John Doe"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      required
-                      disabled={isLoading}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="organizationName">Organization Name</Label>
-                    <Input
-                      id="organizationName"
-                      type="text"
-                      placeholder="Acme Corp"
-                      value={organizationName}
-                      onChange={(e) => {
-                        setOrganizationName(e.target.value);
-                        setOrgNameError(null);
-                      }}
-                      required
-                      disabled={isLoading || orgNameChecking}
-                    />
-                    {orgNameChecking && (
-                      <p className="text-xs text-muted-foreground">
-                        Checking if organization name is available...
-                      </p>
-                    )}
-                    {orgNameError && (
-                      <p className="text-xs text-destructive">
-                        {orgNameError}
-                      </p>
-                    )}
-                    {!orgNameError && !orgNameChecking && (
-                      <p className="text-xs text-muted-foreground">
-                        This will be your company's workspace name.
-                      </p>
-                    )}
-                  </div>
+                  <TextInput
+                    label="Full Name"
+                    placeholder="John Doe"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    required
+                    disabled={isLoading}
+                    mb="md"
+                  />
+                  <TextInput
+                    label="Organization Name"
+                    placeholder="Acme Corp"
+                    value={organizationName}
+                    onChange={(e) => {
+                      setOrganizationName(e.target.value);
+                      setOrgNameError(null);
+                    }}
+                    required
+                    disabled={isLoading || orgNameChecking}
+                    error={orgNameError}
+                    description={
+                      orgNameChecking
+                        ? "Checking if organization name is available..."
+                        : !orgNameError
+                          ? "This will be your company's workspace name."
+                          : undefined
+                    }
+                    mb="md"
+                  />
                 </>
               )}
 
               {/* Email – all views except setNewPassword and invitation setup */}
               {view !== "setNewPassword" && view !== "acceptInvitation" && (
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    disabled={isLoading || isLockedOut}
-                  />
-                </div>
+                <TextInput
+                  label="Email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  disabled={isLoading || isLockedOut}
+                  mb="md"
+                />
               )}
 
               {/* Password – sign in & sign up only */}
               {(view === "signIn" || view === "signUp") && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="password">Password</Label>
-                    {view === "signIn" && (
-                      <button
+                <PasswordInput
+                  label="Password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  disabled={isLoading || isLockedOut}
+                  minLength={6}
+                  mb="md"
+                  rightSection={
+                    view === "signIn" ? (
+                      <Text
+                        component="button"
                         type="button"
-                        className="text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm"
+                        size="xs"
+                        c="blue"
+                        style={{ cursor: "pointer", background: "none", border: "none", padding: 0 }}
                         onClick={() => switchView("forgotPassword")}
                       >
-                        Forgot password?
-                      </button>
-                    )}
-                  </div>
-                  <Input
-                    id="password"
-                    type="password"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    disabled={isLoading || isLockedOut}
-                    minLength={6}
-                  />
-                </div>
+                        Forgot?
+                      </Text>
+                    ) : undefined
+                  }
+                  rightSectionWidth="auto"
+                />
               )}
 
               {/* Confirm Password – sign up only */}
               {view === "signUp" && (
-                <div className="space-y-2">
-                  <Label htmlFor="confirmPasswordSignUp">Confirm Password</Label>
-                  <Input
-                    id="confirmPasswordSignUp"
-                    type="password"
+                <Box mb="md">
+                  <PasswordInput
+                    label="Confirm Password"
                     placeholder="••••••••"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
@@ -670,40 +645,32 @@ export default function Login() {
                     disabled={isLoading}
                     minLength={6}
                   />
-                  {/* Live match indicator */}
                   {confirmPassword && (
-                    <p className={`text-xs flex items-center gap-1 ${password === confirmPassword ? "text-green-600 dark:text-green-400" : "text-destructive"}`}>
+                    <Text size="xs" mt={4} c={password === confirmPassword ? "green" : "red"} style={{ display: "flex", alignItems: "center", gap: 4 }}>
                       {password === confirmPassword ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
                       {password === confirmPassword ? "Passwords match" : "Passwords do not match"}
-                    </p>
+                    </Text>
                   )}
-                </div>
+                </Box>
               )}
 
               {/* New password fields – setNewPassword view */}
               {view === "setNewPassword" && (
                 <>
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 mb-1">
-                      <KeyRound className="h-4 w-4 text-primary" />
-                      <Label htmlFor="newPassword">New Password</Label>
-                    </div>
-                    <Input
-                      id="newPassword"
-                      type="password"
-                      placeholder="••••••••"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      required
-                      disabled={isLoading}
-                      minLength={6}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="confirmPassword">Confirm New Password</Label>
-                    <Input
-                      id="confirmPassword"
-                      type="password"
+                  <PasswordInput
+                    label="New Password"
+                    placeholder="••••••••"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    disabled={isLoading}
+                    minLength={6}
+                    mb="md"
+                    leftSection={<KeyRound className="h-4 w-4 text-blue-600" />}
+                  />
+                  <Box mb="md">
+                    <PasswordInput
+                      label="Confirm New Password"
                       placeholder="••••••••"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
@@ -711,71 +678,64 @@ export default function Login() {
                       disabled={isLoading}
                       minLength={6}
                     />
-                    {/* Live match indicator */}
                     {confirmPassword && (
-                      <p className={`text-xs flex items-center gap-1 ${newPassword === confirmPassword ? "text-green-600 dark:text-green-400" : "text-destructive"}`}>
+                      <Text size="xs" mt={4} c={newPassword === confirmPassword ? "green" : "red"} style={{ display: "flex", alignItems: "center", gap: 4 }}>
                         {newPassword === confirmPassword ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
                         {newPassword === confirmPassword ? "Passwords match" : "Passwords do not match"}
-                      </p>
+                      </Text>
                     )}
-                  </div>
+                  </Box>
                 </>
               )}
 
               {/* Invitation setup fields */}
               {view === "acceptInvitation" && (
                 <>
-                  <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3">
-                    <div className="flex items-center gap-2 text-sm font-medium">
-                      <Mail className="h-4 w-4 text-primary" />
-                      <span>{invitationEmail || email || "Invited account"}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Building2 className="h-4 w-4" />
-                      <span>Organization: {invitationOrgName || "Your Organization"}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <UserCircle2 className="h-4 w-4" />
-                      <span>Invited by: {invitedByName || "Organization Admin"}</span>
-                    </div>
-                    {invitedRole && (
-                      <p className="text-xs text-muted-foreground">
-                        Assigned role: <strong>{invitedRole.replace("_", " ")}</strong>
-                      </p>
-                    )}
-                  </div>
+                  <Box p="sm" mb="md" style={{ borderRadius: "var(--mantine-radius-md)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-default-hover)" }}>
+                    <Stack gap="xs">
+                      <Group gap="xs">
+                        <Mail className="h-4 w-4 text-blue-600" />
+                        <Text size="sm" fw={500}>{invitationEmail || email || "Invited account"}</Text>
+                      </Group>
+                      <Group gap="xs">
+                        <Building2 className="h-4 w-4" />
+                        <Text size="sm" c="dimmed">Organization: {invitationOrgName || "Your Organization"}</Text>
+                      </Group>
+                      <Group gap="xs">
+                        <UserCircle2 className="h-4 w-4" />
+                        <Text size="sm" c="dimmed">Invited by: {invitedByName || "Organization Admin"}</Text>
+                      </Group>
+                      {invitedRole && (
+                        <Text size="xs" c="dimmed">
+                          Assigned role: <strong>{invitedRole.replace("_", " ")}</strong>
+                        </Text>
+                      )}
+                    </Stack>
+                  </Box>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="inviteFullName">Full Name</Label>
-                    <Input
-                      id="inviteFullName"
-                      type="text"
-                      placeholder="Your full name"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      required
-                      disabled={isLoading || isInviteContextLoading}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="invitePassword">Create Password</Label>
-                    <Input
-                      id="invitePassword"
-                      type="password"
-                      placeholder="••••••••••"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      required
-                      disabled={isLoading || isInviteContextLoading}
-                      minLength={10}
-                    />
-                    <p className="text-xs text-muted-foreground">Minimum 10 characters.</p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="inviteConfirmPassword">Confirm Password</Label>
-                    <Input
-                      id="inviteConfirmPassword"
-                      type="password"
+                  <TextInput
+                    label="Full Name"
+                    placeholder="Your full name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    required
+                    disabled={isLoading || isInviteContextLoading}
+                    mb="md"
+                  />
+                  <PasswordInput
+                    label="Create Password"
+                    placeholder="••••••••••"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    disabled={isLoading || isInviteContextLoading}
+                    minLength={10}
+                    description="Minimum 10 characters."
+                    mb="md"
+                  />
+                  <Box mb="md">
+                    <PasswordInput
+                      label="Confirm Password"
                       placeholder="••••••••••"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
@@ -784,32 +744,28 @@ export default function Login() {
                       minLength={10}
                     />
                     {confirmPassword && (
-                      <p className={`text-xs ${newPassword === confirmPassword ? "text-green-600 dark:text-green-400" : "text-destructive"}`}>
+                      <Text size="xs" mt={4} c={newPassword === confirmPassword ? "green" : "red"}>
                         {newPassword === confirmPassword ? "✓ Passwords match" : "✗ Passwords do not match"}
-                      </p>
+                      </Text>
                     )}
-                  </div>
+                  </Box>
                   {isInviteContextLoading && (
-                    <div className="text-xs text-muted-foreground">Loading invitation details...</div>
+                    <Text size="xs" c="dimmed">Loading invitation details...</Text>
                   )}
                 </>
               )}
 
               {/* ── CAPTCHA (appears after 3 failed login attempts) */}
               {showCaptcha && !isLockedOut && (
-                <div className="space-y-2 rounded-md border border-border bg-muted/50 p-3">
-                  <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <Box p="sm" mb="md" style={{ borderRadius: "var(--mantine-radius-md)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-default-hover)" }}>
+                  <Group gap="xs" mb="xs">
                     <ShieldAlert className="h-4 w-4 text-yellow-500" />
-                    Security Check
-                  </div>
-                  <p className="text-sm">
-                    What is{" "}
-                    <strong>
-                      {captcha.a} {captcha.op} {captcha.b}
-                    </strong>
-                    ?
-                  </p>
-                  <Input
+                    <Text size="sm" fw={500} c="dimmed">Security Check</Text>
+                  </Group>
+                  <Text size="sm" mb="sm">
+                    What is <strong>{captcha.a} {captcha.op} {captcha.b}</strong>?
+                  </Text>
+                  <TextInput
                     type="number"
                     placeholder="Your answer"
                     value={captchaInput}
@@ -819,93 +775,98 @@ export default function Login() {
                     }}
                     disabled={isLoading}
                     required
+                    error={captchaError ? "Incorrect answer. A new challenge has been generated." : undefined}
                   />
-                  {captchaError && (
-                    <p className="text-xs text-destructive">
-                      Incorrect answer. A new challenge has been generated.
-                    </p>
-                  )}
-                </div>
+                </Box>
               )}
 
               {/* ── Lockout banner */}
               {isLockedOut && (
-                <div className="flex items-center gap-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-                  <Timer className="h-4 w-4 shrink-0" />
-                  <span>
-                    Account temporarily locked. Try again in{" "}
-                    <strong>{lockoutRemaining}s</strong>.
-                  </span>
-                </div>
+                <Box p="sm" mb="md" style={{ borderRadius: "var(--mantine-radius-md)", backgroundColor: "var(--mantine-color-red-light)", color: "var(--mantine-color-red-text)" }}>
+                  <Group gap="xs">
+                    <Timer className="h-4 w-4 shrink-0" />
+                    <Text size="sm">
+                      Account temporarily locked. Try again in <strong>{lockoutRemaining}s</strong>.
+                    </Text>
+                  </Group>
+                </Box>
               )}
 
               {/* Success message */}
               {successMessage && (
-                <div className="text-sm text-green-700 bg-green-100 dark:bg-green-900/30 dark:text-green-400 p-3 rounded-md">
-                  {successMessage}
-                </div>
+                <Box p="sm" mb="md" style={{ borderRadius: "var(--mantine-radius-md)", backgroundColor: "var(--mantine-color-green-light)", color: "var(--mantine-color-green-text)" }}>
+                  <Text size="sm">{successMessage}</Text>
+                </Box>
               )}
 
               {/* Error message */}
               {error && !isLockedOut && (
-                <div className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">
-                  {error}
-                </div>
+                <Box p="sm" mb="md" style={{ borderRadius: "var(--mantine-radius-md)", backgroundColor: "var(--mantine-color-red-light)", color: "var(--mantine-color-red-text)" }}>
+                  <Text size="sm">{error}</Text>
+                </Box>
               )}
 
               {/* Submit button */}
               <Button
                 type="submit"
-                className="w-full"
+                fullWidth
                 disabled={isLoading || isLockedOut || isInviteContextLoading}
+                loading={isLoading}
               >
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {titles[view]}
               </Button>
-            </form>
+            </Stack>
           )}
 
           {/* ── Footer links */}
           {view === "signIn" && !isInvitationSession && !isInviteContextLoading && (
-            <div className="mt-6 text-center text-sm">
-              <span className="text-muted-foreground">Don't have an account?</span>{" "}
-              <button
+            <Text ta="center" size="sm" mt="xl">
+              <Text span c="dimmed">Don't have an account?</Text>{" "}
+              <Text
+                component="button"
                 type="button"
-                className="text-primary hover:underline font-medium cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm"
+                size="sm"
+                c="blue"
+                fw={500}
+                style={{ cursor: "pointer", background: "none", border: "none", padding: 0 }}
                 onClick={() => switchView("signUp")}
                 disabled={isLoading}
               >
                 Sign Up
-              </button>
-            </div>
+              </Text>
+            </Text>
           )}
 
           {view === "signUp" && (
-            <div className="mt-6 text-center text-sm">
-              <span className="text-muted-foreground">Already have an account?</span>{" "}
-              <button
+            <Text ta="center" size="sm" mt="xl">
+              <Text span c="dimmed">Already have an account?</Text>{" "}
+              <Text
+                component="button"
                 type="button"
-                className="text-primary hover:underline font-medium cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm"
+                size="sm"
+                c="blue"
+                fw={500}
+                style={{ cursor: "pointer", background: "none", border: "none", padding: 0 }}
                 onClick={() => switchView("signIn")}
                 disabled={isLoading}
               >
                 Sign In
-              </button>
-            </div>
+              </Text>
+            </Text>
           )}
 
           {/* ── Legal links */}
-          <div className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-            <Link to="/legal/terms" className="hover:text-foreground transition-colors">
+          <Group justify="center" gap="xs" mt="md">
+            <Link to="/legal/terms" style={{ fontSize: "var(--mantine-font-size-xs)", color: "var(--mantine-color-dimmed)" }}>
               Terms and Conditions
             </Link>
-            <span aria-hidden="true">&middot;</span>
-            <Link to="/legal/privacy" className="hover:text-foreground transition-colors">
+            <span aria-hidden="true" style={{ fontSize: "var(--mantine-font-size-xs)", color: "var(--mantine-color-dimmed)" }}>&middot;</span>
+            <Link to="/legal/privacy" style={{ fontSize: "var(--mantine-font-size-xs)", color: "var(--mantine-color-dimmed)" }}>
               Privacy Policy
             </Link>
-          </div>
-        </CardContent>
+          </Group>
+        </Card.Section>
       </Card>
-    </div>
+    </Box>
   );
 }

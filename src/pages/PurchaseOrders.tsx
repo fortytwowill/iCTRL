@@ -10,50 +10,11 @@ import {
   ChevronUp,
   Trash2,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Button, Card, TextInput, Select, Table, Badge, Skeleton, Modal, Text, Group, Stack, NumberInput, ActionIcon } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { supabase } from "@/integrations/supabase/client";
 import { useVendors, useItems } from "@/hooks/useInventory";
 import type { PurchaseOrder, POLineItem, Vendor, Item } from "@/types/inventory";
-import { toast } from "sonner";
-
-// ponytail: inline hooks instead of separate hook file — PO queries are simple enough
-// and this avoids a new file + cross-file coordination for Phase 2. Upgrade to useInventory.ts if reused elsewhere.
 
 function usePurchaseOrders() {
   return useQuery({
@@ -85,7 +46,6 @@ function usePOLineItems(poId: string | null) {
   });
 }
 
-
 interface CreatePOInput {
   vendor_id: string;
   order_date: string;
@@ -104,7 +64,6 @@ function useCreatePO() {
         (sum, li) => sum + li.quantity * li.unit_price,
         0
       );
-      // Generate PO number: PO-YYYYMMDD-XXXX
       const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
       const randomSuffix = Math.floor(Math.random() * 9000 + 1000);
       const poNumber = `PO-${dateStr}-${randomSuffix}`;
@@ -139,9 +98,9 @@ function useCreatePO() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["purchase_orders"] });
-      toast.success("Purchase order created");
+      notifications.show({ title: "Success", message: "Purchase order created", color: "green" });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => notifications.show({ title: "Error", message: err.message, color: "red" }),
   });
 }
 
@@ -161,7 +120,6 @@ function useReceivePO() {
           .eq("id", li.id);
         if (error) throw error;
       }
-      // Check if all items fully received → auto-mark as received
       const { data: lines } = await supabase
         .from("po_line_items")
         .select("quantity, received_quantity")
@@ -177,9 +135,9 @@ function useReceivePO() {
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["purchase_orders"] });
       qc.invalidateQueries({ queryKey: ["po_line_items", vars.poId] });
-      toast.success("Received quantities updated");
+      notifications.show({ title: "Success", message: "Received quantities updated", color: "green" });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => notifications.show({ title: "Error", message: err.message, color: "red" }),
   });
 }
 
@@ -195,17 +153,17 @@ function useClosePO() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["purchase_orders"] });
-      toast.success("Purchase order closed");
+      notifications.show({ title: "Success", message: "Purchase order closed", color: "green" });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => notifications.show({ title: "Error", message: err.message, color: "red" }),
   });
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  draft: "bg-slate-100 text-slate-700",
-  sent: "bg-blue-100 text-blue-700",
-  received: "bg-emerald-100 text-emerald-700",
-  closed: "bg-zinc-200 text-zinc-600",
+  draft: "gray",
+  sent: "blue",
+  received: "emerald",
+  closed: "dark",
 };
 
 export default function PurchaseOrdersPage() {
@@ -230,7 +188,6 @@ export default function PurchaseOrdersPage() {
     );
   }, [pos, search]);
 
-  // --- Create PO state ---
   const [newVendorId, setNewVendorId] = useState("");
   const [newOrderDate, setNewOrderDate] = useState(new Date().toISOString().slice(0, 10));
   const [newExpectedDelivery, setNewExpectedDelivery] = useState("");
@@ -248,9 +205,9 @@ export default function PurchaseOrdersPage() {
   };
 
   const handleCreate = () => {
-    if (!newVendorId) { toast.error("Select a vendor"); return; }
+    if (!newVendorId) { notifications.show({ title: "Error", message: "Select a vendor", color: "red" }); return; }
     const validLines = newLines.filter((l) => l.item_code && l.quantity > 0);
-    if (validLines.length === 0) { toast.error("Add at least one line item"); return; }
+    if (validLines.length === 0) { notifications.show({ title: "Error", message: "Add at least one line item", color: "red" }); return; }
     createPO.mutate(
       {
         vendor_id: newVendorId,
@@ -269,7 +226,6 @@ export default function PurchaseOrdersPage() {
     );
   };
 
-  // --- Receive PO state ---
   const [receivePoId, setReceivePoId] = useState<string | null>(null);
   const [receiveLines, setReceiveLines] = useState<{ id: string; received_quantity: number }[]>([]);
   const { data: expandedLines } = usePOLineItems(expandedPoId);
@@ -289,7 +245,6 @@ export default function PurchaseOrdersPage() {
     );
   };
 
-  // --- Close PO ---
   const closePO = useClosePO();
   const handleCloseConfirm = () => {
     if (!closeConfirmId) return;
@@ -297,321 +252,254 @@ export default function PurchaseOrdersPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight">Purchase Orders</h1>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
+    <Stack gap="lg">
+      <Group justify="space-between" align="center" wrap="wrap" gap="md">
+        <Text size="xl" fw={700}>Purchase Orders</Text>
+        <Button onClick={() => setCreateOpen(true)} leftSection={<Plus size={16} />}>
           Create PO
         </Button>
-      </div>
+      </Group>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
+      <Card withBorder padding="md">
+        <Stack gap="md">
+          <Text size="lg" fw={500} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <FileText size={20} />
             All Purchase Orders
-          </CardTitle>
-          <div className="mt-4">
-            <div className="relative max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search by PO number, vendor, or status…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
+          </Text>
+          <TextInput
+            placeholder="Search by PO number, vendor, or status…"
+            leftSection={<Search size={16} />}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            w={320}
+          />
+          
           {isLoading ? (
-            <div className="space-y-2">
-              {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
-            </div>
+            <Stack gap="xs">
+              {[1, 2, 3].map((i) => <Skeleton key={i} height={40} />)}
+            </Stack>
           ) : filteredPOs.length === 0 ? (
-            <p className="text-muted-foreground py-8 text-center">
-              No purchase orders found.
-            </p>
+            <Text c="dimmed" py="xl" ta="center">No purchase orders found.</Text>
           ) : (
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-8" />
-                  <TableHead>PO Number</TableHead>
-                  <TableHead>Vendor</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Order Date</TableHead>
-                  <TableHead className="text-right">Total Amount</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th style={{ width: 32 }} />
+                  <Table.Th>PO Number</Table.Th>
+                  <Table.Th>Vendor</Table.Th>
+                  <Table.Th>Status</Table.Th>
+                  <Table.Th>Order Date</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>Total Amount</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>Actions</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
                 {filteredPOs.map((po) => (
                   <>
-                    <TableRow
+                    <Table.Tr
                       key={po.id}
-                      className="cursor-pointer hover:bg-muted/50"
-                      onClick={() =>
-                        setExpandedPoId(expandedPoId === po.id ? null : po.id)
-                      }
+                      style={{ cursor: "pointer" }}
+                      onClick={() => setExpandedPoId(expandedPoId === po.id ? null : po.id)}
                     >
-                      <TableCell>
-                        {expandedPoId === po.id ? (
-                          <ChevronUp className="h-4 w-4" />
-                        ) : (
-                          <ChevronDown className="h-4 w-4" />
-                        )}
-                      </TableCell>
-                      <TableCell className="font-medium">{po.po_number}</TableCell>
-                      <TableCell>{po.vendors?.name ?? "—"}</TableCell>
-                      <TableCell>
-                        <Badge className={STATUS_COLORS[po.status] ?? ""}>
-                          {po.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{po.order_date}</TableCell>
-                      <TableCell className="text-right">
+                      <Table.Td>
+                        {expandedPoId === po.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                      </Table.Td>
+                      <Table.Td fw={500}>{po.po_number}</Table.Td>
+                      <Table.Td>{po.vendors?.name ?? "—"}</Table.Td>
+                      <Table.Td>
+                        <Badge color={STATUS_COLORS[po.status] ?? "gray"}>{po.status}</Badge>
+                      </Table.Td>
+                      <Table.Td>{po.order_date}</Table.Td>
+                      <Table.Td style={{ textAlign: "right" }}>
                         ${Number(po.total_amount).toFixed(2)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                      </Table.Td>
+                      <Table.Td style={{ textAlign: "right" }}>
+                        <Group gap="xs" justify="flex-end" onClick={(e) => e.stopPropagation()}>
                           {(po.status === "draft" || po.status === "sent") && (
                             <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                // Load lines then open receive dialog
-                                setExpandedPoId(po.id);
-                              }}
+                              variant="default"
+                              size="compact-xs"
+                              onClick={() => setExpandedPoId(po.id)}
+                              leftSection={<PackageCheck size={12} />}
                             >
-                              <PackageCheck className="mr-1 h-3 w-3" />
                               Receive
                             </Button>
                           )}
                           {po.status !== "closed" && (
                             <Button
-                              variant="ghost"
-                              size="sm"
+                              variant="subtle"
+                              size="compact-xs"
                               onClick={() => setCloseConfirmId(po.id)}
+                              leftSection={<XCircle size={12} />}
                             >
-                              <XCircle className="mr-1 h-3 w-3" />
                               Close
                             </Button>
                           )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
                     {expandedPoId === po.id && (
-                      <TableRow key={`${po.id}-detail`}>
-                        <TableCell colSpan={7} className="bg-muted/30 p-4">
+                      <Table.Tr key={`${po.id}-detail`}>
+                        <Table.Td colSpan={7} style={{ backgroundColor: "var(--mantine-color-gray-0)", padding: 16 }}>
                           <ExpandedPODetail
                             poId={po.id}
                             onReceive={(lines) => openReceiveDialog(po.id, lines)}
                           />
-                        </TableCell>
-                      </TableRow>
+                        </Table.Td>
+                      </Table.Tr>
                     )}
                   </>
                 ))}
-              </TableBody>
+              </Table.Tbody>
             </Table>
           )}
-        </CardContent>
+        </Stack>
       </Card>
 
-      {/* Create PO Dialog */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Create Purchase Order</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Vendor</Label>
-                <Select value={newVendorId} onValueChange={setNewVendorId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select vendor" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {vendors?.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {v.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Order Date</Label>
-                <Input
-                  type="date"
-                  value={newOrderDate}
-                  onChange={(e) => setNewOrderDate(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2 col-span-2">
-                <Label>Expected Delivery (optional)</Label>
-                <Input
-                  type="date"
-                  value={newExpectedDelivery}
-                  onChange={(e) => setNewExpectedDelivery(e.target.value)}
-                />
-              </div>
-            </div>
+      <Modal opened={createOpen} onClose={() => setCreateOpen(false)} title="Create Purchase Order" size="lg">
+        <Stack gap="md" py="sm">
+          <Group grow>
+            <Select
+              label="Vendor"
+              value={newVendorId || null}
+              onChange={(v) => setNewVendorId(v || "")}
+              data={vendors?.map((v) => ({ value: v.id, label: v.name })) || []}
+              placeholder="Select vendor"
+              searchable
+            />
+            <TextInput
+              label="Order Date"
+              type="date"
+              value={newOrderDate}
+              onChange={(e) => setNewOrderDate(e.target.value)}
+            />
+          </Group>
+          <TextInput
+            label="Expected Delivery (optional)"
+            type="date"
+            value={newExpectedDelivery}
+            onChange={(e) => setNewExpectedDelivery(e.target.value)}
+          />
 
-            <div className="space-y-2">
-              <Label>Line Items</Label>
-              <div className="space-y-2">
-                {newLines.map((line, idx) => (
-                  <div key={idx} className="flex gap-2 items-end">
-                    <div className="flex-1 space-y-1">
-                      {idx === 0 && <Label className="text-xs text-muted-foreground">Item</Label>}
-                      <Select
-                        value={line.item_code}
-                        onValueChange={(v) => updateLine(idx, "item_code", v)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select item" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {items?.map((it) => (
-                            <SelectItem key={it.item_code} value={it.item_code}>
-                              {it.item_code} — {it.description}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="w-24 space-y-1">
-                      {idx === 0 && <Label className="text-xs text-muted-foreground">Qty</Label>}
-                      <Input
-                        type="number"
-                        min={1}
-                        value={line.quantity}
-                        onChange={(e) => updateLine(idx, "quantity", Number(e.target.value))}
-                      />
-                    </div>
-                    <div className="w-28 space-y-1">
-                      {idx === 0 && <Label className="text-xs text-muted-foreground">Unit Price</Label>}
-                      <Input
-                        type="number"
+          <Stack gap="xs">
+            <Text size="sm" fw={500}>Line Items</Text>
+            {newLines.map((line, idx) => (
+              <Group key={idx} gap="xs" align="flex-end">
+                <div style={{ flex: 1 }}>
+                  {idx === 0 && <Text size="xs" c="dimmed" mb={4}>Item</Text>}
+                  <Select
+                    value={line.item_code || null}
+                    onChange={(v) => updateLine(idx, "item_code", v || "")}
+                    data={items?.map((it) => ({ value: it.item_code, label: `${it.item_code} — ${it.description}` })) || []}
+                    placeholder="Select item"
+                    searchable
+                  />
+                </div>
+                <div style={{ width: 96 }}>
+                  {idx === 0 && <Text size="xs" c="dimmed" mb={4}>Qty</Text>}
+                  <NumberInput
+                    min={1}
+                    value={line.quantity}
+                    onChange={(v) => updateLine(idx, "quantity", Number(v))}
+                    hideControls
+                  />
+                </div>
+                <div style={{ width: 112 }}>
+                  {idx === 0 && <Text size="xs" c="dimmed" mb={4}>Unit Price</Text>}
+                  <NumberInput
+                    min={0}
+                    step={0.01}
+                    value={line.unit_price}
+                    onChange={(v) => updateLine(idx, "unit_price", Number(v))}
+                    hideControls
+                  />
+                </div>
+                <ActionIcon variant="subtle" color="red" onClick={() => removeLine(idx)} disabled={newLines.length <= 1} size="lg" mb={4}>
+                  <Trash2 size={16} />
+                </ActionIcon>
+              </Group>
+            ))}
+            <Button variant="default" size="compact-xs" onClick={addLine} leftSection={<Plus size={12} />} mt="xs">
+              Add Line
+            </Button>
+          </Stack>
+
+          <Group justify="flex-end" gap="sm" mt="md">
+            <Button variant="default" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button onClick={handleCreate} disabled={createPO.isPending}>
+              {createPO.isPending ? "Creating…" : "Create PO"}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal opened={receiveOpen} onClose={() => setReceiveOpen(false)} title="Receive Purchase Order" size="lg">
+        <Stack gap="md" py="sm">
+          <Table>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Item</Table.Th>
+                <Table.Th style={{ textAlign: "right" }}>Ordered</Table.Th>
+                <Table.Th style={{ textAlign: "right" }}>Previously Received</Table.Th>
+                <Table.Th style={{ textAlign: "right" }}>Receiving Now</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {expandedLines?.map((line) => {
+                const recv = receiveLines.find((r) => r.id === line.id);
+                return (
+                  <Table.Tr key={line.id}>
+                    <Table.Td>{line.item_code}</Table.Td>
+                    <Table.Td style={{ textAlign: "right" }}>{line.quantity}</Table.Td>
+                    <Table.Td style={{ textAlign: "right" }}>{line.received_quantity}</Table.Td>
+                    <Table.Td style={{ textAlign: "right" }}>
+                      <NumberInput
                         min={0}
-                        step={0.01}
-                        value={line.unit_price}
-                        onChange={(e) => updateLine(idx, "unit_price", Number(e.target.value))}
+                        max={line.quantity}
+                        w={80}
+                        ml="auto"
+                        value={recv?.received_quantity ?? 0}
+                        onChange={(val) => {
+                          const v = Math.min(Number(val), line.quantity);
+                          setReceiveLines((prev) => {
+                            const exists = prev.find((r) => r.id === line.id);
+                            if (exists) {
+                              return prev.map((r) => r.id === line.id ? { ...r, received_quantity: v } : r);
+                            }
+                            return [...prev, { id: line.id, received_quantity: v }];
+                          });
+                        }}
+                        hideControls
                       />
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeLine(idx)}
-                      disabled={newLines.length <= 1}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              <Button variant="outline" size="sm" onClick={addLine} className="mt-2">
-                <Plus className="mr-1 h-3 w-3" />
-                Add Line
-              </Button>
-            </div>
+                    </Table.Td>
+                  </Table.Tr>
+                );
+              })}
+            </Table.Tbody>
+          </Table>
+          <Group justify="flex-end" gap="sm" mt="md">
+            <Button variant="default" onClick={() => setReceiveOpen(false)}>Cancel</Button>
+            <Button onClick={handleReceive} disabled={receivePO.isPending}>
+              {receivePO.isPending ? "Updating…" : "Confirm Receipt"}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
 
-            <div className="pt-2 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setCreateOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleCreate} disabled={createPO.isPending}>
-                {createPO.isPending ? "Creating…" : "Create PO"}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Receive PO Dialog */}
-      <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Receive Purchase Order</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Item</TableHead>
-                  <TableHead className="text-right">Ordered</TableHead>
-                  <TableHead className="text-right">Previously Received</TableHead>
-                  <TableHead className="text-right">Receiving Now</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {expandedLines?.map((line, idx) => {
-                  const recv = receiveLines.find((r) => r.id === line.id);
-                  return (
-                    <TableRow key={line.id}>
-                      <TableCell>{line.item_code}</TableCell>
-                      <TableCell className="text-right">{line.quantity}</TableCell>
-                      <TableCell className="text-right">{line.received_quantity}</TableCell>
-                      <TableCell className="text-right">
-                        <Input
-                          type="number"
-                          min={0}
-                          max={line.quantity}
-                          className="w-20 ml-auto text-right"
-                          value={recv?.received_quantity ?? 0}
-                          onChange={(e) => {
-                            const val = Math.min(Number(e.target.value), line.quantity);
-                            setReceiveLines((prev) => {
-                              const exists = prev.find((r) => r.id === line.id);
-                              if (exists) {
-                                return prev.map((r) =>
-                                  r.id === line.id ? { ...r, received_quantity: val } : r
-                                );
-                              }
-                              return [...prev, { id: line.id, received_quantity: val }];
-                            });
-                          }}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setReceiveOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleReceive} disabled={receivePO.isPending}>
-                {receivePO.isPending ? "Updating…" : "Confirm Receipt"}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Close Confirmation */}
-      <AlertDialog open={!!closeConfirmId} onOpenChange={(open) => !open && setCloseConfirmId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Close Purchase Order?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will mark the PO as closed. No further receiving can be done after closing.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleCloseConfirm} disabled={closePO.isPending}>
+      <Modal opened={!!closeConfirmId} onClose={() => setCloseConfirmId(null)} title="Close Purchase Order?">
+        <Stack gap="md">
+          <Text>
+            This will mark the PO as closed. No further receiving can be done after closing.
+          </Text>
+          <Group justify="flex-end" gap="sm">
+            <Button variant="default" onClick={() => setCloseConfirmId(null)}>Cancel</Button>
+            <Button color="red" onClick={handleCloseConfirm} disabled={closePO.isPending}>
               {closePO.isPending ? "Closing…" : "Close PO"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </Stack>
   );
 }
 
@@ -624,57 +512,53 @@ function ExpandedPODetail({
 }) {
   const { data: lines, isLoading } = usePOLineItems(poId);
 
-  if (isLoading) return <Skeleton className="h-20 w-full" />;
-  if (!lines || lines.length === 0) return <p className="text-muted-foreground">No line items.</p>;
+  if (isLoading) return <Skeleton height={80} />;
+  if (!lines || lines.length === 0) return <Text c="dimmed">No line items.</Text>;
 
   return (
-    <div className="space-y-3">
+    <Stack gap="sm">
       <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Item Code</TableHead>
-            <TableHead className="text-right">Quantity</TableHead>
-            <TableHead className="text-right">Unit Price</TableHead>
-            <TableHead className="text-right">Received</TableHead>
-            <TableHead className="text-right">Subtotal</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Item Code</Table.Th>
+            <Table.Th style={{ textAlign: "right" }}>Quantity</Table.Th>
+            <Table.Th style={{ textAlign: "right" }}>Unit Price</Table.Th>
+            <Table.Th style={{ textAlign: "right" }}>Received</Table.Th>
+            <Table.Th style={{ textAlign: "right" }}>Subtotal</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
           {lines.map((line) => (
-            <TableRow key={line.id}>
-              <TableCell>{line.item_code}</TableCell>
-              <TableCell className="text-right">{line.quantity}</TableCell>
-              <TableCell className="text-right">${Number(line.unit_price).toFixed(2)}</TableCell>
-              <TableCell className="text-right">
-                <span
-                  className={
+            <Table.Tr key={line.id}>
+              <Table.Td>{line.item_code}</Table.Td>
+              <Table.Td style={{ textAlign: "right" }}>{line.quantity}</Table.Td>
+              <Table.Td style={{ textAlign: "right" }}>${Number(line.unit_price).toFixed(2)}</Table.Td>
+              <Table.Td style={{ textAlign: "right" }}>
+                <Text
+                  c={
                     line.received_quantity >= line.quantity
-                      ? "text-emerald-600 font-medium"
+                      ? "teal"
                       : line.received_quantity > 0
-                      ? "text-amber-600"
-                      : "text-muted-foreground"
+                      ? "yellow"
+                      : "dimmed"
                   }
+                  fw={line.received_quantity >= line.quantity ? 500 : 400}
                 >
                   {line.received_quantity}
-                </span>
-              </TableCell>
-              <TableCell className="text-right">
+                </Text>
+              </Table.Td>
+              <Table.Td style={{ textAlign: "right" }}>
                 ${(line.quantity * Number(line.unit_price)).toFixed(2)}
-              </TableCell>
-            </TableRow>
+              </Table.Td>
+            </Table.Tr>
           ))}
-        </TableBody>
+        </Table.Tbody>
       </Table>
-      <div className="flex justify-end">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onReceive(lines)}
-        >
-          <PackageCheck className="mr-1 h-3 w-3" />
+      <Group justify="flex-end">
+        <Button variant="default" size="xs" onClick={() => onReceive(lines)} leftSection={<PackageCheck size={12} />}>
           Receive Items
         </Button>
-      </div>
-    </div>
+      </Group>
+    </Stack>
   );
 }

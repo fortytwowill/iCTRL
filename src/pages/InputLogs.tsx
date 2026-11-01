@@ -1,23 +1,12 @@
 import { useState, useMemo, useEffect } from "react";
 import { format } from "date-fns";
 import { Download, ArrowUpRight, Package, User, FolderKanban, Filter, X, Tag, Pencil } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Button, Card, Badge, Skeleton, Select, Text, Group, Stack } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { useTransactionLogs, useTransactionLogDateBounds, useProjectLabel } from "@/hooks/useInventory";
 import { LogPeriodPicker } from "@/components/common/LogPeriodPicker";
 import { getLogPeriodBounds, type LogPeriod } from "@/lib/logPeriod";
-import { toast } from "sonner";
 import { exportLogsToExcel } from "@/lib/exportExcel";
-import { cn } from "@/lib/utils";
 import { EntryType, TransactionLog } from "@/types/inventory";
 import {
   DEFAULT_PAGE_SIZE,
@@ -27,7 +16,6 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useCanWrite } from "@/hooks/useCanWrite";
 import { TransactionLogEditDialog } from "@/components/transactions/TransactionLogEditDialog";
-import {
 
 const INPUT_LOGS_VIEWED_SESSION_KEY = "analytics_logs_viewed_input";
 
@@ -38,7 +26,6 @@ const ENTRY_TYPES = [
   { value: "return", label: "Return" },
 ];
 
-// Helper to format entry type for display
 function formatEntryType(entryType: EntryType | null): string {
   if (!entryType) return "Input";
   switch (entryType) {
@@ -46,6 +33,24 @@ function formatEntryType(entryType: EntryType | null): string {
     case "restock": return "Restock";
     case "return": return "Return";
     default: return "Input";
+  }
+}
+
+function entryTypeBadgeColor(entryType: EntryType | null): string {
+  switch (entryType) {
+    case "added_item": return "blue";
+    case "restock": return "teal";
+    case "return": return "orange";
+    default: return "gray";
+  }
+}
+
+function abcCurveBadgeColor(curve: string | undefined): string {
+  switch (curve) {
+    case "A": return "red";
+    case "B": return "yellow";
+    case "C": return "gray";
+    default: return "gray";
   }
 }
 
@@ -59,7 +64,6 @@ export default function InputLogs() {
   const { isAdmin } = useAuth();
   const { canWrite } = useCanWrite();
 
-  // Non-date filters; a committed period rides along only in the list query.
   const nonDateFilters = useMemo(() => ({
     type: 'restock' as const,
     entryType: entryType !== "all" ? entryType : undefined,
@@ -98,19 +102,12 @@ export default function InputLogs() {
   useEffect(() => {
     const activeFilterCount = [period, entryType !== "all" ? entryType : ""].filter(Boolean).length;
     if (activeFilterCount === 0) return;
-
-      filterType: "input_logs",
-      filterCount: activeFilterCount,
-    });
   }, [period, entryType]);
 
   const handlePeriodChange = (next: LogPeriod | undefined) => {
     setPeriod(next);
     if (next) {
       const bounds = getLogPeriodBounds(next);
-        startDate: bounds.startInclusive,
-        endDate: new Date(new Date(bounds.endExclusive).getTime() - 1).toISOString(),
-      });
     }
   };
 
@@ -127,10 +124,6 @@ export default function InputLogs() {
 
   const handleExport = async () => {
     if (!logs || logs.length === 0 || isExporting) return;
-      exportType: "excel",
-      recordCount: logs.length,
-      sourcePage: "input_logs",
-    });
     const filename = period
       ? `input_logs_${period.startDate}_to_${period.endDate}`
       : "input_logs";
@@ -138,201 +131,161 @@ export default function InputLogs() {
     try {
       await exportLogsToExcel(logs, filename, projectLabel || undefined);
     } catch {
-      toast.error("Couldn't export logs. Please try again.");
+      notifications.show({ title: "Export failed", message: "Couldn't export logs. Please try again.", color: "red" });
     } finally {
       setIsExporting(false);
     }
   };
 
   return (
-    <div className="space-y-6">
+    <Stack gap="lg">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold gradient-text">Input Logs</h1>
-          <p className="text-muted-foreground text-sm">Restocks, returns, and new additions</p>
+      <Group justify="space-between" align="flex-start" wrap="nowrap">
+        <div style={{ minWidth: 0 }}>
+          <Text size="xl" fw={700} className="gradient-text">Input Logs</Text>
+          <Text size="sm" c="dimmed">Restocks, returns, and new additions</Text>
         </div>
-        <Button onClick={handleExport} disabled={exportDisabled} className="shrink-0 self-start sm:self-auto">
-          <Download className="h-4 w-4 mr-2" />
+        <Button onClick={handleExport} disabled={exportDisabled} leftSection={<Download size={16} />} style={{ flexShrink: 0 }}>
           Export Excel
         </Button>
-      </div>
+      </Group>
 
       {/* Filters */}
-      <Card className="glass-card">
-        <CardContent className="pt-4">
-          <div className="flex items-center gap-2 mb-3">
-            <Filter className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm font-medium">Filters</span>
+      <Card withBorder padding="md">
+        <Stack gap="sm">
+          <Group gap="xs">
+            <Filter size={16} color="var(--mantine-color-dimmed)" />
+            <Text size="sm" fw={500}>Filters</Text>
             {hasFilters && (
-              <Button variant="ghost" size="sm" onClick={clearFilters} className="h-6 px-2 text-xs">
-                <X className="h-3 w-3 mr-1" />
+              <Button variant="subtle" size="compact-xs" onClick={clearFilters} leftSection={<X size={12} />}>
                 Clear
               </Button>
             )}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Select value={entryType} onValueChange={setEntryType}>
-              <SelectTrigger>
-                <SelectValue placeholder="All Types" />
-              </SelectTrigger>
-              <SelectContent>
-                {ENTRY_TYPES.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
+          </Group>
+          <div style={{ display: "grid", gap: "var(--mantine-spacing-sm)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+            <Select
+              value={entryType}
+              onChange={(v) => setEntryType(v || "all")}
+              data={ENTRY_TYPES}
+              placeholder="All Types"
+              allowDeselect={false}
+            />
             <LogPeriodPicker
               value={period}
               onChange={handlePeriodChange}
               bounds={boundsQuery.data}
               isLoading={boundsQuery.isLoading}
               error={boundsQuery.error}
-              onRetry={() => {
-                void boundsQuery.refetch();
-              }}
+              onRetry={() => { void boundsQuery.refetch(); }}
             />
           </div>
-        </CardContent>
+        </Stack>
       </Card>
 
       {/* Results count */}
       {!logsQuery.isError && !isLoading && logs && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground">
+        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+          <Text size="sm" c="dimmed">
             Showing {logs.length} entr{logs.length !== 1 ? "ies" : "y"}
-          </p>
+          </Text>
           <PageSizeSelector
             pageSize={pageSize}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setCurrentPage(1);
-            }}
-            className="justify-end"
+            onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
           />
-        </div>
+        </Group>
       )}
 
       {/* Logs List */}
-      <div className="space-y-3">
+      <Stack gap="sm">
         {logsQuery.isError ? (
-          <Card className="glass-card border-destructive/40">
-            <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-              <p className="text-sm text-muted-foreground">
+          <Card withBorder padding="xl" style={{ borderColor: "var(--mantine-color-red-outline)" }}>
+            <Stack align="center" gap="sm" py="xl">
+              <Text size="sm" c="dimmed" ta="center">
                 Couldn't load logs for the selected filters. Please try again.
-              </p>
-              <Button variant="outline" size="sm" onClick={() => logsQuery.refetch()}>
+              </Text>
+              <Button variant="default" size="xs" onClick={() => logsQuery.refetch()}>
                 Retry
               </Button>
-            </CardContent>
+            </Stack>
           </Card>
         ) : isLoading ? (
           Array.from({ length: 5 }).map((_, i) => (
-            <Card key={i} className="glass-card">
-              <CardContent className="p-4">
-                <Skeleton className="h-16 w-full" />
-              </CardContent>
+            <Card key={i} withBorder padding="md">
+              <Skeleton height={64} />
             </Card>
           ))
         ) : totalLogs === 0 ? (
-          <Card className="glass-card">
-            <CardContent className="py-12 text-center text-muted-foreground">
-              No input transactions found
-            </CardContent>
+          <Card withBorder padding="xl">
+            <Text ta="center" c="dimmed" py="xl">No input transactions found</Text>
           </Card>
         ) : (
           paginatedLogs.map((log) => (
-            <Card key={log.id} className="glass-card hover:border-primary/30 transition-colors">
-              <CardContent className="p-4">
-                <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-4">
-                  {/* Icon */}
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-500/10">
-                    <ArrowUpRight className="h-5 w-5 text-green-500" />
-                  </div>
+            <Card key={log.id} withBorder padding="md" className="hover:border-primary/30 transition-colors">
+              <Group align="flex-start" gap="md" wrap="nowrap">
+                {/* Icon */}
+                <div style={{ width: 40, height: 40, borderRadius: 8, backgroundColor: "var(--mantine-color-green-1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <ArrowUpRight size={20} color="var(--mantine-color-green-7)" />
+                </div>
 
-                  {/* Details */}
-                  <div className="flex-1 min-w-0 w-full space-y-2">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
-                      <div className="flex items-center gap-2 flex-wrap min-w-0">
-                        <Package className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <span className="font-medium break-words min-w-0">
+                {/* Details */}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Stack gap="xs">
+                    <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
+                      <Group gap="xs" wrap="wrap" style={{ minWidth: 0 }}>
+                        <Package size={16} color="var(--mantine-color-dimmed)" style={{ flexShrink: 0 }} />
+                        <Text fw={500} style={{ wordBreak: "break-word" }}>
                           {log.items?.description || log.item_code}
-                        </span>
-                        <Badge variant="secondary" className="shrink-0 bg-primary/20 text-primary">
-                          +{log.quantity}
-                        </Badge>
-                        <Badge 
-                          variant="outline" 
-                          className={cn(
-                            "shrink-0",
-                            log.entry_type === 'added_item' && "border-blue-500 text-blue-500",
-                            log.entry_type === 'restock' && "border-primary text-primary",
-                            log.entry_type === 'return' && "border-orange-500 text-orange-500"
-                          )}
-                        >
-                          <Tag className="h-3 w-3 mr-1" />
+                        </Text>
+                        <Badge color="teal" variant="light">+{log.quantity}</Badge>
+                        <Badge color={entryTypeBadgeColor(log.entry_type)} variant="outline" leftSection={<Tag size={12} />}>
                           {formatEntryType(log.entry_type)}
                         </Badge>
                         {log.items?.abc_curve && (
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "shrink-0",
-                              log.items.abc_curve === 'A' && "border-destructive text-destructive",
-                              log.items.abc_curve === 'B' && "border-warning text-warning",
-                              log.items.abc_curve === 'C' && "border-muted-foreground"
-                            )}
-                          >
+                          <Badge color={abcCurveBadgeColor(log.items.abc_curve)} variant="outline">
                             {log.items.abc_curve}
                           </Badge>
                         )}
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-xs text-muted-foreground">
+                      </Group>
+                      <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+                        <Text size="xs" c="dimmed">
                           {format(new Date(log.created_at), "MMM d, yyyy h:mm a")}
-                        </span>
+                        </Text>
                         {isAdmin && canWrite && (
-                          <Button variant="outline" size="sm" onClick={() => setEditingLog(log)}>
-                            <Pencil className="h-3.5 w-3.5 mr-1" />
+                          <Button variant="default" size="compact-xs" onClick={() => setEditingLog(log)} leftSection={<Pencil size={14} />}>
                             Edit
                           </Button>
                         )}
-                      </div>
-                    </div>
+                      </Group>
+                    </Group>
 
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                      <span className="font-mono text-xs text-muted-foreground/90">
+                    <Group gap="md" wrap="wrap">
+                      <Text size="xs" ff="monospace" c="dimmed">
                         Transaction ID: {log.id}
-                      </span>
-                      <span className="flex items-center gap-1 break-words min-w-0">
-                        <User className="h-3 w-3 shrink-0" />
-                        {log.profile?.full_name || "System"}
-                      </span>
+                      </Text>
+                      <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
+                        <User size={12} style={{ flexShrink: 0 }} />
+                        <Text size="sm" c="dimmed" truncate>{log.profile?.full_name || "System"}</Text>
+                      </Group>
                       {log.projects && (
-                        <span className="flex items-center gap-1 break-words min-w-0">
-                          <FolderKanban className="h-3 w-3 shrink-0" />
-                          {log.projects.project_name}
-                        </span>
+                        <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
+                          <FolderKanban size={12} style={{ flexShrink: 0 }} />
+                          <Text size="sm" c="dimmed" truncate>{log.projects.project_name}</Text>
+                        </Group>
                       )}
                       {log.items?.category && (
-                        <span className="text-xs bg-muted px-2 py-0.5 rounded">
-                          {log.items.category}
-                        </span>
+                        <Badge variant="light" color="gray" size="xs">{log.items.category}</Badge>
                       )}
-                       {log.items?.locations?.name && (
-                         <span className="text-xs bg-muted px-2 py-0.5 rounded">
-                           {log.items.locations.name}
-                         </span>
-                       )}
-                    </div>
-                  </div>
+                      {log.items?.locations?.name && (
+                        <Badge variant="light" color="gray" size="xs">{log.items.locations.name}</Badge>
+                      )}
+                    </Group>
+                  </Stack>
                 </div>
-              </CardContent>
+              </Group>
             </Card>
           ))
         )}
-      </div>
+      </Stack>
 
       {!logsQuery.isError && !isLoading && logs && (
         <PageNavigation
@@ -348,10 +301,8 @@ export default function InputLogs() {
         open={Boolean(editingLog)}
         log={editingLog}
         projectLabel={projectLabel || "Project"}
-        onOpenChange={(open) => {
-          if (!open) setEditingLog(null);
-        }}
+        onOpenChange={(open) => { if (!open) setEditingLog(null); }}
       />
-    </div>
+    </Stack>
   );
 }

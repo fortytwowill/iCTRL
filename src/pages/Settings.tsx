@@ -1,13 +1,8 @@
 import { useState, useEffect } from "react";
 import { Settings as SettingsIcon, Save, Building2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button, Card, TextInput, Text, Title, Stack, Group, Skeleton, NumberInput } from "@mantine/core";
 import { useABCThresholds, useUpdateABCThresholds, useProjectLabel, useUpdateProjectLabel } from "@/hooks/useInventory";
 import { ABCThresholds } from "@/types/inventory";
-import { cn } from "@/lib/utils";
 import UserManagement from "@/components/UserManagement";
 
 export default function Settings() {
@@ -49,176 +44,138 @@ export default function Settings() {
       curve: 'A' as const,
       name: 'Category A',
       description: 'High-value, critical items. Typically 10-20% of items representing 70-80% of value.',
-      color: 'bg-destructive/20 border-destructive/50',
-      textColor: 'text-destructive',
+      color: 'red',
     },
     {
       curve: 'B' as const,
       name: 'Category B',
       description: 'Medium-value items. Typically 30% of items representing 15-25% of value.',
-      color: 'bg-warning/20 border-warning/50',
-      textColor: 'text-warning',
+      color: 'orange',
     },
     {
       curve: 'C' as const,
       name: 'Category C',
       description: 'Low-value, high-volume items. Typically 50% of items representing 5% of value.',
-      color: 'bg-muted border-muted-foreground/30',
-      textColor: 'text-muted-foreground',
+      color: 'gray',
     },
   ];
 
   const isLoading = thresholdsLoading || labelLoading;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
+    <Stack gap="xl">
       <div>
-        <h1 className="text-2xl font-bold gradient-text">Settings</h1>
-        <p className="text-muted-foreground">Configure system parameters and organization settings</p>
+        <Title order={2}>Settings</Title>
+        <Text c="dimmed">Configure system parameters and organization settings</Text>
       </div>
 
       {/* Custom Settings */}
-      <Card className="glass-card">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Building2 className="h-5 w-5 text-primary" />
-            <CardTitle>Custom Settings</CardTitle>
-          </div>
-          <CardDescription>
+      <Card withBorder>
+        <Card.Section withBorder p="md">
+          <Group gap="xs">
+            <Building2 size={20} />
+            <Text fw={600}>Custom Settings</Text>
+          </Group>
+          <Text size="sm" c="dimmed" mt={4}>
             Customize labels and naming used across InventoryCTRL
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+          </Text>
+        </Card.Section>
+        <Stack gap="md" p="md">
           {isLoading ? (
-            <Skeleton className="h-20 w-full" />
+            <Skeleton height={60} />
           ) : (
-            <>
-              <div className="flex items-center gap-4">
-                <div className="flex-1">
-                  <Label htmlFor="projectLabel">Label</Label>
-                  <p className="text-sm text-muted-foreground mb-2">
-                    Rename "Projects" to better fit your workflow (e.g., "Departments", "Teams", "Locations")
-                  </p>
-                  <div className="flex gap-2">
-                    <Input
-                      id="projectLabel"
-                      value={labelValue}
-                      onChange={(e) => setLabelValue(e.target.value)}
-                      placeholder="Projects"
-                      className="max-w-xs"
-                    />
-                    <Button 
-                      onClick={handleSaveLabel} 
-                      disabled={updateProjectLabel.isPending || labelValue === projectLabel}
-                    >
-                      <Save className="h-4 w-4 mr-2" />
-                      {updateProjectLabel.isPending ? "Saving..." : "Save"}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </>
+            <div>
+              <TextInput
+                label="Label"
+                description='Rename "Projects" to better fit your workflow (e.g., "Departments", "Teams", "Locations")'
+                value={labelValue}
+                onChange={(e) => setLabelValue(e.currentTarget.value)}
+                placeholder="Projects"
+                maw={320}
+                mb="md"
+              />
+              <Button 
+                onClick={handleSaveLabel} 
+                disabled={updateProjectLabel.isPending || labelValue === projectLabel}
+                leftSection={<Save size={16} />}
+              >
+                {updateProjectLabel.isPending ? "Saving..." : "Save"}
+              </Button>
+            </div>
           )}
-        </CardContent>
+        </Stack>
       </Card>
 
       {/* ABC Thresholds */}
-      <Card className="glass-card">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <SettingsIcon className="h-5 w-5 text-primary" />
-            <CardTitle>ABC Curve Thresholds</CardTitle>
-          </div>
-          <CardDescription>
+      <Card withBorder>
+        <Card.Section withBorder p="md">
+          <Group gap="xs">
+            <SettingsIcon size={20} />
+            <Text fw={600}>ABC Curve Thresholds</Text>
+          </Group>
+          <Text size="sm" c="dimmed" mt={4}>
             Set the percentage of optimal inventory at which items are flagged as "Low Stock" based on their ABC classification.
-            For example, a Category A item with 30% threshold will be flagged when stock falls to 30% of its optimal inventory.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
+          </Text>
+        </Card.Section>
+        <Stack gap="md" p="md">
           {isLoading ? (
-            <div className="space-y-4">
-              {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-24 w-full" />
-              ))}
-            </div>
+            <Stack gap="md">
+              <Skeleton height={80} />
+              <Skeleton height={80} />
+              <Skeleton height={80} />
+            </Stack>
           ) : (
             <>
               {abcInfo.map((info) => (
-                <div
-                  key={info.curve}
-                  className={cn(
-                    "rounded-lg border p-4 space-y-3",
-                    info.color
-                  )}
-                >
-                  <div>
-                    <h3 className={cn("font-semibold", info.textColor)}>{info.name}</h3>
-                    <p className="text-sm text-muted-foreground">{info.description}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Label htmlFor={`threshold-${info.curve}`} className="shrink-0">
-                      Low Stock Threshold:
-                    </Label>
-                    <div className="relative w-24">
-                      <Input
-                        id={`threshold-${info.curve}`}
-                        type="number"
-                        min="1"
-                        max="100"
-                        value={formData[info.curve]}
-                        onChange={(e) =>
-                          setFormData((f) => ({
-                            ...f,
-                            [info.curve]: parseInt(e.target.value) || 0,
-                          }))
-                        }
-                        className="pr-8"
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
-                        %
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                <Card key={info.curve} withBorder padding="md" bg={`var(--mantine-color-${info.color}-light)`}>
+                  <Text fw={600} c={info.color}>{info.name}</Text>
+                  <Text size="sm" c="dimmed" mb="sm">{info.description}</Text>
+                  <NumberInput
+                    label="Low Stock Threshold (%)"
+                    min={1}
+                    max={100}
+                    value={formData[info.curve]}
+                    onChange={(val) =>
+                      setFormData((f) => ({
+                        ...f,
+                        [info.curve]: typeof val === 'number' ? val : 0,
+                      }))
+                    }
+                    w={120}
+                    suffix="%"
+                  />
+                </Card>
               ))}
 
-              <div className="flex justify-end pt-4">
-                <Button onClick={handleSaveThresholds} disabled={updateThresholds.isPending}>
-                  <Save className="h-4 w-4 mr-2" />
+              <Group justify="flex-end" pt="md">
+                <Button onClick={handleSaveThresholds} disabled={updateThresholds.isPending} leftSection={<Save size={16} />}>
                   {updateThresholds.isPending ? "Saving..." : "Save Thresholds"}
                 </Button>
-              </div>
+              </Group>
             </>
           )}
-        </CardContent>
+        </Stack>
       </Card>
 
       {/* Info Card */}
-      <Card className="glass-card">
-        <CardHeader>
-          <CardTitle className="text-base">How ABC Analysis Works</CardTitle>
-        </CardHeader>
-        <CardContent className="prose prose-sm prose-invert max-w-none">
-          <p className="text-muted-foreground">
+      <Card withBorder>
+        <Card.Section withBorder p="md">
+          <Text fw={600}>How ABC Analysis Works</Text>
+        </Card.Section>
+        <Stack gap="sm" p="md">
+          <Text size="sm" c="dimmed">
             ABC analysis is an inventory categorization method that divides items into three categories:
-          </p>
-          <ul className="text-muted-foreground space-y-2 mt-2">
-            <li>
-              <strong className="text-destructive">A-items:</strong> Very important items that require tight control and frequent attention. These have higher threshold percentages to trigger alerts earlier.
-            </li>
-            <li>
-              <strong className="text-warning">B-items:</strong> Important items with moderate control needs. Medium threshold percentages for balanced monitoring.
-            </li>
-            <li>
-              <strong className="text-foreground">C-items:</strong> Less important items with simpler controls. Lower threshold percentages as these can be replenished more easily.
-            </li>
+          </Text>
+          <ul style={{ paddingLeft: 20 }}>
+            <li><Text component="span" size="sm" c="red" fw={600}>A-items:</Text> <Text component="span" size="sm" c="dimmed">Very important items that require tight control and frequent attention.</Text></li>
+            <li><Text component="span" size="sm" c="orange" fw={600}>B-items:</Text> <Text component="span" size="sm" c="dimmed">Important items with moderate control needs.</Text></li>
+            <li><Text component="span" size="sm" fw={600}>C-items:</Text> <Text component="span" size="sm" c="dimmed">Less important items with simpler controls.</Text></li>
           </ul>
-        </CardContent>
+        </Stack>
       </Card>
 
       {/* User Management */}
       <UserManagement />
-    </div>
+    </Stack>
   );
 }

@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { Loader, Center, Text } from "@mantine/core";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
@@ -7,12 +7,12 @@ import LandingPage from "./LandingPage";
 
 function HomeLoadingScreen() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background industrial-grid">
-      <div className="flex flex-col items-center gap-4">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">Loading InventoryCTRL...</p>
+    <Center h="100vh" className="industrial-grid">
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "1rem" }}>
+        <Loader size="lg" color="blue" />
+        <Text size="sm" c="dimmed">Loading InventoryCTRL...</Text>
       </div>
-    </div>
+    </Center>
   );
 }
 

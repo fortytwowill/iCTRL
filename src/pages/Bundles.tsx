@@ -2,40 +2,9 @@ import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Package, Plus, Trash2, Search, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "sonner";
+import { Button, Card, TextInput, Select, Table, Badge, Skeleton, Modal, Text, Group, Stack, ActionIcon } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import type { Item, ItemBundle } from "@/types/inventory";
-
-// ponytail: inline queries instead of separate hook file — Phase3Hooks sibling owns hooks;
-// this page is self-contained so it renders even if hooks aren't merged yet.
-// Upgrade: replace with useBundles/useCreateBundle when hooks land.
 
 function useBundles() {
   return useQuery({
@@ -98,7 +67,6 @@ export default function Bundles() {
     );
   }, [bundles, searchTerm]);
 
-  // Group bundles by parent item for display
   const groupedBundles = useMemo(() => {
     const groups = new Map<string, ItemBundle[]>();
     filteredBundles.forEach((b) => {
@@ -116,11 +84,11 @@ export default function Bundles() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["item_bundles"] });
-      toast.success("Bundle created");
+      notifications.show({ title: "Success", message: "Bundle created", color: "green" });
       resetForm();
       setDialogOpen(false);
     },
-    onError: (error) => toast.error(`Failed to create bundle: ${error.message}`),
+    onError: (error) => notifications.show({ title: "Error", message: `Failed to create bundle: ${error.message}`, color: "red" }),
   });
 
   function resetForm() {
@@ -144,17 +112,16 @@ export default function Bundles() {
 
   function validateAndSubmit() {
     if (!selectedParent) {
-      toast.error("Select a parent item");
+      notifications.show({ title: "Error", message: "Select a parent item", color: "red" });
       return;
     }
 
     const validComponents = components.filter((c) => c.component_item_code && c.quantity_required > 0);
     if (validComponents.length === 0) {
-      toast.error("Add at least one component with quantity > 0");
+      notifications.show({ title: "Error", message: "Add at least one component with quantity > 0", color: "red" });
       return;
     }
 
-    // Validate component availability
     const unavailable: string[] = [];
     for (const comp of validComponents) {
       const item = itemsByCode.get(comp.component_item_code);
@@ -163,14 +130,13 @@ export default function Bundles() {
       }
     }
     if (unavailable.length > 0) {
-      toast.error(`Unknown items: ${unavailable.join(", ")}`);
+      notifications.show({ title: "Error", message: `Unknown items: ${unavailable.join(", ")}`, color: "red" });
       return;
     }
 
-    // Prevent parent referencing itself
     const selfRef = validComponents.find((c) => c.component_item_code === selectedParent);
     if (selfRef) {
-      toast.error("A bundle cannot contain itself as a component");
+      notifications.show({ title: "Error", message: "A bundle cannot contain itself as a component", color: "red" });
       return;
     }
 
@@ -185,204 +151,165 @@ export default function Bundles() {
 
   if (bundlesLoading) {
     return (
-      <div className="space-y-4 p-6">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-96 w-full" />
-      </div>
+      <Stack gap="md" p="lg">
+        <Skeleton height={40} width={256} />
+        <Skeleton height={384} />
+      </Stack>
     );
   }
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
+    <Stack gap="lg" p="lg">
+      <Group justify="space-between" align="center">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Package className="h-6 w-6 text-emerald-600" />
+          <Text size="xl" fw={700} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <Package size={24} color="var(--mantine-color-emerald-6)" />
             Item Bundles
-          </h1>
-          <p className="text-muted-foreground mt-1">
+          </Text>
+          <Text size="sm" c="dimmed" mt={4}>
             Define kit/bundle compositions linking parent items to their components
-          </p>
+          </Text>
         </div>
 
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-emerald-600 hover:bg-emerald-700">
-              <Plus className="mr-2 h-4 w-4" />
-              Add Bundle
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Create Bundle</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4 py-2">
-              <div className="space-y-2">
-                <Label>Parent Item</Label>
-                <Select value={selectedParent} onValueChange={setSelectedParent}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select the bundle/kit item" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {items?.map((item) => (
-                      <SelectItem key={item.item_code} value={item.item_code}>
-                        {item.item_code} — {item.description}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+        <Button color="emerald" onClick={() => setDialogOpen(true)} leftSection={<Plus size={16} />}>
+          Add Bundle
+        </Button>
+      </Group>
 
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label>Components</Label>
-                  <Button variant="outline" size="sm" onClick={addComponentRow} type="button">
-                    <Plus className="mr-1 h-3 w-3" />
-                    Add Row
-                  </Button>
-                </div>
+      <TextInput
+        placeholder="Search bundles…"
+        leftSection={<Search size={16} />}
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        w={320}
+      />
 
-                {components.map((comp, idx) => (
-                  <div key={idx} className="flex items-end gap-2">
-                    <div className="flex-1 space-y-1">
-                      {idx === 0 && <Label className="text-xs text-muted-foreground">Item</Label>}
-                      <Select
-                        value={comp.component_item_code}
-                        onValueChange={(v) => updateComponent(idx, "component_item_code", v)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Component item" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {items
-                            ?.filter((i) => i.item_code !== selectedParent)
-                            .map((item) => (
-                              <SelectItem key={item.item_code} value={item.item_code}>
-                                {item.item_code} — {item.description} (Qty: {item.amount})
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="w-24 space-y-1">
-                      {idx === 0 && <Label className="text-xs text-muted-foreground">Qty</Label>}
-                      <Input
-                        type="number"
-                        min={1}
-                        value={comp.quantity_required}
-                        onChange={(e) =>
-                          updateComponent(idx, "quantity_required", Math.max(1, parseInt(e.target.value) || 1))
-                        }
-                      />
-                    </div>
-                    {components.length > 1 && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeComponentRow(idx)}
-                        type="button"
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <Button
-                className="w-full bg-emerald-600 hover:bg-emerald-700"
-                onClick={validateAndSubmit}
-                disabled={createBundleMutation.isPending}
-              >
-                {createBundleMutation.isPending ? "Creating…" : "Create Bundle"}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
-
-      {/* Search */}
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Search bundles…"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-9"
-        />
-      </div>
-
-      {/* Bundles Table grouped by parent */}
       {groupedBundles.size === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            <Package className="mx-auto mb-3 h-10 w-10 opacity-40" />
-            No bundles defined yet. Create one to link parent items with their components.
-          </CardContent>
+        <Card withBorder padding="xl">
+          <Stack align="center" gap="sm" py="xl">
+            <Package size={40} color="var(--mantine-color-dimmed)" style={{ opacity: 0.4 }} />
+            <Text c="dimmed" ta="center">No bundles defined yet. Create one to link parent items with their components.</Text>
+          </Stack>
         </Card>
       ) : (
-        <div className="space-y-4">
+        <Stack gap="md">
           {Array.from(groupedBundles.entries()).map(([parentCode, rows]) => {
             const parentItem = itemsByCode.get(parentCode);
             return (
-              <Card key={parentCode}>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <Package className="h-4 w-4 text-emerald-600" />
+              <Card key={parentCode} withBorder padding={0}>
+                <Card.Section withBorder p="md">
+                  <Text size="md" fw={500} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <Package size={16} color="var(--mantine-color-emerald-6)" />
                     {parentCode}
                     {parentItem && (
-                      <span className="font-normal text-muted-foreground">— {parentItem.description}</span>
+                      <Text component="span" fw={400} c="dimmed">— {parentItem.description}</Text>
                     )}
-                    <Badge variant="secondary">{rows.length} component{rows.length !== 1 ? "s" : ""}</Badge>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="pl-6">Component</TableHead>
-                        <TableHead>Description</TableHead>
-                        <TableHead className="text-right">Qty Required</TableHead>
-                        <TableHead className="text-right">Available</TableHead>
-                        <TableHead>Status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rows.map((row) => {
-                        const compItem = itemsByCode.get(row.component_item_code);
-                        const available = compItem?.amount ?? 0;
-                        const sufficient = available >= row.quantity_required;
-                        return (
-                          <TableRow key={row.id}>
-                            <TableCell className="pl-6 font-medium">{row.component_item_code}</TableCell>
-                            <TableCell className="text-muted-foreground">
-                              {compItem?.description ?? "Unknown item"}
-                            </TableCell>
-                            <TableCell className="text-right">{row.quantity_required}</TableCell>
-                            <TableCell className="text-right">{available}</TableCell>
-                            <TableCell>
-                              {sufficient ? (
-                                <Badge variant="secondary" className="bg-emerald-100 text-emerald-800">
-                                  Sufficient
-                                </Badge>
-                              ) : (
-                                <Badge variant="destructive" className="gap-1">
-                                  <AlertTriangle className="h-3 w-3" />
-                                  Short
-                                </Badge>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </CardContent>
+                    <Badge variant="light">{rows.length} component{rows.length !== 1 ? "s" : ""}</Badge>
+                  </Text>
+                </Card.Section>
+                <Table>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th style={{ paddingLeft: 24 }}>Component</Table.Th>
+                      <Table.Th>Description</Table.Th>
+                      <Table.Th style={{ textAlign: "right" }}>Qty Required</Table.Th>
+                      <Table.Th style={{ textAlign: "right" }}>Available</Table.Th>
+                      <Table.Th>Status</Table.Th>
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {rows.map((row) => {
+                      const compItem = itemsByCode.get(row.component_item_code);
+                      const available = compItem?.amount ?? 0;
+                      const sufficient = available >= row.quantity_required;
+                      return (
+                        <Table.Tr key={row.id}>
+                          <Table.Td style={{ paddingLeft: 24 }} fw={500}>{row.component_item_code}</Table.Td>
+                          <Table.Td c="dimmed">
+                            {compItem?.description ?? "Unknown item"}
+                          </Table.Td>
+                          <Table.Td style={{ textAlign: "right" }}>{row.quantity_required}</Table.Td>
+                          <Table.Td style={{ textAlign: "right" }}>{available}</Table.Td>
+                          <Table.Td>
+                            {sufficient ? (
+                              <Badge color="emerald" variant="light">
+                                Sufficient
+                              </Badge>
+                            ) : (
+                              <Badge color="red" variant="light" leftSection={<AlertTriangle size={12} />}>
+                                Short
+                              </Badge>
+                            )}
+                          </Table.Td>
+                        </Table.Tr>
+                      );
+                    })}
+                  </Table.Tbody>
+                </Table>
               </Card>
             );
           })}
-        </div>
+        </Stack>
       )}
-    </div>
+
+      <Modal opened={dialogOpen} onClose={() => setDialogOpen(false)} title="Create Bundle" size="lg">
+        <Stack gap="md" py="sm">
+          <Select
+            label="Parent Item"
+            value={selectedParent || null}
+            onChange={(v) => setSelectedParent(v || "")}
+            data={items?.map((item) => ({ value: item.item_code, label: `${item.item_code} — ${item.description}` })) || []}
+            placeholder="Select the bundle/kit item"
+            searchable
+          />
+
+          <Stack gap="sm">
+            <Group justify="space-between" align="center">
+              <Text size="sm" fw={500}>Components</Text>
+              <Button variant="default" size="compact-xs" onClick={addComponentRow} leftSection={<Plus size={12} />}>
+                Add Row
+              </Button>
+            </Group>
+
+            {components.map((comp, idx) => (
+              <Group key={idx} align="flex-end" gap="xs">
+                <div style={{ flex: 1 }}>
+                  {idx === 0 && <Text size="xs" c="dimmed" mb={4}>Item</Text>}
+                  <Select
+                    value={comp.component_item_code || null}
+                    onChange={(v) => updateComponent(idx, "component_item_code", v || "")}
+                    data={items
+                      ?.filter((i) => i.item_code !== selectedParent)
+                      .map((item) => ({ value: item.item_code, label: `${item.item_code} — ${item.description} (Qty: ${item.amount})` })) || []}
+                    placeholder="Component item"
+                    searchable
+                  />
+                </div>
+                <div style={{ width: 96 }}>
+                  {idx === 0 && <Text size="xs" c="dimmed" mb={4}>Qty</Text>}
+                  <TextInput
+                    type="number"
+                    min={1}
+                    value={comp.quantity_required}
+                    onChange={(e) =>
+                      updateComponent(idx, "quantity_required", Math.max(1, parseInt(e.target.value) || 1))
+                    }
+                  />
+                </div>
+                {components.length > 1 && (
+                  <ActionIcon variant="subtle" color="red" onClick={() => removeComponentRow(idx)} size="lg" mb={4}>
+                    <Trash2 size={16} />
+                  </ActionIcon>
+                )}
+              </Group>
+            ))}
+          </Stack>
+
+          <Button color="emerald" fullWidth onClick={validateAndSubmit} disabled={createBundleMutation.isPending}>
+            {createBundleMutation.isPending ? "Creating…" : "Create Bundle"}
+          </Button>
+        </Stack>
+      </Modal>
+    </Stack>
   );
 }

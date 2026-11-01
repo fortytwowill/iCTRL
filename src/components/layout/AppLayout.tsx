@@ -1,301 +1,318 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
-  Package, ScanLine, ClipboardList, Settings,
-  ArrowDownLeft, ArrowUpRight, ChevronDown, Menu, LogOut,
-  User, MapPin, Box, CalendarClock,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+  IconPackage, IconScanLine, IconClipboardList, IconSettings,
+  IconArrowDownLeft, IconArrowUpRight, IconChevronDown, IconMenu2, IconLogout,
+  IconUser, IconMapPin, IconBox, IconCalendarClock,
+} from "@tabler/icons-react";
+import {
+  AppShell, Burger, Group, UnstyledButton, Text, Menu, Divider,
+  ScrollArea, NavLink as MantineNavLink, Box, Avatar,
+} from "@mantine/core";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { useAuth } from "@/contexts/AuthContext";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { fullWidthClassName } from "react-remove-scroll-bar";
 import { BugReportDialog } from "@/components/bug-report/BugReportDialog";
 
 const mainNavItems = [
-  { path: "/", label: "Inventory", icon: Package },
-  { path: "/scanner", label: "Scanner", icon: ScanLine },
-  { path: "/serial-batch", label: "Serial / Batch", icon: ClipboardList },
-  { path: "/purchase-orders", label: "Purchase Orders", icon: ArrowDownLeft },
-  { path: "/locations", label: "Locations", icon: MapPin },
-  { path: "/bundles", label: "Bundles", icon: Box },
-  { path: "/reports", label: "Reports", icon: CalendarClock },
+  { path: "/", label: "Inventory", icon: IconPackage },
+  { path: "/scanner", label: "Scanner", icon: IconScanLine },
+  { path: "/serial-batch", label: "Serial / Batch", icon: IconClipboardList },
+  { path: "/purchase-orders", label: "Purchase Orders", icon: IconArrowDownLeft },
+  { path: "/locations", label: "Locations", icon: IconMapPin },
+  { path: "/bundles", label: "Bundles", icon: IconBox },
+  { path: "/reports", label: "Reports", icon: IconCalendarClock },
 ];
 
 const logSubItems = [
-  { path: "/logs/output", label: "Output Log", icon: ArrowDownLeft },
-  { path: "/logs/input", label: "Input Log", icon: ArrowUpRight },
+  { path: "/logs/output", label: "Output Log", icon: IconArrowDownLeft },
+  { path: "/logs/input", label: "Input Log", icon: IconArrowUpRight },
 ];
 
 const settingsSubItems = [
-  { path: "/manage", label: "Management", icon: Package },
-  { path: "/configurations", label: "Configurations", icon: Settings },
+  { path: "/manage", label: "Management", icon: IconPackage },
+  { path: "/configurations", label: "Configurations", icon: IconSettings },
 ];
 
 export function AppLayout({ children }: { children?: ReactNode }) {
   const location = useLocation();
-  const { signOut, user, profile, isAdmin, isReadOnly, role: _role } = useAuth();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { signOut, user, profile, isAdmin, isReadOnly } = useAuth();
+  const [mobileOpened, { toggle: toggleMobile }] = useDisclosure();
+  const isMobile = useMediaQuery("(max-width: 768px)");
 
   const isLogsActive = location.pathname.startsWith("/logs");
   const isSettingsActive = location.pathname === "/manage" || location.pathname === "/configurations";
   const userDisplayName = profile?.full_name?.trim() || user?.email?.split("@")[0] || "User";
 
-  const NavLink = ({ path, label, icon: Icon, onClick }: { path: string; label: string; icon: React.ElementType; onClick?: () => void }) => {
-    const isActive = location.pathname === path;
-    return (
-      <Link
-        to={path}
-        onClick={onClick}
-        className={cn(
-          "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all",
-          isActive
-            ? "bg-primary text-primary-foreground"
-            : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-        )}
-      >
-        <Icon className="h-4 w-4" />
-        {label}
-      </Link>
-    );
-  };
+  const renderDesktopNav = () => (
+    <Group gap={4}>
+      {mainNavItems.map((item) => {
+        const Icon = item.icon;
+        const isActive = location.pathname === item.path;
+        return (
+          <UnstyledButton
+            key={item.path}
+            component={Link}
+            to={item.path}
+            variant="subtle"
+            color={isActive ? "blue" : "gray"}
+            style={{ borderRadius: "var(--mantine-radius-md)" }}
+            px="md"
+            py="xs"
+          >
+            <Group gap={6}>
+              <Icon size={16} />
+              <Text size="sm" fw={500}>{item.label}</Text>
+            </Group>
+          </UnstyledButton>
+        );
+      })}
 
-  return (
-    <div className="min-h-screen bg-background industrial-grid">
-      {/* Header */}
-      <header className="sticky top-0 z-50 glass-card border-b" style={{ top: 0 }}>
-        <div className="container flex h-14 items-center justify-between px-4">
-          <Link to="/" className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-              <Package className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <span className="text-lg font-bold gradient-text">iCTRL</span>
-          </Link>
-          
-          {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-1">
-            {mainNavItems.map((item) => (
-              <NavLink key={item.path} {...item} />
-            ))}
-
-            {/* Logs Dropdown */}
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className={cn(
-                    "flex items-center gap-2 px-4 py-2 h-auto text-sm font-medium",
-                    isLogsActive
-                      ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                      : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                  )}
-                >
-                  <ClipboardList className="h-4 w-4" />
-                  Logs
-                  <ChevronDown className="h-3 w-3" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {logSubItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <DropdownMenuItem key={item.path} asChild>
-                      <Link to={item.path} className="flex items-center gap-2">
-                        <Icon className="h-4 w-4" />
-                        {item.label}
-                      </Link>
-                    </DropdownMenuItem>
-                  );
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Settings Dropdown - Only visible to admins */}
-            {isAdmin && (
-              <DropdownMenu modal={false}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    className={cn(
-                      "flex items-center gap-2 px-4 py-2 h-auto text-sm font-medium",
-                      isSettingsActive
-                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                        : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                    )}
-                  >
-                    <Settings className="h-4 w-4" />
-                    Settings
-                    <ChevronDown className="h-3 w-3" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {settingsSubItems.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <DropdownMenuItem key={item.path} asChild>
-                        <Link to={item.path} className="flex items-center gap-2">
-                          <Icon className="h-4 w-4" />
-                          {item.label}
-                        </Link>
-                      </DropdownMenuItem>
-                    );
-                  })}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-
-            <ThemeToggle />
-
-            {/* User Menu */}
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="flex items-center gap-2 px-4 py-2 h-auto text-sm font-medium">
-                  <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center text-xs font-medium">
-                    {user?.email?.charAt(0).toUpperCase() || "U"}
-                  </div>
-                  <span className="hidden lg:inline">{userDisplayName}</span>
-                  <ChevronDown className="h-3 w-3" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                  {user?.email}
-                </div>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link to="/profile-settings" className="flex items-center gap-2">
-                    <User className="h-4 w-4" />
-                    Profile Settings
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive" onClick={() => signOut()}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  Sign Out
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </nav>
-
-          {/* Mobile Menu Button */}
-          <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-            <SheetTrigger asChild className="md:hidden">
-              <Button variant="ghost" size="icon">
-                <Menu className="h-5 w-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-64">
-              <nav className="flex flex-col gap-2 mt-6">
-                <div className="flex items-center justify-between px-4 pb-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Theme
-                  </span>
-                  <ThemeToggle />
-                </div>
-
-                {mainNavItems.map((item) => (
-                  <NavLink key={item.path} {...item} onClick={() => setMobileMenuOpen(false)} />
-                ))}
-                
-                <div className="border-t my-2" />
-                <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Logs
-                </span>
-                {logSubItems.map((item) => (
-                  <NavLink key={item.path} {...item} onClick={() => setMobileMenuOpen(false)} />
-                ))}
-                
-                {isAdmin && (
-                  <>
-                    <div className="border-t my-2" />
-                    <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                      Settings
-                    </span>
-                    {settingsSubItems.map((item) => (
-                      <NavLink key={item.path} {...item} onClick={() => setMobileMenuOpen(false)} />
-                    ))}
-                  </>
-                )}
-                
-                <div className="border-t my-2" />
-                <span className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Account
-                </span>
-                <NavLink
-                  path="/profile-settings"
-                  label="Profile Settings"
-                  icon={User}
-                  onClick={() => setMobileMenuOpen(false)}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    signOut();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-destructive hover:bg-destructive/10"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Sign Out
-                </button>
-              </nav>
-            </SheetContent>
-          </Sheet>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="container px-4 sm:px-6 py-6 pb-24 md:pb-6 page-enter">
-        {children ?? <Outlet />}
-      </main>
-
-      {/* Mobile Bottom Nav */}
-      <nav className={cn("fixed bottom-0 left-0 right-0 z-50 glass-card border-t md:hidden", fullWidthClassName)}>
-        <div className="flex items-center justify-around py-2">
-          {[
-            { path: "/", label: "Inventory", icon: Package },
-            ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: ScanLine }]),
-            { path: "/logs/output", label: "Logs", icon: ClipboardList },
-            ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: Settings }] : []),
-          ].map((item) => {
+      <Menu shadow="md" width={200} position="bottom-end">
+        <Menu.Target>
+          <UnstyledButton
+            variant="subtle"
+            color={isLogsActive ? "blue" : "gray"}
+            style={{ borderRadius: "var(--mantine-radius-md)" }}
+            px="md"
+            py="xs"
+          >
+            <Group gap={6}>
+              <IconClipboardList size={16} />
+              <Text size="sm" fw={500}>Logs</Text>
+              <IconChevronDown size={12} />
+            </Group>
+          </UnstyledButton>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {logSubItems.map((item) => {
             const Icon = item.icon;
-            const isActive = item.path === "/logs/output" 
-              ? location.pathname.startsWith("/logs")
-              : item.path === "/manage"
-              ? location.pathname === "/manage" || location.pathname === "/configurations"
-              : location.pathname === item.path;
             return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={cn(
-                  "flex flex-col items-center gap-1 px-4 py-2 rounded-lg transition-all",
-                  isActive
-                    ? "text-primary"
-                    : "text-muted-foreground"
-                )}
-              >
-                <Icon className={cn("h-5 w-5", isActive && "text-primary")} />
-                <span className="text-xs font-medium">{item.label}</span>
-              </Link>
+              <Menu.Item key={item.path} component={Link} to={item.path} leftSection={<Icon size={16} />}>
+                {item.label}
+              </Menu.Item>
             );
           })}
-        </div>
-      </nav>
+        </Menu.Dropdown>
+      </Menu>
 
-      <BugReportDialog />
-    </div>
+      {isAdmin && (
+        <Menu shadow="md" width={200} position="bottom-end">
+          <Menu.Target>
+            <UnstyledButton
+              variant="subtle"
+              color={isSettingsActive ? "blue" : "gray"}
+              style={{ borderRadius: "var(--mantine-radius-md)" }}
+              px="md"
+              py="xs"
+            >
+              <Group gap={6}>
+                <IconSettings size={16} />
+                <Text size="sm" fw={500}>Settings</Text>
+                <IconChevronDown size={12} />
+              </Group>
+            </UnstyledButton>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {settingsSubItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Menu.Item key={item.path} component={Link} to={item.path} leftSection={<Icon size={16} />}>
+                  {item.label}
+                </Menu.Item>
+              );
+            })}
+          </Menu.Dropdown>
+        </Menu>
+      )}
+    </Group>
+  );
+
+  const renderMobileNavLinks = () => (
+    <ScrollArea h="calc(100vh - 80px)" type="never">
+      <Box p="md">
+        <Group justify="space-between" mb="md">
+          <Text size="xs" fw={700} tt="uppercase" c="dimmed">Theme</Text>
+          <ThemeToggle />
+        </Group>
+
+        {mainNavItems.map((item) => (
+          <MantineNavLink
+            key={item.path}
+            component={Link}
+            to={item.path}
+            label={item.label}
+            leftSection={<item.icon size={18} />}
+            active={location.pathname === item.path}
+            onClick={toggleMobile}
+            variant="filled"
+            color="blue"
+          />
+        ))}
+
+        <Divider my="sm" />
+        <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">Logs</Text>
+        {logSubItems.map((item) => (
+          <MantineNavLink
+            key={item.path}
+            component={Link}
+            to={item.path}
+            label={item.label}
+            leftSection={<item.icon size={18} />}
+            active={location.pathname === item.path}
+            onClick={toggleMobile}
+            variant="filled"
+            color="blue"
+          />
+        ))}
+
+        {isAdmin && (
+          <>
+            <Divider my="sm" />
+            <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">Settings</Text>
+            {settingsSubItems.map((item) => (
+              <MantineNavLink
+                key={item.path}
+                component={Link}
+                to={item.path}
+                label={item.label}
+                leftSection={<item.icon size={18} />}
+                active={location.pathname === item.path}
+                onClick={toggleMobile}
+                variant="filled"
+                color="blue"
+              />
+            ))}
+          </>
+        )}
+
+        <Divider my="sm" />
+        <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">Account</Text>
+        <MantineNavLink
+          component={Link}
+          to="/profile-settings"
+          label="Profile Settings"
+          leftSection={<IconUser size={18} />}
+          active={location.pathname === "/profile-settings"}
+          onClick={toggleMobile}
+          variant="filled"
+          color="blue"
+        />
+        <MantineNavLink
+          label="Sign Out"
+          leftSection={<IconLogout size={18} />}
+          color="red"
+          onClick={() => { signOut(); toggleMobile(); }}
+          variant="light"
+        />
+      </Box>
+    </ScrollArea>
+  );
+
+  // ponytail: Mobile bottom nav kept as custom flex for exact UX parity; upgrade to Mantine Tabs if layout permits
+  const mobileBottomItems = [
+    { path: "/", label: "Inventory", icon: IconPackage },
+    ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: IconScanLine }]),
+    { path: "/logs/output", label: "Logs", icon: IconClipboardList },
+    ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: IconSettings }] : []),
+  ];
+
+  return (
+    <AppShell
+      header={{ height: 60 }}
+      navbar={{ width: 300, breakpoint: "sm", collapsed: { desktop: true, mobile: !mobileOpened } }}
+      padding="md"
+    >
+      <AppShell.Header>
+        <Group h="100%" px="md" justify="space-between">
+          <Group gap="md">
+            <Burger opened={mobileOpened} onClick={toggleMobile} hiddenFrom="sm" size="sm" />
+            <Link to="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
+              <Box className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">
+                <IconPackage size={20} color="white" />
+              </Box>
+              <Text size="lg" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>iCTRL</Text>
+            </Link>
+          </Group>
+
+          <Group visibleFrom="sm" gap="xs">
+            {renderDesktopNav()}
+            <ThemeToggle />
+            
+            <Menu shadow="md" width={220} position="bottom-end">
+              <Menu.Target>
+                <UnstyledButton>
+                  <Group gap={8}>
+                    <Avatar radius="xl" size="sm" color="blue">
+                      {user?.email?.charAt(0).toUpperCase() || "U"}
+                    </Avatar>
+                    <Text size="sm" fw={500} visibleFrom="lg">{userDisplayName}</Text>
+                    <IconChevronDown size={12} />
+                  </Group>
+                </UnstyledButton>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>{user?.email}</Menu.Label>
+                <Menu.Item component={Link} to="/profile-settings" leftSection={<IconUser size={16} />}>
+                  Profile Settings
+                </Menu.Item>
+                <Menu.Divider />
+                <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={() => signOut()}>
+                  Sign Out
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
+        </Group>
+      </AppShell.Header>
+
+      <AppShell.Navbar p="0">
+        {renderMobileNavLinks()}
+      </AppShell.Navbar>
+
+      <AppShell.Main>
+        <Box className="page-enter" pb={{ base: 80, sm: 0 }}>
+          {children ?? <Outlet />}
+        </Box>
+        
+        {/* Mobile Bottom Nav */}
+        <Box
+          hiddenFrom="sm"
+          pos="fixed"
+          bottom={0}
+          left={0}
+          right={0}
+          h={60}
+          bg="var(--mantine-color-body)"
+          className="border-t border-gray-200 dark:border-gray-800 z-50"
+          style={{ borderTopWidth: 1, borderTopStyle: "solid" }}
+        >
+          <Group h="100%" justify="space-around" wrap="nowrap">
+            {mobileBottomItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = item.path === "/logs/output" 
+                ? location.pathname.startsWith("/logs")
+                : item.path === "/manage"
+                ? location.pathname === "/manage" || location.pathname === "/configurations"
+                : location.pathname === item.path;
+              return (
+                <UnstyledButton
+                  key={item.path}
+                  component={Link}
+                  to={item.path}
+                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}
+                  c={isActive ? "blue" : "dimmed"}
+                >
+                  <Icon size={20} stroke={isActive ? 2 : 1.5} />
+                  <Text size="xs" fw={500}>{item.label}</Text>
+                </UnstyledButton>
+              );
+            })}
+          </Group>
+        </Box>
+
+        <BugReportDialog />
+      </AppShell.Main>
+    </AppShell>
   );
 }

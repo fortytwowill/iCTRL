@@ -14,43 +14,26 @@ import {
   Truck,
 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Switch } from "@/components/ui/switch";
-import {
+  Button,
+  Card,
+  Tabs,
+  Modal,
+  TextInput,
+  Text,
   Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
+  Badge,
+  Skeleton,
   Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+  Switch,
+  Group,
+  Stack,
+  Flex,
+  Grid,
+  Box,
+} from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import {
   useItems,
   useUpdateItem,
@@ -73,27 +56,14 @@ import {
   useLocations,
 } from "@/hooks/useInventory";
 import { Item, Project, ABCClassification, Category, Vendor, isLowStock } from "@/types/inventory";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { cn } from "@/lib/utils";
 import { exportProjectItemsToExcel } from "@/lib/exportExcel";
 import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
 import { useCanWrite } from "@/hooks/useCanWrite";
 import {
   DEFAULT_PAGE_SIZE,
   PageNavigation,
   PageSizeSelector,
 } from "@/components/common/ListPaginationControls";
-import {
 
 // Item Form - Full edit support for all item fields
 function ItemForm({
@@ -144,208 +114,185 @@ function ItemForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="item_code">Item Code *</Label>
-          <Input
-            id="item_code"
-            value={formData.item_code}
-            onChange={(e) => setFormData((f) => ({ ...f, item_code: e.target.value }))}
-            required
-          />
-        </div>
-        <div>
-          <Label htmlFor="vendor_code">Vendor Code</Label>
-          <Input
-            id="vendor_code"
-            value={formData.vendor_code}
-            onChange={(e) => setFormData((f) => ({ ...f, vendor_code: e.target.value }))}
-          />
-        </div>
-      </div>
+    <form onSubmit={handleSubmit}>
+      <Stack gap="md">
+        <Grid gutter="md">
+          <Grid.Col span={{ base: 12, sm: 6 }}>
+            <TextInput
+              label="Item Code"
+              id="item_code"
+              value={formData.item_code}
+              onChange={(e) => setFormData((f) => ({ ...f, item_code: e.target.value }))}
+              required
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 6 }}>
+            <TextInput
+              label="Vendor Code"
+              id="vendor_code"
+              value={formData.vendor_code}
+              onChange={(e) => setFormData((f) => ({ ...f, vendor_code: e.target.value }))}
+            />
+          </Grid.Col>
+        </Grid>
 
-      <div>
-        <Label htmlFor="description">Description *</Label>
-        <Input
+        <TextInput
+          label="Description"
           id="description"
           value={formData.description}
           onChange={(e) => setFormData((f) => ({ ...f, description: e.target.value }))}
           required
         />
-      </div>
 
-      <div>
-        <Label htmlFor="vendor_id">Vendor</Label>
         <Select
+          label="Vendor"
+          id="vendor_id"
           value={formData.vendor_id || "__none__"}
-          onValueChange={(value) =>
+          onChange={(value) =>
             setFormData((f) => ({ ...f, vendor_id: value === "__none__" ? null : value }))
           }
-        >
-          <SelectTrigger id="vendor_id">
-            <SelectValue placeholder="Select vendor" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__none__">No vendor</SelectItem>
-            {vendors?.map((vendor) => (
-              <SelectItem key={vendor.id} value={vendor.id}>
-                {vendor.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
- <div>
- <Label htmlFor="location_id">Location</Label>
- <Select
- value={formData.location_id || "__none__"}
- onValueChange={(value) =>
- setFormData((f) => ({ ...f, location_id: value === "__none__" ? null : value }))
- }
- >
- <SelectTrigger id="location_id">
- <SelectValue placeholder="Select location" />
- </SelectTrigger>
- <SelectContent>
- <SelectItem value="__none__">No location</SelectItem>
- {locations?.map((loc) => (
- <SelectItem key={loc.id} value={loc.id}>
- {loc.name}
- </SelectItem>
- ))}
- </SelectContent>
- </Select>
- </div>
+          data={[
+            { value: "__none__", label: "No vendor" },
+            ...(vendors?.map((vendor) => ({ value: vendor.id, label: vendor.name })) || []),
+          ]}
+          allowDeselect={false}
+        />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="category">Category</Label>
-          <Select
-            value={formData.category}
-            onValueChange={(value) => setFormData((f) => ({ ...f, category: value }))}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select category" />
-            </SelectTrigger>
-            <SelectContent>
-              {categories?.map((cat) => (
-                <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
-          <Label htmlFor="abc_curve">ABC Classification</Label>
-          <Select
-            value={formData.abc_curve}
-            onValueChange={(value) => setFormData((f) => ({ ...f, abc_curve: value as ABCClassification }))}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="A">A - High Priority</SelectItem>
-              <SelectItem value="B">B - Medium Priority</SelectItem>
-              <SelectItem value="C">C - Low Priority</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+        <Select
+          label="Location"
+          id="location_id"
+          value={formData.location_id || "__none__"}
+          onChange={(value) =>
+            setFormData((f) => ({ ...f, location_id: value === "__none__" ? null : value }))
+          }
+          data={[
+            { value: "__none__", label: "No location" },
+            ...(locations?.map((loc) => ({ value: loc.id, label: loc.name })) || []),
+          ]}
+          allowDeselect={false}
+        />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {/* Show Initial Quantity for new items, Current Amount for editing */}
-        {item ? (
-          <div>
-            <Label htmlFor="amount">Current Quantity</Label>
-            <Input
-              id="amount"
+        <Grid gutter="md">
+          <Grid.Col span={{ base: 12, sm: 6 }}>
+            <Select
+              label="Category"
+              id="category"
+              value={formData.category}
+              onChange={(value) => value && setFormData((f) => ({ ...f, category: value }))}
+              data={categories?.map((cat) => ({ value: cat.name, label: cat.name })) || []}
+              allowDeselect={false}
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 6 }}>
+            <Select
+              label="ABC Classification"
+              id="abc_curve"
+              value={formData.abc_curve}
+              onChange={(value) => value && setFormData((f) => ({ ...f, abc_curve: value as ABCClassification }))}
+              data={[
+                { value: "A", label: "A - High Priority" },
+                { value: "B", label: "B - Medium Priority" },
+                { value: "C", label: "C - Low Priority" },
+              ]}
+              allowDeselect={false}
+            />
+          </Grid.Col>
+        </Grid>
+
+        <Grid gutter="md">
+          {/* Show Initial Quantity for new items, Current Amount for editing */}
+          {item ? (
+            <Grid.Col span={{ base: 12, sm: 6 }}>
+              <TextInput
+                label="Current Quantity"
+                id="amount"
+                type="text"
+                inputMode="numeric"
+                placeholder="0"
+                value={formData.amount}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, "");
+                  setFormData((f) => ({ ...f, amount: digits }));
+                }}
+              />
+            </Grid.Col>
+          ) : (
+            <Grid.Col span={{ base: 12, sm: 6 }}>
+              <TextInput
+                label="Initial Quantity"
+                id="initial_quantity"
+                type="text"
+                inputMode="numeric"
+                placeholder="0"
+                value={formData.initial_quantity}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, "");
+                  setFormData((f) => ({ ...f, initial_quantity: digits }));
+                }}
+                required
+              />
+            </Grid.Col>
+          )}
+          <Grid.Col span={{ base: 12, sm: 6 }}>
+            <TextInput
+              label="Optimal Inventory"
+              id="optimal_inventory"
               type="text"
               inputMode="numeric"
               placeholder="0"
-              value={formData.amount}
+              value={formData.optimal_inventory}
               onChange={(e) => {
                 const digits = e.target.value.replace(/\D/g, "");
-                setFormData((f) => ({ ...f, amount: digits }));
+                setFormData((f) => ({ ...f, optimal_inventory: digits }));
               }}
             />
-          </div>
-        ) : (
-          <div>
-            <Label htmlFor="initial_quantity">Initial Quantity *</Label>
-            <Input
-              id="initial_quantity"
+          </Grid.Col>
+        </Grid>
+
+        <Grid gutter="md">
+          {item ? (
+            <Grid.Col span={{ base: 12, sm: 6 }}>
+              <TextInput
+                label="Initial Quantity"
+                id="initial_quantity"
+                type="text"
+                inputMode="numeric"
+                placeholder="0"
+                value={formData.initial_quantity}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, "");
+                  setFormData((f) => ({ ...f, initial_quantity: digits }));
+                }}
+              />
+            </Grid.Col>
+          ) : null}
+          <Grid.Col span={{ base: 12, sm: 6 }}>
+            <TextInput
+              label="Unit Value ($)"
+              id="unit_value"
               type="text"
               inputMode="numeric"
-              placeholder="0"
-              value={formData.initial_quantity}
+              placeholder="$0.00"
+              value={formData.unit_value}
               onChange={(e) => {
                 const digits = e.target.value.replace(/\D/g, "");
-                setFormData((f) => ({ ...f, initial_quantity: digits }));
-              }}
-              required
-            />
-          </div>
-        )}
-        <div>
-          <Label htmlFor="optimal_inventory">Optimal Inventory</Label>
-          <Input
-            id="optimal_inventory"
-            type="text"
-            inputMode="numeric"
-            placeholder="0"
-            value={formData.optimal_inventory}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, "");
-              setFormData((f) => ({ ...f, optimal_inventory: digits }));
-            }}
-          />
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {item ? (
-          <div>
-            <Label htmlFor="initial_quantity">Initial Quantity</Label>
-            <Input
-              id="initial_quantity"
-              type="text"
-              inputMode="numeric"
-              placeholder="0"
-              value={formData.initial_quantity}
-              onChange={(e) => {
-                const digits = e.target.value.replace(/\D/g, "");
-                setFormData((f) => ({ ...f, initial_quantity: digits }));
+                if (!digits) {
+                  setFormData((f) => ({ ...f, unit_value: "" }));
+                } else {
+                  setFormData((f) => ({ ...f, unit_value: (parseInt(digits, 10) / 100).toFixed(2) }));
+                }
               }}
             />
-          </div>
-        ) : null}
-        <div>
-          <Label htmlFor="unit_value">Unit Value ($)</Label>
-          <Input
-            id="unit_value"
-            type="text"
-            inputMode="numeric"
-            placeholder="$0.00"
-            value={formData.unit_value}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, "");
-              if (!digits) {
-                setFormData((f) => ({ ...f, unit_value: "" }));
-              } else {
-                setFormData((f) => ({ ...f, unit_value: (parseInt(digits, 10) / 100).toFixed(2) }));
-              }
-            }}
-          />
-        </div>
-      </div>
+          </Grid.Col>
+        </Grid>
 
-      <div className="flex justify-end gap-2 pt-4">
-        <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit">{item ? "Update" : "Create"}</Button>
-      </div>
+        <Flex justify="flex-end" gap="xs" pt="md">
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit">{item ? "Update" : "Create"}</Button>
+        </Flex>
+      </Stack>
     </form>
   );
 }
@@ -369,34 +316,35 @@ function RestockForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <p className="text-sm text-muted-foreground mb-4">
-          Restocking: <strong>{item.description}</strong>
-          <br />
-          Current stock: <strong>{item.amount}</strong> units
-          <br />
-          Total restocked: <strong>{item.restock_level || 0}</strong> units
-        </p>
-        <Label htmlFor="restock_qty">Quantity to Add</Label>
-        <Input
-          id="restock_qty"
-          type="number"
-          min="1"
-          value={quantity}
-          onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
-          required
-        />
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" className="bg-green-600 hover:bg-green-700">
-          <RefreshCw className="h-4 w-4 mr-2" />
-          Restock +{quantity}
-        </Button>
-      </div>
+    <form onSubmit={handleSubmit}>
+      <Stack gap="md">
+        <div>
+          <Text size="sm" c="dimmed" mb="sm">
+            Restocking: <strong>{item.description}</strong>
+            <br />
+            Current stock: <strong>{item.amount}</strong> units
+            <br />
+            Total restocked: <strong>{item.restock_level || 0}</strong> units
+          </Text>
+          <TextInput
+            label="Quantity to Add"
+            id="restock_qty"
+            type="number"
+            min={1}
+            value={quantity}
+            onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
+            required
+          />
+        </div>
+        <Flex justify="flex-end" gap="xs">
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" color="green" leftSection={<RefreshCw size={16} />}>
+            Restock +{quantity}
+          </Button>
+        </Flex>
+      </Stack>
     </form>
   );
 }
@@ -420,22 +368,22 @@ function CategoryForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <Label htmlFor="category_name">Category Name</Label>
-        <Input
+    <form onSubmit={handleSubmit}>
+      <Stack gap="md">
+        <TextInput
+          label="Category Name"
           id="category_name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
         />
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit">{category ? "Update" : "Create"}</Button>
-      </div>
+        <Flex justify="flex-end" gap="xs">
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit">{category ? "Update" : "Create"}</Button>
+        </Flex>
+      </Stack>
     </form>
   );
 }
@@ -462,31 +410,29 @@ function VendorForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <Label htmlFor="vendor_name">Vendor Name</Label>
-        <Input
+    <form onSubmit={handleSubmit}>
+      <Stack gap="md">
+        <TextInput
+          label="Vendor Name"
           id="vendor_name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
         />
-      </div>
-      <div>
-        <Label htmlFor="vendor_contact_info">Contact Info</Label>
-        <Input
+        <TextInput
+          label="Contact Info"
           id="vendor_contact_info"
           value={contactInfo}
           onChange={(e) => setContactInfo(e.target.value)}
           placeholder="Phone, email, or address"
         />
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit">{vendor ? "Update" : "Create"}</Button>
-      </div>
+        <Flex justify="flex-end" gap="xs">
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit">{vendor ? "Update" : "Create"}</Button>
+        </Flex>
+      </Stack>
     </form>
   );
 }
@@ -517,37 +463,37 @@ function ProjectForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <Label htmlFor="project_name">{label} Name</Label>
-        <Input
+    <form onSubmit={handleSubmit}>
+      <Stack gap="md">
+        <TextInput
+          label={`${label} Name`}
           id="project_name"
           value={projectName}
           onChange={(e) => setProjectName(e.target.value)}
           required
         />
-      </div>
-      <div className="space-y-2 rounded-md border border-border/60 p-4">
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="project_is_active" className="cursor-pointer text-sm font-medium">
-            Active
-          </Label>
-          <Switch
-            id="project_is_active"
-            checked={projectIsActive}
-            onCheckedChange={setProjectIsActive}
-          />
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Only active {label.toLowerCase()} entries appear in Scanner checkout selection.
-        </p>
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit">{project ? "Update" : "Create"}</Button>
-      </div>
+        <Card withBorder p="md" radius="md">
+          <Flex align="center" justify="space-between" gap="md">
+            <Text component="label" htmlFor="project_is_active" size="sm" fw={500} style={{ cursor: "pointer" }}>
+              Active
+            </Text>
+            <Switch
+              id="project_is_active"
+              checked={projectIsActive}
+              onChange={(e) => setProjectIsActive(e.currentTarget.checked)}
+            />
+          </Flex>
+          <Text size="xs" c="dimmed" mt="xs">
+            Only active {label.toLowerCase()} entries appear in Scanner checkout selection.
+          </Text>
+        </Card>
+        <Flex justify="flex-end" gap="xs">
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit">{project ? "Update" : "Create"}</Button>
+        </Flex>
+      </Stack>
     </form>
   );
 }
@@ -675,44 +621,39 @@ function QRCodeDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>QR Code</DialogTitle>
-        </DialogHeader>
-        {qrValue && (
-          <div className="flex flex-col items-center space-y-4">
-            <div className="bg-white p-4 rounded-lg border">
-              <QRCodeCanvas
-                ref={qrRef}
-                value={qrValue}
-                size={200}
-                level="M"
-                includeMargin={false}
-              />
-            </div>
-            <div className="text-center">
-              <p className="font-mono font-bold text-lg">{title}</p>
-              {subtitle && <p className="text-muted-foreground text-sm">{subtitle}</p>}
-            </div>
-            <Button
-              onClick={handlePrint}
-              className="w-full"
-              disabled={!qrDataUrl}
-            >
-              <QrCode className="h-4 w-4 mr-2" />
-              Print QR Code
-            </Button>
+    <Modal opened={open} onClose={() => onOpenChange(false)} title="QR Code" size="md">
+      {qrValue && (
+        <Stack align="center" gap="md">
+          <div style={{ background: "white", padding: 16, borderRadius: 8, border: "1px solid var(--mantine-color-default-border)" }}>
+            <QRCodeCanvas
+              ref={qrRef}
+              value={qrValue}
+              size={200}
+              level="M"
+              includeMargin={false}
+            />
           </div>
-        )}
-      </DialogContent>
-    </Dialog>
+          <div style={{ textAlign: "center" }}>
+            <Text ff="monospace" fw={700} size="lg">{title}</Text>
+            {subtitle && <Text c="dimmed" size="sm">{subtitle}</Text>}
+          </div>
+          <Button
+            onClick={handlePrint}
+            fullWidth
+            disabled={!qrDataUrl}
+            leftSection={<QrCode size={16} />}
+          >
+            Print QR Code
+          </Button>
+        </Stack>
+      )}
+    </Modal>
   );
 }
 
 export default function Manage() {
   const { canWrite } = useCanWrite();
- const { data: locations } = useLocations();
+  const { data: locations } = useLocations();
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
   const [restockDialogOpen, setRestockDialogOpen] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
@@ -930,12 +871,20 @@ export default function Manage() {
       .in("entry_type", ["checkout", "return"]);
 
     if (error) {
-      toast.error(`Failed to export ${project.project_name}: ${error.message}`);
+      notifications.show({
+        title: "Export failed",
+        message: `Failed to export ${project.project_name}: ${error.message}`,
+        color: "red",
+      });
       return;
     }
 
     if (!data || data.length === 0) {
-      toast.error(`No items found for ${project.project_name}`);
+      notifications.show({
+        title: "No items",
+        message: `No items found for ${project.project_name}`,
+        color: "yellow",
+      });
       return;
     }
 
@@ -972,54 +921,47 @@ export default function Manage() {
   const ABCBadge = ({ curve }: { curve: string }) => (
     <Badge
       variant="outline"
-      className={cn(
-        "font-bold text-xs",
-        curve === "A" && "border-destructive text-destructive",
-        curve === "B" && "border-warning text-warning",
-        curve === "C" && "border-muted-foreground"
-      )}
+      fw={700}
+      size="xs"
+      color={curve === "A" ? "red" : curve === "B" ? "yellow" : "gray"}
     >
       {curve}
     </Badge>
   );
 
   return (
-    <TooltipProvider>
-      <div className="space-y-6">
+    <div>
+      <Stack gap="xl">
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold gradient-text">Management</h1>
-          <p className="text-muted-foreground">Add and edit inventory data</p>
+          <Text size="xl" fw={700} className="gradient-text">Management</Text>
+          <Text c="dimmed">Add and edit inventory data</Text>
         </div>
 
-        <Tabs defaultValue="items" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-4 gap-1 p-1">
-            <TabsTrigger value="items" className="flex min-w-0 items-center justify-center gap-2 px-2">
-              <Package className="h-4 w-4" />
-              <span className="hidden sm:inline">Items</span>
-            </TabsTrigger>
-            <TabsTrigger value="categories" className="flex min-w-0 items-center justify-center gap-2 px-2">
-              <Tag className="h-4 w-4" />
-              <span className="hidden sm:inline">Categories</span>
-            </TabsTrigger>
-            <TabsTrigger value="projects" className="flex min-w-0 items-center justify-center gap-2 px-2">
-              <FolderKanban className="h-4 w-4" />
-              <span className="hidden sm:inline">{projectLabel || "Projects"}</span>
-            </TabsTrigger>
-            <TabsTrigger value="vendors" className="flex min-w-0 items-center justify-center gap-2 px-2">
-              <Truck className="h-4 w-4" />
-              <span className="hidden sm:inline">Vendors</span>
-            </TabsTrigger>
-          </TabsList>
+        <Tabs defaultValue="items">
+          <Tabs.List grow mb="md">
+            <Tabs.Tab value="items" leftSection={<Package size={16} />}>
+              <Box component="span" display={{ base: "none", sm: "inline" }}>Items</Box>
+            </Tabs.Tab>
+            <Tabs.Tab value="categories" leftSection={<Tag size={16} />}>
+              <Box component="span" display={{ base: "none", sm: "inline" }}>Categories</Box>
+            </Tabs.Tab>
+            <Tabs.Tab value="projects" leftSection={<FolderKanban size={16} />}>
+              <Box component="span" display={{ base: "none", sm: "inline" }}>{projectLabel || "Projects"}</Box>
+            </Tabs.Tab>
+            <Tabs.Tab value="vendors" leftSection={<Truck size={16} />}>
+              <Box component="span" display={{ base: "none", sm: "inline" }}>Vendors</Box>
+            </Tabs.Tab>
+          </Tabs.List>
 
           {/* Items Tab */}
-          <TabsContent value="items">
-            <div className="space-y-3">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Tabs.Panel value="items">
+            <Stack gap="sm">
+              <Flex direction={{ base: "column", sm: "row" }} align={{ base: "stretch", sm: "center" }} justify="space-between" gap="sm">
                 {!itemsLoading && filteredItems ? (
-                  <p className="text-sm text-muted-foreground">
+                  <Text size="sm" c="dimmed">
                     Showing {filteredItems.length} of {items?.length ?? 0} items
-                  </p>
+                  </Text>
                 ) : (
                   <div />
                 )}
@@ -1029,352 +971,309 @@ export default function Manage() {
                     setItemsPageSize(size);
                     setItemsPage(1);
                   }}
-                  className="justify-end"
                 />
-              </div>
+              </Flex>
 
-              <Card className="glass-card">
-                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <CardTitle>Inventory Items</CardTitle>
-                  <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
-                    <DialogTrigger asChild>
-                      <Button
-                        size="sm"
-                        className="w-full sm:w-auto"
-                        disabled={itemLimitReached || !canWrite}
-                        onClick={() => {
-                          if (itemLimitReached) {
-                            toast.error(itemLimitMessage || "Plan item limit reached. Upgrade to add more items.");
-                            return;
-                          }
-                          setEditingItem(undefined);
-                          setItemDialogOpen(true);
-                        }}
-                      >
-                        <Plus className="h-4 w-4 mr-2" />
-                        Add Item
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl max-h-[90vh] overflow-visible p-4 sm:w-full sm:p-6">
-                      <DialogHeader>
-                        <DialogTitle>{editingItem ? "Edit Item" : "Add New Item"}</DialogTitle>
-                      </DialogHeader>
-                      <div className="max-h-[calc(90vh-80px)] overflow-y-auto overflow-x-visible px-1 py-2 sm:px-3 sm:py-3 w-full">
-                        <ItemForm
-                          item={editingItem}
-                          categories={categories}
-                          vendors={vendors}
-                          onSubmit={(data) => {
-                          if (editingItem) {
-                            const updatedFieldCount = Object.entries(data).filter(([field, value]) => {
-                              const previousValue = editingItem[field as keyof Item];
-                              return previousValue !== value;
-                            }).length;
-                            updateItem.mutate(
-                              { ...data, original_item_code: editingItem.item_code },
-                              {
-                                onSuccess: () => {
-                                },
-                              }
-                            );
-                            } else {
-                              createItem.mutate(data);
-                            }
-                          }}
-                          onClose={() => setItemDialogOpen(false)}
-                        />
-                      </div>
-                    </DialogContent>
-                  </Dialog>
-                </CardHeader>
-              <CardContent>
-                {itemLimitReached && (
-                  <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-                    {itemLimitMessage}
-                  </div>
-                )}
-
-                {/* Search bar */}
-                <div className="relative mb-4">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    placeholder="Search by code, description, or vendor code..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="pl-10 pr-10"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      onClick={() => setSearch("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+              <Card withBorder className="glass-card">
+                <Card.Section p="md">
+                  <Flex direction={{ base: "column", sm: "row" }} align={{ base: "stretch", sm: "center" }} justify="space-between" gap="sm">
+                    <Text fw={600} size="lg">Inventory Items</Text>
+                    <Button
+                      size="xs"
+                      fullWidth={{ base: true, sm: false }}
+                      disabled={itemLimitReached || !canWrite}
+                      onClick={() => {
+                        if (itemLimitReached) {
+                          notifications.show({
+                            title: "Limit reached",
+                            message: itemLimitMessage || "Plan item limit reached. Upgrade to add more items.",
+                            color: "red",
+                          });
+                          return;
+                        }
+                        setEditingItem(undefined);
+                        setItemDialogOpen(true);
+                      }}
+                      leftSection={<Plus size={16} />}
                     >
-                      <X className="h-4 w-4" />
-                    </button>
+                      Add Item
+                    </Button>
+                  </Flex>
+                </Card.Section>
+                <Card.Section p="md" pt={0}>
+                  {itemLimitReached && (
+                    <div style={{ marginBottom: 16, padding: 12, borderRadius: 4, border: "1px solid var(--mantine-color-red-light)", backgroundColor: "var(--mantine-color-red-light-hover)", color: "var(--mantine-color-red-filled)" }}>
+                      <Text size="sm">{itemLimitMessage}</Text>
+                    </div>
                   )}
-                </div>
 
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-[120px]">Code</TableHead>
-                        <TableHead className="min-w-[250px] w-[40%]">Description</TableHead>
-                        <TableHead className="hidden md:table-cell w-[160px]">Category</TableHead>
- <TableHead className="hidden md:table-cell w-[120px]">Location</TableHead>
-                        <TableHead className="hidden lg:table-cell w-[180px]">Vendor</TableHead>
-                        <TableHead className="text-center w-[50px]">ABC</TableHead>
-                        <TableHead className="text-right w-[60px]">Qty</TableHead>
-                        <TableHead className="text-right hidden lg:table-cell w-[100px]">Value</TableHead>
-                        <TableHead className="w-[120px]" />
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {itemsLoading ? (
-                        Array.from({ length: 3 }).map((_, i) => (
-                          <TableRow key={i}>
-                            <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                            <TableCell><Skeleton className="h-4 w-full" /></TableCell>
- <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
-                            <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
-                            <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
-                            <TableCell><Skeleton className="h-6 w-8 mx-auto" /></TableCell>
-                            <TableCell><Skeleton className="h-4 w-12 ml-auto" /></TableCell>
-                            <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-16 ml-auto" /></TableCell>
-                            <TableCell><Skeleton className="h-8 w-24" /></TableCell>
-                          </TableRow>
-                        ))
-                      ) : totalFilteredItems === 0 ? (
-                        <TableRow>
- <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
-                            {search ? "No items match your search" : "No items yet"}
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        paginatedItems.map((item) => (
-                          <TableRow key={item.item_code}>
-                            <TableCell className="font-mono text-sm">{item.item_code}</TableCell>
-                            <TableCell className="max-w-[250px]">
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <span className="block truncate cursor-help">
-                                    {item.description}
-                                  </span>
-                                </TooltipTrigger>
-                                <TooltipContent side="top" className="max-w-[300px]">
-                                  <p>{item.description}</p>
-                                </TooltipContent>
-                              </Tooltip>
-                            </TableCell>
-                            <TableCell className="hidden md:table-cell text-xs text-muted-foreground truncate max-w-[100px]" title={item.category || "-"}>
-                              {item.category || "-"}
- <TableCell className="hidden md:table-cell text-xs text-muted-foreground truncate max-w-[120px]" title={item.locations?.name || "-"}>
- {item.locations?.name || "-"}
- </TableCell>
-                            <TableCell className="hidden lg:table-cell text-xs text-muted-foreground truncate max-w-[180px]" title={item.vendors?.name || "-"}>
-                              {item.vendors?.name || "-"}
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <ABCBadge curve={item.abc_curve} />
-                            </TableCell>
-                            <TableCell
-                              className={cn(
-                                "text-right font-bold",
-                                item.amount === 0 && "text-destructive",
-                                isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning"
-                              )}
-                            >
-                              {item.amount}
-                            </TableCell>
-                            <TableCell className="text-right hidden lg:table-cell">
-                              ${(item.amount * item.unit_value).toFixed(2)}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-500/10"
-                                  onClick={() => {
-                                    setQrItem(item);
-                                    setQrDialogOpen(true);
-                                      sourcePage: "manage",
-                                      itemCode: item.item_code,
-                                    });
-                                  }}
-                                  title="Generate QR Code"
-                                >
-                                  <QrCode className="h-4 w-4" />
-                                </Button>
-                                {canWrite && (
-                                  <>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-green-500 hover:text-green-600 hover:bg-green-500/10"
-                                      onClick={() => {
-                                        setRestockingItem(item);
-                                        setRestockDialogOpen(true);
-                                      }}
-                                      title="Restock"
-                                    >
-                                      <RefreshCw className="h-4 w-4" />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8"
-                                      onClick={() => {
-                                        setEditingItem(item);
-                                        setItemDialogOpen(true);
-                                      }}
-                                    >
-                                      <Pencil className="h-4 w-4" />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-destructive"
-                                      onClick={() =>
-                                        setDeleteConfirm({
-                                          type: "item",
-                                          id: item.item_code,
-                                          name: item.description,
-                                        })
-                                      }
-                                    >
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                  </>
-                                )}
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
+                  {/* Search bar */}
+                  <div style={{ position: "relative", marginBottom: 16 }}>
+                    <TextInput
+                      placeholder="Search by code, description, or vendor code..."
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      leftSection={<Search size={16} />}
+                      rightSection={
+                        search ? (
+                          <button
+                            type="button"
+                            onClick={() => setSearch("")}
+                            style={{ background: "none", border: "none", cursor: "pointer", color: "var(--mantine-color-dimmed)", display: "flex", alignItems: "center" }}
+                          >
+                            <X size={16} />
+                          </button>
+                        ) : undefined
+                      }
+                    />
+                  </div>
 
-                {!itemsLoading && filteredItems && (
-                  <PageNavigation
-                    className="mt-4"
-                    totalItems={totalFilteredItems}
-                    page={itemsPage}
-                    pageSize={itemsPageSize}
-                    onPageChange={setItemsPage}
-                    itemLabel="items"
-                  />
-                )}
-              </CardContent>
+                  <div style={{ overflowX: "auto" }}>
+                    <Table striped highlightOnHover>
+                      <Table.Thead>
+                        <Table.Tr>
+                          <Table.Th style={{ width: 120 }}>Code</Table.Th>
+                          <Table.Th style={{ minWidth: 250, width: "40%" }}>Description</Table.Th>
+                          <Table.Th display={{ base: "none", md: "table-cell" }} style={{ width: 160 }}>Category</Table.Th>
+                          <Table.Th display={{ base: "none", md: "table-cell" }} style={{ width: 120 }}>Location</Table.Th>
+                          <Table.Th display={{ base: "none", lg: "table-cell" }} style={{ width: 180 }}>Vendor</Table.Th>
+                          <Table.Th style={{ textAlign: "center", width: 50 }}>ABC</Table.Th>
+                          <Table.Th style={{ textAlign: "right", width: 60 }}>Qty</Table.Th>
+                          <Table.Th display={{ base: "none", lg: "table-cell" }} style={{ textAlign: "right", width: 100 }}>Value</Table.Th>
+                          <Table.Th style={{ width: 120 }} />
+                        </Table.Tr>
+                      </Table.Thead>
+                      <Table.Tbody>
+                        {itemsLoading ? (
+                          Array.from({ length: 3 }).map((_, i) => (
+                            <Table.Tr key={i}>
+                              <Table.Td><Skeleton height={16} width={80} /></Table.Td>
+                              <Table.Td><Skeleton height={16} /></Table.Td>
+                              <Table.Td display={{ base: "none", md: "table-cell" }}><Skeleton height={16} width={64} /></Table.Td>
+                              <Table.Td display={{ base: "none", md: "table-cell" }}><Skeleton height={16} width={64} /></Table.Td>
+                              <Table.Td display={{ base: "none", lg: "table-cell" }}><Skeleton height={16} width={96} /></Table.Td>
+                              <Table.Td><Skeleton height={24} width={32} mx="auto" /></Table.Td>
+                              <Table.Td><Skeleton height={16} width={48} ml="auto" /></Table.Td>
+                              <Table.Td display={{ base: "none", lg: "table-cell" }}><Skeleton height={16} width={64} ml="auto" /></Table.Td>
+                              <Table.Td><Skeleton height={32} width={96} /></Table.Td>
+                            </Table.Tr>
+                          ))
+                        ) : totalFilteredItems === 0 ? (
+                          <Table.Tr>
+                            <Table.Td colSpan={9} style={{ textAlign: "center", padding: "32px 0" }}>
+                              <Text c="dimmed">{search ? "No items match your search" : "No items yet"}</Text>
+                            </Table.Td>
+                          </Table.Tr>
+                        ) : (
+                          paginatedItems.map((item) => (
+                            <Table.Tr key={item.item_code}>
+                              <Table.Td><Text ff="monospace" size="sm">{item.item_code}</Text></Table.Td>
+                              <Table.Td style={{ maxWidth: 250 }}>
+                                <Tooltip label={item.description} position="top" maw={300}>
+                                  <Text truncate style={{ cursor: "help" }}>{item.description}</Text>
+                                </Tooltip>
+                              </Table.Td>
+                              <Table.Td display={{ base: "none", md: "table-cell" }}>
+                                <Text size="xs" c="dimmed" truncate style={{ maxWidth: 100 }} title={item.category || "-"}>
+                                  {item.category || "-"}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td display={{ base: "none", md: "table-cell" }}>
+                                <Text size="xs" c="dimmed" truncate style={{ maxWidth: 120 }} title={item.locations?.name || "-"}>
+                                  {item.locations?.name || "-"}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td display={{ base: "none", lg: "table-cell" }}>
+                                <Text size="xs" c="dimmed" truncate style={{ maxWidth: 180 }} title={item.vendors?.name || "-"}>
+                                  {item.vendors?.name || "-"}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td style={{ textAlign: "center" }}>
+                                <ABCBadge curve={item.abc_curve} />
+                              </Table.Td>
+                              <Table.Td
+                                style={{
+                                  textAlign: "right",
+                                  fontWeight: 700,
+                                  color: item.amount === 0
+                                    ? "var(--mantine-color-red-filled)"
+                                    : isLowStock(item, activeThresholds) && item.amount > 0
+                                      ? "var(--mantine-color-yellow-filled)"
+                                      : undefined,
+                                }}
+                              >
+                                {item.amount}
+                              </Table.Td>
+                              <Table.Td display={{ base: "none", lg: "table-cell" }} style={{ textAlign: "right" }}>
+                                ${(item.amount * item.unit_value).toFixed(2)}
+                              </Table.Td>
+                              <Table.Td>
+                                <Group gap={4}>
+                                  <Tooltip label="Generate QR Code">
+                                    <Button
+                                      variant="subtle"
+                                      size="xs"
+                                      p={4}
+                                      color="blue"
+                                      onClick={() => {
+                                        setQrItem(item);
+                                        setQrDialogOpen(true);
+                                          sourcePage: "manage",
+                                          itemCode: item.item_code,
+                                        });
+                                      }}
+                                    >
+                                      <QrCode size={16} />
+                                    </Button>
+                                  </Tooltip>
+                                  {canWrite && (
+                                    <>
+                                      <Tooltip label="Restock">
+                                        <Button
+                                          variant="subtle"
+                                          size="xs"
+                                          p={4}
+                                          color="green"
+                                          onClick={() => {
+                                            setRestockingItem(item);
+                                            setRestockDialogOpen(true);
+                                          }}
+                                        >
+                                          <RefreshCw size={16} />
+                                        </Button>
+                                      </Tooltip>
+                                      <Tooltip label="Edit">
+                                        <Button
+                                          variant="subtle"
+                                          size="xs"
+                                          p={4}
+                                          onClick={() => {
+                                            setEditingItem(item);
+                                            setItemDialogOpen(true);
+                                          }}
+                                        >
+                                          <Pencil size={16} />
+                                        </Button>
+                                      </Tooltip>
+                                      <Tooltip label="Delete">
+                                        <Button
+                                          variant="subtle"
+                                          size="xs"
+                                          p={4}
+                                          color="red"
+                                          onClick={() =>
+                                            setDeleteConfirm({
+                                              type: "item",
+                                              id: item.item_code,
+                                              name: item.description,
+                                            })
+                                          }
+                                        >
+                                          <Trash2 size={16} />
+                                        </Button>
+                                      </Tooltip>
+                                    </>
+                                  )}
+                                </Group>
+                              </Table.Td>
+                            </Table.Tr>
+                          ))
+                        )}
+                      </Table.Tbody>
+                    </Table>
+                  </div>
+
+                  {!itemsLoading && filteredItems && (
+                    <PageNavigation
+                      totalItems={totalFilteredItems}
+                      page={itemsPage}
+                      pageSize={itemsPageSize}
+                      onPageChange={setItemsPage}
+                      itemLabel="items"
+                    />
+                  )}
+                </Card.Section>
               </Card>
-            </div>
-          </TabsContent>
+            </Stack>
+          </Tabs.Panel>
 
           {/* Categories Tab */}
-          <TabsContent value="categories">
-            <div className="space-y-3">
-              <div className="flex justify-end">
+          <Tabs.Panel value="categories">
+            <Stack gap="sm">
+              <Flex justify="flex-end">
                 <PageSizeSelector
                   pageSize={categoriesPageSize}
                   onPageSizeChange={(size) => {
                     setCategoriesPageSize(size);
                     setCategoriesPage(1);
                   }}
-                  className="justify-end"
                 />
-              </div>
+              </Flex>
 
-              <Card className="glass-card">
-                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <CardTitle>Categories</CardTitle>
-                  <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
-                    <DialogTrigger asChild>
-                      <Button
-                        size="sm"
-                        className="w-full sm:w-auto"
-                        disabled={!canWrite}
-                        onClick={() => {
-                          setEditingCategory(undefined);
-                          setCategoryDialogOpen(true);
-                        }}
-                      >
-                        <Plus className="h-4 w-4 mr-2" />
-                        Add Category
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>{editingCategory ? "Edit Category" : "Add New Category"}</DialogTitle>
-                      </DialogHeader>
-                      <CategoryForm
-                        category={editingCategory}
-                        onSubmit={(name) => {
-                          if (editingCategory) {
-                            updateCategory.mutate(
-                              { id: editingCategory.id, name },
-                              {
-                                onSuccess: () => {
-                                },
-                              }
-                            );
-                          } else {
-                            createCategory.mutate(name, {
-                              onSuccess: () => {
-                              },
-                            });
-                          }
-                        }}
-                        onClose={() => setCategoryDialogOpen(false)}
-                      />
-                    </DialogContent>
-                  </Dialog>
-                </CardHeader>
-                <CardContent>
-                  <div className="overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Category Name</TableHead>
-                          <TableHead className="w-24" />
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
+              <Card withBorder className="glass-card">
+                <Card.Section p="md">
+                  <Flex direction={{ base: "column", sm: "row" }} align={{ base: "stretch", sm: "center" }} justify="space-between" gap="sm">
+                    <Text fw={600} size="lg">Categories</Text>
+                    <Button
+                      size="xs"
+                      fullWidth={{ base: true, sm: false }}
+                      disabled={!canWrite}
+                      onClick={() => {
+                        setEditingCategory(undefined);
+                        setCategoryDialogOpen(true);
+                      }}
+                      leftSection={<Plus size={16} />}
+                    >
+                      Add Category
+                    </Button>
+                  </Flex>
+                </Card.Section>
+                <Card.Section p="md" pt={0}>
+                  <div style={{ overflowX: "auto" }}>
+                    <Table striped highlightOnHover>
+                      <Table.Thead>
+                        <Table.Tr>
+                          <Table.Th>Category Name</Table.Th>
+                          <Table.Th style={{ width: 96 }} />
+                        </Table.Tr>
+                      </Table.Thead>
+                      <Table.Tbody>
                         {categoriesLoading ? (
                           Array.from({ length: 3 }).map((_, i) => (
-                            <TableRow key={i}>
-                              <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                              <TableCell><Skeleton className="h-8 w-16" /></TableCell>
-                            </TableRow>
+                            <Table.Tr key={i}>
+                              <Table.Td><Skeleton height={16} width={128} /></Table.Td>
+                              <Table.Td><Skeleton height={32} width={64} /></Table.Td>
+                            </Table.Tr>
                           ))
                         ) : totalCategories === 0 ? (
-                          <TableRow>
-                            <TableCell colSpan={2} className="text-center py-8 text-muted-foreground">
-                              No categories yet
-                            </TableCell>
-                          </TableRow>
+                          <Table.Tr>
+                            <Table.Td colSpan={2} style={{ textAlign: "center", padding: "32px 0" }}>
+                              <Text c="dimmed">No categories yet</Text>
+                            </Table.Td>
+                          </Table.Tr>
                         ) : (
                           paginatedCategories.map((cat) => (
-                            <TableRow key={cat.id}>
-                              <TableCell className="font-medium">{cat.name}</TableCell>
-                              <TableCell>
+                            <Table.Tr key={cat.id}>
+                              <Table.Td><Text fw={500}>{cat.name}</Text></Table.Td>
+                              <Table.Td>
                                 {canWrite && (
-                                  <div className="flex gap-1">
+                                  <Group gap={4}>
                                     <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8"
+                                      variant="subtle"
+                                      size="xs"
+                                      p={4}
                                       onClick={() => {
                                         setEditingCategory(cat);
                                         setCategoryDialogOpen(true);
                                       }}
                                     >
-                                      <Pencil className="h-4 w-4" />
+                                      <Pencil size={16} />
                                     </Button>
                                     <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-destructive"
+                                      variant="subtle"
+                                      size="xs"
+                                      p={4}
+                                      color="red"
                                       onClick={() =>
                                         setDeleteConfirm({
                                           type: "category",
@@ -1383,21 +1282,20 @@ export default function Manage() {
                                         })
                                       }
                                     >
-                                      <Trash2 className="h-4 w-4" />
+                                      <Trash2 size={16} />
                                     </Button>
-                                  </div>
+                                  </Group>
                                 )}
-                              </TableCell>
-                            </TableRow>
+                              </Table.Td>
+                            </Table.Tr>
                           ))
                         )}
-                      </TableBody>
+                      </Table.Tbody>
                     </Table>
                   </div>
 
                   {!categoriesLoading && categories && (
                     <PageNavigation
-                      className="mt-4"
                       totalItems={totalCategories}
                       page={categoriesPage}
                       pageSize={categoriesPageSize}
@@ -1405,157 +1303,125 @@ export default function Manage() {
                       itemLabel="categories"
                     />
                   )}
-                </CardContent>
+                </Card.Section>
               </Card>
-            </div>
-          </TabsContent>
+            </Stack>
+          </Tabs.Panel>
 
           {/* Projects Tab */}
-          <TabsContent value="projects">
-            <div className="space-y-3">
-              <div className="flex justify-end">
+          <Tabs.Panel value="projects">
+            <Stack gap="sm">
+              <Flex justify="flex-end">
                 <PageSizeSelector
                   pageSize={projectsPageSize}
                   onPageSizeChange={(size) => {
                     setProjectsPageSize(size);
                     setProjectsPage(1);
                   }}
-                  className="justify-end"
                 />
-              </div>
+              </Flex>
 
-              <Card className="glass-card">
-                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <CardTitle>{projectLabel || "Projects"}</CardTitle>
-                  <Dialog open={projectDialogOpen} onOpenChange={setProjectDialogOpen}>
-                    <DialogTrigger asChild>
-                      <Button
-                        size="sm"
-                        className="w-full sm:w-auto"
-                        disabled={!canWrite}
-                        onClick={() => {
-                          setEditingProject(undefined);
-                          setProjectDialogOpen(true);
-                        }}
-                      >
-                        <Plus className="h-4 w-4 mr-2" />
-                        Add {projectLabel || "Project"}
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>
-                          {editingProject ? `Edit ${projectLabel || "Project"}` : `Add New ${projectLabel || "Project"}`}
-                        </DialogTitle>
-                      </DialogHeader>
-                      <ProjectForm
-                        project={editingProject}
-                        projectLabel={projectLabel}
-                        onSubmit={(data) => {
-                          if (editingProject) {
-                            updateProject.mutate(
-                              { ...data, project_id: editingProject.project_id },
-                              {
-                                onSuccess: () => {
-                                },
-                              }
-                            );
-                          } else {
-                            createProject.mutate(data, {
-                              onSuccess: () => {
-                              },
-                            });
-                          }
-                        }}
-                        onClose={() => setProjectDialogOpen(false)}
-                      />
-                    </DialogContent>
-                  </Dialog>
-                </CardHeader>
-                <CardContent>
-                  <div className="mb-4 flex items-center gap-3">
+              <Card withBorder className="glass-card">
+                <Card.Section p="md">
+                  <Flex direction={{ base: "column", sm: "row" }} align={{ base: "stretch", sm: "center" }} justify="space-between" gap="sm">
+                    <Text fw={600} size="lg">{projectLabel || "Projects"}</Text>
+                    <Button
+                      size="xs"
+                      fullWidth={{ base: true, sm: false }}
+                      disabled={!canWrite}
+                      onClick={() => {
+                        setEditingProject(undefined);
+                        setProjectDialogOpen(true);
+                      }}
+                      leftSection={<Plus size={16} />}
+                    >
+                      Add {projectLabel || "Project"}
+                    </Button>
+                  </Flex>
+                </Card.Section>
+                <Card.Section p="md" pt={0}>
+                  <Group gap="sm" mb="md">
                     <Switch
                       id="active_only_projects"
                       checked={activeOnlyProjects}
-                      onCheckedChange={setActiveOnlyProjects}
+                      onChange={(e) => setActiveOnlyProjects(e.currentTarget.checked)}
                     />
-                    <Label htmlFor="active_only_projects" className="cursor-pointer text-sm font-medium">
+                    <Text component="label" htmlFor="active_only_projects" size="sm" fw={500} style={{ cursor: "pointer" }}>
                       Show only active
-                    </Label>
-                  </div>
+                    </Text>
+                  </Group>
 
-                  <div className="overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>{projectLabel || "Project"} Name</TableHead>
-                          <TableHead className="w-[140px]">Status</TableHead>
-                          <TableHead className="w-24" />
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
+                  <div style={{ overflowX: "auto" }}>
+                    <Table striped highlightOnHover>
+                      <Table.Thead>
+                        <Table.Tr>
+                          <Table.Th>{projectLabel || "Project"} Name</Table.Th>
+                          <Table.Th style={{ width: 140 }}>Status</Table.Th>
+                          <Table.Th style={{ width: 96 }} />
+                        </Table.Tr>
+                      </Table.Thead>
+                      <Table.Tbody>
                         {projectsLoading ? (
                           Array.from({ length: 3 }).map((_, i) => (
-                            <TableRow key={i}>
-                              <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                              <TableCell><Skeleton className="h-6 w-20" /></TableCell>
-                              <TableCell><Skeleton className="h-8 w-16" /></TableCell>
-                            </TableRow>
+                            <Table.Tr key={i}>
+                              <Table.Td><Skeleton height={16} width={128} /></Table.Td>
+                              <Table.Td><Skeleton height={24} width={80} /></Table.Td>
+                              <Table.Td><Skeleton height={32} width={64} /></Table.Td>
+                            </Table.Tr>
                           ))
                         ) : totalProjects === 0 ? (
-                          <TableRow>
-                            <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
-                              No {projectLabel || "projects"} yet
-                            </TableCell>
-                          </TableRow>
+                          <Table.Tr>
+                            <Table.Td colSpan={3} style={{ textAlign: "center", padding: "32px 0" }}>
+                              <Text c="dimmed">No {projectLabel || "projects"} yet</Text>
+                            </Table.Td>
+                          </Table.Tr>
                         ) : (
                           paginatedProjects.map((project) => {
                             const isActive = project.is_active !== false;
                             return (
-                            <TableRow key={project.project_id}>
-                              <TableCell className="font-medium">{project.project_name}</TableCell>
-                              <TableCell>
+                            <Table.Tr key={project.project_id}>
+                              <Table.Td><Text fw={500}>{project.project_name}</Text></Table.Td>
+                              <Table.Td>
                                 <Badge
-                                  variant={isActive ? "outline" : "secondary"}
-                                  className={cn(
-                                    "text-xs",
-                                    isActive
-                                      ? "border-green-500 text-green-500 bg-green-500/10"
-                                      : "text-muted-foreground"
-                                  )}
+                                  variant={isActive ? "outline" : "light"}
+                                  size="xs"
+                                  color={isActive ? "green" : "gray"}
                                 >
                                   {isActive ? "Active" : "Inactive"}
                                 </Badge>
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex gap-1">
+                              </Table.Td>
+                              <Table.Td>
+                                <Group gap={4}>
                                   {canWrite && (
                                     <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8"
+                                      variant="subtle"
+                                      size="xs"
+                                      p={4}
                                       onClick={() => {
                                         setEditingProject(project);
                                         setProjectDialogOpen(true);
                                       }}
                                     >
-                                      <Pencil className="h-4 w-4" />
+                                      <Pencil size={16} />
                                     </Button>
                                   )}
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-500/10"
-                                    onClick={() => handleExportProjectItems(project)}
-                                    title={`Export ${project.project_name} items`}
-                                  >
-                                    <Download className="h-4 w-4" />
-                                  </Button>
+                                  <Tooltip label={`Export ${project.project_name} items`}>
+                                    <Button
+                                      variant="subtle"
+                                      size="xs"
+                                      p={4}
+                                      color="blue"
+                                      onClick={() => handleExportProjectItems(project)}
+                                    >
+                                      <Download size={16} />
+                                    </Button>
+                                  </Tooltip>
                                   {canWrite && (
                                     <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-destructive"
+                                      variant="subtle"
+                                      size="xs"
+                                      p={4}
+                                      color="red"
                                       onClick={() =>
                                         setDeleteConfirm({
                                           type: "project",
@@ -1564,22 +1430,21 @@ export default function Manage() {
                                         })
                                       }
                                     >
-                                      <Trash2 className="h-4 w-4" />
+                                      <Trash2 size={16} />
                                     </Button>
                                   )}
-                                </div>
-                              </TableCell>
-                            </TableRow>
+                                </Group>
+                              </Table.Td>
+                            </Table.Tr>
                           );
                           })
                         )}
-                      </TableBody>
+                      </Table.Tbody>
                     </Table>
                   </div>
 
                   {!projectsLoading && projects && (
                     <PageNavigation
-                      className="mt-4"
                       totalItems={totalProjects}
                       page={projectsPage}
                       pageSize={projectsPageSize}
@@ -1587,124 +1452,97 @@ export default function Manage() {
                       itemLabel={(projectLabel || "projects").toLowerCase()}
                     />
                   )}
-                </CardContent>
+                </Card.Section>
               </Card>
-            </div>
-          </TabsContent>
+            </Stack>
+          </Tabs.Panel>
 
-          <TabsContent value="vendors">
-            <div className="space-y-3">
-              <div className="flex justify-end">
+          <Tabs.Panel value="vendors">
+            <Stack gap="sm">
+              <Flex justify="flex-end">
                 <PageSizeSelector
                   pageSize={vendorsPageSize}
                   onPageSizeChange={(size) => {
                     setVendorsPageSize(size);
                     setVendorsPage(1);
                   }}
-                  className="justify-end"
                 />
-              </div>
+              </Flex>
 
-              <Card className="glass-card">
-                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <CardTitle>Vendors</CardTitle>
-                  <Dialog open={vendorDialogOpen} onOpenChange={setVendorDialogOpen}>
-                    <DialogTrigger asChild>
-                      <Button
-                        size="sm"
-                        className="w-full sm:w-auto"
-                        disabled={!canWrite}
-                        onClick={() => {
-                          setEditingVendor(undefined);
-                          setVendorDialogOpen(true);
-                        }}
-                      >
-                        <Plus className="h-4 w-4 mr-2" />
-                        Add Vendor
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>{editingVendor ? "Edit Vendor" : "Add New Vendor"}</DialogTitle>
-                      </DialogHeader>
-                      <VendorForm
-                        vendor={editingVendor}
-                        onSubmit={(data) => {
-                          if (editingVendor) {
-                            updateVendor.mutate(
-                              { id: editingVendor.id, ...data },
-                              {
-                                onSuccess: () => {
-                                },
-                              }
-                            );
-                          } else {
-                            createVendor.mutate(data, {
-                              onSuccess: () => {
-                              },
-                            });
-                          }
-                        }}
-                        onClose={() => setVendorDialogOpen(false)}
-                      />
-                    </DialogContent>
-                  </Dialog>
-                </CardHeader>
-                <CardContent>
-                  <div className="overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="w-[240px]">Vendor Name</TableHead>
-                          <TableHead>Contact Info</TableHead>
-                          <TableHead className="w-[120px] text-center">Items</TableHead>
-                          <TableHead className="w-[100px]" />
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
+              <Card withBorder className="glass-card">
+                <Card.Section p="md">
+                  <Flex direction={{ base: "column", sm: "row" }} align={{ base: "stretch", sm: "center" }} justify="space-between" gap="sm">
+                    <Text fw={600} size="lg">Vendors</Text>
+                    <Button
+                      size="xs"
+                      fullWidth={{ base: true, sm: false }}
+                      disabled={!canWrite}
+                      onClick={() => {
+                        setEditingVendor(undefined);
+                        setVendorDialogOpen(true);
+                      }}
+                      leftSection={<Plus size={16} />}
+                    >
+                      Add Vendor
+                    </Button>
+                  </Flex>
+                </Card.Section>
+                <Card.Section p="md" pt={0}>
+                  <div style={{ overflowX: "auto" }}>
+                    <Table striped highlightOnHover>
+                      <Table.Thead>
+                        <Table.Tr>
+                          <Table.Th style={{ width: 240 }}>Vendor Name</Table.Th>
+                          <Table.Th>Contact Info</Table.Th>
+                          <Table.Th style={{ width: 120, textAlign: "center" }}>Items</Table.Th>
+                          <Table.Th style={{ width: 100 }} />
+                        </Table.Tr>
+                      </Table.Thead>
+                      <Table.Tbody>
                         {vendorsLoading ? (
                           Array.from({ length: 3 }).map((_, i) => (
-                            <TableRow key={i}>
-                              <TableCell><Skeleton className="h-4 w-40" /></TableCell>
-                              <TableCell><Skeleton className="h-4 w-56" /></TableCell>
-                              <TableCell><Skeleton className="h-4 w-10 mx-auto" /></TableCell>
-                              <TableCell><Skeleton className="h-8 w-20" /></TableCell>
-                            </TableRow>
+                            <Table.Tr key={i}>
+                              <Table.Td><Skeleton height={16} width={160} /></Table.Td>
+                              <Table.Td><Skeleton height={16} width={224} /></Table.Td>
+                              <Table.Td><Skeleton height={16} width={40} mx="auto" /></Table.Td>
+                              <Table.Td><Skeleton height={32} width={80} /></Table.Td>
+                            </Table.Tr>
                           ))
                         ) : totalVendors === 0 ? (
-                          <TableRow>
-                            <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                              No vendors yet
-                            </TableCell>
-                          </TableRow>
+                          <Table.Tr>
+                            <Table.Td colSpan={4} style={{ textAlign: "center", padding: "32px 0" }}>
+                              <Text c="dimmed">No vendors yet</Text>
+                            </Table.Td>
+                          </Table.Tr>
                         ) : (
                           paginatedVendors.map((vendor) => (
-                            <TableRow key={vendor.id}>
-                              <TableCell className="font-medium">{vendor.name}</TableCell>
-                              <TableCell className="text-muted-foreground">
-                                {vendor.contact_info || "—"}
-                              </TableCell>
-                              <TableCell className="text-center">
+                            <Table.Tr key={vendor.id}>
+                              <Table.Td><Text fw={500}>{vendor.name}</Text></Table.Td>
+                              <Table.Td>
+                                <Text c="dimmed">{vendor.contact_info || "—"}</Text>
+                              </Table.Td>
+                              <Table.Td style={{ textAlign: "center" }}>
                                 {vendorUsageCounts.get(vendor.id) || 0}
-                              </TableCell>
-                              <TableCell>
+                              </Table.Td>
+                              <Table.Td>
                                 {canWrite && (
-                                  <div className="flex gap-1">
+                                  <Group gap={4}>
                                     <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8"
+                                      variant="subtle"
+                                      size="xs"
+                                      p={4}
                                       onClick={() => {
                                         setEditingVendor(vendor);
                                         setVendorDialogOpen(true);
                                       }}
                                     >
-                                      <Pencil className="h-4 w-4" />
+                                      <Pencil size={16} />
                                     </Button>
                                     <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-destructive"
+                                      variant="subtle"
+                                      size="xs"
+                                      p={4}
+                                      color="red"
                                       onClick={() =>
                                         setDeleteConfirm({
                                           type: "vendor",
@@ -1713,21 +1551,20 @@ export default function Manage() {
                                         })
                                       }
                                     >
-                                      <Trash2 className="h-4 w-4" />
+                                      <Trash2 size={16} />
                                     </Button>
-                                  </div>
+                                  </Group>
                                 )}
-                              </TableCell>
-                            </TableRow>
+                              </Table.Td>
+                            </Table.Tr>
                           ))
                         )}
-                      </TableBody>
+                      </Table.Tbody>
                     </Table>
                   </div>
 
                   {!vendorsLoading && vendors && (
                     <PageNavigation
-                      className="mt-4"
                       totalItems={totalVendors}
                       page={vendorsPage}
                       pageSize={vendorsPageSize}
@@ -1735,48 +1572,166 @@ export default function Manage() {
                       itemLabel="vendors"
                     />
                   )}
-                </CardContent>
+                </Card.Section>
               </Card>
-            </div>
-          </TabsContent>
+            </Stack>
+          </Tabs.Panel>
         </Tabs>
 
+        {/* Item Dialog */}
+        <Modal
+          opened={itemDialogOpen}
+          onClose={() => setItemDialogOpen(false)}
+          title={editingItem ? "Edit Item" : "Add New Item"}
+          size="lg"
+          styles={{ body: { maxHeight: "calc(90vh - 80px)", overflowY: "auto" } }}
+        >
+          <ItemForm
+            item={editingItem}
+            categories={categories}
+            vendors={vendors}
+            onSubmit={(data) => {
+              if (editingItem) {
+                const updatedFieldCount = Object.entries(data).filter(([field, value]) => {
+                  const previousValue = editingItem[field as keyof Item];
+                  return previousValue !== value;
+                }).length;
+                updateItem.mutate(
+                  { ...data, original_item_code: editingItem.item_code },
+                  {
+                    onSuccess: () => {
+                    },
+                  }
+                );
+              } else {
+                createItem.mutate(data);
+              }
+            }}
+            onClose={() => setItemDialogOpen(false)}
+          />
+        </Modal>
+
+        {/* Category Dialog */}
+        <Modal
+          opened={categoryDialogOpen}
+          onClose={() => setCategoryDialogOpen(false)}
+          title={editingCategory ? "Edit Category" : "Add New Category"}
+        >
+          <CategoryForm
+            category={editingCategory}
+            onSubmit={(name) => {
+              if (editingCategory) {
+                updateCategory.mutate(
+                  { id: editingCategory.id, name },
+                  {
+                    onSuccess: () => {
+                    },
+                  }
+                );
+              } else {
+                createCategory.mutate(name, {
+                  onSuccess: () => {
+                  },
+                });
+              }
+            }}
+            onClose={() => setCategoryDialogOpen(false)}
+          />
+        </Modal>
+
+        {/* Project Dialog */}
+        <Modal
+          opened={projectDialogOpen}
+          onClose={() => setProjectDialogOpen(false)}
+          title={editingProject ? `Edit ${projectLabel || "Project"}` : `Add New ${projectLabel || "Project"}`}
+        >
+          <ProjectForm
+            project={editingProject}
+            projectLabel={projectLabel}
+            onSubmit={(data) => {
+              if (editingProject) {
+                updateProject.mutate(
+                  { ...data, project_id: editingProject.project_id },
+                  {
+                    onSuccess: () => {
+                    },
+                  }
+                );
+              } else {
+                createProject.mutate(data, {
+                  onSuccess: () => {
+                  },
+                });
+              }
+            }}
+            onClose={() => setProjectDialogOpen(false)}
+          />
+        </Modal>
+
+        {/* Vendor Dialog */}
+        <Modal
+          opened={vendorDialogOpen}
+          onClose={() => setVendorDialogOpen(false)}
+          title={editingVendor ? "Edit Vendor" : "Add New Vendor"}
+        >
+          <VendorForm
+            vendor={editingVendor}
+            onSubmit={(data) => {
+              if (editingVendor) {
+                updateVendor.mutate(
+                  { id: editingVendor.id, ...data },
+                  {
+                    onSuccess: () => {
+                    },
+                  }
+                );
+              } else {
+                createVendor.mutate(data, {
+                  onSuccess: () => {
+                  },
+                });
+              }
+            }}
+            onClose={() => setVendorDialogOpen(false)}
+          />
+        </Modal>
+
         {/* Restock Dialog */}
-        <Dialog open={restockDialogOpen} onOpenChange={setRestockDialogOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Restock Item</DialogTitle>
-            </DialogHeader>
-            {restockingItem && (
-              <RestockForm
-                item={restockingItem}
-                onSubmit={handleRestock}
-                onClose={() => setRestockDialogOpen(false)}
-              />
-            )}
-          </DialogContent>
-        </Dialog>
+        <Modal
+          opened={restockDialogOpen}
+          onClose={() => setRestockDialogOpen(false)}
+          title="Restock Item"
+        >
+          {restockingItem && (
+            <RestockForm
+              item={restockingItem}
+              onSubmit={handleRestock}
+              onClose={() => setRestockDialogOpen(false)}
+            />
+          )}
+        </Modal>
 
         {/* Delete Confirmation */}
-        <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This will permanently delete "{deleteConfirm?.name}". This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleDeleteConfirm}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              >
+        <Modal
+          opened={!!deleteConfirm}
+          onClose={() => setDeleteConfirm(null)}
+          title="Are you sure?"
+          size="sm"
+        >
+          <Stack gap="md">
+            <Text>
+              This will permanently delete "{deleteConfirm?.name}". This action cannot be undone.
+            </Text>
+            <Flex justify="flex-end" gap="xs">
+              <Button variant="outline" onClick={() => setDeleteConfirm(null)}>
+                Cancel
+              </Button>
+              <Button color="red" onClick={handleDeleteConfirm}>
                 Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+              </Button>
+            </Flex>
+          </Stack>
+        </Modal>
 
         {/* Item QR Code Dialog */}
         <QRCodeDialog
@@ -1786,7 +1741,7 @@ export default function Manage() {
           title={qrItem?.item_code}
           subtitle={qrItem?.description}
         />
-      </div>
-    </TooltipProvider>
+      </Stack>
+    </div>
   );
 }

@@ -13,34 +13,47 @@ import {
   CheckSquare,
 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
- import { useItems, useABCThresholds, useCategories, useLocations, usePurchaseOrders } from "@/hooks/useInventory";
-import { isLowStock, getLowStockThreshold, isOverstock, ABCThresholds, Item } from "@/types/inventory";
+  TextInput,
+  Button,
+  Card,
+  Badge,
+  Table,
+  Select,
+  Skeleton,
+  Checkbox,
+  Modal,
+  Text,
+  Group,
+  Stack,
+  Flex,
+  ActionIcon,
+  Box,
+} from "@mantine/core";
+import { notifications } from "@mantine/notifications";
+import {
+  useItems,
+  useABCThresholds,
+  useCategories,
+  useLocations,
+  usePurchaseOrders,
+} from "@/hooks/useInventory";
+import {
+  isLowStock,
+  getLowStockThreshold,
+  isOverstock,
+  ABCThresholds,
+  Item,
+} from "@/types/inventory";
 import { exportDashboardInventoryToExcel } from "@/lib/exportExcel";
-import { cn } from "@/lib/utils";
 import {
   DEFAULT_PAGE_SIZE,
   PageNavigation,
   PageSizeSelector,
 } from "@/components/common/ListPaginationControls";
-import { toast } from "sonner";
-import {
 import { useAuth } from "@/contexts/AuthContext";
 import { PREDEFINED_FORMATS } from "@/components/profile/LabelFormatSettings";
- import { LowStockBanner } from "@/components/common/LowStockBanner";
+import { LowStockBanner } from "@/components/common/LowStockBanner";
 
 const DASHBOARD_VIEWED_SESSION_KEY = "analytics_dashboard_viewed";
 
@@ -49,7 +62,7 @@ export default function Dashboard() {
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [abcFilter, setAbcFilter] = useState<string>("");
   const [stockFilter, setStockFilter] = useState<string>("");
- const [locationFilter, setLocationFilter] = useState<string>("");
+  const [locationFilter, setLocationFilter] = useState<string>("");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrItem, setQrItem] = useState<Item | undefined>();
@@ -64,8 +77,8 @@ export default function Dashboard() {
   const { data: items, isLoading: itemsLoading } = useItems();
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
   const { data: categories } = useCategories();
- const { data: locations } = useLocations();
- const { data: purchaseOrders } = usePurchaseOrders();
+  const { data: locations } = useLocations();
+  const { data: purchaseOrders } = usePurchaseOrders();
 
   const defaultThresholds: ABCThresholds = { A: 30, B: 20, C: 10 };
   const activeThresholds = thresholds || defaultThresholds;
@@ -73,17 +86,17 @@ export default function Dashboard() {
 
   const filteredItems = useMemo(() => {
     return items?.filter((item) => {
-      // Real-time fuzzy search: all typed words must match at least one visible field
       let matchesSearch = true;
       if (search.trim()) {
         const searchWords = search.trim().toLowerCase().split(/\s+/);
-        const statusText = item.amount === 0
-          ? "out of stock"
-          : isLowStock(item, activeThresholds)
-            ? "low stock"
-            : isOverstock(item)
-              ? "overstock"
-              : "in stock";
+        const statusText =
+          item.amount === 0
+            ? "out of stock"
+            : isLowStock(item, activeThresholds)
+              ? "low stock"
+              : isOverstock(item)
+                ? "overstock"
+                : "in stock";
         const searchableText = [
           item.item_code,
           item.vendors?.name || "",
@@ -96,17 +109,22 @@ export default function Dashboard() {
           String(item.initial_quantity ?? ""),
           String(item.optimal_inventory),
           (item.amount * item.unit_value).toFixed(2),
-        ].join(" ").toLowerCase();
-        matchesSearch = searchWords.every((word) => searchableText.includes(word));
+        ]
+          .join(" ")
+          .toLowerCase();
+        matchesSearch = searchWords.every((word) =>
+          searchableText.includes(word),
+        );
       }
 
-      // Category filter
-      const matchesCategory = !categoryFilter || categoryFilter === "all" || item.category === categoryFilter;
+      const matchesCategory =
+        !categoryFilter ||
+        categoryFilter === "all" ||
+        item.category === categoryFilter;
 
-      // ABC filter
-      const matchesABC = !abcFilter || abcFilter === "all" || item.abc_curve === abcFilter;
+      const matchesABC =
+        !abcFilter || abcFilter === "all" || item.abc_curve === abcFilter;
 
-      // Stock filter
       let matchesStock = true;
       if (stockFilter === "low") {
         matchesStock = isLowStock(item, activeThresholds);
@@ -115,22 +133,45 @@ export default function Dashboard() {
       } else if (stockFilter === "overstock") {
         matchesStock = isOverstock(item);
       } else if (stockFilter === "ok") {
-        matchesStock = item.amount > 0 && !isLowStock(item, activeThresholds) && !isOverstock(item);
+        matchesStock =
+          item.amount > 0 &&
+          !isLowStock(item, activeThresholds) &&
+          !isOverstock(item);
       }
 
- // Location filter
- const matchesLocation = !locationFilter || locationFilter === "all" || item.location_id === locationFilter;
+      const matchesLocation =
+        !locationFilter ||
+        locationFilter === "all" ||
+        item.location_id === locationFilter;
 
- return matchesSearch && matchesCategory && matchesABC && matchesStock && matchesLocation;
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        matchesABC &&
+        matchesStock &&
+        matchesLocation
+      );
     });
- }, [items, search, categoryFilter, abcFilter, stockFilter, activeThresholds, locationFilter]);
+  }, [
+    items,
+    search,
+    categoryFilter,
+    abcFilter,
+    stockFilter,
+    activeThresholds,
+    locationFilter,
+  ]);
 
   const stats = useMemo(() => {
     const total = items?.length ?? 0;
-    const lowStock = items?.filter((item) => isLowStock(item, activeThresholds) && item.amount > 0).length ?? 0;
+    const lowStock =
+      items?.filter(
+        (item) => isLowStock(item, activeThresholds) && item.amount > 0,
+      ).length ?? 0;
     const outOfStock = items?.filter((item) => item.amount === 0).length ?? 0;
     const overstock = items?.filter((item) => isOverstock(item)).length ?? 0;
-    const totalValue = items?.reduce((sum, item) => sum + item.amount * item.unit_value, 0) ?? 0;
+    const totalValue =
+      items?.reduce((sum, item) => sum + item.amount * item.unit_value, 0) ?? 0;
 
     return { total, lowStock, outOfStock, overstock, totalValue };
   }, [items, activeThresholds]);
@@ -148,8 +189,10 @@ export default function Dashboard() {
     return items.filter((item) => selectedSet.has(item.item_code));
   }, [items, selectedItemCodes]);
   const allVisibleSelected = useMemo(
-    () => paginatedItems.length > 0 && paginatedItems.every((item) => selectedItemCodes.includes(item.item_code)),
-    [paginatedItems, selectedItemCodes]
+    () =>
+      paginatedItems.length > 0 &&
+      paginatedItems.every((item) => selectedItemCodes.includes(item.item_code)),
+    [paginatedItems, selectedItemCodes],
   );
 
   useEffect(() => {
@@ -157,7 +200,8 @@ export default function Dashboard() {
   }, [search, categoryFilter, abcFilter, stockFilter]);
 
   useEffect(() => {
-    const hasTrackedInSession = window.sessionStorage.getItem(DASHBOARD_VIEWED_SESSION_KEY) === "1";
+    const hasTrackedInSession =
+      window.sessionStorage.getItem(DASHBOARD_VIEWED_SESSION_KEY) === "1";
     if (!hasTrackedInSession) {
       window.sessionStorage.setItem(DASHBOARD_VIEWED_SESSION_KEY, "1");
     }
@@ -168,9 +212,7 @@ export default function Dashboard() {
     if (!trimmedQuery) return;
 
     const timeoutId = window.setTimeout(() => {
-        queryLength: trimmedQuery.length,
-        resultCount: filteredItems?.length ?? 0,
-      });
+      // analytics tracking placeholder preserved
     }, 350);
 
     return () => window.clearTimeout(timeoutId);
@@ -178,13 +220,10 @@ export default function Dashboard() {
 
   useEffect(() => {
     const activeFilterCount = [categoryFilter, abcFilter, stockFilter].filter(
-      (value) => Boolean(value) && value !== "all"
+      (value) => Boolean(value) && value !== "all",
     ).length;
     if (activeFilterCount === 0) return;
-
-      filterType: "dashboard",
-      filterCount: activeFilterCount,
-    });
+    // analytics tracking placeholder preserved
   }, [categoryFilter, abcFilter, stockFilter]);
 
   useEffect(() => {
@@ -203,22 +242,28 @@ export default function Dashboard() {
   }, [items, selectedItemCodes.length]);
 
   const getStockStatus = (item: (typeof filteredItems)[number]) => {
-    if (item.amount === 0) return { label: "Out of Stock", variant: "destructive" as const };
+    if (item.amount === 0)
+      return { label: "Out of Stock", color: "red", variant: "filled" as const };
     if (isLowStock(item, activeThresholds)) {
       const threshold = getLowStockThreshold(item, activeThresholds);
-      return { label: `Low Stock (≤${threshold})`, variant: "warning" as const };
+      return {
+        label: `Low Stock (≤${threshold})`,
+        color: "orange",
+        variant: "outline" as const,
+      };
     }
-    if (isOverstock(item)) return { label: "Overstock", variant: "warning" as const };
-    return { label: "In Stock", variant: "default" as const };
+    if (isOverstock(item))
+      return { label: "Overstock", color: "orange", variant: "outline" as const };
+    return { label: "In Stock", color: "green", variant: "filled" as const };
   };
 
   const handleExport = async () => {
     if (filteredItems) {
-        exportType: "excel",
-        recordCount: filteredItems.length,
-        sourcePage: "dashboard",
-      });
-      await exportDashboardInventoryToExcel(filteredItems, activeThresholds, "inventory_dashboard");
+      await exportDashboardInventoryToExcel(
+        filteredItems,
+        activeThresholds,
+        "inventory_dashboard",
+      );
     }
   };
 
@@ -244,9 +289,6 @@ export default function Dashboard() {
 
   const handlePrintSelectedQRCodes = () => {
     if (selectedItems.length === 0) return;
-      operationType: "bulk_qr_print",
-      affectedCount: selectedItems.length,
-    });
 
     const format = profile?.label_format || PREDEFINED_FORMATS[0];
     const u = format.unit;
@@ -258,14 +300,14 @@ export default function Dashboard() {
     let nameLineClamp = "3";
     let gapSize = "2.5mm";
 
-    switch(format.id) {
-      case "5163": // 4 x 2 inches
+    switch (format.id) {
+      case "5163":
         codeFontSize = "18px";
         nameFontSize = "14px";
         nameLineClamp = "4";
         gapSize = "4mm";
         break;
-      case "5167": // 1.75 x 0.5 inches
+      case "5167":
         qrHeight = "95%";
         qrMaxWidth = "65%";
         codeFontSize = "9px";
@@ -273,19 +315,19 @@ export default function Dashboard() {
         nameLineClamp = "2";
         gapSize = "1.5mm";
         break;
-      case "5164": // 4 x 3.33 inches
+      case "5164":
         codeFontSize = "26px";
         nameFontSize = "20px";
         nameLineClamp = "6";
         gapSize = "6mm";
         break;
-      case "L7160": // 63.5 x 38.1 mm
+      case "L7160":
         codeFontSize = "16px";
         nameFontSize = "12px";
         nameLineClamp = "4";
         gapSize = "3.5mm";
         break;
-      default: // Includes "5160" and "custom"
+      default:
         break;
     }
 
@@ -306,10 +348,16 @@ export default function Dashboard() {
           dataUrl: canvas.toDataURL("image/png"),
         };
       })
-      .filter((entry): entry is { item: Item; dataUrl: string } => Boolean(entry));
+      .filter(
+        (entry): entry is { item: Item; dataUrl: string } => Boolean(entry),
+      );
 
     if (payload.length === 0) {
-      toast.error("QR codes are still rendering. Please try again.");
+      notifications.show({
+        title: "Error",
+        message: "QR codes are still rendering. Please try again.",
+        color: "red",
+      });
       return;
     }
 
@@ -336,7 +384,7 @@ export default function Dashboard() {
               <div class="name">${escapeHtml(item.description)}</div>
             </div>
           </div>
-        `
+        `,
       )
       .join("");
 
@@ -371,7 +419,7 @@ export default function Dashboard() {
               display: flex;
               flex-direction: row;
               align-items: center;
-              justify-content: flex-start; /* QR on the left */
+              justify-content: flex-start;
               page-break-inside: avoid;
               width: ${format.label.width}${u};
               height: ${format.label.height}${u};
@@ -381,8 +429,8 @@ export default function Dashboard() {
             }
             .label img.qr {
               width: auto;
-              height: ${qrHeight}; /* Use more vertical area */
-              max-width: ${qrMaxWidth}; /* Prevent it from overtaking the text too much */
+              height: ${qrHeight};
+              max-width: ${qrMaxWidth};
               max-height: 40mm;
               object-fit: contain;
               flex-shrink: 0;
@@ -443,21 +491,16 @@ export default function Dashboard() {
     };
   };
 
-  const ABCBadge = ({ curve }: { curve: string }) => (
-    <Badge
-      variant="outline"
-      className={cn(
-        "font-bold",
-        curve === "A" && "border-destructive text-destructive bg-destructive/10",
-        curve === "B" && "border-warning text-warning bg-warning/10",
-        curve === "C" && "border-muted-foreground",
-      )}
-    >
-      {curve}
-    </Badge>
-  );
+  const ABCBadge = ({ curve }: { curve: string }) => {
+    const color =
+      curve === "A" ? "red" : curve === "B" ? "orange" : "gray";
+    return (
+      <Badge variant="outline" color={color} fw={700}>
+        {curve}
+      </Badge>
+    );
+  };
 
-  // QR Code Dialog Component
   const QRCodeDialog = ({
     open,
     onOpenChange,
@@ -476,7 +519,6 @@ export default function Dashboard() {
 
     useEffect(() => {
       if (qrValue && open && qrRef.current) {
-        // Small delay to ensure the QRCodeCanvas is rendered
         const timer = setTimeout(() => {
           if (qrRef.current) {
             const dataUrl = qrRef.current.toDataURL("image/png");
@@ -489,24 +531,23 @@ export default function Dashboard() {
 
     const handlePrint = () => {
       if (!qrValue || !title || !qrRef.current) return;
-      
+
       try {
         const dataUrl = qrRef.current.toDataURL("image/png");
-        
-        // Create hidden iframe for printing
-        const iframe = document.createElement('iframe');
-        iframe.style.display = 'none';
-        iframe.style.position = 'fixed';
-        iframe.style.right = '0';
-        iframe.style.bottom = '0';
+
+        const iframe = document.createElement("iframe");
+        iframe.style.display = "none";
+        iframe.style.position = "fixed";
+        iframe.style.right = "0";
+        iframe.style.bottom = "0";
         document.body.appendChild(iframe);
-        
+
         const iframeDoc = iframe.contentWindow?.document;
         if (!iframeDoc) {
           document.body.removeChild(iframe);
           return;
         }
-        
+
         iframeDoc.open();
         iframeDoc.write(`
           <!DOCTYPE html>
@@ -539,7 +580,7 @@ export default function Dashboard() {
               <div class="qr-container">
                 <div class="qr-code"><img src="${dataUrl}" alt="QR Code" /></div>
                 <div class="item-code">${title}</div>
-                ${subtitle ? `<div class="item-desc">${subtitle}</div>` : ''}
+                ${subtitle ? `<div class="item-desc">${subtitle}</div>` : ""}
               </div>
               <script>
                 window.onload = function() {
@@ -551,8 +592,7 @@ export default function Dashboard() {
           </html>
         `);
         iframeDoc.close();
-        
-        // Clean up iframe after printing
+
         iframe.onload = () => {
           setTimeout(() => {
             document.body.removeChild(iframe);
@@ -564,261 +604,330 @@ export default function Dashboard() {
     };
 
     return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>QR Code</DialogTitle>
-          </DialogHeader>
-          {qrValue && (
-            <div className="flex flex-col items-center space-y-4">
-              <div className="bg-white p-4 rounded-lg border">
-                <QRCodeCanvas
-                  ref={qrRef}
-                  value={qrValue}
-                  size={200}
-                  level="M"
-                  includeMargin={false}
-                />
-              </div>
-              <div className="text-center">
-                <p className="font-mono font-bold text-lg">{title}</p>
-                {subtitle && <p className="text-muted-foreground text-sm">{subtitle}</p>}
-              </div>
-              <Button onClick={handlePrint} className="w-full">
-                <QrCode className="h-4 w-4 mr-2" />
-                Print QR Code
-              </Button>
+      <Modal
+        opened={open}
+        onClose={() => onOpenChange(false)}
+        title="QR Code"
+        size="md"
+        centered
+      >
+        {qrValue && (
+          <Stack align="center" gap="md">
+            <Box
+              p="md"
+              style={{
+                backgroundColor: "#fff",
+                borderRadius: "var(--mantine-radius-md)",
+                border: "1px solid var(--mantine-color-default-border)",
+              }}
+            >
+              <QRCodeCanvas
+                ref={qrRef}
+                value={qrValue}
+                size={200}
+                level="M"
+                includeMargin={false}
+              />
+            </Box>
+            <div style={{ textAlign: "center" }}>
+              <Text fw={700} fz="lg" ff="monospace">
+                {title}
+              </Text>
+              {subtitle && (
+                <Text c="dimmed" fz="sm">
+                  {subtitle}
+                </Text>
+              )}
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
+            <Button onClick={handlePrint} fullWidth leftSection={<QrCode size={16} />}>
+              Print QR Code
+            </Button>
+          </Stack>
+        )}
+      </Modal>
     );
   };
 
+  const categoryData = [
+    { value: "all", label: "All Categories" },
+    ...(categories?.map((cat) => ({ value: cat.name, label: cat.name })) ?? []),
+  ];
+
+  const abcData = [
+    { value: "all", label: "All ABC" },
+    { value: "A", label: "A" },
+    { value: "B", label: "B" },
+    { value: "C", label: "C" },
+  ];
+
+  const stockData = [
+    { value: "all", label: "All Stock" },
+    { value: "ok", label: "In Stock" },
+    { value: "low", label: "Low Stock" },
+    { value: "out", label: "Out of Stock" },
+    { value: "overstock", label: "Overstock" },
+  ];
+
+  const locationData = [
+    { value: "all", label: "All Locations" },
+    ...(locations?.map((loc) => ({ value: loc.id, label: loc.name })) ?? []),
+  ];
+
   return (
-    <div className="space-y-6">
+    <Stack gap="lg">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold gradient-text">Inventory Dashboard</h1>
-          <p className="text-muted-foreground text-sm">Track and manage your stock levels with ABC analysis</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <Flex
+        direction={{ base: "column", sm: "row" }}
+        justify="space-between"
+        align={{ base: "stretch", sm: "center" }}
+        gap="sm"
+      >
+        <Box style={{ minWidth: 0 }}>
+          <Text fz="xl" fw={700} className="gradient-text">
+            Inventory Dashboard
+          </Text>
+          <Text c="dimmed" fz="sm">
+            Track and manage your stock levels with ABC analysis
+          </Text>
+        </Box>
+        <Group wrap="wrap" gap="xs">
           <Button
             onClick={() => setSelectionMode((prev) => !prev)}
-            variant={selectionMode ? "secondary" : "outline"}
-            className="shrink-0 self-start sm:self-auto"
+            variant={selectionMode ? "light" : "default"}
+            leftSection={<CheckSquare size={16} />}
           >
-            <CheckSquare className="h-4 w-4 mr-2" />
             {selectionMode ? "Exit Selection" : "Bulk QR Print"}
           </Button>
           {selectionMode && selectedItems.length > 0 && (
-            <Button onClick={handlePrintSelectedQRCodes} className="shrink-0 self-start sm:self-auto">
-              <Printer className="h-4 w-4 mr-2" />
+            <Button
+              onClick={handlePrintSelectedQRCodes}
+              leftSection={<Printer size={16} />}
+            >
               Print QR Codes ({selectedItems.length})
             </Button>
           )}
-          <Button onClick={handleExport} variant="outline" className="shrink-0 self-start sm:self-auto">
-            <Download className="h-4 w-4 mr-2" />
+          <Button
+            onClick={handleExport}
+            variant="default"
+            leftSection={<Download size={16} />}
+          >
             Export
           </Button>
- <Button asChild variant="outline" className="shrink-0 self-start sm:self-auto">
- <a href="/serial-batch">Serial/Batch</a>
- </Button>
- <Button asChild variant="outline" className="shrink-0 self-start sm:self-auto">
- <a href="/purchase-orders">Purchase Orders</a>
- </Button>
- <Button asChild variant="outline" className="shrink-0 self-start sm:self-auto">
- <a href="/locations">Locations</a>
- </Button>
- <Button asChild variant="outline" className="shrink-0 self-start sm:self-auto">
- <a href="/bundles">Bundles</a>
- </Button>
- <Button asChild variant="outline" className="shrink-0 self-start sm:self-auto">
- <a href="/reports">Reports</a>
- </Button>
-        </div>
- <LowStockBanner />
-      </div>
+          <Button component="a" href="/serial-batch" variant="default">
+            Serial/Batch
+          </Button>
+          <Button component="a" href="/purchase-orders" variant="default">
+            Purchase Orders
+          </Button>
+          <Button component="a" href="/locations" variant="default">
+            Locations
+          </Button>
+          <Button component="a" href="/bundles" variant="default">
+            Bundles
+          </Button>
+          <Button component="a" href="/reports" variant="default">
+            Reports
+          </Button>
+        </Group>
+      </Flex>
+      <LowStockBanner />
 
       {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card className="glass-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Items</CardTitle>
-            <Package className="h-4 w-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.total}</div>
-          </CardContent>
+      <div
+        style={{
+          display: "grid",
+          gap: "var(--mantine-spacing-md)",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+        }}
+      >
+        <Card withBorder padding="md" radius="md">
+          <Group justify="space-between" mb="xs">
+            <Text fz="sm" fw={500} c="dimmed">
+              Total Items
+            </Text>
+            <Package size={16} color="var(--mantine-color-blue-filled)" />
+          </Group>
+          <Text fz="xl" fw={700}>
+            {stats.total}
+          </Text>
         </Card>
 
-        <Card className="glass-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Stock Warnings</CardTitle>
-            <TrendingDown className="h-4 w-4 text-warning" />
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-6">
-              <div>
-                <p className="text-xs text-muted-foreground mb-1">Low Stock</p>
-                <div className="text-2xl font-bold text-warning">{stats.lowStock}</div>
-              </div>
-              <div className="h-8 w-px bg-border" />
-              <div>
-                <p className="text-xs text-muted-foreground mb-1">Overstock</p>
-                <div className="text-2xl font-bold text-warning">{stats.overstock}</div>
-              </div>
+        <Card withBorder padding="md" radius="md">
+          <Group justify="space-between" mb="xs">
+            <Text fz="sm" fw={500} c="dimmed">
+              Stock Warnings
+            </Text>
+            <TrendingDown size={16} color="var(--mantine-color-orange-filled)" />
+          </Group>
+          <Group gap="xl">
+            <div>
+              <Text fz="xs" c="dimmed" mb={2}>
+                Low Stock
+              </Text>
+              <Text fz="xl" fw={700} c="orange">
+                {stats.lowStock}
+              </Text>
             </div>
-          </CardContent>
-        </Card>
-
-        <Card className="glass-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Out of Stock</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-destructive" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-destructive">{stats.outOfStock}</div>
-          </CardContent>
-        </Card>
-
-        <Card className="glass-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Value</CardTitle>
-            <Package className="h-4 w-4 text-success" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-success">
-              ${stats.totalValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <div
+              style={{
+                width: 1,
+                height: 32,
+                backgroundColor: "var(--mantine-color-default-border)",
+              }}
+            />
+            <div>
+              <Text fz="xs" c="dimmed" mb={2}>
+                Overstock
+              </Text>
+              <Text fz="xl" fw={700} c="orange">
+                {stats.overstock}
+              </Text>
             </div>
-          </CardContent>
+          </Group>
         </Card>
-       <Card className="glass-card">
-         <CardHeader className="flex flex-row items-center justify-between pb-2">
-           <CardTitle className="text-sm font-medium text-muted-foreground">Purchase Orders</CardTitle>
-           <Package className="h-4 w-4 text-primary" />
-         </CardHeader>
-         <CardContent>
-           <div className="text-2xl font-bold">{purchaseOrders?.length || 0}</div>
-         </CardContent>
-       </Card>
+
+        <Card withBorder padding="md" radius="md">
+          <Group justify="space-between" mb="xs">
+            <Text fz="sm" fw={500} c="dimmed">
+              Out of Stock
+            </Text>
+            <AlertTriangle size={16} color="var(--mantine-color-red-filled)" />
+          </Group>
+          <Text fz="xl" fw={700} c="red">
+            {stats.outOfStock}
+          </Text>
+        </Card>
+
+        <Card withBorder padding="md" radius="md">
+          <Group justify="space-between" mb="xs">
+            <Text fz="sm" fw={500} c="dimmed">
+              Total Value
+            </Text>
+            <Package size={16} color="var(--mantine-color-green-filled)" />
+          </Group>
+          <Text fz="xl" fw={700} c="green">
+            $
+            {stats.totalValue.toLocaleString(undefined, {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+          </Text>
+        </Card>
+
+        <Card withBorder padding="md" radius="md">
+          <Group justify="space-between" mb="xs">
+            <Text fz="sm" fw={500} c="dimmed">
+              Purchase Orders
+            </Text>
+            <Package size={16} color="var(--mantine-color-blue-filled)" />
+          </Group>
+          <Text fz="xl" fw={700}>
+            {purchaseOrders?.length || 0}
+          </Text>
+        </Card>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search by item code, vendor name/code, description, category, ABC, quantity..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 pr-10"
+      <Flex
+        direction={{ base: "column", sm: "row" }}
+        gap="md"
+        align={{ base: "stretch", sm: "center" }}
+      >
+        <TextInput
+          placeholder="Search by item code, vendor name/code, description, category, ABC, quantity..."
+          value={search}
+          onChange={(e) => setSearch(e.currentTarget.value)}
+          leftSection={<Search size={16} />}
+          rightSection={
+            search ? (
+              <ActionIcon
+                variant="subtle"
+                size="sm"
+                onClick={() => setSearch("")}
+              >
+                <X size={14} />
+              </ActionIcon>
+            ) : null
+          }
+          style={{ flex: 1 }}
+        />
+
+        <Group wrap="wrap" gap="xs">
+          <Select
+            value={categoryFilter || null}
+            onChange={(val) => setCategoryFilter(val ?? "")}
+            data={categoryData}
+            placeholder="Category"
+            clearable
+            style={{ width: 140 }}
           />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+          <Select
+            value={abcFilter || null}
+            onChange={(val) => setAbcFilter(val ?? "")}
+            data={abcData}
+            placeholder="ABC"
+            clearable
+            style={{ width: 100 }}
+          />
+          <Select
+            value={stockFilter || null}
+            onChange={(val) => setStockFilter(val ?? "")}
+            data={stockData}
+            placeholder="Stock"
+            clearable
+            style={{ width: 120 }}
+          />
+          <Select
+            value={locationFilter || null}
+            onChange={(val) => setLocationFilter(val ?? "")}
+            data={locationData}
+            placeholder="Location"
+            clearable
+            style={{ width: 140 }}
+          />
 
-        <div className="flex gap-2 flex-wrap">
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-[140px]">
-              <SelectValue placeholder="Category" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Categories</SelectItem>
-              {categories?.map((cat) => (
-                <SelectItem key={cat.id} value={cat.name}>
-                  {cat.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={abcFilter} onValueChange={setAbcFilter}>
-            <SelectTrigger className="w-[100px]">
-              <SelectValue placeholder="ABC" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All ABC</SelectItem>
-              <SelectItem value="A">A</SelectItem>
-              <SelectItem value="B">B</SelectItem>
-              <SelectItem value="C">C</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select value={stockFilter} onValueChange={setStockFilter}>
-            <SelectTrigger className="w-[120px]">
-              <SelectValue placeholder="Stock" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Stock</SelectItem>
-              <SelectItem value="ok">In Stock</SelectItem>
-              <SelectItem value="low">Low Stock</SelectItem>
-              <SelectItem value="out">Out of Stock</SelectItem>
-              <SelectItem value="overstock">Overstock</SelectItem>
-            </SelectContent>
-          </Select>
-           <Select value={locationFilter} onValueChange={setLocationFilter}>
-             <SelectTrigger className="w-[140px]">
-               <SelectValue placeholder="Location" />
-             </SelectTrigger>
-             <SelectContent>
-               <SelectItem value="all">All Locations</SelectItem>
-               {locations?.map((loc) => (
-                 <SelectItem key={loc.id} value={loc.id}>
-                   {loc.name}
-                 </SelectItem>
-               ))}
-             </SelectContent>
-           </Select>
-
-          <div className="flex border rounded-md">
+          <Group gap={0}>
             <Button
-              variant={viewMode === "table" ? "secondary" : "ghost"}
-              size="icon"
-              className="rounded-r-none"
-              onClick={() => {
-                setViewMode("table");
-              }}
+              variant={viewMode === "table" ? "light" : "default"}
+              size="compact-sm"
+              onClick={() => setViewMode("table")}
+              style={{ borderRadius: "var(--mantine-radius-sm) 0 0 var(--mantine-radius-sm)" }}
             >
-              <List className="h-4 w-4" />
+              <List size={16} />
             </Button>
             <Button
-              variant={viewMode === "grid" ? "secondary" : "ghost"}
-              size="icon"
-              className="rounded-l-none"
-              onClick={() => {
-                setViewMode("grid");
-              }}
+              variant={viewMode === "grid" ? "light" : "default"}
+              size="compact-sm"
+              onClick={() => setViewMode("grid")}
+              style={{ borderRadius: "0 var(--mantine-radius-sm) var(--mantine-radius-sm) 0" }}
             >
-              <LayoutGrid className="h-4 w-4" />
+              <LayoutGrid size={16} />
             </Button>
-          </div>
-        </div>
-      </div>
+          </Group>
+        </Group>
+      </Flex>
 
       {/* Results count */}
       {(!isLoading && filteredItems) || selectionMode ? (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1">
+        <Flex
+          direction={{ base: "column", sm: "row" }}
+          justify="space-between"
+          align={{ base: "stretch", sm: "flex-start" }}
+          gap="sm"
+        >
+          <Stack gap={2}>
             {!isLoading && filteredItems && (
-              <p className="text-sm text-muted-foreground">
+              <Text fz="sm" c="dimmed">
                 Showing {filteredItems.length} of {items?.length ?? 0} items
-              </p>
+              </Text>
             )}
             {selectionMode && (
-              <p className="text-sm text-muted-foreground">
-                Selected {selectedItems.length} item{selectedItems.length === 1 ? "" : "s"} for bulk QR printing
-              </p>
+              <Text fz="sm" c="dimmed">
+                Selected {selectedItems.length} item
+                {selectedItems.length === 1 ? "" : "s"} for bulk QR printing
+              </Text>
             )}
-          </div>
+          </Stack>
           {!isLoading && filteredItems && (
             <PageSizeSelector
               pageSize={pageSize}
@@ -829,271 +938,335 @@ export default function Dashboard() {
               className="justify-end"
             />
           )}
-        </div>
+        </Flex>
       ) : null}
 
       {/* Items Display */}
       {viewMode === "table" ? (
-        <Card className="glass-card">
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table className="min-w-[1100px]">
-                <TableHeader className="bg-muted/60">
-                  <TableRow className="border-b-2 border-border">
-                    {selectionMode && (
-                      <TableHead className="w-[46px] text-center">
-                        <Checkbox
-                          checked={allVisibleSelected}
-                          onCheckedChange={(checked) => toggleVisibleSelection(Boolean(checked))}
-                          aria-label="Select visible items"
-                        />
-                      </TableHead>
-                    )}
-                    <TableHead className="w-[140px] font-bold text-foreground">Code</TableHead>
-                    <TableHead className="w-[80px] font-bold text-foreground">Vendor Code</TableHead>
-                    <TableHead className="min-w-[340px] font-bold text-foreground">Description</TableHead>
-                    <TableHead className="w-[110px] font-bold text-foreground">Category</TableHead>
-                    <TableHead className="w-[90px] font-bold text-foreground">Vendor</TableHead>
-                    <TableHead className="w-[40px] text-center font-bold text-foreground">ABC</TableHead>
-                    <TableHead className="w-[50px] text-center font-bold text-foreground">Qty</TableHead>
-                    <TableHead className="w-[55px] text-center font-bold text-foreground">Optimal</TableHead>
-                    <TableHead className="w-[75px] text-center font-bold text-foreground">TT Value</TableHead>
-                    <TableHead className="w-[190px] text-center font-bold text-foreground">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {isLoading ? (
-                    Array.from({ length: 5 }).map((_, i) => (
-                      <TableRow key={i}>
-                        {selectionMode && (
-                          <TableCell className="text-center">
-                            <Skeleton className="h-4 w-4 mx-auto" />
-                          </TableCell>
-                        )}
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Skeleton className="h-8 w-8" />
-                            <Skeleton className="h-4 w-20" />
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Skeleton className="h-4 w-20" />
-                        </TableCell>
-                        <TableCell>
-                          <Skeleton className="h-4 w-48" />
-                        </TableCell>
-                        <TableCell>
-                          <Skeleton className="h-4 w-16" />
-                        </TableCell>
-                        <TableCell>
-                          <Skeleton className="h-4 w-24" />
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Skeleton className="h-6 w-8 mx-auto" />
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Skeleton className="h-4 w-10 mx-auto" />
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Skeleton className="h-4 w-10 mx-auto" />
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Skeleton className="h-4 w-14 mx-auto" />
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Skeleton className="h-6 w-20 mx-auto" />
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  ) : totalFilteredItems === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={selectionMode ? 11 : 10} className="text-center py-8 text-muted-foreground">
-                        {search || categoryFilter || abcFilter || stockFilter
-                          ? "No items match your filters"
-                          : "No items in inventory"}
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    paginatedItems.map((item) => {
-                      const status = getStockStatus(item);
-                      return (
-                        <TableRow key={item.item_code}>
-                          {selectionMode && (
-                            <TableCell className="text-center">
-                              <Checkbox
-                                checked={selectedItemCodes.includes(item.item_code)}
-                                onCheckedChange={(checked) =>
-                                  toggleItemSelection(item.item_code, Boolean(checked))
-                                }
-                                aria-label={`Select ${item.item_code}`}
-                              />
-                            </TableCell>
-                          )}
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 shrink-0"
-                                onClick={() => {
-                                  setQrItem(item);
-                                  setQrDialogOpen(true);
-                                    sourcePage: "dashboard",
-                                    itemCode: item.item_code,
-                                  });
-                                }}
-                                title="Generate QR Code"
-                              >
-                                <QrCode className="h-4 w-4" />
-                              </Button>
-                              <span className="font-mono font-medium text-sm truncate">{item.item_code}</span>
-                            </div>
-                          </TableCell>
-                          <TableCell className="font-mono text-muted-foreground text-xs truncate max-w-[90px]" title={item.vendor_code || "-"}>
-                            {item.vendor_code || "-"}
-                          </TableCell>
-                          <TableCell className="truncate max-w-0" title={item.description}>
-                            <span className="block truncate">{item.description}</span>
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground truncate max-w-[100px]" title={item.category || "-"}>
-                            {item.category || "-"}
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground truncate max-w-[110px]" title={item.vendors?.name || "-"}>
-                            {item.vendors?.name || "-"}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <ABCBadge curve={item.abc_curve} />
-                          </TableCell>
-                          <TableCell
-                            className={cn(
-                              "text-center font-bold tabular-nums",
-                              item.amount === 0 && "text-destructive",
-                              isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning",
-                              isOverstock(item) && "text-warning",
-                            )}
-                          >
-                            {item.amount}
-                          </TableCell>
-                          <TableCell className="text-center text-muted-foreground tabular-nums">
-                            {item.optimal_inventory}
-                          </TableCell>
-                          <TableCell className="text-center tabular-nums">
-                            ${(item.amount * item.unit_value).toFixed(2)}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <Badge
-                              variant={status.variant === "warning" ? "outline" : status.variant}
-                              className={cn(
-                                "whitespace-nowrap px-2 text-[11px] sm:text-xs",
-                                status.variant === "warning" && "border-warning text-warning bg-warning/10",
-                              )}
-                            >
-                              {status.label}
-                            </Badge>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
+        <Card withBorder padding={0} radius="md">
+          <div style={{ overflowX: "auto" }}>
+            <Table striped highlightOnHover miw={1100}>
+              <Table.Thead>
+                <Table.Tr>
+                  {selectionMode && (
+                    <Table.Th w={46} ta="center">
+                      <Checkbox
+                        checked={allVisibleSelected}
+                        onChange={(e) =>
+                          toggleVisibleSelection(e.currentTarget.checked)
+                        }
+                        aria-label="Select visible items"
+                      />
+                    </Table.Th>
                   )}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
+                  <Table.Th w={140} fw={700}>
+                    Code
+                  </Table.Th>
+                  <Table.Th w={80} fw={700}>
+                    Vendor Code
+                  </Table.Th>
+                  <Table.Th miw={340} fw={700}>
+                    Description
+                  </Table.Th>
+                  <Table.Th w={110} fw={700}>
+                    Category
+                  </Table.Th>
+                  <Table.Th w={90} fw={700}>
+                    Vendor
+                  </Table.Th>
+                  <Table.Th w={40} ta="center" fw={700}>
+                    ABC
+                  </Table.Th>
+                  <Table.Th w={50} ta="center" fw={700}>
+                    Qty
+                  </Table.Th>
+                  <Table.Th w={55} ta="center" fw={700}>
+                    Optimal
+                  </Table.Th>
+                  <Table.Th w={75} ta="center" fw={700}>
+                    TT Value
+                  </Table.Th>
+                  <Table.Th w={190} ta="center" fw={700}>
+                    Status
+                  </Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {isLoading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <Table.Tr key={i}>
+                      {selectionMode && (
+                        <Table.Td ta="center">
+                          <Skeleton h={16} w={16} mx="auto" />
+                        </Table.Td>
+                      )}
+                      <Table.Td>
+                        <Group gap="xs">
+                          <Skeleton h={32} w={32} />
+                          <Skeleton h={16} w={80} />
+                        </Group>
+                      </Table.Td>
+                      <Table.Td>
+                        <Skeleton h={16} w={80} />
+                      </Table.Td>
+                      <Table.Td>
+                        <Skeleton h={16} w={192} />
+                      </Table.Td>
+                      <Table.Td>
+                        <Skeleton h={16} w={64} />
+                      </Table.Td>
+                      <Table.Td>
+                        <Skeleton h={16} w={96} />
+                      </Table.Td>
+                      <Table.Td ta="center">
+                        <Skeleton h={24} w={32} mx="auto" />
+                      </Table.Td>
+                      <Table.Td ta="center">
+                        <Skeleton h={16} w={40} mx="auto" />
+                      </Table.Td>
+                      <Table.Td ta="center">
+                        <Skeleton h={16} w={40} mx="auto" />
+                      </Table.Td>
+                      <Table.Td ta="center">
+                        <Skeleton h={16} w={56} mx="auto" />
+                      </Table.Td>
+                      <Table.Td ta="center">
+                        <Skeleton h={24} w={80} mx="auto" />
+                      </Table.Td>
+                    </Table.Tr>
+                  ))
+                ) : totalFilteredItems === 0 ? (
+                  <Table.Tr>
+                    <Table.Td
+                      colSpan={selectionMode ? 11 : 10}
+                      ta="center"
+                      py="xl"
+                      c="dimmed"
+                    >
+                      {search || categoryFilter || abcFilter || stockFilter
+                        ? "No items match your filters"
+                        : "No items in inventory"}
+                    </Table.Td>
+                  </Table.Tr>
+                ) : (
+                  paginatedItems.map((item) => {
+                    const status = getStockStatus(item);
+                    const qtyColor =
+                      item.amount === 0
+                        ? "red"
+                        : isLowStock(item, activeThresholds) && item.amount > 0
+                          ? "orange"
+                          : isOverstock(item)
+                            ? "orange"
+                            : undefined;
+                    return (
+                      <Table.Tr key={item.item_code}>
+                        {selectionMode && (
+                          <Table.Td ta="center">
+                            <Checkbox
+                              checked={selectedItemCodes.includes(
+                                item.item_code,
+                              )}
+                              onChange={(e) =>
+                                toggleItemSelection(
+                                  item.item_code,
+                                  e.currentTarget.checked,
+                                )
+                              }
+                              aria-label={`Select ${item.item_code}`}
+                            />
+                          </Table.Td>
+                        )}
+                        <Table.Td>
+                          <Group gap="xs" wrap="nowrap">
+                            <ActionIcon
+                              variant="subtle"
+                              size="lg"
+                              onClick={() => {
+                                setQrItem(item);
+                                setQrDialogOpen(true);
+                              }}
+                              title="Generate QR Code"
+                            >
+                              <QrCode size={16} />
+                            </ActionIcon>
+                            <Text
+                              ff="monospace"
+                              fw={500}
+                              fz="sm"
+                              truncate
+                            >
+                              {item.item_code}
+                            </Text>
+                          </Group>
+                        </Table.Td>
+                        <Table.Td>
+                          <Text
+                            ff="monospace"
+                            c="dimmed"
+                            fz="xs"
+                            truncate
+                            maw={90}
+                            title={item.vendor_code || "-"}
+                          >
+                            {item.vendor_code || "-"}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          <Text truncate title={item.description}>
+                            {item.description}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          <Text fz="xs" c="dimmed" truncate maw={100} title={item.category || "-"}>
+                            {item.category || "-"}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          <Text fz="xs" c="dimmed" truncate maw={110} title={item.vendors?.name || "-"}>
+                            {item.vendors?.name || "-"}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td ta="center">
+                          <ABCBadge curve={item.abc_curve} />
+                        </Table.Td>
+                        <Table.Td ta="center" fw={700} c={qtyColor}>
+                          {item.amount}
+                        </Table.Td>
+                        <Table.Td ta="center" c="dimmed">
+                          {item.optimal_inventory}
+                        </Table.Td>
+                        <Table.Td ta="center">
+                          ${(item.amount * item.unit_value).toFixed(2)}
+                        </Table.Td>
+                        <Table.Td ta="center">
+                          <Badge
+                            variant={status.variant}
+                            color={status.color}
+                            size="sm"
+                          >
+                            {status.label}
+                          </Badge>
+                        </Table.Td>
+                      </Table.Tr>
+                    );
+                  })
+                )}
+              </Table.Tbody>
+            </Table>
+          </div>
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div
+          style={{
+            display: "grid",
+            gap: "var(--mantine-spacing-md)",
+            gridTemplateColumns:
+              "repeat(auto-fill, minmax(280px, 1fr))",
+          }}
+        >
           {isLoading ? (
             Array.from({ length: 8 }).map((_, i) => (
-              <Card key={i} className="glass-card">
-                <CardContent className="p-4">
-                  <Skeleton className="h-24 w-full" />
-                </CardContent>
+              <Card key={i} withBorder padding="md" radius="md">
+                <Skeleton h={96} />
               </Card>
             ))
           ) : totalFilteredItems === 0 ? (
-            <Card className="glass-card col-span-full">
-              <CardContent className="py-12 text-center text-muted-foreground">
+            <Card withBorder padding="xl" radius="md" ta="center">
+              <Text c="dimmed">
                 {search || categoryFilter || abcFilter || stockFilter
                   ? "No items match your filters"
                   : "No items in inventory"}
-              </CardContent>
+              </Text>
             </Card>
           ) : (
             paginatedItems.map((item) => {
               const status = getStockStatus(item);
+              const qtyColor =
+                item.amount === 0
+                  ? "red"
+                  : isLowStock(item, activeThresholds) && item.amount > 0
+                    ? "orange"
+                    : isOverstock(item)
+                      ? "orange"
+                      : undefined;
               return (
-                <Card key={item.item_code} className="glass-card relative hover:border-primary/30 transition-colors cursor-pointer">
-                  <CardContent className="p-4 space-y-3">
-                    {selectionMode && (
-                      <div className="absolute right-3 top-3">
-                        <Checkbox
-                          checked={selectedItemCodes.includes(item.item_code)}
-                          onCheckedChange={(checked) =>
-                            toggleItemSelection(item.item_code, Boolean(checked))
-                          }
-                          aria-label={`Select ${item.item_code}`}
-                        />
-                      </div>
-                    )}
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <p className="font-mono text-xs text-muted-foreground">{item.item_code}</p>
-                        <p className="font-medium line-clamp-2">{item.description}</p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Vendor: {item.vendors?.name || "-"}
-                        </p>
-                      </div>
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-500/10"
-                          onClick={() => {
-                            setQrItem(item);
-                            setQrDialogOpen(true);
-                              sourcePage: "dashboard",
-                              itemCode: item.item_code,
-                            });
-                          }}
-                          title="Generate QR Code"
-                        >
-                          <QrCode className="h-4 w-4" />
-                        </Button>
-                        <ABCBadge curve={item.abc_curve} />
-                      </div>
+                <Card
+                  key={item.item_code}
+                  withBorder
+                  padding="md"
+                  radius="md"
+                  style={{ position: "relative", cursor: "pointer" }}
+                >
+                  {selectionMode && (
+                    <div style={{ position: "absolute", right: 12, top: 12 }}>
+                      <Checkbox
+                        checked={selectedItemCodes.includes(item.item_code)}
+                        onChange={(e) =>
+                          toggleItemSelection(
+                            item.item_code,
+                            e.currentTarget.checked,
+                          )
+                        }
+                        aria-label={`Select ${item.item_code}`}
+                      />
                     </div>
-
-                    <div className="flex items-center justify-between">
-                      <Badge variant="secondary" className="text-xs">
-                        {item.category}
-                      </Badge>
-                      <span
-                        className={cn(
-                          "text-2xl font-bold",
-                          item.amount === 0 && "text-destructive",
-                          isLowStock(item, activeThresholds) && item.amount > 0 && "text-warning",
-                          isOverstock(item) && "text-warning",
-                        )}
+                  )}
+                  <Group justify="space-between" align="flex-start" mb="sm">
+                    <div>
+                      <Text ff="monospace" fz="xs" c="dimmed">
+                        {item.item_code}
+                      </Text>
+                      <Text fw={500} lineClamp={2}>
+                        {item.description}
+                      </Text>
+                      <Text fz="xs" c="dimmed" mt={4}>
+                        Vendor: {item.vendors?.name || "-"}
+                      </Text>
+                    </div>
+                    <Group gap={4}>
+                      <ActionIcon
+                        variant="subtle"
+                        color="blue"
+                        size="lg"
+                        onClick={() => {
+                          setQrItem(item);
+                          setQrDialogOpen(true);
+                        }}
+                        title="Generate QR Code"
                       >
-                        {item.amount}
-                      </span>
-                    </div>
+                        <QrCode size={16} />
+                      </ActionIcon>
+                      <ABCBadge curve={item.abc_curve} />
+                    </Group>
+                  </Group>
 
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>Optimal: {item.optimal_inventory}</span>
-                      <span>${(item.amount * item.unit_value).toFixed(2)}</span>
-                    </div>
-
-                    <Badge
-                      variant={status.variant === "warning" ? "outline" : status.variant}
-                      className={cn(
-                        "w-full justify-center whitespace-nowrap px-2 text-[11px] sm:text-xs",
-                        status.variant === "warning" && "border-warning text-warning bg-warning/10",
-                      )}
-                    >
-                      {status.label}
+                  <Group justify="space-between" mb="sm">
+                    <Badge variant="light" size="sm">
+                      {item.category}
                     </Badge>
-                  </CardContent>
+                    <Text fz="xl" fw={700} c={qtyColor}>
+                      {item.amount}
+                    </Text>
+                  </Group>
+
+                  <Group justify="space-between" mb="sm">
+                    <Text fz="xs" c="dimmed">
+                      Optimal: {item.optimal_inventory}
+                    </Text>
+                    <Text fz="xs" c="dimmed">
+                      ${(item.amount * item.unit_value).toFixed(2)}
+                    </Text>
+                  </Group>
+
+                  <Badge
+                    variant={status.variant}
+                    color={status.color}
+                    size="sm"
+                    fullWidth
+                  >
+                    {status.label}
+                  </Badge>
                 </Card>
               );
             })
@@ -1137,6 +1310,6 @@ export default function Dashboard() {
           />
         ))}
       </div>
-    </div>
+    </Stack>
   );
 }

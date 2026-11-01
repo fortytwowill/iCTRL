@@ -1,14 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Building2, Lock, Save, User as UserIcon } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Card, Button, TextInput, Text, Title, Stack, Group, Skeleton, Switch } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { useAuth } from "@/contexts/AuthContext";
-import { toast } from "sonner";
 import LabelFormatSettings from "@/components/profile/LabelFormatSettings";
- import { Switch } from "@/components/ui/switch";
 
 function meetsPasswordRequirements(value: string) {
   return (
@@ -77,10 +72,10 @@ export default function ProfileSettings() {
     try {
       const { error } = await updateProfileName(trimmedName);
       if (error) {
-        toast.error(error.message);
+        notifications.show({ color: "red", title: "Error", message: error.message });
         return;
       }
-      toast.success("Profile updated successfully.");
+      notifications.show({ color: "green", title: "Success", message: "Profile updated successfully." });
     } finally {
       setIsSavingName(false);
     }
@@ -93,182 +88,157 @@ export default function ProfileSettings() {
     try {
       const { error } = await changePassword(currentPassword, newPassword);
       if (error) {
-        toast.error(error.message);
+        notifications.show({ color: "red", title: "Error", message: error.message });
         return;
       }
 
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      toast.success("Password updated successfully.");
+      notifications.show({ color: "green", title: "Success", message: "Password updated successfully." });
     } finally {
       setIsChangingPassword(false);
     }
   };
- {/* Notification Preferences */}
- <Card className="glass-card">
- <CardHeader>
- <CardTitle className="flex items-center gap-2">
- <UserIcon className="h-5 w-5" />
- Notification Preferences
- </CardTitle>
- <CardDescription>
- Configure how you receive inventory alerts and reports
- </CardDescription>
- </CardHeader>
- <CardContent className="space-y-4">
- <div className="flex items-center justify-between">
- <div className="space-y-0.5">
- <Label htmlFor="low-stock-alerts">Low Stock Alerts</Label>
- <p className="text-xs text-muted-foreground">
- Receive notifications when items fall below reorder point
- </p>
- </div>
- <Switch id="low-stock-alerts" defaultChecked />
- </div>
- <div className="flex items-center justify-between">
- <div className="space-y-0.5">
- <Label htmlFor="scheduled-reports">Scheduled Reports</Label>
- <p className="text-xs text-muted-foreground">
- Receive automated inventory summaries via email
- </p>
- </div>
- <Switch id="scheduled-reports" defaultChecked />
- </div>
- </CardContent>
- </Card>
 
   return (
-    <div className="space-y-6">
+    <Stack gap="xl">
       <div>
-        <h1 className="text-2xl font-bold gradient-text">Profile Settings</h1>
-        <p className="text-muted-foreground">
-          Manage your account profile and security settings.
-        </p>
+        <Title order={2}>Profile Settings</Title>
+        <Text c="dimmed">Manage your account profile and security settings.</Text>
       </div>
 
-      <Card className="glass-card">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Building2 className="h-5 w-5 text-primary" />
-            <CardTitle>Organization</CardTitle>
-          </div>
-          <CardDescription>Your organization details</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <Skeleton className="h-10 w-full" />
-          ) : (
-            <div className="space-y-2">
-              <Label htmlFor="organization-name">Organization Name</Label>
-              <Input
-                id="organization-name"
-                value={organizationName || "No organization assigned"}
-                readOnly
-                disabled
-              />
+      {/* Notification Preferences */}
+      <Card withBorder>
+        <Card.Section withBorder p="md">
+          <Group gap="xs">
+            <UserIcon size={20} />
+            <Text fw={600}>Notification Preferences</Text>
+          </Group>
+          <Text size="sm" c="dimmed" mt={4}>
+            Configure how you receive inventory alerts and reports
+          </Text>
+        </Card.Section>
+        <Stack gap="md" p="md">
+          <Group justify="space-between">
+            <div>
+              <Text size="sm" fw={500}>Low Stock Alerts</Text>
+              <Text size="xs" c="dimmed">Receive notifications when items fall below reorder point</Text>
             </div>
-          )}
-        </CardContent>
+            <Switch defaultChecked />
+          </Group>
+          <Group justify="space-between">
+            <div>
+              <Text size="sm" fw={500}>Scheduled Reports</Text>
+              <Text size="xs" c="dimmed">Receive automated inventory summaries via email</Text>
+            </div>
+            <Switch defaultChecked />
+          </Group>
+        </Stack>
       </Card>
 
-      <Card className="glass-card">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <UserIcon className="h-5 w-5 text-primary" />
-            <CardTitle>Profile</CardTitle>
-          </div>
-          <CardDescription>Update your display name</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <Card withBorder>
+        <Card.Section withBorder p="md">
+          <Group gap="xs">
+            <Building2 size={20} />
+            <Text fw={600}>Organization</Text>
+          </Group>
+          <Text size="sm" c="dimmed" mt={4}>Your organization details</Text>
+        </Card.Section>
+        <Stack gap="md" p="md">
           {isLoading ? (
-            <Skeleton className="h-10 w-full" />
+            <Skeleton height={36} />
+          ) : (
+            <TextInput
+              label="Organization Name"
+              value={organizationName || "No organization assigned"}
+              readOnly
+              disabled
+            />
+          )}
+        </Stack>
+      </Card>
+
+      <Card withBorder>
+        <Card.Section withBorder p="md">
+          <Group gap="xs">
+            <UserIcon size={20} />
+            <Text fw={600}>Profile</Text>
+          </Group>
+          <Text size="sm" c="dimmed" mt={4}>Update your display name</Text>
+        </Card.Section>
+        <Stack gap="md" p="md">
+          {isLoading ? (
+            <Skeleton height={36} />
           ) : (
             <>
-              <div className="space-y-2">
-                <Label htmlFor="full-name">User Name</Label>
-                <Input
-                  id="full-name"
-                  value={nameValue}
-                  onChange={(event) => setNameValue(event.target.value)}
-                  placeholder="Your name"
-                />
-              </div>
-
-              <div className="flex justify-end">
-                <Button onClick={handleSaveName} disabled={!canSaveName}>
-                  <Save className="h-4 w-4 mr-2" />
+              <TextInput
+                label="User Name"
+                value={nameValue}
+                onChange={(event) => setNameValue(event.currentTarget.value)}
+                placeholder="Your name"
+              />
+              <Group justify="flex-end">
+                <Button onClick={handleSaveName} disabled={!canSaveName} leftSection={<Save size={16} />}>
                   {isSavingName ? "Saving..." : "Save Changes"}
                 </Button>
-              </div>
+              </Group>
             </>
           )}
-        </CardContent>
+        </Stack>
       </Card>
 
-      <Card className="glass-card">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Lock className="h-5 w-5 text-primary" />
-            <CardTitle>Security</CardTitle>
-          </div>
-          <CardDescription>
+      <Card withBorder>
+        <Card.Section withBorder p="md">
+          <Group gap="xs">
+            <Lock size={20} />
+            <Text fw={600}>Security</Text>
+          </Group>
+          <Text size="sm" c="dimmed" mt={4}>
             Passwords must be at least 10 characters and include at least one uppercase letter,
             one lowercase letter, and one number.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="current-password">Current Password</Label>
-            <Input
-              id="current-password"
-              type="password"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              placeholder="Enter your current password"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="new-password">New Password</Label>
-            <Input
-              id="new-password"
-              type="password"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              placeholder="Enter a new password"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="confirm-password">Confirm New Password</Label>
-            <Input
-              id="confirm-password"
-              type="password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              placeholder="Confirm your new password"
-            />
-          </div>
+          </Text>
+        </Card.Section>
+        <Stack gap="md" p="md">
+          <TextInput
+            label="Current Password"
+            type="password"
+            value={currentPassword}
+            onChange={(event) => setCurrentPassword(event.currentTarget.value)}
+            placeholder="Enter your current password"
+          />
+          <TextInput
+            label="New Password"
+            type="password"
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.currentTarget.value)}
+            placeholder="Enter a new password"
+          />
+          <TextInput
+            label="Confirm New Password"
+            type="password"
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.currentTarget.value)}
+            placeholder="Confirm your new password"
+          />
 
           {passwordValidationMessage ? (
-            <p className="text-sm text-destructive">{passwordValidationMessage}</p>
+            <Text size="sm" c="red">{passwordValidationMessage}</Text>
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <Text size="sm" c="dimmed">
               Enter your current password before setting a new one.
-            </p>
+            </Text>
           )}
 
-          <div className="flex justify-end">
-            <Button onClick={handleChangePassword} disabled={!canChangePassword}>
-              <Lock className="h-4 w-4 mr-2" />
+          <Group justify="flex-end">
+            <Button onClick={handleChangePassword} disabled={!canChangePassword} leftSection={<Lock size={16} />}>
               {isChangingPassword ? "Updating..." : "Update Password"}
             </Button>
-          </div>
-        </CardContent>
+          </Group>
+        </Stack>
       </Card>
 
       <LabelFormatSettings />
-    </div>
+    </Stack>
   );
 }

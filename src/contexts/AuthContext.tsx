@@ -605,15 +605,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           parsed.code === "already_exists" ||
           normalizedMessage.includes("already exists")
             ? "A user with this email already exists."
-            : parsed.code === "plan_limit_reached" ||
-                normalizedMessage.includes("plan user limit reached")
-              ? "You have reached your user limit for this plan. Upgrade to invite more users."
-              : parsed.code === "forbidden" ||
-                  normalizedMessage.includes("only master admins can invite users")
-                ? "Only master admins can send invitations."
-                : parsed.code === "unauthorized"
-                  ? "Your session expired. Please sign in again."
-                  : parsed.message || "Failed to send invitation";
+            : parsed.code === "forbidden" ||
+                normalizedMessage.includes("only master admins can invite users")
+              ? "Only master admins can send invitations."
+              : parsed.code === "unauthorized"
+                ? "Your session expired. Please sign in again."
+                : parsed.message || "Failed to send invitation";
         return {
           error: new Error(userMessage),
           code: parsed.code,

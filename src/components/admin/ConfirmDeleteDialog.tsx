@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Modal, TextInput, Button, Text, Stack, Group } from "@mantine/core";
 
 interface ConfirmDeleteDialogProps {
   open: boolean;
@@ -32,34 +30,36 @@ export function ConfirmDeleteDialog({
     }
   };
 
+  const handleClose = () => {
+    onOpenChange(false);
+    setInputValue("");
+  };
+
   return (
-    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setInputValue(""); }}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <div className="py-4 space-y-2">
-          <p className="text-sm text-muted-foreground">
-            Type <span className="font-mono font-bold text-foreground">{confirmWord}</span> to confirm this action.
-          </p>
-          <Input
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            placeholder={`Type "${confirmWord}"`}
-            autoComplete="off"
-            autoFocus
-          />
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
+    <Modal opened={open} onClose={handleClose} title={title} size={425}>
+      <Stack gap="md">
+        <Text size="sm" c="dimmed">
+          {description}
+        </Text>
+        <Text size="sm" c="dimmed">
+          Type <span style={{ fontFamily: "monospace", fontWeight: "bold" }}>{confirmWord}</span> to confirm this action.
+        </Text>
+        <TextInput
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          placeholder={`Type "${confirmWord}"`}
+          autoComplete="off"
+          autoFocus
+        />
+        <Group justify="flex-end" gap="sm">
+          <Button variant="default" onClick={handleClose} disabled={loading}>
             Cancel
           </Button>
-          <Button variant="destructive" onClick={handleConfirm} disabled={!isValid || loading}>
+          <Button color="red" onClick={handleConfirm} disabled={!isValid || loading}>
             {loading ? "Deleting..." : "Confirm Delete"}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }
