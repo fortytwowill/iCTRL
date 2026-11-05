@@ -75,7 +75,8 @@ This rewrites every commit SHA. Everyone with a clone must re-clone; existing fo
 
 - [x] Enforcement contact set in `CODE_OF_CONDUCT.md` to `contact@capyco.ca`, 2026-11-05.
 - [x] `docs/TERMS.md` and `docs/PRIVACY.md` removed 2026-11-05. They are contracts for the hosted service, not for this software, and their sub-processor lists were out of date. The hosted service serves them itself.
-- [ ] Confirm `LICENSE` (MIT) names the right copyright holder.
+- [x] `LICENSE` names the copyright holder: `Copyright (c) 2026 Capybara Corporation`, set 2026-11-05.
+- [x] Upstream relicensing confirmed. The majority of this history — 303 commits — was authored by Rick Adipa, and no licence file existed before `09e7ed3`. The project owner confirms permission was obtained from Rick Adipa to distribute that work under MIT. Keep that confirmation in writing outside this repository, since the repository itself is not evidence of it.
 - [ ] Delete the stale branches `refactor/sqlite-pnpm`, `feat/step5-github-publish`, `security/server-authz-guards` and `chore/postgres-and-mantine-v8` if they are no longer wanted. They will become public too.
 
 ## Step 4 — Flip visibility, then verify
