@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { invitation, member, organization, user as userTable } from '../db/schema.js';
 import { requireAuth, type AuthRequest } from '../lib/auth-middleware.js';
+import { isAssignableOrgRole } from '../lib/org-roles.js';
 import { auth } from '../src/auth/index.js';
 
 const router = Router();
@@ -176,6 +177,30 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
       return res.status(410).json({ error: 'This invitation has expired' });
     }
 
+    // The invited role is written straight to `member.role` below, so it has to
+    // be a role an administrator could actually have handed out.
+    //
+    // `POST /api/invitations` already checks that, but it is not the only writer
+    // of an `invitation` row: better-auth's organization plugin is mounted
+    // wholesale in server/index.ts, and its own `invite-member` accepts that
+    // plugin's vocabulary (`owner`, `admin`, `member`), refusing only the
+    // configured `creatorRole`. An `owner` invitation issued there and redeemed
+    // here would land the caller in ORG_ADMIN_ROLES, which is an escalation past
+    // anything this product offers. A missing role stays the ordinary default.
+    const invitedRole = invite.role ?? 'user';
+    if (!isAssignableOrgRole(invitedRole)) {
+      // Left pending on purpose: consuming it would discard the evidence and
+      // burn a link an administrator may still want to inspect or cancel.
+      console.error(
+        'Refused invitation %s: role %j is not assignable',
+        invitationId,
+        invite.role,
+      );
+      return res
+        .status(403)
+        .json({ error: 'This invitation is not valid for this organization' });
+    }
+
     // Joining and marking the invitation used must not come apart: a membership
     // without a consumed invitation lets the same link be redeemed again.
     await db.transaction(async (tx) => {
@@ -192,7 +217,7 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
           id: crypto.randomUUID(),
           organizationId: invite.organizationId,
           userId,
-          role: invite.role ?? 'user',
+          role: invitedRole,
           createdAt: new Date(),
         });
       }

@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, lte, sql, type SQL } from 
 import { db } from "../db/index.js";
 import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
+import { requireOrgWrite } from "../lib/org-write-guard.js";
 
 const router = Router();
 
@@ -262,7 +263,7 @@ router.get("/items/:itemCode", requireAuth, requireOrg, async (req: AuthRequest,
   }
 });
 
-router.post("/items", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.post("/items", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
 
@@ -378,7 +379,7 @@ router.post("/items", requireAuth, requireOrg, async (req: AuthRequest, res: Res
   }
 });
 
-router.patch("/items/:itemCode", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.patch("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const patch: Partial<typeof items.$inferInsert> = {};
@@ -536,7 +537,7 @@ router.patch("/items/:itemCode", requireAuth, requireOrg, async (req: AuthReques
   }
 });
 
-router.delete("/items/:itemCode", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.delete("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
   try {
     const organizationId = req.organizationId!;
     const itemCode = toRouteParam(req.params.itemCode);
@@ -585,7 +586,7 @@ router.delete("/items/:itemCode", requireAuth, requireOrg, async (req: AuthReque
   }
 });
 
-router.post("/restock", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.post("/restock", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
 
@@ -768,7 +769,7 @@ router.get("/logs/date-bounds", requireAuth, requireOrg, async (req: AuthRequest
   }
 });
 
-router.patch("/logs/:id", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.patch("/logs/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const patch: Partial<typeof transactionLogs.$inferInsert> = {};
@@ -840,7 +841,7 @@ router.patch("/logs/:id", requireAuth, requireOrg, async (req: AuthRequest, res:
   }
 });
 
-router.post("/checkout-batch", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.post("/checkout-batch", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
 
@@ -956,7 +957,7 @@ router.post("/checkout-batch", requireAuth, requireOrg, async (req: AuthRequest,
   }
 });
 
-router.post("/return", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.post("/return", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
 
@@ -972,8 +973,32 @@ router.post("/return", requireAuth, requireOrg, async (req: AuthRequest, res: Re
       return;
     }
 
+    // Required, like it is on checkout-batch, and for the same reason: a
+    // checkout always names a project, so the units a return reverses always
+    // belong to one.
+    //
+    // It used to be optional, and that made the outstanding balance mean two
+    // different things. Omitting it computed the balance across the whole
+    // organisation and wrote the ledger row with project_id NULL — a row the
+    // project-scoped balance then excluded. Returning once without a project
+    // and once with it therefore credited the same checkout twice, and the
+    // cycle repeated without bound. One scoping rule is the fix.
     const projectId = toTrimmedString(body.project_id);
+    if (!projectId) {
+      res.status(400).json({ error: "project_id is required" });
+      return;
+    }
+
     const organizationId = req.organizationId!;
+
+    // Scope the identifier to the caller's organisation before it reaches the
+    // balance filter or the ledger row. checkout-batch and PATCH /logs/:id both
+    // do this; this route did not, so another tenant's project id could be
+    // stamped onto this organisation's ledger.
+    if (!(await isOwnProject(projectId, organizationId))) {
+      res.status(400).json({ error: "Unknown project_id" });
+      return;
+    }
 
     const result = await db.transaction(async (tx) => {
       const [stock] = await tx
@@ -989,18 +1014,18 @@ router.post("/return", requireAuth, requireOrg, async (req: AuthRequest, res: Re
 
       // A return is a reversal, not a source of stock: without this cap any
       // quantity at all is credited to the shelf. Only what is still checked
-      // out can come back, per project when one is named.
-      const outstandingConditions = [
-        eq(transactionLogs.organizationId, organizationId),
-        eq(transactionLogs.itemCode, itemCode),
-        inArray(transactionLogs.entryType, ["checkout", "return"]),
-      ];
-      if (projectId) outstandingConditions.push(eq(transactionLogs.projectId, projectId));
-
+      // out of this project can come back to it.
       const [balance] = await tx
         .select({ outstanding: OUTSTANDING_QUANTITY })
         .from(transactionLogs)
-        .where(and(...outstandingConditions));
+        .where(
+          and(
+            eq(transactionLogs.organizationId, organizationId),
+            eq(transactionLogs.itemCode, itemCode),
+            eq(transactionLogs.projectId, projectId),
+            inArray(transactionLogs.entryType, ["checkout", "return"]),
+          ),
+        );
 
       const outstanding = balance?.outstanding ?? 0;
       if (quantity > outstanding) {

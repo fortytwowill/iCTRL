@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
 import { categories } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
+import { requireOrgWrite } from "../lib/org-write-guard.js";
 
 const router = Router();
 
@@ -32,7 +33,7 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
   }
 });
 
-router.post("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.post("/", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
   try {
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     if (!name) {
@@ -56,7 +57,7 @@ router.post("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response
   }
 });
 
-router.patch("/:id", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.patch("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
   try {
     const updates: { name?: string; description?: string | null } = {};
     if (typeof req.body?.name === "string" && req.body.name.trim()) {
@@ -94,7 +95,7 @@ router.patch("/:id", requireAuth, requireOrg, async (req: AuthRequest, res: Resp
   }
 });
 
-router.delete("/:id", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.delete("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
   try {
     const [deleted] = await db
       .delete(categories)

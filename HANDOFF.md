@@ -1,43 +1,50 @@
-# Project Handoff
+# Handoff
 
 ## Objective
 
-Restore platform administration while preserving Will's CapyCo ownership and organization `master_admin` role; eliminate the false legal-acceptance redirect.
+Carry the InventoryCtrl → iCTRL fork to a mergeable state: a self-hosted, open-source inventory app on better-auth, Drizzle, Express 5 and Mantine, with no SaaS dependencies. Step-by-step status lives in [MIGRATION_PLAN.md](MIGRATION_PLAN.md); this file covers only the current working state.
 
 ## Current state
 
-Migrations `20261004000014` and `20261004000015` are applied. The completed repair is on `fix/admin-org-authority`; publication and production-asset verification are pending. Real authenticated API calls confirm Will remains CapyCo `master_admin`, has platform access, and has accepted the active terms.
+Branch `refactor/sqlite-pnpm` at `5d570a0`, pushed and tracking `origin/refactor/sqlite-pnpm`, working tree clean. The repository `fortytwowill/iCTRL` is private, default branch `main`, with no pull request open.
+
+The migration itself is further along than its name suggests in some places and behind it in others: the SaaS removal, auth/server rewrite, UI conversion and Docker work all verify complete, while the database is still PostgreSQL on a branch called sqlite. `MIGRATION_PLAN.md` now records which claims were verified and which were not.
+
+This file previously described work on branch `fix/admin-org-authority` involving Supabase migrations `20261004000014` and `20261004000015`. That work and Supabase itself have since been removed from the project; nothing in it applies.
 
 ## What changed
 
-- Platform authority uses protected `profiles.is_platform_admin`, independently of organization `profiles.role`. Platform promotion and revocation preserve membership, organization role, and ownership.
-- Migration 014 removes recursive policies introduced by 012, restores guarded `SECURITY DEFINER` admin RPCs, fixes audit-column mismatches, revokes authenticated reads of `auth.users`, protects platform-privilege writes, and restores the legal-status return contract. Applied migrations 008–013 remain unchanged.
-- Migration 015 preserves the existing Total Items metric and excludes items in soft-deleted organizations.
-- Frontend adapts the legal RPC's `document_id` to the normalizer's `id`, explicitly scopes the direct acceptance lookup to the signed-in user, and derives platform access only from the flag. No terms acceptance is bypassed or fabricated.
-- User-approved baseline repairs remove all lint/typecheck errors while retaining category-filtered transaction queries, password-recovery routing, and existing UI content.
-- Separately authorized shared scanner correction: `~/.claude/skills/ship-gate/scripts/secret-scan.sh` no longer mistakes source-code variable references for credential literals. Its adjacent `secret-scan.test.sh` checks 11 positive/negative cases. These workstation files are outside this project PR.
+- `5d570a0 fix: close server-side authorization and mail-transport gaps` — the guard layer the API routes were missing, plus its tests. New: `server/lib/auth-surface-guard.ts`, `org-write-guard.ts`, `org-roles.ts`, `trusted-origins.ts`, `server/src/auth/access-control.ts`. The categories, inventory, locations, projects, users and vendors routes now go through those guards. Invitation acceptance rejects roles that are not assignable rather than trusting the role on the invitation. Password reset and magic-link sign-in use only the deployment's own transport, so account credentials never travel on a tenant's Resend key.
+- `.gitignore` now excludes `.specify/` (local spec-kit scaffolding, not application code).
+- History on this branch was rewritten earlier the same day, which dropped `docs/reference/stripe-secrets-and-config.md` and four PostHog documents from the branch entirely. The force-push to `origin/refactor/sqlite-pnpm` has landed, and divergence is now `0 0`.
+
+## What remains
+
+See the "Open:" sections and "Next actions" in [MIGRATION_PLAN.md](MIGRATION_PLAN.md). In short: settle PostgreSQL versus SQLite, settle Mantine v7 versus v8, repair `db:migrate`, replace two `npm run` calls with `pnpm run`, and open the PR into `main`.
+
+## Blockers / risks
+
+- **Credential documents remain on `origin/main`.** `docs/reference/stripe-secrets-and-config.md` and the PostHog documents were removed from `refactor/sqlite-pnpm` only. They are still reachable on the default branch, and a tip-commit deletion would not clear them from history anyway. If those files held live Stripe or PostHog keys, rotate the keys; removing the files is not revocation. The repository is private, so the audience is collaborators rather than the public.
+- **Both database driver sets are installed at once.** `postgres`, `better-sqlite3` and `@libsql/client` all ship in `package.json`. Until that is resolved, a reader cannot tell from the dependency tree which database the app uses, and `data/ictl.db` sitting in the tree implies the wrong answer.
+- **`db:migrate` is broken.** The script targets `server/db/migrate.ts`, which does not exist. Anyone trusting it to apply `server/drizzle/0000_glossy_black_tom.sql` will find nothing happened.
+- **The backup bundle shares a drive with the repository.** `/Volumes/External/WILL/ictrl-backup-20261104-174111.bundle` (26 MB) holds the pre-rewrite history, verified complete, with its `refactor/sqlite-pnpm` head at the old remote tip `e101cf2`. It protects against a bad push, not against that external drive failing.
 
 ## Validation
 
-- Before repair: signed-in `/admin` redirected to `/legal/accept`; browser and authenticated SQL reported `42P17` profile-policy recursion.
-- `npx tsc --noEmit -p tsconfig.app.json`: PASS.
-- Full frontend suite: 18 files, 86 tests passed. Lint: zero errors, existing warnings remain. Production Vite build: PASS.
-- Rollback-only PostgreSQL regression passes role separation, tenant/legal isolation, settings/invitations, audited trial/promotion/revocation/deletion, escalation/deleted-user denial, and deleted-tenant inventory counts.
-- Local browser against the live database saved a trial date, promoted an isolated registered account while preserving its `master_admin` role, soft-deleted its test organization, and revoked only its platform privilege. All four audit actions were observed. The test account, organization, and test audit rows were removed; customer organizations were not changed.
-- Signed-in CapyCo UI exposes the Master Admin badge, Invite User dialog, and writable management controls without the false legal redirect.
-- Real category-filtered transaction-list and both date-bound GET requests return HTTP 200 with the required inner join preserved.
-- Exact transpiled delete-user rejection paths passed with stubbed Supabase clients; notifier sanitization/HTML escaping and real browser QR/audio paths passed. The stubbed edge check is not a live deletion claim.
-- Independent complete-diff review: approved after corrections. CodeRabbit unavailable (exit 1, invalid organization); OCR unavailable (exit 1, no configured endpoint). Strix must be rerun against the committed repair; its earlier dirty-tree scan covered the old commit, not this implementation.
+As of 2026-11-05 on `5d570a0`:
 
-## Key files
-
-- `supabase/migrations/20261004000014_separate_platform_admin_authority.sql`
-- `supabase/migrations/20261004000015_restore_admin_inventory_statistic.sql`
-- `supabase/tests/admin_authority.sql`
-- `src/contexts/AuthContext.tsx`
-- `src/integrations/supabase/types.ts`
-- `src/test/platformAdminAccess.test.tsx`
+- `pnpm typecheck` exit 0; `pnpm typecheck:server` exit 0.
+- `pnpm test` exit 0 — 14 files, 120 tests, all passing.
+- A scan of the committed files for credential literals (Resend, Stripe live/test, AWS access keys, GitHub tokens, PEM private keys) found none. `.env.example` carries placeholders only.
+- `git bundle verify` on the backup bundle reports a complete history.
 
 ## Next steps
 
-Run the corrected gate, commit the reviewed branch, scan the committed change, publish through a PR, and verify the actual production deployment. Do not infer deployment success from a fixed delay.
+Pick one of the two database paths in `MIGRATION_PLAN.md` before touching anything else; both remaining code questions downstream of it (the migration file, the driver dependencies, the branch name) resolve differently depending on that choice. It is a decision, not a task, so take it to the owner rather than guessing.
+
+If the answer is already known, the cheapest useful work is the three small repairs: `db:migrate`, the two `npm run` calls, and the PR.
+
+## Suggested skills
+
+- `security-audit` — before the PR, since the guard layer in `5d570a0` is the security boundary and has not been independently reviewed.
+- `tdd` — the guards each shipped with unit tests; keep that shape for the database port.

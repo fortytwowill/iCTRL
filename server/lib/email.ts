@@ -1,7 +1,7 @@
 import { eq, and } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { db } from "../db/index.js";
-import { member, settings, user as userTable } from "../db/schema.js";
+import { settings } from "../db/schema.js";
 
 /**
  * Outbound email.
@@ -107,6 +107,44 @@ async function sendViaSmtp(url: string, from: string, message: OutboundMessage) 
   });
 }
 
+/**
+ * The deployment's own transport, from the environment only. Nothing a tenant
+ * can write influences it.
+ */
+type DeploymentTransport =
+  | { kind: "resend"; apiKey: string }
+  | { kind: "smtp"; url: string };
+
+function deploymentTransport(): DeploymentTransport | null {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (apiKey) return { kind: "resend", apiKey };
+
+  const url = process.env.SMTP_URL;
+  if (url) return { kind: "smtp", url };
+
+  return null;
+}
+
+async function sendVia(
+  transport: DeploymentTransport,
+  from: string,
+  message: OutboundMessage,
+) {
+  if (transport.kind === "resend") {
+    await sendViaResend(transport.apiKey, from, message);
+    return;
+  }
+  await sendViaSmtp(transport.url, from, message);
+}
+
+/**
+ * Sends mail *on behalf of an organisation* — currently invitations.
+ *
+ * The organisation's own stored Resend key and `from` take precedence, which is
+ * the point: an invitation to join Acme should arrive from Acme. That is only
+ * safe because the message concerns that organisation and is addressed to
+ * someone it is inviting. Account-level mail must use sendAccountEmail instead.
+ */
 export async function sendEmail(
   message: OutboundMessage,
   organizationId?: string | null,
@@ -119,53 +157,58 @@ export async function sendEmail(
     return;
   }
 
-  const smtpUrl = process.env.SMTP_URL;
-  if (smtpUrl) {
-    await sendViaSmtp(smtpUrl, from, message);
+  const transport = deploymentTransport();
+  if (transport) {
+    await sendVia(transport, from, message);
     return;
   }
 
   throw new Error(
-    "Email is not configured: add a Resend API key in Settings, or set SMTP_URL.",
+    "Email is not configured: add a Resend API key in Settings, or set RESEND_API_KEY or SMTP_URL.",
   );
 }
 
 /**
- * Finds the organisation whose mail configuration should carry a message
- * addressed to this person.
+ * Sends mail *about an account* — password reset and magic-link sign-in.
  *
- * Sign-in links and password resets are addressed to an email, not to an
- * organisation, so they used to call sendEmail with no organisation at all —
- * which meant they could never reach a stored Resend key and failed outright
- * on any deployment without SMTP_URL. Invitations kept working, which made the
- * installation look configured while sign-in was broken.
+ * Deliberately ignores every organisation: no membership lookup, no stored
+ * settings, no tenant-supplied `from`. These messages carry credentials for one
+ * person's account and are addressed to that person, so the only transport
+ * entitled to carry them is the deployment's own.
+ *
+ * This used to resolve an organisation from the recipient's membership rows and
+ * use that organisation's stored Resend key, which let an administrator of any
+ * organisation the recipient belonged to receive their reset and sign-in links.
+ * The membership lookup it relied on took an unordered `LIMIT 1`, so for a user
+ * in several organisations the choice was not even deterministic.
+ *
+ * The trade-off is explicit: a deployment that configured mail only through a
+ * per-organisation Resend key now has to set RESEND_API_KEY or SMTP_URL for
+ * account mail to send at all. Failing loudly is the intended behaviour — see
+ * the throw below.
  */
-export async function resolveOrganizationForEmail(email: string): Promise<string | null> {
-  try {
-    const [row] = await db
-      .select({ organizationId: member.organizationId })
-      .from(member)
-      .innerJoin(userTable, eq(member.userId, userTable.id))
-      .where(eq(userTable.email, email))
-      .limit(1);
-    return row?.organizationId ?? null;
-  } catch {
-    return null;
+export async function sendAccountEmail(message: OutboundMessage): Promise<void> {
+  const transport = deploymentTransport();
+
+  if (!transport) {
+    throw new Error(
+      "Account email is not configured: set RESEND_API_KEY or SMTP_URL. " +
+        "An organisation's own Resend key is deliberately not used for " +
+        "password reset or sign-in links.",
+    );
   }
+
+  await sendVia(transport, DEFAULT_FROM, message);
 }
 
 /**
- * Sends to the address, resolving the organisation from the recipient. Used by
- * the auth flows, which know an email but not an organisation.
+ * True when a send would reach a transport. Used to hide UI that cannot work.
+ *
+ * Note this answers the question for *organisation* mail, which may ride on a
+ * stored key. Account mail needs a deployment transport specifically.
  */
-export async function sendEmailToAddress(message: OutboundMessage): Promise<void> {
-  const organizationId = await resolveOrganizationForEmail(message.to);
-  await sendEmail(message, organizationId);
-}
-
-/** True when a send would reach a transport. Used to hide UI that cannot work. */
 export async function isEmailConfigured(organizationId?: string | null): Promise<boolean> {
-  if (process.env.SMTP_URL) return true;
+  if (deploymentTransport()) return true;
   const config = await readEmailConfig(organizationId);
   return Boolean(config?.resendApiKey?.trim());
 }

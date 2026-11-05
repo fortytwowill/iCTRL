@@ -167,3 +167,81 @@ describe("POST /api/auth/invitations/accept", () => {
     expect(insertedMembers).toHaveLength(0);
   });
 });
+
+/**
+ * The invited role reaches `member.role` through this route, so it has to be a
+ * role an administrator is actually allowed to hand out.
+ *
+ * `POST /api/invitations` validates against `ASSIGNABLE_ORG_ROLES`, but it is
+ * not the only writer of an `invitation` row: better-auth's organization plugin
+ * is mounted wholesale at `/api/auth`, and its own `invite-member` accepts the
+ * plugin's role vocabulary (`owner`, `admin`, `member`), blocking only the
+ * configured `creatorRole`. An `owner` invitation issued there and redeemed
+ * here used to be honoured verbatim, which lands the caller in
+ * `ORG_ADMIN_ROLES`. This route is the chokepoint that refuses it.
+ */
+describe("POST /api/auth/invitations/accept role validation", () => {
+  let server: Server | undefined;
+  let port = 0;
+
+  /** The invitation is addressed to the caller; only the role is in question. */
+  function inviteWithRole(role: unknown) {
+    return [{ ...PENDING_INVITE, email: "attacker@example.com", role }];
+  }
+
+  beforeEach(async () => {
+    vi.resetModules();
+    insertedMembers.length = 0;
+    invitationUpdates.length = 0;
+    setActiveOrganization.mockClear();
+    selectInvitation.mockReset();
+    ({ server, port } = await startServer());
+  });
+
+  afterEach(async () => {
+    if (server) {
+      await new Promise<void>((resolve) => server!.close(() => resolve()));
+      server = undefined;
+    }
+  });
+
+  // `owner` and `master_admin` are administrator roles this product never hands
+  // out; `member` is better-auth's own default and means nothing to this app.
+  it.each(["owner", "master_admin", "member", "", "ADMIN"])(
+    "refuses an invitation carrying the unassignable role %j",
+    async (role) => {
+      selectInvitation.mockReturnValue(inviteWithRole(role));
+
+      const response = await accept(port);
+
+      expect(response.status).toBe(403);
+      // The invitation must survive: consuming it would destroy the evidence
+      // and burn a link the administrator may still want to cancel.
+      expect(insertedMembers).toHaveLength(0);
+      expect(invitationUpdates).toHaveLength(0);
+      expect(setActiveOrganization).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["admin", "user", "read_only"])(
+    "accepts the assignable role %j and stores it verbatim",
+    async (role) => {
+      selectInvitation.mockReturnValue(inviteWithRole(role));
+
+      const response = await accept(port);
+
+      expect(response.status).toBe(200);
+      expect(insertedMembers).toHaveLength(1);
+      expect(insertedMembers[0]).toMatchObject({ role });
+    },
+  );
+
+  it("treats an invitation with no role at all as an ordinary member", async () => {
+    selectInvitation.mockReturnValue(inviteWithRole(null));
+
+    const response = await accept(port);
+
+    expect(response.status).toBe(200);
+    expect(insertedMembers[0]).toMatchObject({ role: "user" });
+  });
+});
