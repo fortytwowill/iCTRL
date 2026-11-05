@@ -50,6 +50,9 @@ graphify-out/
 # TypeScript build-mode incremental state (tsc -b)
 *.tsbuildinfo
 
+# spec-kit scaffolding. Local tooling state, not part of the application.
+.specify/
+
 # Security-scanner output. These files quote the secrets they find, so a
 # committed report is itself a leak.
 .source-aware/

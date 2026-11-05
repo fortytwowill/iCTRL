@@ -4,6 +4,8 @@ import express from 'express';
 import cors from 'cors';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './src/auth/index.js';
+import { blockReimplementedAuthRoutes } from './lib/auth-surface-guard.js';
+import { resolveCorsOrigins } from './lib/trusted-origins.js';
 import authRouter from './routes/auth.js';
 import inventoryRouter from './routes/inventory.js';
 import categoriesRouter from './routes/categories.js';
@@ -25,15 +27,31 @@ const PORT = process.env.PORT || 3101;
  * therefore limited to the auth server's trusted origins rather than `*`:
  * `cors()` with no options reflects any origin, which combined with session
  * cookies would let any site drive this API as the signed-in user.
+ *
+ * This previously fell back to `origin: true` — the reflect-anything case the
+ * paragraph above rejects — whenever BETTER_AUTH_TRUSTED_ORIGINS was unset,
+ * which is the shipped docker-compose configuration. It now fails closed:
+ * resolveCorsOrigins only ever returns a list. An empty list in production
+ * refuses cross-origin callers and leaves the same-origin SPA unaffected,
+ * because same-origin requests never consult CORS.
  */
-const allowedOrigins = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? '')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+const isProduction = process.env.NODE_ENV === 'production';
+const allowedOrigins = resolveCorsOrigins({
+  trustedOrigins: process.env.BETTER_AUTH_TRUSTED_ORIGINS,
+  isProduction,
+});
+
+if (isProduction && allowedOrigins.length === 0) {
+  console.warn(
+    'BETTER_AUTH_TRUSTED_ORIGINS is not set: cross-origin browser requests ' +
+      'will be refused. Set it if the SPA is served from a different origin ' +
+      'than this API.',
+  );
+}
 
 app.use(
   cors({
-    origin: allowedOrigins.length > 0 ? allowedOrigins : true,
+    origin: allowedOrigins,
     credentials: true,
   }),
 );
@@ -49,8 +67,14 @@ app.use(
  * Auth reads the raw request stream; parsing first leaves it consumed and
  * sign-in fails. authRouter attaches a JSON parser to the individual routes
  * that need one.
+ *
+ * The guard sits between them: it must run before Better Auth's handler to
+ * refuse the organization-plugin endpoints this app reimplements with stricter
+ * rules, and after authRouter so it cannot shadow /api/auth/invitations/accept.
+ * It reads no body, so it does not disturb the raw stream either.
  */
 app.use('/api/auth', authRouter);
+app.use('/api/auth', blockReimplementedAuthRoutes);
 app.use('/api/auth', toNodeHandler(auth));
 
 app.use(express.json({ limit: '1mb' }));

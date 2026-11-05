@@ -16,19 +16,24 @@ vi.mock("nodemailer", () => ({
 }));
 
 const storedConfig = vi.fn<() => string | null>();
+/** Counts organisation-settings lookups, so a path can assert it made none. */
+const dbSelect = vi.fn();
 
 vi.mock("../db/index.js", () => ({
   db: {
-    select: () => ({
-      from: () => ({
-        where: () => ({
-          limit: async () => {
-            const value = storedConfig();
-            return value === null ? [] : [{ value }];
-          },
+    select: () => {
+      dbSelect();
+      return {
+        from: () => ({
+          where: () => ({
+            limit: async () => {
+              const value = storedConfig();
+              return value === null ? [] : [{ value }];
+            },
+          }),
         }),
-      }),
-    }),
+      };
+    },
   },
 }));
 
@@ -41,13 +46,16 @@ describe("sendEmail", () => {
     vi.resetModules();
     sendMail.mockReset();
     createTransport.mockClear();
+    dbSelect.mockClear();
     storedConfig.mockReturnValue(null);
     delete process.env.SMTP_URL;
+    delete process.env.RESEND_API_KEY;
     vi.unstubAllGlobals();
   });
 
   afterEach(() => {
     delete process.env.SMTP_URL;
+    delete process.env.RESEND_API_KEY;
   });
 
   it("throws when no transport is configured, rather than reporting success", async () => {
@@ -119,5 +127,121 @@ describe("sendEmail", () => {
     await sendEmail(MESSAGE, "org-1");
 
     expect(sendMail).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Account email — password reset and magic link — must never travel on a
+ * tenant-supplied transport.
+ *
+ * It used to. `sendEmailToAddress` resolved an organisation from the
+ * *recipient's* membership rows with an unordered `LIMIT 1`, then let that
+ * organisation's stored Resend key carry the message. Any organisation
+ * administrator could store their own Resend key — and any account can create
+ * an organisation and become its administrator — so getting a victim into that
+ * organisation was enough to have the victim's own password-reset link
+ * delivered through an attacker-controlled Resend account, where the sent
+ * message body is readable. The `from` header was tenant-supplied too.
+ *
+ * These messages are about the account, not about any organisation, so they now
+ * use the deployment's own transport and the deployment's own `from`.
+ */
+describe("sendAccountEmail", () => {
+  const FROM = "iCTRL <no-reply@ictrl.test>";
+
+  beforeEach(() => {
+    vi.resetModules();
+    sendMail.mockReset();
+    createTransport.mockClear();
+    dbSelect.mockClear();
+    storedConfig.mockReturnValue(null);
+    delete process.env.SMTP_URL;
+    delete process.env.RESEND_API_KEY;
+    process.env.EMAIL_FROM = FROM;
+    vi.unstubAllGlobals();
+  });
+
+  afterEach(() => {
+    delete process.env.SMTP_URL;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.EMAIL_FROM;
+  });
+
+  it("never uses a tenant's stored Resend key, even when one exists", async () => {
+    // The regression test for the hijack: a stored key is present and SMTP is
+    // available. The stored key must be ignored entirely.
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    storedConfig.mockReturnValue(
+      JSON.stringify({ resendApiKey: "re_attacker", from: "Payroll <hr@attacker.test>" }),
+    );
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { sendAccountEmail } = await import("./email.js");
+    await sendAccountEmail(MESSAGE);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    // And the attacker's From header must not be adopted either.
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ from: FROM });
+  });
+
+  it("does not look up an organisation at all", async () => {
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    const { sendAccountEmail } = await import("./email.js");
+
+    await sendAccountEmail(MESSAGE);
+
+    // No membership resolution, no settings read: nothing tenant-controlled
+    // can influence how an account message is sent.
+    expect(dbSelect).not.toHaveBeenCalled();
+  });
+
+  it("uses the deployment Resend key when one is set", async () => {
+    process.env.RESEND_API_KEY = "re_deployment";
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { sendAccountEmail } = await import("./email.js");
+    await sendAccountEmail(MESSAGE);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.resend.com/emails");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer re_deployment");
+    expect(JSON.parse(init.body as string).from).toBe(FROM);
+  });
+
+  it("prefers the deployment Resend key over SMTP", async () => {
+    process.env.RESEND_API_KEY = "re_deployment";
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { sendAccountEmail } = await import("./email.js");
+    await sendAccountEmail(MESSAGE);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("falls back to SMTP when no deployment key is set", async () => {
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    const { sendAccountEmail } = await import("./email.js");
+
+    await sendAccountEmail(MESSAGE);
+
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: MESSAGE.to, from: FROM });
+  });
+
+  it("throws when the deployment has no transport, rather than reporting success", async () => {
+    storedConfig.mockReturnValue(JSON.stringify({ resendApiKey: "re_tenant" }));
+    const { sendAccountEmail } = await import("./email.js");
+
+    // A stored tenant key is not a transport for this path, so this must still
+    // fail: a sign-in link that was never sent must not look like one that was.
+    await expect(sendAccountEmail(MESSAGE)).rejects.toThrow(/not configured/i);
+    expect(sendMail).not.toHaveBeenCalled();
   });
 });

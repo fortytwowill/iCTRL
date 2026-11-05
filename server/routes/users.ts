@@ -3,23 +3,16 @@ import { and, eq, inArray, ne, or } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { member, user } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
+import { ASSIGNABLE_ORG_ROLES, ORG_ADMIN_ROLES } from "../lib/org-roles.js";
 
 const router = Router();
 
 /**
- * Organisation roles that may manage other members. This is the `member.role`
- * value for the active organisation, which is a different thing from
- * `req.role`: that one comes from the better-auth admin plugin and describes
- * the platform account, not standing inside this organisation.
+ * The role lists now live in `server/lib/org-roles.ts` so that modules without
+ * routes can use them; they are re-exported here because `invitations.ts` and
+ * the route tests import them from this module.
  */
-export const ORG_ADMIN_ROLES = ["admin", "owner", "master_admin"];
-
-/**
- * Roles an administrator is allowed to hand out. `owner` and `master_admin`
- * are deliberately absent: ownership is not reassignable through this endpoint,
- * so an admin cannot promote an account (or an invitee) past their own level.
- */
-export const ASSIGNABLE_ORG_ROLES = ["admin", "user", "read_only"];
+export { ASSIGNABLE_ORG_ROLES, ORG_ADMIN_ROLES } from "../lib/org-roles.js";
 
 /**
  * Express 5 types route params as `string | string[]` to cover wildcards.
