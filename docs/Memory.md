@@ -166,7 +166,7 @@ The `invite-user` edge function uses `Deno.env.get("SITE_URL")` with a fallback 
 
 - **Project ID**: `katrzxlydbvuabyhuliq`
 
-- **URL**: `https://katrzxlydbvuabyhuliq.supabase.co`
+- **URL**: *(removed — the project this referred to is no longer used; the app runs its own Postgres.)*
 
 - **Deployed URL**: `https://ictrl.app`
 

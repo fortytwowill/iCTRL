@@ -49,3 +49,7 @@ graphify-out/
 
 # TypeScript build-mode incremental state (tsc -b)
 *.tsbuildinfo
+
+# Security-scanner output. These files quote the secrets they find, so a
+# committed report is itself a leak.
+.source-aware/
