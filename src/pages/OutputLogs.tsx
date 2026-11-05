@@ -317,10 +317,10 @@ export default function OutputLogs() {
                           <Text size="sm" c="dimmed" truncate>{log.projects?.project_name || "Unknown"}</Text>
                         </Group>
                         {log.items?.category && (
-                          <Badge variant="light" color="gray" size="xs">{log.items.category}</Badge>
+                          <Badge variant="default" size="xs">{log.items.category}</Badge>
                         )}
                         {log.items?.locations?.name && (
-                          <Badge variant="light" color="gray" size="xs">{log.items.locations.name}</Badge>
+                          <Badge variant="default" size="xs">{log.items.locations.name}</Badge>
                         )}
                       </Group>
                     </Stack>

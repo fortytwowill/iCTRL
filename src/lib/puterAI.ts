@@ -59,3 +59,55 @@ export async function askPuterAI(prompt: string, context?: string): Promise<Pute
 export function isPuterAIAvailable(): boolean {
  return typeof window !== 'undefined' && !!(window as any).puter && !!(window as any).puter.ai;
 }
+
+/** Where the integration is fetched from. Named so a CSP can quote it. */
+export const PUTER_SCRIPT_URL = 'https://js.puter.com/v2/';
+
+/**
+ * Fetches the Puter script, once, on demand.
+ *
+ * It used to sit in index.html, so every deployment ran a third-party script
+ * in its own origin on every route whether or not anyone wanted the feature.
+ * Callers must gate this on both the deployment switch and the organisation
+ * switch (see `useAIAssistant`); nothing in this module decides policy.
+ *
+ * The promise is memoised, so concurrent callers share one <script> tag. A
+ * failed load resets it, so a later attempt can retry rather than being stuck
+ * with a rejected promise forever.
+ */
+let puterLoad: Promise<boolean> | null = null;
+
+export function loadPuterAI(): Promise<boolean> {
+ if (typeof document === 'undefined') return Promise.resolve(false);
+ if (isPuterAIAvailable()) return Promise.resolve(true);
+ if (puterLoad) return puterLoad;
+
+ puterLoad = new Promise<boolean>((resolve) => {
+ const existing = document.querySelector<HTMLScriptElement>(
+ `script[src="${PUTER_SCRIPT_URL}"]`,
+ );
+ const script = existing ?? document.createElement('script');
+
+ const settle = () => resolve(isPuterAIAvailable());
+ script.addEventListener('load', settle, { once: true });
+ script.addEventListener(
+ 'error',
+ () => {
+ // An offline or blocked deployment is an ordinary outcome here, not a
+ // crash: the caller renders its unavailable state instead.
+ puterLoad = null;
+ script.remove();
+ resolve(false);
+ },
+ { once: true },
+ );
+
+ if (!existing) {
+ script.src = PUTER_SCRIPT_URL;
+ script.async = true;
+ document.head.appendChild(script);
+ }
+ });
+
+ return puterLoad;
+}

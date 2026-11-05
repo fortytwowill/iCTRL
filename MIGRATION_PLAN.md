@@ -115,6 +115,53 @@ Note that upgrading React through `pnpm add` alone is not enough: the store keep
 
 `src/main.tsx` now imports `@mantine/dates/styles.css` between the core and notifications stylesheets. Without it `DatePickerInput` in `LogPeriodPicker` rendered unstyled. The gap predated the v8 upgrade.
 
+## Added: the visual audit lane
+
+`pnpm visual` renders every route in headless Chromium and fails if a page
+comes up blank, logs a console error, throws, or reloads itself after first
+paint. It runs in CI as the `visual` job and is listed in
+`docs/GETTING_STARTED.md` as a pre-pull-request check.
+
+It exists because `pnpm typecheck`, `pnpm test` and `pnpm build` were all
+green through two separate blank-page regressions during this upgrade.
+Neither was visible to anything that does not paint a page.
+
+The second one was found by the lane's own first run: `qrcode.react` is
+reached only from the dashboard QR dialog, so Vite discovered it after first
+paint, re-optimized and reloaded, and served two dependency generations at
+once — two copies of React and `Invalid hook call`, exactly the failure mode
+`optimizeDeps.include` was supposed to have closed. `vite.config.ts` now sets
+`optimizeDeps.entries` to crawl all of `src/`, which fixes the class rather
+than the instance, and keeps `include` as a named list of the three that
+actually broke. Removing either and clearing `node_modules/.vite` fails three
+route tests, so the gate is known to catch what it was built for.
+
+## Fixed: migration drift
+
+`server/drizzle/0000_glossy_black_tom.sql` was missing two columns that
+`server/db/schema.ts` declares: `user.label_format` and `locations.is_active`.
+A fresh `pnpm db:migrate` therefore produced a schema the application cannot
+query, and sign-up failed with `column "label_format" does not exist` — on the
+very first action a self-hoster takes.
+
+The earlier end-to-end migration check missed it because it counted tables,
+not columns. `server/drizzle/0001_classy_colossus.sql` adds both, and also
+creates `member_org_user_idx`, the unique membership index that invitation
+redemption relies on for atomicity and that the first migration never created.
+Verified by migrating an empty PostgreSQL 16 database and diffing every table's
+columns against the working database: no drift.
+
+## Known, not fixed
+
+- `items.unit_value` is an `integer`, so an item worth $0.74 stores as 1 and
+  one worth $0.09 stores as 0. The dashboard's Total Value is wrong for
+  anything that is not a whole number of dollars. Changing it is a migration
+  and a pricing decision, not a cleanup.
+- Under the v9 defaults in dark mode, the grey `variant="light"` badges on the
+  log pages (category and location pills) render near-black on a dark card and
+  are hard to read. The coloured ones are fine. Either give those badges an
+  explicit colour or use `variant="default"` for the neutral ones.
+
 ## Next actions
 
 1. Merge PR #6, then decide whether to make `fortytwowill/iCTRL` public. A security audit of the repository and its history should come first, since publishing exposes both.

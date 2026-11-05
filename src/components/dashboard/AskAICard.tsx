@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { Card, Textarea, Button, Stack, Text, Loader, Alert } from '@mantine/core';
 import { Sparkles } from 'lucide-react';
-import { askPuterAI, isPuterAIAvailable } from '@/lib/puterAI';
+import { askPuterAI } from '@/lib/puterAI';
+import { useAIAssistant } from '@/hooks/useAIAssistant';
 import { notifications } from '@mantine/notifications';
 
 export function AskAICard() {
  const [prompt, setPrompt] = useState('');
  const [loading, setLoading] = useState(false);
  const [response, setResponse] = useState<string | null>(null);
- const available = isPuterAIAvailable();
+ // `enabled` is policy, `ready` is the script. Asking the window for `puter`
+ // directly used to be the whole test, and it was always true because
+ // index.html loaded the script for every deployment on every route.
+ const { enabled, ready } = useAIAssistant();
+ const available = ready;
 
  const handleSubmit = async (e: React.FormEvent) => {
  e.preventDefault();
@@ -31,13 +36,18 @@ export function AskAICard() {
  }
  };
 
+ // Switched off is not a fault, so it renders nothing at all rather than an
+ // alert telling people about a feature they or their operator declined.
+ if (!enabled) return null;
+
  if (!available) {
  return (
  <Card withBorder p="md" radius="md">
  <Stack gap="xs">
  <Text fw={600} size="sm">Ask AI Assistant</Text>
  <Alert color="yellow" variant="light">
- Puter AI is not available in this environment.
+ The AI assistant is enabled but its script could not be loaded. Check
+ that this deployment can reach js.puter.com.
  </Alert>
  </Stack>
  </Card>

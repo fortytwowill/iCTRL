@@ -68,7 +68,39 @@ pnpm test              # vitest
 pnpm lint              # eslint
 pnpm build             # production build
 pnpm docs:check        # markdown lint and link check
+pnpm visual            # render every route in a browser
 ```
+
+Run all of them before opening a pull request. CI runs the same set, and
+`pnpm visual` is the one that cannot be replaced by reading the diff.
+
+### The visual audit
+
+`pnpm visual` loads every route in headless Chromium and fails if a page comes
+up blank, logs a console error, throws, or reloads itself after first paint.
+
+It exists because none of the checks above ever paints a page. Two separate
+blank-page regressions shipped through a fully green `typecheck`, `test` and
+`build`: both came from Vite's dev server discovering a dependency late,
+re-optimizing, and briefly serving two copies of React, which turns every hook
+call into `Invalid hook call`. Only a browser sees that.
+
+The run provisions its own throwaway PostgreSQL database, applies the
+committed migrations to it, generates a one-off auth secret, and seeds an
+organisation through the product's own API. It never reads `.env`, so it
+cannot reach real data or sign anything with a real secret. You need a
+reachable PostgreSQL (`pg_isready`); `PGHOST`, `PGPORT` and `PGUSER` are
+honoured if your instance is not the default local one.
+
+Applying the migrations is itself part of the check: if `server/drizzle/` has
+drifted from `server/db/schema.ts`, sign-up fails and the audit stops there
+rather than letting a self-hoster find it.
+
+Screenshots and traces land in `test-results/`, and `pnpm visual:report` opens
+the HTML report. `KEEP_DB=1 pnpm visual` leaves the database behind to inspect.
+There is deliberately no pixel-diff baseline: font rendering differs between a
+contributor's machine and the CI runner, and a lane that cries wolf gets
+switched off.
 
 ## Layout
 

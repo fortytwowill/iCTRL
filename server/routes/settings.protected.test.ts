@@ -100,8 +100,15 @@ describe("settings endpoints and the protected email key", () => {
     expect(body).not.toContain("re_secret_value");
     expect(body).not.toContain("resendApiKey");
     // The rest of the map still has to work; this is the call that reads the
-    // Projects label on ordinary pages.
-    expect(JSON.parse(body)).toEqual({ projectLabel: "Jobs" });
+    // Projects label on ordinary pages. The two AI keys are always answered
+    // rather than left absent, so the client can tell "off" from "not loaded
+    // yet" — see settings.ai.test.ts. Asserted exactly, so a new key cannot
+    // reach this response without a test saying so.
+    expect(JSON.parse(body)).toEqual({
+      projectLabel: "Jobs",
+      ai_assistant_enabled: false,
+      ai_assistant_available: false,
+    });
   });
 
   it("refuses to write the email key through the generic endpoint", async () => {

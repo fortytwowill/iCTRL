@@ -56,3 +56,9 @@ graphify-out/
 # Security-scanner output. These files quote the secrets they find, so a
 # committed report is itself a leak.
 .source-aware/
+
+# Visual audit output: screenshots, traces and the HTML report are evidence
+# for one run, never source.
+test-results/
+playwright-report/
+blob-report/

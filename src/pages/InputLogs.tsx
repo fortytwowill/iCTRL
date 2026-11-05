@@ -276,11 +276,17 @@ export default function InputLogs() {
                           <Text size="sm" c="dimmed" truncate>{log.projects.project_name}</Text>
                         </Group>
                       )}
+                      {/* `default`, not `light color="gray"`. Mantine v9 made
+                          the light variant solid, which renders a grey badge
+                          as near-black on a near-black card in dark mode. The
+                          default variant is the theme-aware neutral and reads
+                          in both schemes. The coloured badges above keep
+                          `light`, where the solid fill is an improvement. */}
                       {log.items?.category && (
-                        <Badge variant="light" color="gray" size="xs">{log.items.category}</Badge>
+                        <Badge variant="default" size="xs">{log.items.category}</Badge>
                       )}
                       {log.items?.locations?.name && (
-                        <Badge variant="light" color="gray" size="xs">{log.items.locations.name}</Badge>
+                        <Badge variant="default" size="xs">{log.items.locations.name}</Badge>
                       )}
                     </Group>
                   </Stack>

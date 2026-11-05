@@ -3,3 +3,28 @@ allowBuilds:
   '@swc/core': false
   better-sqlite3: false
   esbuild: false
+
+# Transitive dependency pins.
+#
+# This is the ONLY place pnpm 11 reads them. The same three pins previously
+# sat in a top-level `overrides` field in package.json, which pnpm does not
+# read and does not warn about, so none of them applied: `pnpm-lock.yaml`
+# resolved lodash to 4.17.21 while the pin said 4.18.1, and nothing in four
+# commits and a full lockfile regeneration surfaced the discrepancy.
+#
+# Re-verify a pin before adding it here. `pnpm audit` names the vulnerable
+# range; the pin has to sit outside it, and has to be a version the registry
+# actually publishes.
+overrides:
+  # GHSA: lodash code injection via `_.template`, vulnerable >=4.0.0 <=4.17.23
+  # (high). The tree resolves 4.17.21 through transitive dependents, which is
+  # inside that range. 4.18.1 is the first published version outside it.
+  lodash: 4.18.1
+
+# Dropped rather than carried over, because moving them verbatim would have
+# made a silent no-op into a real change for the worse:
+#
+# - rollup 4.63.5: the tree already resolves 4.67.4 and `pnpm audit` reports
+#   no rollup advisory, so the pin could only downgrade it.
+# - protobufjs 7.5.9: not in the dependency tree at all, so the pin named a
+#   package nothing installs.

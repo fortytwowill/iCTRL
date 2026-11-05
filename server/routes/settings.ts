@@ -83,6 +83,31 @@ function coerceThresholds(input: unknown): { A: number; B: number; C: number } {
  */
 const PROTECTED_KEYS = new Set(["email"]);
 
+/**
+ * The organisation's own switch for the Puter AI integration. Absent means
+ * off: the Privacy page and the environment-variable reference both describe
+ * the integration as opt-in, so the stored default has to agree with them.
+ */
+export const AI_ASSISTANT_KEY = "ai_assistant_enabled";
+
+/**
+ * Reported by the server, never stored and never writable: whether the
+ * deployment permits the integration at all.
+ *
+ * Two gates, because they answer to different people. The operator decides
+ * whether a third-party script may run in this deployment's origin at all
+ * (PUTER_AI_ENABLED, which docs/reference/environment-variables.md
+ * documents); each organisation then decides whether to use it. The client
+ * needs both to know what to render, and serving them from one response is
+ * what lets the Settings switch say which of the two is refusing.
+ */
+export const AI_ASSISTANT_AVAILABLE_KEY = "ai_assistant_available";
+
+/** Deployment-wide gate. Unset means off, matching `.env.example`. */
+export function aiAssistantAllowedByDeployment() {
+  return process.env.PUTER_AI_ENABLED === "true";
+}
+
 router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
   try {
     const rows = await db
@@ -95,6 +120,15 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
       if (PROTECTED_KEYS.has(row.key)) continue;
       flat[row.key] = parseSettingValue(row.value);
     }
+
+    // Both AI keys are answered here rather than left undefined, so the client
+    // never has to guess what an absent key means. Absent organisation choice
+    // is off, which is what the Privacy page promises.
+    flat[AI_ASSISTANT_KEY] = flat[AI_ASSISTANT_KEY] === true;
+    // Written last, so a stored row of the same name cannot shadow the
+    // deployment's answer.
+    flat[AI_ASSISTANT_AVAILABLE_KEY] = aiAssistantAllowedByDeployment();
+
     res.json(flat);
   } catch (error) {
     console.error("GET /api/settings failed", error);
@@ -123,6 +157,30 @@ router.put("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
     if (protectedWrite) {
       res.status(403).json({
         error: `The "${protectedWrite[0]}" setting is managed by its own endpoint`,
+      });
+      return;
+    }
+
+    // The deployment gate is the operator's, not the organisation's. Storing a
+    // row of that name would be read back as the deployment's answer on the
+    // next GET if the ordering there ever changed, so it is refused outright.
+    if (entries.some(([key]) => key === AI_ASSISTANT_AVAILABLE_KEY)) {
+      res.status(403).json({
+        error: `"${AI_ASSISTANT_AVAILABLE_KEY}" is set by the deployment, not by an organization`,
+      });
+      return;
+    }
+
+    // Anything but a real boolean here would end up truthy in the client and
+    // silently switch a third-party script on.
+    const aiEntry = entries.find(([key]) => key === AI_ASSISTANT_KEY);
+    if (aiEntry && typeof aiEntry[1] !== "boolean") {
+      res.status(400).json({ error: `"${AI_ASSISTANT_KEY}" must be true or false` });
+      return;
+    }
+    if (aiEntry?.[1] === true && !aiAssistantAllowedByDeployment()) {
+      res.status(403).json({
+        error: "The AI assistant is disabled for this deployment (PUTER_AI_ENABLED)",
       });
       return;
     }
