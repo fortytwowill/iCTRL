@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import markdownLinkCheckModule from "markdown-link-check";
 
 const markdownLinkCheck =
@@ -38,7 +39,13 @@ function checkFile(filePath) {
   return new Promise(async (resolve, reject) => {
     try {
       const content = await fs.readFile(filePath, "utf8");
-      markdownLinkCheck(content, { ...options, baseFilePath: filePath }, (err, results) => {
+      // A relative link such as `LICENSE` has nothing to resolve against unless
+      // baseUrl is set, and markdown-link-check then throws ERR_INVALID_URL
+      // before it checks anything. The base is the file's directory, not the
+      // file itself, and the trailing separator is what keeps the last segment
+      // from being treated as a filename and dropped.
+      const baseUrl = pathToFileURL(path.dirname(filePath) + path.sep).href;
+      markdownLinkCheck(content, { ...options, baseUrl, baseFilePath: path.dirname(filePath) }, (err, results) => {
         if (err) {
           reject(err);
           return;

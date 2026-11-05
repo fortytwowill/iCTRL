@@ -31,15 +31,15 @@ export default function ProfileSettings() {
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   useEffect(() => {
-    setNameValue(profile?.full_name || "");
-  }, [profile?.full_name]);
+    setNameValue(profile?.displayName || "");
+  }, [profile?.displayName]);
 
   const trimmedName = nameValue.trim();
   const canSaveName =
     !isLoading &&
     !isSavingName &&
     trimmedName.length > 0 &&
-    trimmedName !== (profile?.full_name || "").trim();
+    trimmedName !== (profile?.displayName || "").trim();
 
   const passwordValidationMessage = useMemo(() => {
     if (!newPassword) return "";

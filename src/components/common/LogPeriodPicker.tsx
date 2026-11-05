@@ -2,9 +2,15 @@ import * as React from 'react';
 import { format, parseISO } from 'date-fns';
 import { CalendarIcon } from 'lucide-react';
 
-import { Button, Select, Modal, TextInput, Stack, Group, Text, DatePickerInput } from '@mantine/core';
+ import { Button, Select, Modal, TextInput, Stack, Group, Text, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { LogDateBounds, LogPeriod, parseLogDate } from '@/lib/logPeriod';
+ import { DatePickerInput } from '@mantine/dates';
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 
 type LogPeriodPickerProps = {
   value: LogPeriod | undefined;
@@ -28,6 +34,9 @@ export function LogPeriodPicker({
   const [draftEnd, setDraftEnd] = React.useState<string>('');
   const [draftRange, setDraftRange] = React.useState<[Date | null, Date | null]>([null, null]);
   const [applyError, setApplyError] = React.useState<string | null>(null);
+  // The month the calendar is showing. Controlled so the jump selects below can
+  // move it without the user paging through the calendar one month at a time.
+  const [draftMonth, setDraftMonth] = React.useState<Date | undefined>();
 
   const wide = useMediaQuery('(min-width: 768px)');
 
@@ -39,10 +48,12 @@ export function LogPeriodPicker({
         const start = parseLogDate(value.startDate);
         const end = parseLogDate(value.endDate);
         setDraftRange([start || null, end || null]);
+        setDraftMonth(start || undefined);
       } else {
         setDraftStart('');
         setDraftEnd('');
         setDraftRange([null, null]);
+        setDraftMonth(undefined);
       }
       setApplyError(null);
     }
@@ -78,8 +89,28 @@ export function LogPeriodPicker({
     return years.length ? Math.max(...years) : new Date().getFullYear() + 1;
   }, [bounds, value]);
 
+  const years = React.useMemo(
+    () => Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i),
+    [minYear, maxYear]
+  );
+
+  const handleMonthJump = (monthIndex: string | null) => {
+    if (!draftMonth || monthIndex === null) return;
+    const next = new Date(draftMonth);
+    next.setMonth(Number(monthIndex));
+    setDraftMonth(next);
+  };
+
+  const handleYearJump = (year: string | null) => {
+    if (!draftMonth || year === null) return;
+    const next = new Date(draftMonth);
+    next.setFullYear(Number(year));
+    setDraftMonth(next);
+  };
+
   const handleRangeChange = (val: [Date | null, Date | null]) => {
     setDraftRange(val);
+    if (val[0] && !draftMonth) setDraftMonth(val[0]);
     if (val[0]) {
       setDraftStart(format(val[0], 'yyyy-MM-dd'));
     } else {
@@ -98,6 +129,7 @@ export function LogPeriodPicker({
     const date = parseLogDate(val);
     if (date) {
       setDraftRange(prev => [date, prev[1]]);
+      if (!draftMonth) setDraftMonth(date);
     }
   };
 
@@ -206,25 +238,50 @@ export function LogPeriodPicker({
             </Text>
           )}
 
+          {/* Restores the month/year jumps that the shadcn calendar had: without
+              them a span two years back costs 24 clicks on the next-month arrow.
+              Both are inert until a draft date exists, since there is no month
+              to move until then. */}
+          <Group grow>
+            <Select
+              label="Jump to month"
+              placeholder="Month"
+              disabled={!draftMonth}
+              value={draftMonth ? String(draftMonth.getMonth()) : null}
+              onChange={handleMonthJump}
+              data={MONTH_NAMES.map((name, index) => ({ value: String(index), label: name }))}
+            />
+            <Select
+              label="Jump to year"
+              placeholder="Year"
+              disabled={!draftMonth}
+              value={draftMonth ? String(draftMonth.getFullYear()) : null}
+              onChange={handleYearJump}
+              data={years.map((year) => String(year))}
+            />
+          </Group>
+
           <DatePickerInput
             type="range"
             label="Calendar"
             placeholder="Pick dates range"
             value={draftRange}
             onChange={handleRangeChange}
+            date={draftMonth}
+            onDateChange={setDraftMonth}
             minDate={minDate}
             maxDate={maxDate}
             numberOfColumns={wide ? 2 : 1}
             size="md"
           />
 
-          <div aria-live="polite" className="sr-only">
+          <VisuallyHidden aria-live="polite">
             {draftRange[0] && draftRange[1]
               ? `Selected period: ${format(draftRange[0], 'MMM d, yyyy')} to ${format(draftRange[1], 'MMM d, yyyy')}`
               : draftRange[0]
               ? `Start date selected: ${format(draftRange[0], 'MMM d, yyyy')}. Select end date.`
               : 'No dates selected.'}
-          </div>
+          </VisuallyHidden>
 
           <Group justify="flex-end" gap="xs" mt="md">
             <Button variant="default" onClick={handleAllDates}>

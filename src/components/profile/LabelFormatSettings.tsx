@@ -2,23 +2,20 @@ import { useEffect, useState } from "react";
 import { Copy, Save, ScanLine, Settings } from "lucide-react";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
-import {
- Card,
- CardContent,
- CardDescription,
- CardHeader,
- CardTitle,
- Button,
- TextInput,
- Select,
- Group,
- Stack,
- Text,
- SimpleGrid,
- Box,
- Divider,
- Alert,
-} from "@mantine/core";
+ import {
+   Card,
+   Button,
+   TextInput,
+   Select,
+   Group,
+   Stack,
+   Flex,
+   Text,
+   SimpleGrid,
+   Box,
+   Divider,
+   Alert,
+ } from "@mantine/core";
 import { useAuth, LabelFormatConfig } from "@/contexts/AuthContext";
 
 export const PREDEFINED_FORMATS: LabelFormatConfig[] = [
@@ -98,10 +95,10 @@ export default function LabelFormatSettings() {
  const watchRows = form.getValues().grid.rows || 1;
 
  useEffect(() => {
- if (profile && profile.label_format && profile.label_format.id) {
- setSelectedFormatId(profile.label_format.id);
- if (profile.label_format.id === "custom") {
- form.setValues(profile.label_format);
+ if (profile && profile.labelFormat && profile.labelFormat.id) {
+ setSelectedFormatId(profile.labelFormat.id);
+ if (profile.labelFormat.id === "custom") {
+ form.setValues(profile.labelFormat);
  }
  }
  }, [profile]);
@@ -159,33 +156,53 @@ export default function LabelFormatSettings() {
  if (isLoading) return null;
 
  return (
- <Card className="glass-card">
- <CardHeader>
- <div className="flex items-center gap-2">
- <Settings className="h-5 w-5 text-primary" />
- <CardTitle>Label Format Settings</CardTitle>
- </div>
- <CardDescription>
+ <Card variant="glass">
+ <Stack gap="xs" mb="md">
+ <Group gap="xs">
+ <Settings size={20} style={{ color: "var(--mantine-color-blue-filled)" }} />
+ <Text fw={600} size="lg">Label Format Settings</Text>
+ </Group>
+ <Text size="sm" c="dimmed">
  Select or define the sheet format used for printing product labels (QR
  code, description, and SKU).
- </CardDescription>
- </CardHeader>
- <CardContent className="space-y-6">
+ </Text>
+ </Stack>
+ <Stack gap="lg">
  {/* Predefined formats grid */}
  <SimpleGrid cols={{ base: 2, md: 3 }} spacing="md">
  {PREDEFINED_FORMATS.map((format) => (
- <Box
+ <Stack
  key={format.id}
  onClick={() => handleFormatSelect(format.id)}
- className={`p-4 rounded-lg border-2 cursor-pointer transition-all flex flex-col items-center gap-3 ${
- selectedFormatId === format.id
- ? "border-primary bg-primary/5"
- : "border-border hover:border-primary/50"
- }`}
- >
- <div
- className="w-16 h-20 bg-background border rounded shadow-sm p-1 grid gap-[1px]"
+ align="center"
+ gap="sm"
+ p="md"
  style={{
+ borderRadius: "var(--mantine-radius-md)",
+ border: `2px solid ${
+ selectedFormatId === format.id
+ ? "var(--mantine-color-blue-filled)"
+ : "var(--mantine-color-default-border)"
+ }`,
+ backgroundColor:
+ selectedFormatId === format.id
+ ? "var(--mantine-color-blue-light)"
+ : undefined,
+ cursor: "pointer",
+ transition: "all 150ms",
+ }}
+ >
+ <Box
+ style={{
+ width: 64,
+ height: 80,
+ backgroundColor: "var(--mantine-color-body)",
+ border: "1px solid var(--mantine-color-default-border)",
+ borderRadius: "var(--mantine-radius-sm)",
+ boxShadow: "var(--mantine-shadow-xs)",
+ padding: 4,
+ display: "grid",
+ gap: "1px",
  gridTemplateColumns: `repeat(${format.grid.columns}, 1fr)`,
  gridTemplateRows: `repeat(${format.grid.rows}, 1fr)`,
  }}
@@ -193,40 +210,79 @@ export default function LabelFormatSettings() {
  {Array.from({
  length: format.grid.columns * format.grid.rows,
  }).map((_, i) => (
- <div key={i} className="bg-primary/20 rounded-sm" />
+ <Box
+ key={i}
+ style={{
+ backgroundColor: "var(--mantine-color-blue-light)",
+ borderRadius: "var(--mantine-radius-xs)",
+ }}
+ />
  ))}
- </div>
- <div className="text-center">
- <div className="font-medium text-sm">{format.name}</div>
- <div className="text-xs text-muted-foreground">
- {format.grid.columns * format.grid.rows} labels/sheet
- </div>
- </div>
  </Box>
+ <Box ta="center">
+ <Text fw={500} size="sm">{format.name}</Text>
+ <Text size="xs" c="dimmed">
+ {format.grid.columns * format.grid.rows} labels/sheet
+ </Text>
+ </Box>
+ </Stack>
  ))}
 
  {/* Custom Format Option */}
- <Box
+ <Stack
  onClick={() => handleFormatSelect("custom")}
- className={`p-4 rounded-lg border-2 cursor-pointer transition-all flex flex-col items-center gap-3 ${
+ align="center"
+ gap="sm"
+ p="md"
+ style={{
+ borderRadius: "var(--mantine-radius-md)",
+ border: `2px solid ${
  selectedFormatId === "custom"
- ? "border-primary bg-primary/5"
- : "border-border hover:border-primary/50"
- }`}
+ ? "var(--mantine-color-blue-filled)"
+ : "var(--mantine-color-default-border)"
+ }`,
+ backgroundColor:
+ selectedFormatId === "custom"
+ ? "var(--mantine-color-blue-light)"
+ : undefined,
+ cursor: "pointer",
+ transition: "all 150ms",
+ }}
  >
- <div className="w-16 h-20 bg-background border border-dashed rounded flex border-primary/50 text-primary items-center justify-center shadow-sm">
- <Settings className="w-6 h-6" />
- </div>
- <div className="text-center">
- <div className="font-medium text-sm">Custom</div>
- <div className="text-xs text-muted-foreground">Define your own</div>
- </div>
+ <Box
+ style={{
+ width: 64,
+ height: 80,
+ backgroundColor: "var(--mantine-color-body)",
+ border: "1px dashed var(--mantine-color-blue-filled)",
+ borderRadius: "var(--mantine-radius-sm)",
+ boxShadow: "var(--mantine-shadow-xs)",
+ display: "flex",
+ alignItems: "center",
+ justifyContent: "center",
+ color: "var(--mantine-color-blue-filled)",
+ }}
+ >
+ <Settings size={24} />
  </Box>
+ <Box ta="center">
+ <Text fw={500} size="sm">Custom</Text>
+ <Text size="xs" c="dimmed">Define your own</Text>
+ </Box>
+ </Stack>
  </SimpleGrid>
 
  {/* Custom Format Form Extender */}
  {selectedFormatId === "custom" && (
- <div className="bg-muted/30 p-4 rounded-lg border space-y-4 animate-in fade-in slide-in-from-top-4">
+ <Stack
+ gap="md"
+ p="md"
+ style={{
+ borderRadius: "var(--mantine-radius-md)",
+ border: "1px solid var(--mantine-color-default-border)",
+ backgroundColor: "var(--mantine-color-gray-light)",
+ }}
+ >
  <Group justify="space-between" mb="md">
  <Text fw={500} size="sm">Custom Format Dimensions</Text>
  <Group gap="xs">
@@ -238,7 +294,7 @@ export default function LabelFormatSettings() {
  { value: "in", label: "Inches" },
  { value: "mm", label: "Millimeters" },
  ]}
- className="w-24"
+ w={96}
  />
  </Group>
  </Group>
@@ -316,40 +372,101 @@ export default function LabelFormatSettings() {
  />
  </SimpleGrid>
 
- <Alert variant="light" color="blue" className="inline-block">
+ <Alert variant="light" color="blue" style={{ display: "inline-block" }}>
  Calculated Labels Per Sheet: {watchCols * watchRows}
  </Alert>
- </div>
+ </Stack>
  )}
 
  {/* Read Only Visual Information */}
- <Group className="flex flex-col md:flex-row gap-4 items-center bg-muted/20 p-4 rounded border">
+ <Flex
+ direction={{ base: "column", md: "row" }}
+ gap="md"
+ align="center"
+ p="md"
+ style={{
+ borderRadius: "var(--mantine-radius-sm)",
+ border: "1px solid var(--mantine-color-default-border)",
+ backgroundColor: "var(--mantine-color-gray-light)",
+ }}
+ >
  <Stack flex={1} gap={2}>
  <Text fw={600} size="sm">Label Content Overview</Text>
- <Text size="xs" c="dimmed" className="w-[90%] md:w-full">
+ <Text size="xs" c="dimmed" w={{ base: "90%", md: "100%" }}>
  Every printed label will automatically include the item's QR code,
  SKU, and short description to optimize scanning workflows.
  </Text>
  </Stack>
- <Box className="w-48 h-24 shrink-0 bg-background border shadow-sm flex items-center p-2 gap-3 rounded overflow-hidden">
- <Box className="w-16 h-16 shrink-0 bg-muted rounded flex items-center justify-center">
- <ScanLine className="w-8 h-8 text-muted-foreground" />
+ <Box
+ p="xs"
+ style={{
+ width: 192,
+ height: 96,
+ flexShrink: 0,
+ backgroundColor: "var(--mantine-color-body)",
+ border: "1px solid var(--mantine-color-default-border)",
+ boxShadow: "var(--mantine-shadow-xs)",
+ display: "flex",
+ alignItems: "center",
+ gap: "var(--mantine-spacing-sm)",
+ borderRadius: "var(--mantine-radius-sm)",
+ overflow: "hidden",
+ }}
+ >
+ <Box
+ style={{
+ width: 64,
+ height: 64,
+ flexShrink: 0,
+ backgroundColor: "var(--mantine-color-gray-light)",
+ borderRadius: "var(--mantine-radius-sm)",
+ display: "flex",
+ alignItems: "center",
+ justifyContent: "center",
+ }}
+ >
+ <ScanLine size={32} style={{ color: "var(--mantine-color-dimmed)" }} />
  </Box>
  <Stack flex={1} justify="center" align="center" gap={2}>
- <Box className="h-3 bg-muted rounded w-3/4 mb-1"></Box>
- <Box className="h-2 bg-muted rounded w-full"></Box>
- <Box className="h-2 bg-muted rounded w-2/3"></Box>
+ <Box
+ h={12}
+ w="75%"
+ mb={4}
+ style={{
+ backgroundColor: "var(--mantine-color-gray-light)",
+ borderRadius: "var(--mantine-radius-sm)",
+ }}
+ ></Box>
+ <Box
+ h={8}
+ w="100%"
+ style={{
+ backgroundColor: "var(--mantine-color-gray-light)",
+ borderRadius: "var(--mantine-radius-sm)",
+ }}
+ ></Box>
+ <Box
+ h={8}
+ w="66.6667%"
+ style={{
+ backgroundColor: "var(--mantine-color-gray-light)",
+ borderRadius: "var(--mantine-radius-sm)",
+ }}
+ ></Box>
  </Stack>
  </Box>
- </Group>
+ </Flex>
 
  <Divider my="md" />
  <Group justify="end">
- <Button onClick={form.onSubmit(onSubmit)} loading={isSaving} leftSection={<Save size={16} />}>
+ {/* form.onSubmit builds a <form> submit handler, not a click handler, so
+     invoke it instead of passing it through. Called with no event it still
+     validates before running onSubmit. */}
+ <Button onClick={() => form.onSubmit(onSubmit)()} loading={isSaving} leftSection={<Save size={16} />}>
  {isSaving ? "Saving..." : "Save Label Settings"}
  </Button>
  </Group>
- </CardContent>
+ </Stack>
  </Card>
  );
 }

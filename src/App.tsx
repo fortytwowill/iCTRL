@@ -1,41 +1,55 @@
-import { MantineProvider, createTheme } from '@mantine/core';
-import { Notifications } from '@mantine/notifications';
-import '@mantine/core/styles.css';
-import '@mantine/notifications/styles.css';
+import { Suspense, lazy } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { Center, Loader } from "@mantine/core";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { AuthCallbackRedirector } from "@/components/AuthCallbackRedirector";
-import {
-  ProtectedRoute,
-  AdminRoute,
-  PlatformAdminRoute,
-  WriteAccessRoute,
-} from "@/components/ProtectedRoute";
+import { ProtectedRoute, AdminRoute } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
-import Login from "./pages/Login";
-import AcceptInvitation from "./pages/AcceptInvitation";
-import SetupWizard from "./pages/SetupWizard";
-import Home from "./pages/Home";
-import LegalTerms from "./pages/LegalTerms";
-import LegalPrivacy from "./pages/LegalPrivacy";
-import Scanner from "./pages/Scanner";
-import OutputLogs from "./pages/OutputLogs";
-import InputLogs from "./pages/InputLogs";
-import Manage from "./pages/Manage";
-import Configurations from "./pages/Configurations";
-import ProfileSettings from "./pages/ProfileSettings";
-import AdminAccounts from "./pages/admin/AdminAccounts";
-import AdminStatistics from "./pages/admin/AdminStatistics";
-import AdminAdmins from "./pages/admin/AdminAdmins";
-import { AdminLayout } from "./components/admin/AdminLayout";
-import NotFound from "./pages/NotFound";
-import SerialBatch from "./pages/SerialBatch";
-import PurchaseOrders from "./pages/PurchaseOrders";
-import Locations from "./pages/Locations";
-import Bundles from "./pages/Bundles";
-import ScheduledReports from "./pages/ScheduledReports";
+import { AdminLayout } from "@/components/admin/AdminLayout";
 
+/**
+ * Pages load on demand. Shipped eagerly they came to 678 kB gzipped against a
+ * 300 kB budget, because every visitor — including one who only reads the
+ * landing page — downloaded the scanner, the spreadsheet exporter and the
+ * whole admin area before anything painted.
+ *
+ * Home is lazy like the rest; its own chunk still arrives in the first wave
+ * because the router asks for it immediately.
+ */
+const Home = lazy(() => import("./pages/Home"));
+const Login = lazy(() => import("./pages/Login"));
+const LegalTerms = lazy(() => import("./pages/LegalTerms"));
+const LegalPrivacy = lazy(() => import("./pages/LegalPrivacy"));
+const Scanner = lazy(() => import("./pages/Scanner"));
+const Locations = lazy(() => import("./pages/Locations"));
+const InputLogs = lazy(() => import("./pages/InputLogs"));
+const OutputLogs = lazy(() => import("./pages/OutputLogs"));
+const Configurations = lazy(() => import("./pages/Configurations"));
+const Settings = lazy(() => import("./pages/Settings"));
+const ProfileSettings = lazy(() => import("./pages/ProfileSettings"));
+const Loading = lazy(() => import("./pages/Loading"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const UserManagement = lazy(() => import("@/components/UserManagement"));
+
+/**
+ * The fallback deliberately matches the loading screen pages/Home.tsx shows
+ * while it resolves the session, so a cold visit reads as one continuous wait
+ * rather than two different spinners swapping places.
+ */
+function RouteFallback() {
+  return (
+    <Center h="100vh">
+      <Loader size="lg" color="blue" />
+    </Center>
+  );
+}
+
+/**
+ * There is no QueryClientProvider anywhere else in the tree, so until the
+ * routes below existed every hook in useInventory.ts would have thrown on
+ * first render. Options match the ones this app shipped with.
+ */
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -47,96 +61,67 @@ const queryClient = new QueryClient({
   },
 });
 
-const theme = createTheme({ defaultColorScheme: 'auto' });
+/**
+ * ProtectedRoute and AdminRoute take children rather than rendering an
+ * <Outlet/> themselves, so they cannot be used directly as layout routes.
+ * These two adapters bridge that without changing the guards, which are also
+ * used as plain wrappers elsewhere (see pages/Home.tsx).
+ */
+function ProtectedShell() {
+  return (
+    <ProtectedRoute>
+      <AppLayout />
+    </ProtectedRoute>
+  );
+}
+
+function AdminShell() {
+  return (
+    <AdminRoute>
+      <AdminLayout />
+    </AdminRoute>
+  );
+}
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <MantineProvider theme={theme}>
-      <Notifications />
-      <BrowserRouter>
-        <AuthCallbackRedirector />
-        <AuthProvider>
-          <Routes>
-            {/* Public routes */}
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/accept-invitation" element={<AcceptInvitation />} />
-            <Route path="/legal/terms" element={<LegalTerms />} />
-            <Route path="/legal/privacy" element={<LegalPrivacy />} />
+    <AuthProvider>
+      {/* BrowserRouter lives in main.tsx; nesting a second one here would
+          silently break navigation. */}
+      <AuthCallbackRedirector />
+      <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        {/* Public */}
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/accept-invitation" element={<Login />} />
+        <Route path="/legal/terms" element={<LegalTerms />} />
+        <Route path="/legal/privacy" element={<LegalPrivacy />} />
+        <Route path="/loading" element={<Loading />} />
 
-            {/* Setup wizard — auth + admin required */}
-            <Route
-              path="/setup"
-              element={
-                <ProtectedRoute>
-                  <AdminRoute>
-                    <SetupWizard />
-                  </AdminRoute>
-                </ProtectedRoute>
-              }
-            />
+        {/* Signed in, inside the app shell */}
+        <Route element={<ProtectedShell />}>
+          <Route path="/scanner" element={<Scanner />} />
+          <Route path="/locations" element={<Locations />} />
+          <Route path="/logs/input" element={<InputLogs />} />
+          <Route path="/logs/output" element={<OutputLogs />} />
+          <Route path="/configurations" element={<Configurations />} />
+          <Route path="/manage" element={<Settings />} />
+          <Route path="/profile-settings" element={<ProfileSettings />} />
+        </Route>
 
-            {/* Protected routes */}
-            <Route
-              element={
-                <ProtectedRoute>
-                  <AppLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route path="/profile-settings" element={<ProfileSettings />} />
-              <Route
-                path="/scanner"
-                element={
-                  <WriteAccessRoute>
-                    <Scanner />
-                  </WriteAccessRoute>
-                }
-              />
-              <Route path="/logs" element={<Navigate to="/logs/output" replace />} />
-              <Route path="/logs/output" element={<OutputLogs />} />
-              <Route path="/logs/input" element={<InputLogs />} />
-              <Route
-                path="/manage"
-                element={
-                  <AdminRoute>
-                    <Manage />
-                  </AdminRoute>
-                }
-              />
-              <Route
-                path="/configurations"
-                element={
-                  <AdminRoute>
-                    <Configurations />
-                  </AdminRoute>
-                }
-              />
-              <Route path="/serial-batch" element={<SerialBatch />} />
-              <Route path="/purchase-orders" element={<PurchaseOrders />} />
-              <Route
-                path="/locations"
-                element={
-                  <WriteAccessRoute>
-                    <Locations />
-                  </WriteAccessRoute>
-                }
-              />
-              <Route path="/bundles" element={<Bundles />} />
-              <Route path="/reports" element={<ScheduledReports />} />
-            </Route>
-            <Route path="/admin" element={<PlatformAdminRoute><AdminLayout /></PlatformAdminRoute>}>
-              <Route index element={<Navigate to="/admin/accounts" replace />} />
-              <Route path="accounts" element={<AdminAccounts />} />
-              <Route path="statistics" element={<AdminStatistics />} />
-              <Route path="admins" element={<AdminAdmins />} />
-            </Route>
-            {/* 404 */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </AuthProvider>
-      </BrowserRouter>
-    </MantineProvider>
+        {/* Organisation admin. AdminLayout also links to /admin/statistics and
+            /admin/admins, but src/pages/admin/ is empty, so those two have no
+            page to route to yet and fall through to NotFound. */}
+        <Route element={<AdminShell />}>
+          <Route path="/admin" element={<Navigate to="/admin/accounts" replace />} />
+          <Route path="/admin/accounts" element={<UserManagement />} />
+        </Route>
+
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+      </Suspense>
+    </AuthProvider>
   </QueryClientProvider>
 );
 

@@ -33,7 +33,7 @@ export function useCreateItem() {
  return useMutation({
  mutationFn: async (item: any) => {
  if (!currentOrg) throw new Error("No organization selected");
- const res = await fetch("/api/inventory", {
+ const res = await fetch("/api/inventory/items", {
  method: "POST",
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify({ ...item, organizationId: currentOrg.id }),
@@ -55,7 +55,7 @@ export function useUpdateItem() {
  const queryClient = useQueryClient();
  return useMutation({
  mutationFn: async ({ item_code, updates }: { item_code: string; updates: any }) => {
- const res = await fetch(`/api/inventory/${item_code}`, {
+ const res = await fetch(`/api/inventory/items/${encodeURIComponent(item_code)}`, {
  method: "PATCH",
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify(updates),
@@ -77,7 +77,7 @@ export function useDeleteItem() {
  const queryClient = useQueryClient();
  return useMutation({
  mutationFn: async (item_code: string) => {
- const res = await fetch(`/api/inventory/${item_code}`, { method: "DELETE" });
+ const res = await fetch(`/api/inventory/items/${encodeURIComponent(item_code)}`, { method: "DELETE" });
  if (!res.ok) throw new Error("Failed to delete item");
  },
  onSuccess: () => {
@@ -169,14 +169,22 @@ export function useDeleteProject() {
 }
 
 // Transaction Logs
+// These are the *filters* the log pages build, not the shape of a log record.
+// The snake_case names that used to live here (entry_type, item_code, …) are
+// fields of TransactionLog in types/inventory.ts — a different type — and no
+// caller ever passed them, so every filter below is camelCase like its callers.
 export interface TransactionLogFilters {
  period?: LogPeriod;
- customStartDate?: string;
- customEndDate?: string;
- entry_type?: string;
- item_code?: string;
- user_id?: string;
- project_id?: string;
+ /** InputLogs shows only the restock side of the ledger. */
+ type?: "restock" | "checkout";
+ /** A single entry type, when the page filters down to one. */
+ entryType?: string;
+ /** A set of entry types; OutputLogs lists checkouts and returns together. */
+ entryTypes?: ("checkout" | "return")[];
+ category?: string;
+ projectId?: string;
+ itemCode?: string;
+ userId?: string;
 }
 
 export function useTransactionLogs(filters?: TransactionLogFilters) {
@@ -186,12 +194,21 @@ export function useTransactionLogs(filters?: TransactionLogFilters) {
  queryFn: async () => {
  if (!currentOrg) return [];
  const params = new URLSearchParams({ orgId: currentOrg.id });
- if (filters?.period) params.set("period", filters.period);
- if (filters?.customStartDate) params.set("startDate", filters.customStartDate);
- if (filters?.customEndDate) params.set("endDate", filters.customEndDate);
- if (filters?.entry_type) params.set("entryType", filters.entry_type);
- if (filters?.item_code) params.set("itemCode", filters.item_code);
- 
+ // A LogPeriod is a committed {startDate, endDate} pair, not a named preset,
+ // so it travels as the same two query params the custom range uses.
+ if (filters?.period) {
+ params.set("startDate", filters.period.startDate);
+ params.set("endDate", filters.period.endDate);
+ }
+ if (filters?.type) params.set("type", filters.type);
+ if (filters?.entryType) params.set("entryType", filters.entryType);
+ // Repeated key rather than a joined string so the server reads it as a list.
+ for (const entryType of filters?.entryTypes ?? []) params.append("entryType", entryType);
+ if (filters?.category) params.set("category", filters.category);
+ if (filters?.projectId) params.set("projectId", filters.projectId);
+ if (filters?.itemCode) params.set("itemCode", filters.itemCode);
+ if (filters?.userId) params.set("userId", filters.userId);
+
  const res = await fetch(`/api/inventory/logs?${params}`);
  if (!res.ok) throw new Error("Failed to fetch logs");
  return res.json();
@@ -222,7 +239,12 @@ export function useCategories() {
  queryKey: ["categories", currentOrg?.id],
  queryFn: async () => {
  if (!currentOrg) return [];
- const res = await fetch(`/api/inventory/categories?orgId=${currentOrg.id}`);
+ // The catalogue route, not /api/inventory/categories. That one returns the
+ // bare category strings currently in use, while every consumer here reads
+ // `category.name` — so each Select option came out as { value: undefined },
+ // and Mantine threw "Each option must have value property", taking the
+ // whole Dashboard and Output Log pages down with it.
+ const res = await fetch(`/api/categories`, { credentials: "include" });
  if (!res.ok) throw new Error("Failed to fetch categories");
  return res.json();
  },
@@ -257,6 +279,69 @@ export function useLocations() {
  return res.json();
  },
  enabled: !!currentOrg,
+ });
+}
+
+export function useCreateLocation() {
+ const queryClient = useQueryClient();
+ const { currentOrg } = useAuth();
+ return useMutation({
+ mutationFn: async (location: any) => {
+ if (!currentOrg) throw new Error("No organization selected");
+ const res = await fetch("/api/locations", {
+ method: "POST",
+ headers: { "Content-Type": "application/json" },
+ body: JSON.stringify({ ...location, organizationId: currentOrg.id }),
+ });
+ if (!res.ok) throw new Error("Failed to create location");
+ return res.json();
+ },
+ onSuccess: () => {
+ queryClient.invalidateQueries({ queryKey: ["locations"] });
+ notifications.show({ title: "Success", message: "Location created", color: "green" });
+ },
+ onError: (e: any) => {
+ notifications.show({ title: "Error", message: e.message, color: "red" });
+ },
+ });
+}
+
+export function useUpdateLocation() {
+ const queryClient = useQueryClient();
+ return useMutation({
+ mutationFn: async ({ id, ...updates }: { id: string } & Record<string, unknown>) => {
+ const res = await fetch(`/api/locations/${id}`, {
+ method: "PATCH",
+ headers: { "Content-Type": "application/json" },
+ body: JSON.stringify(updates),
+ });
+ if (!res.ok) throw new Error("Failed to update location");
+ return res.json();
+ },
+ onSuccess: () => {
+ queryClient.invalidateQueries({ queryKey: ["locations"] });
+ notifications.show({ title: "Success", message: "Location updated", color: "green" });
+ },
+ onError: (e: any) => {
+ notifications.show({ title: "Error", message: e.message, color: "red" });
+ },
+ });
+}
+
+export function useDeleteLocation() {
+ const queryClient = useQueryClient();
+ return useMutation({
+ mutationFn: async (id: string) => {
+ const res = await fetch(`/api/locations/${id}`, { method: "DELETE" });
+ if (!res.ok) throw new Error("Failed to delete location");
+ },
+ onSuccess: () => {
+ queryClient.invalidateQueries({ queryKey: ["locations"] });
+ notifications.show({ title: "Success", message: "Location deleted", color: "green" });
+ },
+ onError: (e: any) => {
+ notifications.show({ title: "Error", message: e.message, color: "red" });
+ },
  });
 }
 
@@ -317,5 +402,279 @@ export function useScheduledReports() {
  return res.json();
  },
  enabled: !!currentOrg,
+ });
+}
+// Scanner helpers
+// A scan is an imperative lookup of one code at the moment the trigger fires,
+// which is a mutation, not a query. It was written as a permanently disabled
+// query with a hand-rolled queryKey, and its only caller already awaits
+// mutateAsync(code).
+export function useLookupItemByCode() {
+ const { currentOrg } = useAuth();
+ return useMutation({
+ mutationFn: async (code: string) => {
+ if (!currentOrg || !code) return null;
+ const res = await fetch(
+ `/api/inventory/items/${encodeURIComponent(code)}?orgId=${currentOrg.id}`
+ );
+ if (!res.ok) throw new Error(`No item found for code ${code}`);
+ return res.json();
+ },
+ });
+}
+
+export function useCheckoutItemsBatch() {
+ const queryClient = useQueryClient();
+ const { currentOrg } = useAuth();
+ return useMutation({
+ // The project travels with the batch. It was declared as a bare items
+ // array, so the caller's project_id was dropped before the request was
+ // built — and tying stock to the job that consumed it is the point of
+ // checking out at all.
+ mutationFn: async ({
+ project_id,
+ items,
+ }: {
+ project_id: string;
+ items: { item_code: string; quantity: number }[];
+ }) => {
+ if (!currentOrg) throw new Error("No organization selected");
+ const res = await fetch("/api/inventory/checkout-batch", {
+ method: "POST",
+ headers: { "Content-Type": "application/json" },
+ body: JSON.stringify({ items, project_id, organizationId: currentOrg.id }),
+ });
+ if (!res.ok) throw new Error("Failed to checkout items");
+ return res.json();
+ },
+ onSuccess: () => {
+ queryClient.invalidateQueries({ queryKey: ["items"] });
+ queryClient.invalidateQueries({ queryKey: ["transactionLogs"] });
+ notifications.show({ title: "Success", message: "Items checked out", color: "green" });
+ },
+ onError: (e: any) => {
+ notifications.show({ title: "Error", message: e.message, color: "red" });
+ },
+ });
+}
+// Returns
+export function useReturnItem() {
+ const queryClient = useQueryClient();
+ const { currentOrg } = useAuth();
+ return useMutation({
+ mutationFn: async (data: any) => {
+ if (!currentOrg) throw new Error("No organization selected");
+ const res = await fetch("/api/inventory/return", {
+ method: "POST",
+ headers: { "Content-Type": "application/json" },
+ body: JSON.stringify({ ...data, organizationId: currentOrg.id }),
+ });
+ if (!res.ok) throw new Error("Failed to process return");
+ return res.json();
+ },
+ onSuccess: () => {
+ queryClient.invalidateQueries({ queryKey: ["items"] });
+ queryClient.invalidateQueries({ queryKey: ["transactionLogs"] });
+ notifications.show({ title: "Success", message: "Return processed", color: "green" });
+ },
+ onError: (e: any) => {
+ notifications.show({ title: "Error", message: e.message, color: "red" });
+ },
+ });
+}
+
+// Scanner asks for the allocations of one scanned item, so the code is part of
+// the request and the cache key. Without an item code there is nothing to ask
+// for, which is why the query stays disabled rather than fetching every
+// allocation in the org.
+export function useItemReturnAllocations(itemCode?: string) {
+ const { currentOrg } = useAuth();
+ return useQuery({
+ queryKey: ["returnAllocations", currentOrg?.id, itemCode],
+ queryFn: async () => {
+ if (!currentOrg || !itemCode) return [];
+ const params = new URLSearchParams({ orgId: currentOrg.id, itemCode });
+ const res = await fetch(`/api/inventory/returns/allocations?${params}`);
+ if (!res.ok) throw new Error("Failed to fetch return allocations");
+ return res.json();
+ },
+ enabled: !!currentOrg && !!itemCode,
+ });
+}
+// Project helpers
+
+// The org-configurable noun for "Projects" (some sites call them Jobs, Work
+// Orders, Sites). Every caller destructures { data, isLoading }, so this is a
+// query, not the id-to-name resolver a migration stub once put here.
+//
+// It reads the generic key-value settings map that GET /api/settings returns
+// rather than a per-key endpoint, because that map is the only settings route
+// the server actually defines (server/src/routes/settings.ts).
+export const PROJECT_LABEL_KEY = "projectLabel";
+export const DEFAULT_PROJECT_LABEL = "Projects";
+
+export function useProjectLabel() {
+ const settingsQuery = useSettings();
+ const raw = settingsQuery.data?.[PROJECT_LABEL_KEY];
+ return {
+ ...settingsQuery,
+ data: typeof raw === "string" && raw.trim() ? raw : DEFAULT_PROJECT_LABEL,
+ };
+}
+// Transaction Logs
+export function useUpdateTransactionLog() {
+ const queryClient = useQueryClient();
+ return useMutation({
+ // The edit dialog sends the changed fields alongside the id rather than
+ // nested under an `updates` key, so take the id out and PATCH the rest.
+ mutationFn: async ({ id, ...updates }: { id: string } & Record<string, unknown>) => {
+ const res = await fetch(`/api/inventory/logs/${id}`, {
+ method: "PATCH",
+ headers: { "Content-Type": "application/json" },
+ body: JSON.stringify(updates),
+ });
+ if (!res.ok) throw new Error("Failed to update transaction log");
+ return res.json();
+ },
+ onSuccess: () => {
+ queryClient.invalidateQueries({ queryKey: ["transactionLogs"] });
+ notifications.show({ title: "Success", message: "Log updated", color: "green" });
+ },
+ onError: (e: any) => {
+ notifications.show({ title: "Error", message: e.message, color: "red" });
+ },
+ });
+}
+// Transaction Log Date Bounds
+// Bounds are the earliest and latest log the *current filters* can reach, so
+// the period picker offers a range that actually contains records. Passing the
+// non-date filters is what makes that true; ignoring them would advertise
+// dates the filtered list cannot show.
+export function useTransactionLogDateBounds(filters?: TransactionLogFilters) {
+ const { currentOrg } = useAuth();
+ return useQuery({
+ queryKey: ["transactionLogDateBounds", currentOrg?.id, filters],
+ queryFn: async () => {
+ if (!currentOrg) return null;
+ const params = new URLSearchParams({ orgId: currentOrg.id });
+ if (filters?.type) params.set("type", filters.type);
+ if (filters?.entryType) params.set("entryType", filters.entryType);
+ for (const entryType of filters?.entryTypes ?? []) params.append("entryType", entryType);
+ if (filters?.category) params.set("category", filters.category);
+ if (filters?.projectId) params.set("projectId", filters.projectId);
+ if (filters?.itemCode) params.set("itemCode", filters.itemCode);
+ if (filters?.userId) params.set("userId", filters.userId);
+ const res = await fetch(`/api/inventory/logs/date-bounds?${params}`);
+ if (!res.ok) throw new Error("Failed to fetch date bounds");
+ return res.json();
+ },
+ enabled: !!currentOrg,
+ });
+}
+// ABC Thresholds
+export function useABCThresholds() {
+ const { currentOrg } = useAuth();
+ return useQuery({
+ queryKey: ["abcThresholds", currentOrg?.id],
+ queryFn: async () => {
+ if (!currentOrg) return null;
+ const res = await fetch(`/api/settings/abc-thresholds?orgId=${currentOrg.id}`);
+ if (!res.ok) throw new Error("Failed to fetch ABC thresholds");
+ return res.json();
+ },
+ enabled: !!currentOrg,
+ });
+}
+
+export function useUpdateABCThresholds() {
+ const queryClient = useQueryClient();
+ const { currentOrg } = useAuth();
+ return useMutation({
+ mutationFn: async (thresholds: any) => {
+ if (!currentOrg) throw new Error("No organization selected");
+ const res = await fetch("/api/settings/abc-thresholds", {
+ method: "POST",
+ headers: { "Content-Type": "application/json" },
+ body: JSON.stringify({ ...thresholds, organizationId: currentOrg.id }),
+ });
+ if (!res.ok) throw new Error("Failed to update ABC thresholds");
+ return res.json();
+ },
+ onSuccess: () => {
+ queryClient.invalidateQueries({ queryKey: ["abcThresholds"] });
+ notifications.show({ title: "Success", message: "ABC thresholds updated", color: "green" });
+ },
+ onError: (e: any) => {
+ notifications.show({ title: "Error", message: e.message, color: "red" });
+ },
+ });
+}
+
+// Project Label Update
+export function useUpdateProjectLabel() {
+ const queryClient = useQueryClient();
+ return useMutation({
+ // Takes the label itself: this renames the concept for the whole org, it
+ // does not relabel one project. PUT /api/settings upserts the key-value
+ // pairs it is given and leaves every other setting alone.
+ mutationFn: async (label: string) => {
+ const res = await fetch(`/api/settings`, {
+ method: "PUT",
+ headers: { "Content-Type": "application/json" },
+ body: JSON.stringify({ [PROJECT_LABEL_KEY]: label }),
+ });
+ if (!res.ok) throw new Error("Failed to update project label");
+ return res.json();
+ },
+ onSuccess: () => {
+ queryClient.invalidateQueries({ queryKey: ["settings"] });
+ notifications.show({ title: "Success", message: "Project label updated", color: "green" });
+ },
+ onError: (e: any) => {
+ notifications.show({ title: "Error", message: e.message, color: "red" });
+ },
+ });
+}
+// --- Outbound email configuration ---
+
+export interface EmailSettingsView {
+ /** The stored key is never returned; only whether one exists. */
+ hasResendApiKey: boolean;
+ from?: string;
+}
+
+export function useEmailSettings() {
+ const { currentOrg } = useAuth();
+ return useQuery({
+ queryKey: ["emailSettings", currentOrg?.id],
+ queryFn: async (): Promise<EmailSettingsView> => {
+ const res = await fetch("/api/settings/email", { credentials: "include" });
+ if (!res.ok) throw new Error("Failed to fetch email settings");
+ return res.json();
+ },
+ enabled: !!currentOrg,
+ });
+}
+
+export function useUpdateEmailSettings() {
+ const queryClient = useQueryClient();
+ return useMutation({
+ mutationFn: async (values: { resendApiKey?: string; from?: string }) => {
+ const res = await fetch("/api/settings/email", {
+ method: "PUT",
+ headers: { "Content-Type": "application/json" },
+ credentials: "include",
+ body: JSON.stringify(values),
+ });
+ if (!res.ok) throw new Error("Failed to save email settings");
+ return res.json();
+ },
+ onSuccess: () => {
+ queryClient.invalidateQueries({ queryKey: ["emailSettings"] });
+ notifications.show({ title: "Saved", message: "Email settings updated", color: "green" });
+ },
+ onError: (e: any) => {
+ notifications.show({ title: "Error", message: e.message, color: "red" });
+ },
  });
 }

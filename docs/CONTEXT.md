@@ -30,7 +30,7 @@ You are working on **InventoryCTRL**, a pre-launch MVP SaaS for SMB inventory ma
 ### Data Model (Key Tables)
 
 | Table | Purpose | Key Columns |
-|---|---|---|
+| --- | --- | --- |
 | `organizations` | Tenant root | id, name, subscription_status, trial_ends_at, pending_downgrade_plan |
 | `profiles` | Users within org | id, organization_id, role, full_name |
 | `items` | Inventory items | item_code (PK), organization_id, description, category, vendor_id, amount, initial_quantity, restock_level, optimal_inventory, unit_value, abc_curve |
@@ -52,7 +52,7 @@ You are working on **InventoryCTRL**, a pre-launch MVP SaaS for SMB inventory ma
 ### Subscription Plans (source of truth: `src/lib/planCatalog.ts`)
 
 | Plan | Price | Max Users | Max Items |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Trial | Free (14 days) | 5 | 200 |
 | Starter | $59.99/mo | 5 | 200 |
 | Business | $99.99/mo | 25 | 700 |
@@ -63,7 +63,7 @@ All plans include: unlimited transactions, QR scanning, ABC classification, tran
 ### Page Map (14 pages in `src/pages/`)
 
 | Route | Page | Access | Description |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `/login` | Login | Public | Sign in, sign up, forgot/reset password, CAPTCHA |
 | `/accept-invitation` | AcceptInvitation | Public | Join an org via invitation token |
 | `/subscribe` | Subscribe | Auth | Plan selection, trial start, Stripe checkout |
@@ -110,7 +110,7 @@ All plans include: unlimited transactions, QR scanning, ABC classification, tran
 ## Key Decisions Log
 
 | Date | Decision | Context |
-|------|----------|---------|
+| ------ | ---------- | --------- |
 | 2026-03-29 | Generated 6 Remotion marketing videos | Created promotional videos using Remotion following the scene breakdowns in `remotion-video-prompts.md`. Videos match actual app UI with proper Tailwind colors (Slate-900 background, Blue-500 primary, ABC classification colors). Videos are 30-60s each covering Hero, Scanner, Dashboard, Team Management, Billing, and Manage workflows. |
 
 ## Repo State Notes

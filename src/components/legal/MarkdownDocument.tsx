@@ -1,4 +1,5 @@
 import { Fragment, useMemo, type ReactNode } from "react";
+import { Anchor, Code, Divider, List, Stack, Text, Title } from "@mantine/core";
 
 type Block =
   | { type: "heading"; level: 1 | 2 | 3; text: string }
@@ -237,36 +238,36 @@ function parseInlineMarkdown(text: string): InlineToken[] {
 function renderInlineMarkdown(text: string): ReactNode[] {
   return parseInlineMarkdown(text).map((token, index) => {
     if (token.type === "strong") {
-      return <strong key={index} className="font-semibold text-foreground">{token.text}</strong>;
+      return <Text key={index} component="strong" inherit fw={600}>{token.text}</Text>;
     }
 
     if (token.type === "emphasis") {
-      return <em key={index} className="italic">{token.text}</em>;
+      return <Text key={index} component="em" inherit fs="italic">{token.text}</Text>;
     }
 
     if (token.type === "code") {
       return (
-        <code
-          key={index}
-          className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.92em] text-foreground"
-        >
+        <Code key={index} fz="0.92em">
           {token.text}
-        </code>
+        </Code>
       );
     }
 
     if (token.type === "link") {
       const isExternal = token.href.startsWith("http://") || token.href.startsWith("https://") || token.href.startsWith("mailto:");
       return (
-        <a
+        <Anchor
           key={index}
           href={token.href}
-          className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+          inherit
+          fw={500}
+          underline="always"
+          style={{ textUnderlineOffset: 4 }}
           target={isExternal ? "_blank" : undefined}
           rel={isExternal ? "noreferrer" : undefined}
         >
           {token.text}
-        </a>
+        </Anchor>
       );
     }
 
@@ -278,62 +279,62 @@ export function MarkdownDocument({ markdown }: { markdown: string }) {
   const blocks = useMemo(() => parseMarkdown(markdown), [markdown]);
 
   return (
-    <div className="space-y-5 text-sm leading-7 text-foreground/90">
+    <Stack gap="lg" maw={680} fz="sm" lh="1.75rem">
       {blocks.map((block, index) => {
         if (block.type === "heading") {
           if (block.level === 1) {
             return (
-              <h1 key={index} className="text-2xl font-semibold text-foreground">
+              <Title key={index} order={1} fz={24} fw={600}>
                 {block.text}
-              </h1>
+              </Title>
             );
           }
 
           if (block.level === 2) {
             return (
-              <h2 key={index} className="pt-2 text-xl font-semibold text-foreground">
+              <Title key={index} order={2} fz={20} fw={600} pt="xs">
                 {block.text}
-              </h2>
+              </Title>
             );
           }
 
           return (
-            <h3 key={index} className="text-base font-semibold uppercase tracking-wide text-foreground/80">
+            <Title key={index} order={3} fz={16} fw={600} tt="uppercase" style={{ letterSpacing: "0.025em" }}>
               {block.text}
-            </h3>
+            </Title>
           );
         }
 
         if (block.type === "unordered-list") {
           return (
-            <ul key={index} className="ml-5 list-disc space-y-2 text-muted-foreground">
+            <List key={index} spacing="xs" c="dimmed" withPadding>
               {block.items.map((item, itemIndex) => (
-                <li key={`${index}-${itemIndex}`}>{renderInlineMarkdown(item)}</li>
+                <List.Item key={`${index}-${itemIndex}`}>{renderInlineMarkdown(item)}</List.Item>
               ))}
-            </ul>
+            </List>
           );
         }
 
         if (block.type === "ordered-list") {
           return (
-            <ol key={index} className="ml-5 list-decimal space-y-2 text-muted-foreground">
+            <List key={index} type="ordered" spacing="xs" c="dimmed" withPadding>
               {block.items.map((item, itemIndex) => (
-                <li key={`${index}-${itemIndex}`}>{renderInlineMarkdown(item)}</li>
+                <List.Item key={`${index}-${itemIndex}`}>{renderInlineMarkdown(item)}</List.Item>
               ))}
-            </ol>
+            </List>
           );
         }
 
         if (block.type === "horizontal-rule") {
-          return <hr key={index} className="border-border/70" />;
+          return <Divider key={index} />;
         }
 
         return (
-          <p key={index} className="text-muted-foreground">
+          <Text key={index} inherit c="dimmed">
             {renderInlineMarkdown(block.text)}
-          </p>
+          </Text>
         );
       })}
-    </div>
+    </Stack>
   );
 }

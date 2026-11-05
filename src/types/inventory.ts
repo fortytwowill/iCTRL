@@ -33,6 +33,9 @@ export interface Item {
   location_id: string | null;
   updated_at: string;
   vendors?: Pick<Vendor, "id" | "name" | "contact_info"> | null;
+  // Present on items nested inside a transaction log, which the log tables
+  // read as log.items.locations.name.
+  locations?: { id: string; name: string } | null;
 }
 
 export interface Project {
@@ -81,6 +84,17 @@ export interface ABCThresholds {
   B: number;
   C: number;
 }
+
+/**
+ * Percent-of-optimal levels below which an item counts as low stock, per ABC
+ * class. A-class items are the costly, critical ones, so they trip earliest.
+ *
+ * These were duplicated across four files with two different sets of numbers
+ * ({A:30,B:20,C:10} in the pages, {A:10,B:15,C:20} in the banner and on the
+ * server), which meant the dashboard tiles and the low-stock banner could
+ * disagree about the same item until the org's saved settings loaded.
+ */
+export const DEFAULT_ABC_THRESHOLDS: ABCThresholds = { A: 10, B: 15, C: 20 };
 
 export interface Settings {
   id: string;

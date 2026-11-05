@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from './render';
 import { LogPeriodPicker } from '../components/common/LogPeriodPicker';
 import { LogDateBounds, LogPeriod } from '../lib/logPeriod';
 
@@ -79,8 +79,10 @@ describe('LogPeriodPicker', () => {
  it('draft selection does not commit until Apply is clicked', async () => {
  render(<LogPeriodPicker {...defaultProps} />);
  fireEvent.click(screen.getByText('Period: All dates'));
- 
- const startInput = screen.getByLabelText('Start date');
+
+ // The dialog is a Mantine Modal: it portals and transitions in, so its
+ // contents are not in the document on the tick the trigger is clicked.
+ const startInput = await screen.findByLabelText('Start date');
  const endInput = screen.getByLabelText('End date');
  fireEvent.change(startInput, { target: { value: '2026-01-01' } });
  fireEvent.change(endInput, { target: { value: '2026-01-31' } });
@@ -96,8 +98,8 @@ describe('LogPeriodPicker', () => {
  it('Apply commits both complete dates', async () => {
  render(<LogPeriodPicker {...defaultProps} />);
  fireEvent.click(screen.getByText('Period: All dates'));
- 
- const startInput = screen.getByLabelText('Start date');
+
+ const startInput = await screen.findByLabelText('Start date');
  const endInput = screen.getByLabelText('End date');
  fireEvent.change(startInput, { target: { value: '2026-01-01' } });
  fireEvent.change(endInput, { target: { value: '2026-01-31' } });
@@ -110,8 +112,8 @@ describe('LogPeriodPicker', () => {
  it('same-day Apply works', async () => {
  render(<LogPeriodPicker {...defaultProps} />);
  fireEvent.click(screen.getByText('Period: All dates'));
- 
- const startInput = screen.getByLabelText('Start date');
+
+ const startInput = await screen.findByLabelText('Start date');
  const endInput = screen.getByLabelText('End date');
  fireEvent.change(startInput, { target: { value: '2026-06-15' } });
  fireEvent.change(endInput, { target: { value: '2026-06-15' } });
@@ -124,8 +126,8 @@ describe('LogPeriodPicker', () => {
  it('reversed dates disable Apply with labelled error', async () => {
  render(<LogPeriodPicker {...defaultProps} />);
  fireEvent.click(screen.getByText('Period: All dates'));
- 
- const startInput = screen.getByLabelText('Start date');
+
+ const startInput = await screen.findByLabelText('Start date');
  const endInput = screen.getByLabelText('End date');
  fireEvent.change(startInput, { target: { value: '2026-01-31' } });
  fireEvent.change(endInput, { target: { value: '2026-01-01' } });
@@ -134,22 +136,25 @@ describe('LogPeriodPicker', () => {
  await waitFor(() => {
  expect(screen.getByText('End date must be on or after start date.')).toBeInTheDocument();
  });
- expect(screen.getByText('Apply period')).toBeDisabled();
+ // Query the button, not its label: jest-dom's toBeDisabled only walks up
+ // through form elements, so a Mantine Button's inner <span> reports itself
+ // as enabled no matter what the surrounding <button> is doing.
+ expect(screen.getByRole('button', { name: 'Apply period' })).toBeDisabled();
  });
 
  it('missing dates disable Apply', async () => {
  render(<LogPeriodPicker {...defaultProps} />);
  fireEvent.click(screen.getByText('Period: All dates'));
- 
- expect(screen.getByText('Apply period')).toBeDisabled();
+
+ expect(await screen.findByRole('button', { name: 'Apply period' })).toBeDisabled();
  });
 
  it('All dates clears only the period', async () => {
  const value: LogPeriod = { startDate: '2026-01-01', endDate: '2026-01-31' };
  render(<LogPeriodPicker {...defaultProps} value={value} />);
  fireEvent.click(screen.getByText(/Period: Jan 1, 2026/));
- 
- fireEvent.click(screen.getByText('All dates'));
+
+ fireEvent.click(await screen.findByText('All dates'));
  
  expect(mockOnChange).toHaveBeenCalledWith(undefined);
  });
@@ -159,7 +164,7 @@ describe('LogPeriodPicker', () => {
  fireEvent.click(screen.getByText('Period: All dates'));
  
  // Set a date to initialize draftMonth
- const startInput = screen.getByLabelText('Start date');
+ const startInput = await screen.findByLabelText('Start date');
  fireEvent.change(startInput, { target: { value: '2026-01-01' } });
  
  // Verify jump controls are present

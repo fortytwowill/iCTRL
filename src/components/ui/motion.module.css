@@ -1,0 +1,90 @@
+/*
+ * Animations and hover affordances recovered from the deleted src/index.css
+ * (see commit 98ac31e^). They were referenced by bare class names that stopped
+ * resolving when Tailwind and index.css were removed, so every one of these
+ * was silently inert.
+ *
+ * The original file killed motion with a blanket
+ * `* { animation-duration: 0.001ms !important }` under prefers-reduced-motion.
+ * That also destroys feedback the user needs, so each rule below opts out
+ * individually: decorative and infinite motion stops, state changes stay.
+ */
+
+.pageEnter {
+  animation: page-enter 220ms ease-out;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.successFlash {
+  animation: success-flash 0.45s ease-out;
+}
+
+@keyframes success-flash {
+  0% {
+    background-color: var(--mantine-color-green-light);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.statusPulse {
+  animation: status-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes status-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Row and card hover feedback. Inline styles cannot express :hover, which is
+   why the Tailwind `hover:` variants had no replacement during conversion. */
+.hoverCard {
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.hoverCard:hover {
+  border-color: var(--mantine-primary-color-filled);
+}
+
+.hoverRow {
+  transition: background-color 150ms ease;
+}
+
+.hoverRow:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Entry and flash motion is decorative: drop it, keep the end state. */
+  .pageEnter,
+  .successFlash {
+    animation: none;
+  }
+
+  /* An infinite pulse is the worst offender for motion sensitivity. */
+  .statusPulse {
+    animation: none;
+  }
+
+  /* Hover still changes colour, it just stops easing. */
+  .hoverCard,
+  .hoverRow {
+    transition: none;
+  }
+}

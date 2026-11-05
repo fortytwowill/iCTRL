@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Camera, CameraOff, Keyboard } from "lucide-react";
-import { Button, TextInput, Text, Stack, Group } from "@mantine/core";
+import { Button, TextInput, Text, Stack, Group, Flex } from "@mantine/core";
 import { useItems } from "@/hooks/useInventory";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
@@ -135,7 +135,6 @@ function ScannerContainer({
         border: `2px dashed ${isScanning ? "var(--mantine-color-blue-filled)" : "var(--mantine-color-default-border)"}`,
         minHeight: 280,
       }}
-      className={isScanning ? "scanner-pulse" : undefined}
     >
       {/* The ONLY element html5-qrcode is allowed to mutate */}
       <div id={targetIdRef.current} style={{ position: "absolute", inset: 0 }} />
@@ -143,14 +142,14 @@ function ScannerContainer({
       {!isScanning && (
         <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "var(--mantine-color-gray-light-hover)" }}>
           <div style={{ textAlign: "center" }}>
-            <Camera size={48} style={{ margin: "0 auto 8px", color: "var(--mantine-color-dimmed)" }} className="animate-pulse" />
+            <Camera size={48} style={{ margin: "0 auto 8px", color: "var(--mantine-color-dimmed)" }} />
             <Text size="sm" c="dimmed">Starting camera...</Text>
           </div>
         </div>
       )}
 
       {isScanning && (
-        <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 4, background: "linear-gradient(to right, transparent, var(--mantine-color-blue-filled), transparent)" }} className="scan-line" />
+        <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 4, background: "linear-gradient(to right, transparent, var(--mantine-color-blue-filled), transparent)" }} />
       )}
     </div>
   );
@@ -268,7 +267,13 @@ export function BarcodeScanner({
 
       {/* Manual Entry */}
       {(!useCamera || !isActive) && (
-        <form onSubmit={handleManualSubmit} style={{ display: "flex", flexDirection: "column", gap: 8, position: "relative" }} className="sm:flex-row">
+        <Flex
+          component="form"
+          onSubmit={handleManualSubmit}
+          direction={{ base: "column", sm: "row" }}
+          gap={8}
+          style={{ position: "relative" }}
+        >
           <div style={{ position: "relative", flex: 1 }}>
             <TextInput
               value={manualCode}
@@ -320,7 +325,7 @@ export function BarcodeScanner({
           <Button type="submit" disabled={!manualCode.trim()}>
             Enter
           </Button>
-        </form>
+        </Flex>
       )}
     </Stack>
   );

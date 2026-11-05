@@ -1,0 +1,1106 @@
+import { Router, type Response } from "express";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte, sql, type SQL } from "drizzle-orm";
+import { db } from "../db/index.js";
+import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
+import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
+
+const router = Router();
+
+const ABC_CURVES = ["A", "B", "C"] as const;
+const TRANSACTION_TYPES = ["checkout", "restock"] as const;
+
+/** Every quantity column is int4, so anything larger is a caller mistake. */
+const INT4_MAX = 2147483647;
+
+/**
+ * Drizzle returns camelCase property names for snake_case columns, and the
+ * client reads these fields verbatim off the JSON (src/types/inventory.ts).
+ * Selecting through these maps is what keeps the wire format snake_case
+ * without a translation layer that could silently drop a renamed field.
+ */
+const ITEM_FIELDS = {
+  item_code: items.itemCode,
+  vendor_code: items.vendorCode,
+  vendor_id: items.vendorId,
+  category: items.category,
+  description: items.description,
+  amount: items.amount,
+  initial_quantity: items.initialQuantity,
+  restock_level: items.restockLevel,
+  abc_curve: items.abcCurve,
+  optimal_inventory: items.optimalInventory,
+  unit_value: items.unitValue,
+  reorder_point: items.reorderPoint,
+  location_id: items.locationId,
+  created_at: items.createdAt,
+  updated_at: items.updatedAt,
+};
+
+const VENDOR_FIELDS = {
+  id: vendors.id,
+  name: vendors.name,
+  contact_info: vendors.contactInfo,
+};
+
+const LOCATION_FIELDS = {
+  id: locations.id,
+  name: locations.name,
+};
+
+const LOG_FIELDS = {
+  id: transactionLogs.id,
+  user_id: transactionLogs.userId,
+  project_id: transactionLogs.projectId,
+  item_code: transactionLogs.itemCode,
+  quantity: transactionLogs.quantity,
+  transaction_type: transactionLogs.transactionType,
+  entry_type: transactionLogs.entryType,
+  created_at: transactionLogs.createdAt,
+};
+
+// Drizzle only nests a selection one level deep, so the item's own vendor and
+// location come back as siblings and are folded into `items` on the way out.
+const LOG_FIELDS_WITH_RELATIONS = {
+  ...LOG_FIELDS,
+  profile: {
+    id: user.id,
+    full_name: user.name,
+  },
+  projects: {
+    project_id: projects.projectId,
+    project_name: projects.projectName,
+    is_active: projects.isActive,
+    created_at: projects.createdAt,
+    updated_at: projects.updatedAt,
+  },
+  items: ITEM_FIELDS,
+  item_vendor: VENDOR_FIELDS,
+  item_location: LOCATION_FIELDS,
+};
+
+/**
+ * Checked out minus returned: what is still allocated and can come back.
+ * Returns count negatively instead of being filtered out, which is what makes
+ * this a running balance rather than a lifetime total.
+ */
+const OUTSTANDING_QUANTITY = sql<number>`coalesce(sum(case when ${transactionLogs.entryType} = 'return' then -${transactionLogs.quantity} else ${transactionLogs.quantity} end), 0)::int`;
+
+/** Thrown for caller mistakes inside a transaction so the catch can answer 400. */
+class RequestError extends Error {}
+
+/** Same idea as RequestError, for state the caller has to resolve first (409). */
+class ConflictError extends Error {}
+
+function toInt(value: unknown, { min }: { min: number }): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  if (!Number.isInteger(parsed) || parsed < min) return null;
+  // Rejected here rather than at insert time: past int4 the driver raises
+  // "integer out of range", which would answer a bad request with a 500.
+  if (parsed > INT4_MAX) return null;
+  return parsed;
+}
+
+/** A vendor id from the body is only usable if the caller's org owns it. */
+async function isOwnVendor(id: string, organizationId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: vendors.id })
+    .from(vendors)
+    .where(and(eq(vendors.organizationId, organizationId), eq(vendors.id, id)))
+    .limit(1);
+  return Boolean(row);
+}
+
+async function isOwnLocation(id: string, organizationId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: locations.id })
+    .from(locations)
+    .where(and(eq(locations.organizationId, organizationId), eq(locations.id, id)))
+    .limit(1);
+  return Boolean(row);
+}
+
+async function isOwnProject(projectId: string, organizationId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ projectId: projects.projectId })
+    .from(projects)
+    .where(and(eq(projects.organizationId, organizationId), eq(projects.projectId, projectId)))
+    .limit(1);
+  return Boolean(row);
+}
+
+function toDate(value: unknown): Date | null {
+  if (typeof value !== "string" && !(value instanceof Date)) return null;
+  const parsed = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function toTrimmedString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+/** Express 5 types every route param as string | string[]; ours are single. */
+function toRouteParam(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+}
+
+/** A repeated query param arrives as string[]; a single one as string. */
+function toStringList(value: unknown): string[] {
+  if (typeof value === "string") return value.trim() === "" ? [] : [value];
+  if (Array.isArray(value)) return value.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "");
+  return [];
+}
+
+type LogFilters = { ok: true; conditions: SQL[] } | { ok: false; message: string };
+
+/**
+ * Shared by GET /logs and GET /logs/date-bounds. The bounds endpoint honours
+ * every filter except the date range, because its whole job is to report the
+ * range the other filters can actually reach.
+ */
+function buildLogConditions(req: AuthRequest, options: { includeDateRange: boolean }): LogFilters {
+  const conditions: SQL[] = [eq(transactionLogs.organizationId, req.organizationId!)];
+
+  if (options.includeDateRange) {
+    if (req.query.startDate !== undefined) {
+      const startDate = toDate(req.query.startDate);
+      if (!startDate) return { ok: false, message: "Invalid startDate" };
+      conditions.push(gte(transactionLogs.createdAt, startDate));
+    }
+    if (req.query.endDate !== undefined) {
+      const endDate = toDate(req.query.endDate);
+      if (!endDate) return { ok: false, message: "Invalid endDate" };
+      conditions.push(lte(transactionLogs.createdAt, endDate));
+    }
+  }
+
+  const type = toTrimmedString(req.query.type);
+  if (type) {
+    if (!TRANSACTION_TYPES.includes(type as (typeof TRANSACTION_TYPES)[number])) {
+      return { ok: false, message: "Invalid type" };
+    }
+    conditions.push(eq(transactionLogs.transactionType, type));
+  }
+
+  const entryTypes = toStringList(req.query.entryType);
+  if (entryTypes.length > 0) {
+    conditions.push(inArray(transactionLogs.entryType, entryTypes));
+  }
+
+  // Category lives on the item, not the ledger row, so it filters through the
+  // joined items table that every log query already carries.
+  const category = toTrimmedString(req.query.category);
+  if (category) conditions.push(eq(items.category, category));
+
+  const projectId = toTrimmedString(req.query.projectId);
+  if (projectId) conditions.push(eq(transactionLogs.projectId, projectId));
+
+  const itemCode = toTrimmedString(req.query.itemCode);
+  if (itemCode) conditions.push(eq(transactionLogs.itemCode, itemCode));
+
+  const userId = toTrimmedString(req.query.userId);
+  if (userId) conditions.push(eq(transactionLogs.userId, userId));
+
+  return { ok: true, conditions };
+}
+
+router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const rows = await db
+      .select({ ...ITEM_FIELDS, vendors: VENDOR_FIELDS })
+      .from(items)
+      .leftJoin(
+        vendors,
+        and(
+          eq(vendors.id, items.vendorId),
+          eq(vendors.organizationId, req.organizationId!),
+        ),
+      )
+      .where(eq(items.organizationId, req.organizationId!))
+      .orderBy(asc(items.itemCode));
+
+    // An unmatched left join yields an all-null nested object rather than
+    // null, which would read as a present vendor with no name on the client.
+    res.json(rows.map((row) => ({ ...row, vendors: row.vendors?.id ? row.vendors : null })));
+  } catch (error) {
+    console.error("GET /api/inventory failed", error);
+    res.status(500).json({ error: "Failed to fetch items" });
+  }
+});
+
+router.get("/items/:itemCode", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const [row] = await db
+      .select({ ...ITEM_FIELDS, vendors: VENDOR_FIELDS })
+      .from(items)
+      .leftJoin(
+        vendors,
+        and(
+          eq(vendors.id, items.vendorId),
+          eq(vendors.organizationId, req.organizationId!),
+        ),
+      )
+      .where(
+        and(
+          eq(items.organizationId, req.organizationId!),
+          eq(items.itemCode, toRouteParam(req.params.itemCode)),
+        ),
+      )
+      .limit(1);
+
+    if (!row) {
+      res.status(404).json({ error: "Item not found" });
+      return;
+    }
+
+    res.json({ ...row, vendors: row.vendors?.id ? row.vendors : null });
+  } catch (error) {
+    console.error("GET /api/inventory/items/:itemCode failed", error);
+    res.status(500).json({ error: "Failed to fetch item" });
+  }
+});
+
+router.post("/items", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+
+    const itemCode = toTrimmedString(body.item_code);
+    if (!itemCode) {
+      res.status(400).json({ error: "item_code is required" });
+      return;
+    }
+
+    const amount = toInt(body.amount ?? 0, { min: 0 });
+    const initialQuantity = toInt(body.initial_quantity ?? amount ?? 0, { min: 0 });
+    const restockLevel = toInt(body.restock_level ?? 0, { min: 0 });
+    const optimalInventory = toInt(body.optimal_inventory ?? 0, { min: 0 });
+    const unitValue = toInt(body.unit_value ?? 0, { min: 0 });
+    if (
+      amount === null ||
+      initialQuantity === null ||
+      restockLevel === null ||
+      optimalInventory === null ||
+      unitValue === null
+    ) {
+      res.status(400).json({ error: "Numeric fields must be non-negative whole numbers" });
+      return;
+    }
+
+    let reorderPoint: number | null = null;
+    if (body.reorder_point !== undefined && body.reorder_point !== null) {
+      reorderPoint = toInt(body.reorder_point, { min: 0 });
+      if (reorderPoint === null) {
+        res.status(400).json({ error: "reorder_point must be a non-negative whole number" });
+        return;
+      }
+    }
+
+    const abcCurve = toTrimmedString(body.abc_curve) ?? "C";
+    if (!ABC_CURVES.includes(abcCurve as (typeof ABC_CURVES)[number])) {
+      res.status(400).json({ error: "abc_curve must be A, B or C" });
+      return;
+    }
+
+    const organizationId = req.organizationId!;
+
+    const vendorId = toTrimmedString(body.vendor_id);
+    if (vendorId && !(await isOwnVendor(vendorId, organizationId))) {
+      res.status(400).json({ error: "Unknown vendor_id" });
+      return;
+    }
+
+    const locationId = toTrimmedString(body.location_id);
+    if (locationId && !(await isOwnLocation(locationId, organizationId))) {
+      res.status(400).json({ error: "Unknown location_id" });
+      return;
+    }
+
+    const created = await db.transaction(async (tx) => {
+      // Checked rather than left to items_org_code_idx: a unique violation
+      // reaches the catch as an opaque driver error and answers 500.
+      const [clash] = await tx
+        .select({ itemCode: items.itemCode })
+        .from(items)
+        .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, itemCode)))
+        .limit(1);
+      if (clash) throw new ConflictError("An item with that item_code already exists");
+
+      const [row] = await tx
+        .insert(items)
+        .values({
+          id: crypto.randomUUID(),
+          // The organisation always comes from the session, never from the body.
+          organizationId,
+          itemCode,
+          description: toTrimmedString(body.description) ?? "",
+          category: toTrimmedString(body.category) ?? "",
+          vendorCode: toTrimmedString(body.vendor_code),
+          vendorId,
+          locationId,
+          amount,
+          initialQuantity,
+          restockLevel,
+          abcCurve,
+          optimalInventory,
+          unitValue,
+          reorderPoint,
+        })
+        .returning(ITEM_FIELDS);
+
+      // Stock that arrives with the item is still stock movement; the ledger
+      // has to show where the opening quantity came from, and it has to land
+      // with the item or the two can never be reconciled.
+      if (amount > 0) {
+        await tx.insert(transactionLogs).values({
+          id: crypto.randomUUID(),
+          organizationId,
+          itemCode,
+          userId: req.userId ?? null,
+          quantity: amount,
+          transactionType: "restock",
+          entryType: "added_item",
+        });
+      }
+
+      return row;
+    });
+
+    res.status(201).json(created);
+  } catch (error) {
+    if (error instanceof ConflictError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
+    console.error("POST /api/inventory/items failed", error);
+    res.status(500).json({ error: "Failed to create item" });
+  }
+});
+
+router.patch("/items/:itemCode", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const patch: Partial<typeof items.$inferInsert> = {};
+
+    if (body.item_code !== undefined) {
+      const nextCode = toTrimmedString(body.item_code);
+      if (!nextCode) {
+        res.status(400).json({ error: "item_code cannot be empty" });
+        return;
+      }
+      patch.itemCode = nextCode;
+    }
+    if (body.description !== undefined) patch.description = toTrimmedString(body.description) ?? "";
+    if (body.category !== undefined) patch.category = toTrimmedString(body.category) ?? "";
+    if (body.vendor_code !== undefined) patch.vendorCode = toTrimmedString(body.vendor_code);
+
+    if (body.vendor_id !== undefined) {
+      const vendorId = toTrimmedString(body.vendor_id);
+      if (vendorId && !(await isOwnVendor(vendorId, req.organizationId!))) {
+        res.status(400).json({ error: "Unknown vendor_id" });
+        return;
+      }
+      patch.vendorId = vendorId;
+    }
+
+    if (body.location_id !== undefined) {
+      const locationId = toTrimmedString(body.location_id);
+      if (locationId && !(await isOwnLocation(locationId, req.organizationId!))) {
+        res.status(400).json({ error: "Unknown location_id" });
+        return;
+      }
+      patch.locationId = locationId;
+    }
+
+    if (body.abc_curve !== undefined) {
+      const abcCurve = toTrimmedString(body.abc_curve);
+      if (!abcCurve || !ABC_CURVES.includes(abcCurve as (typeof ABC_CURVES)[number])) {
+        res.status(400).json({ error: "abc_curve must be A, B or C" });
+        return;
+      }
+      patch.abcCurve = abcCurve;
+    }
+
+    if (body.amount !== undefined) {
+      const amount = toInt(body.amount, { min: 0 });
+      if (amount === null) {
+        res.status(400).json({ error: "amount must be a non-negative whole number" });
+        return;
+      }
+      patch.amount = amount;
+    }
+    if (body.initial_quantity !== undefined) {
+      const initialQuantity = toInt(body.initial_quantity, { min: 0 });
+      if (initialQuantity === null) {
+        res.status(400).json({ error: "initial_quantity must be a non-negative whole number" });
+        return;
+      }
+      patch.initialQuantity = initialQuantity;
+    }
+    if (body.restock_level !== undefined) {
+      const restockLevel = toInt(body.restock_level, { min: 0 });
+      if (restockLevel === null) {
+        res.status(400).json({ error: "restock_level must be a non-negative whole number" });
+        return;
+      }
+      patch.restockLevel = restockLevel;
+    }
+    if (body.optimal_inventory !== undefined) {
+      const optimalInventory = toInt(body.optimal_inventory, { min: 0 });
+      if (optimalInventory === null) {
+        res.status(400).json({ error: "optimal_inventory must be a non-negative whole number" });
+        return;
+      }
+      patch.optimalInventory = optimalInventory;
+    }
+    if (body.unit_value !== undefined) {
+      const unitValue = toInt(body.unit_value, { min: 0 });
+      if (unitValue === null) {
+        res.status(400).json({ error: "unit_value must be a non-negative whole number" });
+        return;
+      }
+      patch.unitValue = unitValue;
+    }
+    if (body.reorder_point !== undefined) {
+      if (body.reorder_point === null) {
+        patch.reorderPoint = null;
+      } else {
+        const reorderPoint = toInt(body.reorder_point, { min: 0 });
+        if (reorderPoint === null) {
+          res.status(400).json({ error: "reorder_point must be a non-negative whole number" });
+          return;
+        }
+        patch.reorderPoint = reorderPoint;
+      }
+    }
+
+    if (Object.keys(patch).length === 0) {
+      res.status(400).json({ error: "No updatable fields provided" });
+      return;
+    }
+
+    const organizationId = req.organizationId!;
+    const currentCode = toRouteParam(req.params.itemCode);
+
+    const updated = await db.transaction(async (tx) => {
+      // Renaming onto a code the organisation already uses would otherwise
+      // surface as a bare unique-violation 500, which the caller cannot tell
+      // apart from a real server fault.
+      if (patch.itemCode !== undefined && patch.itemCode !== currentCode) {
+        const [clash] = await tx
+          .select({ id: items.id })
+          .from(items)
+          .where(
+            and(eq(items.organizationId, organizationId), eq(items.itemCode, patch.itemCode)),
+          )
+          .limit(1);
+        if (clash) throw new ConflictError("An item with that item_code already exists");
+      }
+
+      const [row] = await tx
+        .update(items)
+        .set(patch)
+        .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, currentCode)))
+        .returning(ITEM_FIELDS);
+
+      if (!row) return null;
+
+      // transaction_logs.item_code is plain text with no foreign key, and every
+      // log query joins on it, so a rename that does not carry over leaves the
+      // whole movement history pointing at a code that no longer exists.
+      if (patch.itemCode !== undefined && patch.itemCode !== currentCode) {
+        await tx
+          .update(transactionLogs)
+          .set({ itemCode: patch.itemCode })
+          .where(
+            and(
+              eq(transactionLogs.organizationId, organizationId),
+              eq(transactionLogs.itemCode, currentCode),
+            ),
+          );
+      }
+
+      return row;
+    });
+
+    if (!updated) {
+      res.status(404).json({ error: "Item not found" });
+      return;
+    }
+
+    res.json(updated);
+  } catch (error) {
+    console.error("PATCH /api/inventory/items/:itemCode failed", error);
+    res.status(500).json({ error: "Failed to update item" });
+  }
+});
+
+router.delete("/items/:itemCode", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const organizationId = req.organizationId!;
+    const itemCode = toRouteParam(req.params.itemCode);
+
+    const deleted = await db.transaction(async (tx) => {
+      // The ledger keys on item_code, not on the item's id, so the rows survive
+      // the delete and a later item reusing the code would inherit another
+      // item's movements. An item with history is retired, never removed.
+      const [history] = await tx
+        .select({ id: transactionLogs.id })
+        .from(transactionLogs)
+        .where(
+          and(
+            eq(transactionLogs.organizationId, organizationId),
+            eq(transactionLogs.itemCode, itemCode),
+          ),
+        )
+        .limit(1);
+      if (history) {
+        throw new ConflictError(
+          "This item has movement history and cannot be deleted. Retire it instead.",
+        );
+      }
+
+      const [row] = await tx
+        .delete(items)
+        .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, itemCode)))
+        .returning({ item_code: items.itemCode });
+
+      return row ?? null;
+    });
+
+    if (!deleted) {
+      res.status(404).json({ error: "Item not found" });
+      return;
+    }
+
+    res.json({ message: "Deleted", item_code: deleted.item_code });
+  } catch (error) {
+    if (error instanceof ConflictError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
+    console.error("DELETE /api/inventory/items/:itemCode failed", error);
+    res.status(500).json({ error: "Failed to delete item" });
+  }
+});
+
+router.post("/restock", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+
+    const itemCode = toTrimmedString(body.itemCode);
+    if (!itemCode) {
+      res.status(400).json({ error: "itemCode is required" });
+      return;
+    }
+
+    const quantity = toInt(body.quantity, { min: 1 });
+    if (quantity === null) {
+      res.status(400).json({ error: "quantity must be a positive whole number" });
+      return;
+    }
+
+    let restockLevel: number | null = null;
+    if (body.restockLevel !== undefined && body.restockLevel !== null) {
+      restockLevel = toInt(body.restockLevel, { min: 0 });
+      if (restockLevel === null) {
+        res.status(400).json({ error: "restockLevel must be a non-negative whole number" });
+        return;
+      }
+    }
+
+    const result = await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(items)
+        // Incremented in SQL rather than read-then-written so two concurrent
+        // restocks of the same code cannot overwrite each other's addition.
+        .set({
+          amount: sql`${items.amount} + ${quantity}`,
+          ...(restockLevel === null ? {} : { restockLevel }),
+        })
+        .where(
+          and(
+            eq(items.organizationId, req.organizationId!),
+            eq(items.itemCode, itemCode),
+          ),
+        )
+        .returning(ITEM_FIELDS);
+
+      if (!updated) throw new RequestError(`Unknown item ${itemCode}`);
+
+      const [log] = await tx
+        .insert(transactionLogs)
+        .values({
+          id: crypto.randomUUID(),
+          organizationId: req.organizationId!,
+          itemCode,
+          userId: req.userId ?? null,
+          quantity,
+          transactionType: "restock",
+          entryType: "restock",
+        })
+        .returning(LOG_FIELDS);
+
+      return { item: updated, log };
+    });
+
+    res.status(201).json(result);
+  } catch (error) {
+    if (error instanceof RequestError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    console.error("POST /api/inventory/restock failed", error);
+    res.status(500).json({ error: "Failed to restock item" });
+  }
+});
+
+router.get("/logs", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const filters = buildLogConditions(req, { includeDateRange: true });
+    if (!filters.ok) {
+      res.status(400).json({ error: filters.message });
+      return;
+    }
+
+    const rows = await db
+      .select(LOG_FIELDS_WITH_RELATIONS)
+      .from(transactionLogs)
+      .leftJoin(
+        items,
+        and(
+          eq(items.organizationId, req.organizationId!),
+          eq(items.itemCode, transactionLogs.itemCode),
+        ),
+      )
+      .leftJoin(
+        vendors,
+        and(
+          eq(vendors.id, items.vendorId),
+          eq(vendors.organizationId, req.organizationId!),
+        ),
+      )
+      .leftJoin(
+        locations,
+        and(
+          eq(locations.id, items.locationId),
+          eq(locations.organizationId, req.organizationId!),
+        ),
+      )
+      .leftJoin(
+        projects,
+        and(
+          eq(projects.organizationId, req.organizationId!),
+          eq(projects.projectId, transactionLogs.projectId),
+        ),
+      )
+      .leftJoin(user, eq(user.id, transactionLogs.userId))
+      .where(and(...filters.conditions))
+      .orderBy(desc(transactionLogs.createdAt));
+
+    // Collapse all-null nested objects from unmatched left joins to null, so
+    // the client's `log.projects && …` and `log.items?.category` checks read
+    // the absence of a relation as absence rather than as blank values.
+    res.json(
+      rows.map(({ item_vendor, item_location, ...row }) => ({
+        ...row,
+        profile: row.profile?.id ? row.profile : null,
+        projects: row.projects?.project_id ? row.projects : null,
+        items: row.items?.item_code
+          ? {
+              ...row.items,
+              vendors: item_vendor?.id ? item_vendor : null,
+              locations: item_location?.id ? item_location : null,
+            }
+          : null,
+      })),
+    );
+  } catch (error) {
+    console.error("GET /api/inventory/logs failed", error);
+    res.status(500).json({ error: "Failed to fetch transaction logs" });
+  }
+});
+
+router.get("/logs/date-bounds", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const filters = buildLogConditions(req, { includeDateRange: false });
+    if (!filters.ok) {
+      res.status(400).json({ error: filters.message });
+      return;
+    }
+
+    // Two ordered single-row reads rather than min()/max(): both walk the
+    // (organization_id, created_at) index and come back as real Date values.
+    const boundsQuery = (direction: "asc" | "desc") =>
+      db
+        .select({ createdAt: transactionLogs.createdAt })
+        .from(transactionLogs)
+        .leftJoin(
+          items,
+          and(
+            eq(items.organizationId, req.organizationId!),
+            eq(items.itemCode, transactionLogs.itemCode),
+          ),
+        )
+        .where(and(...filters.conditions))
+        .orderBy(
+          direction === "asc"
+            ? asc(transactionLogs.createdAt)
+            : desc(transactionLogs.createdAt),
+        )
+        .limit(1);
+
+    const [earliestRows, latestRows] = await Promise.all([boundsQuery("asc"), boundsQuery("desc")]);
+
+    if (!earliestRows[0] || !latestRows[0]) {
+      res.json(null);
+      return;
+    }
+
+    res.json({
+      earliest: earliestRows[0].createdAt.toISOString(),
+      latest: latestRows[0].createdAt.toISOString(),
+    });
+  } catch (error) {
+    console.error("GET /api/inventory/logs/date-bounds failed", error);
+    res.status(500).json({ error: "Failed to fetch log date bounds" });
+  }
+});
+
+router.patch("/logs/:id", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const patch: Partial<typeof transactionLogs.$inferInsert> = {};
+
+    // items.amount is derived from this ledger, so a rewritten quantity, code
+    // or entry type moves the history without moving the stock and there is no
+    // longer any record of which of the two is right. An append-only ledger
+    // that can be rewritten is not a ledger: a stock-affecting correction goes
+    // in as a new compensating movement instead. Only the fields that cannot
+    // touch stock — which project the movement was for, and when it happened —
+    // are editable here.
+    if (
+      body.quantity !== undefined ||
+      body.item_code !== undefined ||
+      body.entry_type !== undefined
+    ) {
+      res.status(400).json({
+        error:
+          "quantity, item_code and entry_type cannot be edited on a transaction log. Record a compensating movement (a return or a restock) instead.",
+      });
+      return;
+    }
+
+    if (body.project_id !== undefined) {
+      const projectId = toTrimmedString(body.project_id);
+      // The foreign key alone is satisfied by any organisation's project, which
+      // would park this org's movement under another tenant's job.
+      if (projectId && !(await isOwnProject(projectId, req.organizationId!))) {
+        res.status(400).json({ error: "Unknown project_id" });
+        return;
+      }
+      patch.projectId = projectId;
+    }
+
+    if (body.created_at !== undefined) {
+      const createdAt = toDate(body.created_at);
+      if (!createdAt) {
+        res.status(400).json({ error: "Invalid created_at" });
+        return;
+      }
+      patch.createdAt = createdAt;
+    }
+
+    if (Object.keys(patch).length === 0) {
+      res.status(400).json({ error: "No updatable fields provided" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(transactionLogs)
+      .set(patch)
+      .where(
+        and(
+          eq(transactionLogs.organizationId, req.organizationId!),
+          eq(transactionLogs.id, toRouteParam(req.params.id)),
+        ),
+      )
+      .returning(LOG_FIELDS);
+
+    if (!updated) {
+      res.status(404).json({ error: "Transaction log not found" });
+      return;
+    }
+
+    res.json(updated);
+  } catch (error) {
+    console.error("PATCH /api/inventory/logs/:id failed", error);
+    res.status(500).json({ error: "Failed to update transaction log" });
+  }
+});
+
+router.post("/checkout-batch", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+
+    if (!Array.isArray(body.items) || body.items.length === 0) {
+      res.status(400).json({ error: "items must be a non-empty array" });
+      return;
+    }
+
+    const lines: { itemCode: string; quantity: number }[] = [];
+    for (const raw of body.items) {
+      const line = (raw ?? {}) as Record<string, unknown>;
+      const itemCode = toTrimmedString(line.item_code);
+      const quantity = toInt(line.quantity, { min: 1 });
+      if (!itemCode) {
+        res.status(400).json({ error: "Each item needs an item_code" });
+        return;
+      }
+      if (quantity === null) {
+        res.status(400).json({ error: `Quantity for ${itemCode} must be a positive whole number` });
+        return;
+      }
+      lines.push({ itemCode, quantity });
+    }
+
+    const projectId = toTrimmedString(body.project_id);
+    if (!projectId) {
+      res.status(400).json({ error: "project_id is required" });
+      return;
+    }
+
+    // The client also sends organizationId. It is ignored: the request body is
+    // caller-controlled, so honouring it would let anyone check stock out of
+    // another tenant's inventory. The session's org is the only authority.
+    const organizationId = req.organizationId!;
+
+    if (!(await isOwnProject(projectId, organizationId))) {
+      res.status(400).json({ error: "Unknown project_id" });
+      return;
+    }
+
+    // Locked in a fixed order rather than the client's: two batches sharing two
+    // items would otherwise each hold the row the other is waiting for, and one
+    // of them dies as a deadlock victim.
+    const orderedLines = [...lines].sort((a, b) => a.itemCode.localeCompare(b.itemCode));
+
+    // One transaction for the whole batch: a scan that decrements three items
+    // and then finds the fourth short must leave stock exactly as it was,
+    // otherwise the counts and the ledger disagree with no way to tell which.
+    const result = await db.transaction(async (tx) => {
+      let totalQuantity = 0;
+
+      for (const line of orderedLines) {
+        const [stock] = await tx
+          .select({ amount: items.amount })
+          .from(items)
+          .where(
+            and(
+              eq(items.organizationId, organizationId),
+              eq(items.itemCode, line.itemCode),
+            ),
+          )
+          .limit(1)
+          // Locks the row for the life of the transaction so a concurrent
+          // checkout cannot spend the same units between check and decrement.
+          .for("update");
+
+        if (!stock) throw new RequestError(`Unknown item ${line.itemCode}`);
+        if (stock.amount < line.quantity) {
+          throw new RequestError(
+            `Insufficient stock for ${line.itemCode}: ${stock.amount} available, ${line.quantity} requested`,
+          );
+        }
+
+        await tx
+          .update(items)
+          .set({ amount: sql`${items.amount} - ${line.quantity}` })
+          .where(
+            and(
+              eq(items.organizationId, organizationId),
+              eq(items.itemCode, line.itemCode),
+            ),
+          );
+
+        await tx.insert(transactionLogs).values({
+          id: crypto.randomUUID(),
+          organizationId,
+          itemCode: line.itemCode,
+          projectId,
+          userId: req.userId ?? null,
+          quantity: line.quantity,
+          transactionType: "checkout",
+          entryType: "checkout",
+        });
+
+        totalQuantity += line.quantity;
+      }
+
+      return {
+        project_id: projectId,
+        total_unique_items: orderedLines.length,
+        total_quantity: totalQuantity,
+      };
+    });
+
+    res.status(201).json(result);
+  } catch (error) {
+    if (error instanceof RequestError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    console.error("POST /api/inventory/checkout-batch failed", error);
+    res.status(500).json({ error: "Failed to check out items" });
+  }
+});
+
+router.post("/return", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+
+    const itemCode = toTrimmedString(body.item_code);
+    if (!itemCode) {
+      res.status(400).json({ error: "item_code is required" });
+      return;
+    }
+
+    const quantity = toInt(body.quantity, { min: 1 });
+    if (quantity === null) {
+      res.status(400).json({ error: "quantity must be a positive whole number" });
+      return;
+    }
+
+    const projectId = toTrimmedString(body.project_id);
+    const organizationId = req.organizationId!;
+
+    const result = await db.transaction(async (tx) => {
+      const [stock] = await tx
+        .select({ itemCode: items.itemCode })
+        .from(items)
+        .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, itemCode)))
+        .limit(1)
+        // Locked before the outstanding balance is read so two concurrent
+        // returns cannot each see the same units as still returnable.
+        .for("update");
+
+      if (!stock) throw new RequestError(`Unknown item ${itemCode}`);
+
+      // A return is a reversal, not a source of stock: without this cap any
+      // quantity at all is credited to the shelf. Only what is still checked
+      // out can come back, per project when one is named.
+      const outstandingConditions = [
+        eq(transactionLogs.organizationId, organizationId),
+        eq(transactionLogs.itemCode, itemCode),
+        inArray(transactionLogs.entryType, ["checkout", "return"]),
+      ];
+      if (projectId) outstandingConditions.push(eq(transactionLogs.projectId, projectId));
+
+      const [balance] = await tx
+        .select({ outstanding: OUTSTANDING_QUANTITY })
+        .from(transactionLogs)
+        .where(and(...outstandingConditions));
+
+      const outstanding = balance?.outstanding ?? 0;
+      if (quantity > outstanding) {
+        throw new RequestError(
+          `Cannot return ${quantity} of ${itemCode}: ${outstanding} outstanding`,
+        );
+      }
+
+      const [updated] = await tx
+        .update(items)
+        .set({ amount: sql`${items.amount} + ${quantity}` })
+        .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, itemCode)))
+        .returning(ITEM_FIELDS);
+
+      if (!updated) throw new RequestError(`Unknown item ${itemCode}`);
+
+      // A return puts units back on the shelf, so it sits on the restock side
+      // of the ledger while keeping its own entry type for reporting.
+      const [log] = await tx
+        .insert(transactionLogs)
+        .values({
+          id: crypto.randomUUID(),
+          organizationId,
+          itemCode,
+          projectId,
+          userId: req.userId ?? null,
+          quantity,
+          transactionType: "restock",
+          entryType: "return",
+        })
+        .returning(LOG_FIELDS);
+
+      return { item: updated, log };
+    });
+
+    res.status(201).json(result);
+  } catch (error) {
+    if (error instanceof RequestError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    console.error("POST /api/inventory/return failed", error);
+    res.status(500).json({ error: "Failed to process return" });
+  }
+});
+
+router.get("/returns/allocations", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const itemCode = toTrimmedString(req.query.itemCode);
+    if (!itemCode) {
+      res.json([]);
+      return;
+    }
+
+    const rows = await db
+      .select({
+        project_id: transactionLogs.projectId,
+        project_name: projects.projectName,
+        allocated_quantity: OUTSTANDING_QUANTITY,
+      })
+      .from(transactionLogs)
+      .innerJoin(
+        projects,
+        and(
+          eq(projects.organizationId, req.organizationId!),
+          eq(projects.projectId, transactionLogs.projectId),
+        ),
+      )
+      .where(
+        and(
+          eq(transactionLogs.organizationId, req.organizationId!),
+          eq(transactionLogs.itemCode, itemCode),
+          isNotNull(transactionLogs.projectId),
+          inArray(transactionLogs.entryType, ["checkout", "return"]),
+        ),
+      )
+      .groupBy(transactionLogs.projectId, projects.projectName)
+      .having(sql`${OUTSTANDING_QUANTITY} > 0`)
+      .orderBy(desc(sql`max(${transactionLogs.createdAt})`));
+
+    res.json(rows);
+  } catch (error) {
+    console.error("GET /api/inventory/returns/allocations failed", error);
+    res.status(500).json({ error: "Failed to fetch return allocations" });
+  }
+});
+
+router.get("/categories", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const rows = await db
+      .selectDistinct({ category: items.category })
+      .from(items)
+      .where(eq(items.organizationId, req.organizationId!))
+      .orderBy(asc(items.category));
+
+    res.json(rows.map((row) => row.category).filter((category) => category !== ""));
+  } catch (error) {
+    console.error("GET /api/inventory/categories failed", error);
+    res.status(500).json({ error: "Failed to fetch categories" });
+  }
+});
+
+export default router;

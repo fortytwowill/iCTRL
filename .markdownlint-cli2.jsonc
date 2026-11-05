@@ -1,7 +1,12 @@
 {
   "config": {
     "default": true,
-    "MD013": false
+    "MD013": false,
+    // Pipes need a space either side, but not column alignment. The decision
+    // log in docs/CONTEXT.md has rows several hundred characters long, so
+    // padding every other row out to match them would make the source
+    // unreadable and rewrite the whole table on each new entry.
+    "MD060": { "style": "compact" }
   },
   "globs": [
     "README.md",

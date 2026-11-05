@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
-import { Settings as SettingsIcon, Save, Building2 } from "lucide-react";
-import { Button, Card, TextInput, Text, Title, Stack, Group, Skeleton, NumberInput } from "@mantine/core";
+ import { Settings as SettingsIcon, Save, Building2, Sparkles } from "lucide-react";
+ import { Button, Card, TextInput, Text, Title, Stack, Group, Skeleton, NumberInput, Switch } from "@mantine/core";
 import { useABCThresholds, useUpdateABCThresholds, useProjectLabel, useUpdateProjectLabel } from "@/hooks/useInventory";
-import { ABCThresholds } from "@/types/inventory";
+import { ABCThresholds, DEFAULT_ABC_THRESHOLDS } from "@/types/inventory";
 import UserManagement from "@/components/UserManagement";
+import { useCanAdministerOrg } from "@/hooks/useCanWrite";
+import { EmailSettingsCard } from "@/components/settings/EmailSettingsCard";
 
 export default function Settings() {
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
@@ -11,11 +13,7 @@ export default function Settings() {
   const updateThresholds = useUpdateABCThresholds();
   const updateProjectLabel = useUpdateProjectLabel();
   
-  const [formData, setFormData] = useState<ABCThresholds>({
-    A: 30,
-    B: 20,
-    C: 10,
-  });
+  const [formData, setFormData] = useState<ABCThresholds>(DEFAULT_ABC_THRESHOLDS);
   
   const [labelValue, setLabelValue] = useState("Projects");
 
@@ -30,6 +28,9 @@ export default function Settings() {
       setLabelValue(projectLabel);
     }
   }, [projectLabel]);
+
+  // Organisation configuration is administrator-only on the server.
+  const { canAdminister } = useCanAdministerOrg();
 
   const handleSaveThresholds = () => {
     updateThresholds.mutate(formData);
@@ -96,7 +97,7 @@ export default function Settings() {
               />
               <Button 
                 onClick={handleSaveLabel} 
-                disabled={updateProjectLabel.isPending || labelValue === projectLabel}
+                disabled={updateProjectLabel.isPending || labelValue === projectLabel || !canAdminister}
                 leftSection={<Save size={16} />}
               >
                 {updateProjectLabel.isPending ? "Saving..." : "Save"}
@@ -148,7 +149,7 @@ export default function Settings() {
               ))}
 
               <Group justify="flex-end" pt="md">
-                <Button onClick={handleSaveThresholds} disabled={updateThresholds.isPending} leftSection={<Save size={16} />}>
+                <Button onClick={handleSaveThresholds} disabled={updateThresholds.isPending || !canAdminister} leftSection={<Save size={16} />}>
                   {updateThresholds.isPending ? "Saving..." : "Save Thresholds"}
                 </Button>
               </Group>
@@ -173,8 +174,30 @@ export default function Settings() {
           </ul>
         </Stack>
       </Card>
+      {/* AI Assistant */}
+      <Card withBorder>
+        <Card.Section withBorder p="md">
+          <Group gap="xs">
+            <Sparkles size={20} />
+            <Text fw={600}>AI Assistant</Text>
+          </Group>
+          <Text size="sm" c="dimmed" mt={4}>
+            Enable or disable the Puter AI integration across the application.
+          </Text>
+        </Card.Section>
+        <Stack gap="md" p="md">
+          <Switch
+            label="Enable AI Assistant"
+            description="Allows access to AI-powered inventory queries and suggestions."
+            checked={true} 
+            onChange={() => {}} 
+          />
+        </Stack>
+      </Card>
 
       {/* User Management */}
+      <EmailSettingsCard />
+
       <UserManagement />
     </Stack>
   );

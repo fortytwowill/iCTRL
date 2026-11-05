@@ -1,0 +1,5 @@
+allowBuilds:
+  '@prisma/client': false
+  '@swc/core': false
+  better-sqlite3: false
+  esbuild: false

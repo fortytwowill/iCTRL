@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
-  IconPackage, IconScanLine, IconClipboardList, IconSettings,
+ IconPackage, IconQrcode, IconClipboardList, IconSettings,
   IconArrowDownLeft, IconArrowUpRight, IconChevronDown, IconMenu2, IconLogout,
-  IconUser, IconMapPin, IconBox, IconCalendarClock,
+  IconUser, IconMapPin, IconBox, IconCalendarClock, IconScan, IconBug,
 } from "@tabler/icons-react";
 import {
   AppShell, Burger, Group, UnstyledButton, Text, Menu, Divider,
@@ -13,15 +13,16 @@ import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { useAuth } from "@/contexts/AuthContext";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BugReportDialog } from "@/components/bug-report/BugReportDialog";
+import motionClasses from "@/components/ui/motion.module.css";
 
+// Only destinations that have a page. Serial / Batch, Purchase Orders, Bundles
+// and Reports were listed here with nothing behind them, so every one of them
+// dropped the user on the 404 screen. Their server routes exist under
+// server/src/routes/, so the links come back when the pages do.
 const mainNavItems = [
   { path: "/", label: "Inventory", icon: IconPackage },
-  { path: "/scanner", label: "Scanner", icon: IconScanLine },
-  { path: "/serial-batch", label: "Serial / Batch", icon: IconClipboardList },
-  { path: "/purchase-orders", label: "Purchase Orders", icon: IconArrowDownLeft },
+  { path: "/scanner", label: "Scanner", icon: IconScan },
   { path: "/locations", label: "Locations", icon: IconMapPin },
-  { path: "/bundles", label: "Bundles", icon: IconBox },
-  { path: "/reports", label: "Reports", icon: IconCalendarClock },
 ];
 
 const logSubItems = [
@@ -38,11 +39,12 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   const location = useLocation();
   const { signOut, user, profile, isAdmin, isReadOnly } = useAuth();
   const [mobileOpened, { toggle: toggleMobile }] = useDisclosure();
+  const [bugReportOpen, setBugReportOpen] = useState(false);
   const isMobile = useMediaQuery("(max-width: 768px)");
 
   const isLogsActive = location.pathname.startsWith("/logs");
   const isSettingsActive = location.pathname === "/manage" || location.pathname === "/configurations";
-  const userDisplayName = profile?.full_name?.trim() || user?.email?.split("@")[0] || "User";
+  const userDisplayName = profile?.displayName?.trim() || user?.email?.split("@")[0] || "User";
 
   const renderDesktopNav = () => (
     <Group gap={4}>
@@ -212,7 +214,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   // ponytail: Mobile bottom nav kept as custom flex for exact UX parity; upgrade to Mantine Tabs if layout permits
   const mobileBottomItems = [
     { path: "/", label: "Inventory", icon: IconPackage },
-    ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: IconScanLine }]),
+    ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: IconScan }]),
     { path: "/logs/output", label: "Logs", icon: IconClipboardList },
     ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: IconSettings }] : []),
   ];
@@ -228,7 +230,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           <Group gap="md">
             <Burger opened={mobileOpened} onClick={toggleMobile} hiddenFrom="sm" size="sm" />
             <Link to="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
-              <Box className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">
+ <Box style={{ height: 32, width: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--mantine-radius-lg)', backgroundColor: 'var(--mantine-color-blue-6)' }}>
                 <IconPackage size={20} color="white" />
               </Box>
               <Text size="lg" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>iCTRL</Text>
@@ -256,6 +258,14 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                 <Menu.Item component={Link} to="/profile-settings" leftSection={<IconUser size={16} />}>
                   Profile Settings
                 </Menu.Item>
+                {/* BugReportDialog is a controlled modal with no trigger of its
+                    own, so without this item the whole feature was unreachable. */}
+                <Menu.Item
+                  leftSection={<IconBug size={16} />}
+                  onClick={() => setBugReportOpen(true)}
+                >
+                  Report a Bug
+                </Menu.Item>
                 <Menu.Divider />
                 <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={() => signOut()}>
                   Sign Out
@@ -271,7 +281,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       </AppShell.Navbar>
 
       <AppShell.Main>
-        <Box className="page-enter" pb={{ base: 80, sm: 0 }}>
+        <Box className={motionClasses.pageEnter} pb={{ base: 80, sm: 0 }}>
           {children ?? <Outlet />}
         </Box>
         
@@ -284,8 +294,10 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           right={0}
           h={60}
           bg="var(--mantine-color-body)"
-          className="border-t border-gray-200 dark:border-gray-800 z-50"
-          style={{ borderTopWidth: 1, borderTopStyle: "solid" }}
+          style={{
+            borderTop: "1px solid var(--mantine-color-default-border)",
+            zIndex: 50,
+          }}
         >
           <Group h="100%" justify="space-around" wrap="nowrap">
             {mobileBottomItems.map((item) => {
@@ -311,7 +323,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           </Group>
         </Box>
 
-        <BugReportDialog />
+        <BugReportDialog open={bugReportOpen} onClose={() => setBugReportOpen(false)} />
       </AppShell.Main>
     </AppShell>
   );

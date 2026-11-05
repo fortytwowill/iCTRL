@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
-import { Users, Crown, Shield, User, Loader2, AlertCircle, Mail, X, Clock, Trash2 } from "lucide-react";
-import { useAuth, OrganizationUser, UserRole } from "@/contexts/AuthContext";
-import { Button, Card, Select, Badge, Skeleton, TextInput, Modal, Group, Stack, Text, Divider, Alert, Avatar, ActionIcon } from "@mantine/core";
+import { Users, Crown, Shield, User, AlertCircle, Mail, X, Clock, Trash2 } from "lucide-react";
+import { useAuth, UserRole } from "@/contexts/AuthContext";
+import type { OrganizationInvitation, OrganizationMember } from "@/lib/api";
+import { Button, Card, Select, Badge, Skeleton, TextInput, Modal, Group, Stack, Text, Divider, Alert, Avatar, ActionIcon, Flex, Box, Center, Loader } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
  DEFAULT_PAGE_SIZE,
@@ -11,29 +12,19 @@ import {
 import { useCanWrite } from "@/hooks/useCanWrite";
 
 const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color: string }> = {
- master_admin: { label: "Master Admin", icon: <Crown className="h-3 w-3" />, color: "bg-amber-500" },
- admin: { label: "Admin", icon: <Shield className="h-3 w-3" />, color: "bg-blue-500" },
- user: { label: "User", icon: <User className="h-3 w-3" />, color: "bg-green-500" },
- read_only: { label: "Read Only", icon: <Clock className="h-3 w-3" />, color: "bg-gray-500" },
+ master_admin: { label: "Master Admin", icon: <Crown size={12} />, color: "yellow" },
+ admin: { label: "Admin", icon: <Shield size={12} />, color: "blue" },
+ user: { label: "User", icon: <User size={12} />, color: "green" },
+ read_only: { label: "Read Only", icon: <Clock size={12} />, color: "gray" },
 };
 
 const editableRoles: UserRole[] = ["admin", "user", "read_only"];
 
-interface Invitation {
- id: string;
- email: string;
- role: string;
- status: string;
- expires_at: string;
- created_at: string;
- invited_by_name: string | null;
-}
-
 export default function UserManagement() {
  const { fetchOrganizationUsers, updateUserRole, removeUser, user, isMasterAdmin, inviteUser, fetchOrganizationInvitations, deleteInvitation } = useAuth();
  const { canWrite } = useCanWrite();
- const [users, setUsers] = useState<OrganizationUser[]>([]);
- const [invitations, setInvitations] = useState<Invitation[]>([]);
+ const [users, setUsers] = useState<OrganizationMember[]>([]);
+ const [invitations, setInvitations] = useState<OrganizationInvitation[]>([]);
  const [isLoading, setIsLoading] = useState(true);
  const [updatingId, setUpdatingId] = useState<string | null>(null);
  const [removingId, setRemovingId] = useState<string | null>(null);
@@ -43,8 +34,6 @@ export default function UserManagement() {
  const [inviteEmail, setInviteEmail] = useState("");
  const [inviteRole, setInviteRole] = useState<UserRole>("read_only");
  const [isInviting, setIsInviting] = useState(false);
- const [userLimitReached, setUserLimitReached] = useState(false);
- const [userLimitMessage, setUserLimitMessage] = useState<string | null>(null);
  const [usersPage, setUsersPage] = useState(1);
  const [usersPageSize, setUsersPageSize] = useState(DEFAULT_PAGE_SIZE);
  const [invitationsPage, setInvitationsPage] = useState(1);
@@ -77,8 +66,8 @@ export default function UserManagement() {
  }, [invitations, invitationsPage, invitationsPageSize]);
 
  useEffect(() => {
- loadUsersAndLimits();
- loadInvitationsAndLimits();
+ loadUsers();
+ loadInvitations();
  }, []);
 
  useEffect(() => {
@@ -89,24 +78,6 @@ export default function UserManagement() {
  setInvitationsPage((prev) => Math.min(prev, invitationTotalPages));
  }, [invitationTotalPages]);
 
- const refreshUserLimit = async () => {
- try {
- setUserLimitReached(reached);
- if (reached) {
- const seatsUsed = snapshot.currentUsers + snapshot.pendingInvitations;
- setUserLimitMessage(
- `Plan user limit reached (${seatsUsed}/${snapshot.maxUsers}: ${snapshot.currentUsers} active + ${snapshot.pendingInvitations} pending). Upgrade your plan to invite more users.`
- );
- } else {
- setUserLimitMessage(null);
- }
- } catch {
- // Keep UI usable even if limit lookup fails.
- setUserLimitReached(false);
- setUserLimitMessage(null);
- }
- };
-
  const loadUsers = async () => {
  setIsLoading(true);
  const data = await fetchOrganizationUsers();
@@ -114,19 +85,9 @@ export default function UserManagement() {
  setIsLoading(false);
  };
 
- const loadUsersAndLimits = async () => {
- await loadUsers();
- await refreshUserLimit();
- };
-
  const loadInvitations = async () => {
  const data = await fetchOrganizationInvitations();
  setInvitations(data);
- };
-
- const loadInvitationsAndLimits = async () => {
- await loadInvitations();
- await refreshUserLimit();
  };
 
  const handleInvite = async () => {
@@ -135,32 +96,27 @@ export default function UserManagement() {
  return;
  }
 
- if (userLimitReached) {
- notifications.show({ title: "Plan limit reached", message: userLimitMessage || "You have reached your user limit for this plan. Upgrade to invite more users.", color: "red" });
- return;
- }
- 
  setIsInviting(true);
  const { error, code } = await inviteUser(inviteEmail, inviteRole);
  
  if (code === "already_pending") {
  notifications.show({ title: "Invitation Already Pending", message: `An invitation is already pending for ${inviteEmail}.` });
  setInviteDialogOpen(false);
- await loadInvitationsAndLimits();
+ await loadInvitations();
  } else if (code === "email_failed") {
  notifications.show({ title: "Invitation Saved — Email Delivery Failed", message: `The invitation for ${inviteEmail} was saved but the email could not be sent. It will appear in Pending Invitations.` });
  setInviteEmail("");
  setInviteRole("read_only");
  setInviteDialogOpen(false);
- await loadInvitationsAndLimits();
+ await loadInvitations();
  } else if (error) {
  notifications.show({ title: "Error", message: error.message, color: "red" });
  } else {
- notifications.show({ title: "Invitation Sent", message: `Invitation email sent to ${inviteEmail}. In development mode, check Supabase Dashboard → Email → Inbucket to view the email.` });
+ notifications.show({ title: "Invitation Sent", message: `Invitation email sent to ${inviteEmail}.` });
  setInviteEmail("");
  setInviteRole("read_only");
  setInviteDialogOpen(false);
- await loadInvitationsAndLimits();
+ await loadInvitations();
  }
  
  setIsInviting(false);
@@ -174,7 +130,6 @@ export default function UserManagement() {
  } else {
  notifications.show({ title: "Success", message: "Invitation cancelled successfully" });
  await loadInvitations();
- await refreshUserLimit();
  }
  };
 
@@ -186,14 +141,16 @@ export default function UserManagement() {
  notifications.show({ title: "Error", message: error.message, color: "red" });
  } else {
  notifications.show({ title: "Success", message: "User role updated successfully" });
- await loadUsersAndLimits();
+ await loadUsers();
  }
  
  setUpdatingId(null);
  };
 
- const handleRemoveUser = async (orgUser: OrganizationUser) => {
- if (orgUser.id === user?.id) {
+ const handleRemoveUser = async (orgUser: OrganizationMember) => {
+ // `id` is the membership row, not the person. Comparing it to the signed-in
+ // user's id never matched, so this guard never fired.
+ if (orgUser.user_id === user?.id) {
  notifications.show({ title: "Action blocked", message: "You cannot remove your own account.", color: "red" });
  return;
  }
@@ -226,73 +183,74 @@ export default function UserManagement() {
 
  if (!isMasterAdmin) {
  return (
- <Card className="glass-card">
- <div className="flex items-center gap-2 p-4 bg-muted rounded-lg">
- <AlertCircle className="h-5 w-5 text-muted-foreground" />
- <p className="text-sm text-muted-foreground">
+ <Card variant="glass">
+ <Group gap="xs" p="md" bg="var(--mantine-color-default-hover)" style={{ borderRadius: "var(--mantine-radius-md)" }}>
+ <AlertCircle size={20} color="var(--mantine-color-dimmed)" />
+ <Text size="sm" c="dimmed">
  You need to be a Master Admin to manage user roles.
- </p>
- </div>
+ </Text>
+ </Group>
  </Card>
  );
  }
 
  return (
- <Card className="glass-card">
- <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-6 pb-0">
- <div className="flex items-center gap-2">
- <Users className="h-5 w-5 text-primary" />
+ <Card variant="glass">
+ <Flex direction={{ base: "column", sm: "row" }} gap="sm" align={{ base: "stretch", sm: "center" }} justify="space-between" p="lg" pb={0}>
+ <Group gap="xs">
+ <Users size={20} color="var(--mantine-primary-color-filled)" />
  <Text fw={700} size="lg">User Management</Text>
- </div>
- <Button size="sm" className="w-full sm:w-auto" disabled={userLimitReached || !canWrite} onClick={() => setInviteDialogOpen(true)}>
- <Mail className="h-4 w-4 mr-2" />
+ </Group>
+ <Button size="sm" w={{ base: "100%", sm: "auto" }} disabled={!canWrite} onClick={() => setInviteDialogOpen(true)}>
+ <Mail size={16} style={{ marginRight: 8 }} />
  Invite User
  </Button>
- </div>
- <div className="px-6 pb-6">
+ </Flex>
+ <Box px="lg" pb="lg">
  <Text size="sm" c="dimmed">
  Manage users in your organization. Master Admin is reserved for the organization owner and cannot be reassigned.
  </Text>
- </div>
+ </Box>
  <Divider />
- <div className="p-6 space-y-6">
- {userLimitReached && (
- <Alert icon={<AlertCircle className="h-4 w-4 shrink-0" />} color="red" variant="light">
- {userLimitMessage}
- </Alert>
- )}
+ <Stack gap="lg" p="lg">
 
  {/* Pending Invitations Section */}
  {invitations.length > 0 && (
- <div className="space-y-3">
- <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+ <Stack gap="sm">
+ <Flex direction={{ base: "column", sm: "row" }} gap="sm" align={{ base: "stretch", sm: "center" }} justify="space-between">
  <Text size="sm" fw={500} c="dimmed">Pending Invitations</Text>
  <PageSizeSelector
+ justify="flex-end"
  pageSize={invitationsPageSize}
  onPageSizeChange={(size) => {
  setInvitationsPageSize(size);
  setInvitationsPage(1);
  }}
- className="justify-end"
  />
- </div>
+ </Flex>
  {paginatedInvitations.map((invitation) => (
- <div
+ <Flex
  key={invitation.id}
- className="flex flex-col gap-3 p-3 border rounded-lg bg-muted/50 sm:flex-row sm:items-center sm:justify-between"
+ direction={{ base: "column", sm: "row" }}
+ gap="sm"
+ align={{ base: "stretch", sm: "center" }}
+ justify="space-between"
+ p="sm"
+ bg="var(--mantine-color-default-hover)"
+ style={{ border: "1px solid var(--mantine-color-default-border)", borderRadius: "var(--mantine-radius-md)" }}
  >
- <div className="flex min-w-0 items-center gap-3">
- <div className="flex h-8 w-8 items-center justify-center rounded-full bg-yellow-500/10">
- <Mail className="h-4 w-4 text-yellow-500" />
- </div>
- <div className="min-w-0">
- <p className="font-medium text-sm break-all">{invitation.email}</p>
- <p className="text-xs text-muted-foreground">
+ <Group gap="sm" miw={0}>
+ <Center w={32} h={32} style={{ borderRadius: "50%", background: "var(--mantine-color-yellow-light)" }}>
+ <Mail size={16} color="var(--mantine-color-yellow-filled)" />
+ </Center>
+ <Box miw={0}>
+ <Text fw={500} size="sm" style={{ wordBreak: "break-all" }}>{invitation.email}</Text>
+ <Text size="xs" c="dimmed">
  Role: {roleLabels[invitation.role as UserRole]?.label || invitation.role} • 
  Expires: {formatDate(invitation.expires_at)}
- </p>
- </div>
- </div>
+ </Text>
+ </Box>
+ </Group>
  <ActionIcon
  variant="subtle"
  color="gray"
@@ -300,9 +258,9 @@ export default function UserManagement() {
  title="Cancel invitation"
  disabled={!canWrite}
  >
- <X className="h-4 w-4" />
+ <X size={16} />
  </ActionIcon>
- </div>
+ </Flex>
  ))}
  <PageNavigation
  totalItems={totalInvitations}
@@ -311,72 +269,79 @@ export default function UserManagement() {
  onPageChange={setInvitationsPage}
  itemLabel="invitations"
  />
- </div>
+ </Stack>
  )}
  
  {/* Users List Section */}
- <div className="space-y-3">
- <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+ <Stack gap="sm">
+ <Flex direction={{ base: "column", sm: "row" }} gap="sm" align={{ base: "stretch", sm: "center" }} justify="space-between">
  <Text size="sm" fw={500} c="dimmed">Organization Users</Text>
  <PageSizeSelector
+ justify="flex-end"
  pageSize={usersPageSize}
  onPageSizeChange={(size) => {
  setUsersPageSize(size);
  setUsersPage(1);
  }}
- className="justify-end"
  />
- </div>
+ </Flex>
  {isLoading ? (
- <div className="space-y-3">
+ <Stack gap="sm">
  {[1, 2, 3].map((i) => (
- <Skeleton key={i} className="h-20 w-full" />
+ <Skeleton key={i} height={80} width="100%" />
  ))}
- </div>
+ </Stack>
  ) : visibleUsers.length === 0 ? (
- <div className="text-center py-8 text-muted-foreground">
+ <Text ta="center" py="xl" c="dimmed">
  No users found in your organization.
- </div>
+ </Text>
  ) : (
- <div className="space-y-3">
+ <Stack gap="sm">
  {paginatedUsers.map((orgUser) => {
- const isCurrentUser = orgUser.id === user?.id;
+ // Membership id vs user id: see handleRemoveUser.
+ const isCurrentUser = orgUser.user_id === user?.id;
  const roleInfo = roleLabels[orgUser.role];
  const canEditRole = !isCurrentUser && orgUser.role !== "master_admin";
  
  return (
- <div
+ <Flex
  key={orgUser.id}
- className="flex flex-col gap-3 p-4 border rounded-lg bg-card hover:bg-accent/50 transition-colors sm:flex-row sm:items-start sm:justify-between"
+ direction={{ base: "column", sm: "row" }}
+ gap="sm"
+ align={{ base: "stretch", sm: "flex-start" }}
+ justify="space-between"
+ p="md"
+ bg="var(--mantine-color-body)"
+ style={{ border: "1px solid var(--mantine-color-default-border)", borderRadius: "var(--mantine-radius-md)", transition: "background-color 150ms ease" }}
  >
- <div className="flex min-w-0 items-center gap-3">
- <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+ <Group gap="sm" miw={0}>
+ <Center w={40} h={40} style={{ borderRadius: "50%", background: "var(--mantine-primary-color-light)" }}>
  {roleInfo.icon}
- </div>
- <div className="min-w-0">
- <div className="flex flex-wrap items-center gap-2">
- <p className="font-medium break-words">
+ </Center>
+ <Box miw={0}>
+ <Group gap="xs">
+ <Text fw={500} style={{ wordBreak: "break-word" }}>
  {orgUser.full_name || "Unknown"}
- </p>
+ </Text>
  {isCurrentUser && (
  <Badge variant="outline" size="xs">
  You
  </Badge>
  )}
- </div>
- <p className="text-sm text-muted-foreground break-all">
+ </Group>
+ <Text size="sm" c="dimmed" style={{ wordBreak: "break-all" }}>
  {orgUser.email}
- </p>
- <p className="text-xs text-muted-foreground">
+ </Text>
+ <Text size="xs" c="dimmed">
  Joined {formatDate(orgUser.created_at)}
- </p>
- </div>
- </div>
+ </Text>
+ </Box>
+ </Group>
  
- <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
- <Badge className={`${roleInfo.color} w-fit text-white`}>
+ <Flex direction={{ base: "column", sm: "row" }} gap="xs" align={{ base: "stretch", sm: "center" }} w={{ base: "100%", sm: "auto" }}>
+ <Badge color={roleInfo.color} w="fit-content">
  {roleInfo.icon}
- <span className="ml-1">{roleInfo.label}</span>
+ <span style={{ marginLeft: 4 }}>{roleInfo.label}</span>
  </Badge>
  
  {canEditRole && (
@@ -385,7 +350,7 @@ export default function UserManagement() {
  value={orgUser.role}
  onChange={(value) => handleRoleChange(orgUser.id, value as UserRole)}
  disabled={updatingId === orgUser.id || removingId === orgUser.id || !canWrite}
- className="w-full sm:w-32"
+ w={{ base: "100%", sm: 128 }}
  data={editableRoles.map((role) => ({
  value: role,
  label: roleLabels[role].label,
@@ -395,21 +360,21 @@ export default function UserManagement() {
  variant="light"
  color="red"
  size="xs"
- className="w-full sm:w-auto"
+ w={{ base: "100%", sm: "auto" }}
  onClick={() => handleRemoveUser(orgUser)}
  disabled={removingId === orgUser.id || updatingId === orgUser.id || !canWrite}
  >
  {removingId === orgUser.id ? (
- <Loader2 className="h-4 w-4 animate-spin" />
+ <Loader size={16} />
  ) : (
- <Trash2 className="h-4 w-4" />
+ <Trash2 size={16} />
  )}
  Remove
  </Button>
  </>
  )}
- </div>
- </div>
+ </Flex>
+ </Flex>
  );
  })}
  <PageNavigation
@@ -419,10 +384,10 @@ export default function UserManagement() {
  onPageChange={setUsersPage}
  itemLabel="users"
  />
- </div>
+ </Stack>
  )}
- </div>
- </div>
+ </Stack>
+ </Stack>
  
  <Modal opened={inviteDialogOpen} onClose={() => setInviteDialogOpen(false)} title="Invite New User">
  <Stack gap="md">
@@ -433,7 +398,7 @@ export default function UserManagement() {
  onChange={(e) => setInviteEmail(e.target.value)}
  disabled={isInviting}
  />
- <div className="space-y-2">
+ <Stack gap="xs">
  <Text size="sm" fw={500}>Initial Role</Text>
  <Select
  value={inviteRole}
@@ -445,10 +410,10 @@ export default function UserManagement() {
  { value: "admin", label: "Admin" },
  ]}
  />
- <p className="text-xs text-muted-foreground">
+ <Text size="xs" c="dimmed">
  The selected role will be applied automatically when the invited user completes signup.
- </p>
- </div>
+ </Text>
+ </Stack>
  <Group justify="end">
  <Button variant="default" onClick={() => setInviteDialogOpen(false)} disabled={isInviting}>
  Cancel

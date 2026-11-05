@@ -3,7 +3,7 @@ import { Link, useLocation, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { IconUsers, IconChartBar, IconLogout, IconShield } from "@tabler/icons-react";
 import {
-  AppShell, Burger, Group, Text, NavLink as MantineNavLink, Box, Button,
+  AppShell, Burger, Group, Text, NavLink as MantineNavLink, Box, Button, Flex,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -17,10 +17,10 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   const location = useLocation();
   const [opened, { toggle }] = useDisclosure();
 
+  // Statistics and Admins were listed here but src/pages/admin/ is empty, so
+  // both links led to the 404 screen. They return when the pages do.
   const navItems = [
     { label: "Accounts", href: "/admin/accounts", icon: IconUsers },
-    { label: "Statistics", href: "/admin/statistics", icon: IconChartBar },
-    { label: "Admins", href: "/admin/admins", icon: IconShield },
   ];
 
   return (
@@ -67,7 +67,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
             );
           })}
         </Box>
-        <Box mt="auto" pt="xl" className="border-t border-gray-200 dark:border-gray-800" style={{ borderTopWidth: 1, borderTopStyle: "solid" }}>
+        <Box mt="auto" pt="xl" style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}>
           <MantineNavLink
             component={Link}
             to="/"
@@ -80,14 +80,15 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       </AppShell.Navbar>
 
       <AppShell.Main>
-        <Group justify="space-between" mb="xl" wrap={{ base: "wrap", sm: "nowrap" }}>
+        {/* Flex, not Group: only Flex accepts a responsive object for `wrap`. */}
+        <Flex justify="space-between" mb="xl" wrap={{ base: "wrap", sm: "nowrap" }}>
           <Text size="xl" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>
             Platform Administration
           </Text>
           <Group gap="md" hiddenFrom="sm">
             <ThemeToggle />
           </Group>
-        </Group>
+        </Flex>
         {children ?? <Outlet />}
       </AppShell.Main>
     </AppShell>

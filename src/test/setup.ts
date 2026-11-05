@@ -36,7 +36,29 @@ class MemoryStorage {
 // test `window` object; the targets may or may not be the same object.
 const storage = new MemoryStorage();
 (globalThis as Record<string, unknown>).localStorage = storage;
+
+// Server tests run under `// @vitest-environment node`, where this same setup
+// file still executes but no `window` exists. Everything below is browser-only.
+const hasWindow = typeof window !== "undefined";
+if (!hasWindow) {
+  // Nothing further to install for node-environment suites.
+} else {
 (window as unknown as Record<string, unknown>).localStorage = storage;
+
+// jsdom ships no ResizeObserver. Mantine's FloatingIndicator (used by Tabs,
+// SegmentedControl and the AppShell nav) constructs one in a layout effect, so
+// without this every render of those components throws an unhandled error that
+// escapes the test and can mark unrelated suites as failed.
+class NoopResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+if (!("ResizeObserver" in window)) {
+  (window as unknown as Record<string, unknown>).ResizeObserver = NoopResizeObserver;
+  (globalThis as Record<string, unknown>).ResizeObserver = NoopResizeObserver;
+}
 
 Object.defineProperty(window, "matchMedia", {
   writable: true,
@@ -64,3 +86,4 @@ Object.defineProperty(window, "matchMedia", {
     };
   },
 });
+}

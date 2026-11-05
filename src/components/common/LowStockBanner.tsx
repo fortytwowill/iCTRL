@@ -1,17 +1,46 @@
-import { AlertTriangle, X } from "lucide-react";
-import { Alert, Button } from "@mantine/core";
-import { useLowStockAlerts, useDismissAlert } from "@/hooks/useInventory";
+import { useMemo, useState } from "react";
+import { AlertTriangle } from "lucide-react";
+import { Alert, Anchor, Stack, Text } from "@mantine/core";
 import { Link } from "react-router-dom";
+import { useItems, useABCThresholds } from "@/hooks/useInventory";
+import {
+  isLowStock,
+  DEFAULT_ABC_THRESHOLDS,
+  type ABCThresholds,
+  type Item,
+} from "@/types/inventory";
 
+/**
+ * Low stock is derived from inventory the app already loads, not from a
+ * dedicated alerts endpoint: this component previously imported
+ * useLowStockAlerts and useDismissAlert, neither of which exists, and the API
+ * has no alerts resource to back them.
+ *
+ * isLowStock is the same predicate the dashboard stat tiles and the stock
+ * filter use, so the banner can never disagree with the table underneath it.
+ * Dismissal is deliberately local and per-session: without a server resource
+ * there is nowhere to record it, and silently forgetting a dismissal is far
+ * better than pretending it persisted.
+ */
 export function LowStockBanner() {
-  const { data: alerts, isLoading } = useLowStockAlerts();
-  const dismissMutation = useDismissAlert();
+  const { data: items, isLoading } = useItems();
+  const { data: thresholds } = useABCThresholds();
+  const [dismissed, setDismissed] = useState(false);
 
-  if (isLoading || !alerts || alerts.length === 0) {
+  const activeThresholds = thresholds ?? DEFAULT_ABC_THRESHOLDS;
+
+  const lowStockCount = useMemo(() => {
+    if (!items) return 0;
+    // Items at zero are out of stock, not low: the dashboard counts them
+    // separately and lumping them together would overstate this banner.
+    return (items as Item[]).filter(
+      (item) => item.amount > 0 && isLowStock(item, activeThresholds),
+    ).length;
+  }, [items, activeThresholds]);
+
+  if (isLoading || dismissed || lowStockCount === 0) {
     return null;
   }
-
-  const activeCount = alerts.length;
 
   return (
     <Alert
@@ -19,24 +48,26 @@ export function LowStockBanner() {
       mb="md"
       icon={<AlertTriangle size={20} />}
       withCloseButton
-      onClose={() => {
-        alerts.forEach((alert) => dismissMutation.mutate(alert.id));
-      }}
+      closeButtonLabel="Dismiss low stock warning"
+      onClose={() => setDismissed(true)}
     >
-      <div>
-        <strong style={{ color: "var(--mantine-color-yellow-7)" }}>
-          {activeCount} item{activeCount > 1 ? "s" : ""} low on stock
-        </strong>
-        <p style={{ fontSize: 14, color: "var(--mantine-color-yellow-7)", marginTop: 4 }}>
+      <Stack gap={4}>
+        <Text fw={600} c="yellow.7">
+          {lowStockCount} item{lowStockCount > 1 ? "s" : ""} low on stock
+        </Text>
+        <Text size="sm" c="yellow.7">
           Review and restock to avoid disruptions.{" "}
-          <Link
+          <Anchor
+            component={Link}
             to="/manage?filter=low_stock"
-            style={{ textDecoration: "underline", fontWeight: 600, color: "var(--mantine-color-yellow-8)" }}
+            fw={600}
+            c="yellow.8"
+            underline="always"
           >
             View items
-          </Link>
-        </p>
-      </div>
+          </Anchor>
+        </Text>
+      </Stack>
     </Alert>
   );
 }

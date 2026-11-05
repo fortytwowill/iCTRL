@@ -14,19 +14,15 @@ import {
   useItemReturnAllocations,
 } from "@/hooks/useInventory";
 import { useAuth } from "@/contexts/AuthContext";
+import { BRAND_GRADIENT } from "@/theme";
 import {
   parseQRCode,
   validateQRForStep,
   playSuccessBeep,
   playErrorBeep,
 } from "@/lib/qrParser";
-import {
-  type ScanType,
-} from "@/lib/qrParser";
-
 const SCAN_COOLDOWN_MS = 1500;
 type ScannerMode = "checkout" | "return";
-const modeToScanType = (mode: ScannerMode): ScanType => (mode === "checkout" ? "output" : "input");
 
 export default function Scanner() {
   const [mode, setMode] = useState<ScannerMode>("checkout");
@@ -309,7 +305,7 @@ export default function Scanner() {
     <Stack gap="md" maw={512} mx="auto">
       <Group justify="space-between" align="flex-start" gap="sm">
         <div>
-          <Text size="lg" fw={700} className="gradient-text">
+          <Text size="lg" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
             {checkoutHeader ? "Checkout Scanner" : "Inventory Return"}
           </Text>
           <Text size="xs" c="dimmed">
@@ -347,14 +343,14 @@ export default function Scanner() {
         <Group gap="xs">
           <User size={16} style={{ color: "var(--mantine-color-dimmed)" }} />
           <Text size="sm" c="dimmed">
-            Operating as: <strong>{profile.full_name || user?.email || "You"}</strong>
+            Operating as: <strong>{profile.displayName || user?.email || "You"}</strong>
           </Text>
         </Group>
       )}
 
       {mode === "checkout" ? (
         <>
-          <Card withBorder className="glass-card">
+          <Card withBorder variant="glass">
             <Card.Section p="md" pb="xs">
               <Text fw={600}>Scan QR Code</Text>
             </Card.Section>
@@ -367,7 +363,7 @@ export default function Scanner() {
             </Card.Section>
           </Card>
 
-          <Card withBorder className="glass-card">
+          <Card withBorder variant="glass">
             <Card.Section p="md" pb="xs">
               <Group gap="xs">
                 <Package size={16} style={{ color: "var(--mantine-color-blue-filled)" }} />
@@ -383,7 +379,7 @@ export default function Scanner() {
             </Card.Section>
           </Card>
 
-          <Card withBorder className="glass-card">
+          <Card withBorder variant="glass">
             <Card.Section p="md">
               <Stack gap="sm">
                 <Select
@@ -425,7 +421,7 @@ export default function Scanner() {
           </Card>
         </>
       ) : !scannedItem ? (
-        <Card withBorder className="glass-card">
+        <Card withBorder variant="glass">
           <Card.Section p="md" pb="xs">
             <Text fw={600}>Scan QR Code</Text>
           </Card.Section>
@@ -446,7 +442,7 @@ export default function Scanner() {
             </Text>
           </div>
 
-          <Card withBorder className="glass-card">
+          <Card withBorder variant="glass">
             <Card.Section p="md" pb="xs">
               <Group gap="xs">
                 <Package size={16} style={{ color: "var(--mantine-color-blue-filled)" }} />
@@ -467,7 +463,7 @@ export default function Scanner() {
             </Card.Section>
           </Card>
 
-          <Card withBorder className="glass-card">
+          <Card withBorder variant="glass">
             <Card.Section p="md" pb="xs">
               <Group gap="xs">
                 <Undo2 size={16} style={{ color: "var(--mantine-color-blue-filled)" }} />
@@ -512,7 +508,7 @@ export default function Scanner() {
             </Card.Section>
           </Card>
 
-          <Card withBorder className="glass-card">
+          <Card withBorder variant="glass">
             <Card.Section p="md" pt="lg">
               <Group gap="xs" grow>
                 <Button variant="default" onClick={handleReset} disabled={isProcessing}>

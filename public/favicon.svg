@@ -1,5 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="#0EA5FF"/>
-  <path d="M32 15L46 22.5V37.5L32 45L18 37.5V22.5L32 15Z" stroke="white" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M32 15V45M18 22.5L32 30L46 22.5M25.5 18.5L39.5 26" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="InventoryCTRL">
+  <!-- Favicon mark: a keycap whose face is a half-stocked bin — one empty band
+       above, one filled band below. Deliberately coarser than public/logo.png:
+       solid fills only, no strokes and no 2x2 grid, so the three shapes stay
+       distinct at 16px. Vector twin of public/favicon.png. -->
+  <rect width="64" height="64" rx="12" fill="#0E1116"/>
+  <rect x="8" y="8" width="48" height="48" rx="11" fill="#2B3A67"/>
+  <rect x="14" y="13" width="36" height="17" rx="4" fill="#F5F7FA"/>
+  <rect x="14" y="34" width="36" height="17" rx="4" fill="#E8A33D"/>
 </svg>

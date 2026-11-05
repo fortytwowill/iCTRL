@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button, Select, Group, Text } from "@mantine/core";
+import { Button, Select, Group, Text, type GroupProps } from "@mantine/core";
 
 export const PAGE_SIZE_OPTIONS = [10, 20, 40, 100] as const;
 export const DEFAULT_PAGE_SIZE = 20;
@@ -7,7 +7,12 @@ export const DEFAULT_PAGE_SIZE = 20;
 interface PageSizeSelectorProps {
   pageSize: number;
   onPageSizeChange: (pageSize: number) => void;
-  className?: string;
+  /**
+   * Replaces the former `className` escape hatch. Callers used it to pass the
+   * Tailwind class `justify-end`, which stopped resolving when Tailwind was
+   * removed, so the selector silently lost its right alignment.
+   */
+  justify?: GroupProps["justify"];
 }
 
 interface PageNavigationProps {
@@ -24,10 +29,10 @@ interface ListPaginationControlsProps extends PageSizeSelectorProps, PageNavigat
 export function PageSizeSelector({
   pageSize,
   onPageSizeChange,
-  className,
+  justify,
 }: PageSizeSelectorProps) {
   return (
-    <Group gap="xs" className={className}>
+    <Group gap="xs" justify={justify}>
       <Text size="sm" c="dimmed">Rows per page</Text>
       <Select
         value={String(pageSize)}

@@ -1,0 +1,125 @@
+/**
+ * Relative by default so requests go through the Vite dev proxy and, in
+ * production, the same origin that serves the app. An absolute
+ * http://localhost:3001 made every call cross-origin, which `credentials:
+ * 'include'` cannot carry a session cookie across without explicit CORS — and
+ * 3001 is not this server's port any more.
+ */
+const API_BASE = import.meta.env.VITE_API_URL || '/api';
+
+/**
+ * Shapes below mirror what `server/routes/auth.ts` actually sends, which is
+ * raw better-auth table rows under `user` / `organization` / `membership`.
+ * They are deliberately partial: the endpoint does not yet return a label
+ * format or a platform-admin flag, so those stay out of the contract instead
+ * of being typed as present and arriving undefined.
+ */
+export interface MeResponse {
+ user?: { id: string; name?: string | null; email?: string | null; image?: string | null } | null;
+ organization?: { id: string; name?: string | null } | null;
+ membership?: { id: string; organization_id: string; user_id: string; role: string } | null;
+}
+
+export interface ProfileResponse {
+ user?: { id: string; name?: string | null; email?: string | null; image?: string | null } | null;
+}
+
+/** A member of the current organisation, as GET /api/users returns them. */
+export interface OrganizationMember {
+ id: string;
+ user_id: string;
+ full_name: string | null;
+ email: string | null;
+ role: string;
+ created_at: string | null;
+}
+
+export interface OrganizationInvitation {
+ id: string;
+ email: string;
+ role: string;
+ status: string;
+ expires_at: string | null;
+ created_at: string | null;
+}
+
+/**
+ * The invite endpoint answers with a `code` instead of failing outright when
+ * the row was written but the mail was not sent, so the UI can say "saved, not
+ * delivered" rather than implying the whole thing failed.
+ */
+export interface InviteResult {
+ code?: "already_pending" | "email_failed";
+ invitation?: OrganizationInvitation;
+}
+
+async function fetchAuth<T>(url: string, options?: RequestInit): Promise<T> {
+ const res = await fetch(`${API_BASE}${url}`, {
+ ...options,
+ headers: {
+ 'Content-Type': 'application/json',
+ ...options?.headers,
+ },
+ credentials: 'include',
+ });
+
+ if (!res.ok) {
+ const error = await res.json().catch(() => ({ error: 'Unknown error' }));
+ throw new Error(error.error || `HTTP ${res.status}`);
+ }
+
+ return res.json();
+}
+
+export const api = {
+ items: {
+ list: () => fetchAuth('/items'),
+ create: (data: any) => fetchAuth('/items', { method: 'POST', body: JSON.stringify(data) }),
+ update: (id: string, data: any) => fetchAuth(`/items/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+ delete: (id: string) => fetchAuth(`/items/${id}`, { method: 'DELETE' }),
+ },
+ categories: {
+ list: () => fetchAuth('/categories'),
+ create: (data: any) => fetchAuth('/categories', { method: 'POST', body: JSON.stringify(data) }),
+ update: (id: string, data: any) => fetchAuth(`/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+ delete: (id: string) => fetchAuth(`/categories/${id}`, { method: 'DELETE' }),
+ },
+ locations: {
+ list: () => fetchAuth('/locations'),
+ create: (data: any) => fetchAuth('/locations', { method: 'POST', body: JSON.stringify(data) }),
+ update: (id: string, data: any) => fetchAuth(`/locations/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+ delete: (id: string) => fetchAuth(`/locations/${id}`, { method: 'DELETE' }),
+ },
+ users: {
+ list: () => fetchAuth<OrganizationMember[]>('/users'),
+ updateRole: (userId: string, role: string) =>
+ fetchAuth<OrganizationMember>(`/users/${userId}/role`, {
+ method: 'PATCH',
+ body: JSON.stringify({ role }),
+ }),
+ // Removes the membership, not the person: they may belong to other orgs.
+ remove: (userId: string) => fetchAuth<{ success?: boolean }>(`/users/${userId}`, { method: 'DELETE' }),
+ },
+ invitations: {
+ list: () => fetchAuth<OrganizationInvitation[]>('/invitations'),
+ create: (email: string, role: string) =>
+ fetchAuth<InviteResult>('/invitations', { method: 'POST', body: JSON.stringify({ email, role }) }),
+ remove: (id: string) => fetchAuth<{ success?: boolean }>(`/invitations/${id}`, { method: 'DELETE' }),
+ },
+ settings: {
+ get: () => fetchAuth<Record<string, unknown>>('/settings'),
+ put: (values: Record<string, unknown>) =>
+ fetchAuth<unknown>('/settings', { method: 'PUT', body: JSON.stringify(values) }),
+ },
+ auth: {
+ me: () => fetchAuth<MeResponse>('/auth/me'),
+ updateProfile: (data: Record<string, unknown>) =>
+ fetchAuth<ProfileResponse>('/auth/profile', { method: 'PATCH', body: JSON.stringify(data) }),
+ // The server route reads `invitationId` from the body, not `token`.
+ acceptInvitation: (invitationId: string) =>
+ fetchAuth<{ success?: boolean }>('/auth/invitations/accept', {
+ method: 'POST',
+ body: JSON.stringify({ invitationId }),
+ }),
+ },
+};

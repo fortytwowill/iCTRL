@@ -1,4 +1,5 @@
 import React from "react";
+import { Anchor, Divider, List, Stack, Text, Title } from "@mantine/core";
 
 interface SectionProps {
   title?: string;
@@ -6,70 +7,73 @@ interface SectionProps {
   children?: React.ReactNode;
 }
 
-function Section({ title, level = 2, children }: SectionProps) {
-  const baseClasses = "font-semibold text-foreground";
-  const levelClasses = [
-    "text-2xl mt-8 mb-4",
-    "text-xl mt-6 mb-3",
-    "text-lg mt-4 mb-2",
-  ];
+const CELL_BORDER = "1px solid var(--mantine-color-default-border)";
 
+function Section({ title, level = 2, children }: SectionProps) {
   if (!title) return <>{children}</>;
 
-  if (level === 1) return <h1 className={`${baseClasses} ${levelClasses[0]}`}>{title}</h1>;
-  if (level === 2) return <h2 className={`${baseClasses} ${levelClasses[1]}`}>{title}</h2>;
-  return <h3 className={`${baseClasses} ${levelClasses[2]}`}>{title}</h3>;
+  if (level === 1) return <Title order={1} fz={24} fw={600} mt="xl" mb="md">{title}</Title>;
+  if (level === 2) return <Title order={2} fz={20} fw={600} mt={24} mb="sm">{title}</Title>;
+  return <Title order={3} fz="lg" fw={600} mt="md" mb="xs">{title}</Title>;
 }
 
 function P({ children }: { children: React.ReactNode }) {
-  return <p className="text-muted-foreground leading-7">{children}</p>;
+  return <Text inherit c="dimmed">{children}</Text>;
 }
 
 function Bold({ children }: { children: React.ReactNode }) {
-  return <strong className="font-semibold text-foreground">{children}</strong>;
+  return <Text component="strong" inherit fw={600}>{children}</Text>;
 }
 
 function Link({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <a
+    <Anchor
       href={href}
-      className="text-primary underline-offset-4 hover:underline"
+      inherit
+      style={{ textUnderlineOffset: 4 }}
       target={href.startsWith("http") ? "_blank" : undefined}
       rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
     >
       {children}
-    </a>
+    </Anchor>
   );
 }
 
 function UL({ items }: { items: React.ReactNode[] }) {
   return (
-    <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
+    <List spacing="xs" c="dimmed" withPadding>
       {items.map((item, i) => (
-        <li key={i}>{item}</li>
+        <List.Item key={i}>{item}</List.Item>
       ))}
-    </ul>
+    </List>
   );
 }
 
 function OL({ items }: { items: React.ReactNode[] }) {
   return (
-    <ol className="list-decimal space-y-2 pl-6 text-muted-foreground">
+    <List type="ordered" spacing="xs" c="dimmed" withPadding>
       {items.map((item, i) => (
-        <li key={i}>{item}</li>
+        <List.Item key={i}>{item}</List.Item>
       ))}
-    </ol>
+    </List>
   );
 }
 
 function Table({ headers, rows }: { headers: string[]; rows: string[][] }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full border border-border text-sm">
-        <thead className="bg-muted/60">
+    <div style={{ overflowX: "auto" }}>
+      <table
+        style={{
+          minWidth: "100%",
+          border: CELL_BORDER,
+          borderCollapse: "collapse",
+          fontSize: "var(--mantine-font-size-sm)",
+        }}
+      >
+        <thead style={{ backgroundColor: "var(--mantine-color-gray-light)" }}>
           <tr>
             {headers.map((h, i) => (
-              <th key={i} className="border border-border px-3 py-2 text-left font-semibold text-foreground">
+              <th key={i} style={{ border: CELL_BORDER, padding: "8px 12px", textAlign: "left", fontWeight: 600 }}>
                 {h}
               </th>
             ))}
@@ -77,9 +81,22 @@ function Table({ headers, rows }: { headers: string[]; rows: string[][] }) {
         </thead>
         <tbody>
           {rows.map((row, ri) => (
-            <tr key={ri} className={ri % 2 === 0 ? "bg-background" : "bg-muted/30"}>
+            <tr
+              key={ri}
+              style={{
+                backgroundColor:
+                  ri % 2 === 0 ? "var(--mantine-color-body)" : "var(--mantine-color-default-hover)",
+              }}
+            >
               {row.map((cell, ci) => (
-                <td key={ci} className="border border-border px-3 py-2 text-muted-foreground">
+                <td
+                  key={ci}
+                  style={{
+                    border: CELL_BORDER,
+                    padding: "8px 12px",
+                    color: "var(--mantine-color-dimmed)",
+                  }}
+                >
                   {cell}
                 </td>
               ))}
@@ -92,16 +109,16 @@ function Table({ headers, rows }: { headers: string[]; rows: string[][] }) {
 }
 
 function HR() {
-  return <hr className="border-border" />;
+  return <Divider />;
 }
 
 export function PrivacyContent() {
   return (
-    <div className="space-y-6 text-sm leading-7 text-foreground/90">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold text-foreground">Privacy Policy</h1>
+    <Stack gap="lg" maw={680} fz="sm" lh="1.75rem">
+      <Stack component="header" gap="xs">
+        <Title order={1} fz={24} fw={600}>Privacy Policy</Title>
         <P>Effective date: November 1, 2026 · Version: 20261101</P>
-      </header>
+      </Stack>
 
       <P>
         This Privacy Policy describes how iCTRL (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) handles information when you deploy and use the iCTRL self-hosted software (the &ldquo;Software&rdquo;). Because iCTRL is open-source and self-hosted, <Bold>you control your own deployment and all data stored within it</Bold>.
@@ -187,6 +204,6 @@ export function PrivacyContent() {
       <P>
         For privacy requests related to <Bold>your specific deployment</Bold>, contact the administrator of your organization's iCTRL instance — they are the data controller for your information.
       </P>
-    </div>
+    </Stack>
   );
 }

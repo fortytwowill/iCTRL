@@ -2,7 +2,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { Mail, Send } from "lucide-react";
 import { notifications } from "@mantine/notifications";
-import { Button, Card, TextInput, Textarea, Group, Stack } from "@mantine/core";
+import { Box, Button, Card, TextInput, Textarea, Group, Stack, Title } from "@mantine/core";
 
 const contactFormSchema = z.object({
  name: z.string().min(2, "Name must be at least 2 characters"),
@@ -20,7 +20,8 @@ export function ContactSection() {
  setErrors({});
 
  const result = contactFormSchema.safeParse(formData);
- if (!result.success const fieldErrors: Record<string, string> = {};
+ if (!result.success) {
+ const fieldErrors: Record<string, string> = {};
  result.error.issues.forEach((issue) => {
  if (issue.path[0]) fieldErrors[issue.path[0] as string] = issue.message;
  });
@@ -57,12 +58,12 @@ export function ContactSection() {
  };
 
  return (
- <section id="contact" className="py-16 bg-surface">
- <div className="max-w-4xl mx-auto px-4">
+ <Box component="section" id="contact" py={64} style={{ backgroundColor: "var(--mantine-color-default)" }}>
+ <Box maw={896} mx="auto" px="md">
  <Card withBorder p="xl" radius="md">
  <Group mb="md">
  <Mail size={24} />
- <h2 className="text-2xl font-bold">Contact Us</h2>
+ <Title order={2} fz={24} fw={700}>Contact Us</Title>
  </Group>
  <form onSubmit={handleSubmit}>
  <Stack>
@@ -95,7 +96,7 @@ export function ContactSection() {
  </Stack>
  </form>
  </Card>
- </div>
- </section>
+ </Box>
+ </Box>
  );
 }

@@ -72,7 +72,7 @@ Information within your organization (such as inventory data and transaction log
 We use third-party service providers to operate the Service. They process personal information only as necessary to perform their services on our behalf, and we require them to protect personal information to a comparable standard through contractual or other means, consistent with PIPEDA Principle 4.1.3.
 
 | Provider | Service | Data Processed | Location |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Supabase | Database, authentication, storage | Account info, profile, inventory data, logs | United States |
 | Stripe | Payment processing | Billing metadata, subscription status | United States |
 | PostHog | Analytics | Usage events, device/connection data | United States / EU |

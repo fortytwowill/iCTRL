@@ -1,0 +1,357 @@
+import { relations } from "drizzle-orm";
+import {
+  pgTable,
+  text,
+  timestamp,
+  boolean,
+  index,
+  uniqueIndex,
+  integer,
+} from "drizzle-orm/pg-core";
+
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").default(false).notNull(),
+  image: text("image"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => /* @__PURE__ */ new Date())
+    .notNull(),
+  role: text("role"),
+  banned: boolean("banned").default(false),
+  banReason: text("ban_reason"),
+  banExpires: timestamp("ban_expires"),
+  // Per-user sheet geometry for the label printer, as JSON text. It belongs to
+  // the person rather than the organisation because two people in one
+  // warehouse routinely load different label stock. Better Auth ignores
+  // columns it does not know about.
+  labelFormat: text("label_format"),
+});
+
+export const session = pgTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    expiresAt: timestamp("expires_at").notNull(),
+    token: text("token").notNull().unique(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    activeOrganizationId: text("active_organization_id"),
+    impersonatedBy: text("impersonated_by"),
+  },
+  (table) => [index("session_userId_idx").on(table.userId)],
+);
+
+export const account = pgTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at"),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [index("account_userId_idx").on(table.userId)],
+);
+
+export const verification = pgTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [index("verification_identifier_idx").on(table.identifier)],
+);
+
+export const organization = pgTable(
+  "organization",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    logo: text("logo"),
+    createdAt: timestamp("created_at").notNull(),
+    metadata: text("metadata"),
+  },
+  (table) => [uniqueIndex("organization_slug_uidx").on(table.slug)],
+);
+
+export const member = pgTable(
+  "member",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    role: text("role").default("member").notNull(),
+    createdAt: timestamp("created_at").notNull(),
+  },
+  (table) => [
+    index("member_organizationId_idx").on(table.organizationId),
+    index("member_userId_idx").on(table.userId),
+    // One membership per person per organisation. Without this, two
+    // concurrent invitation acceptances both see "no membership yet" under
+    // READ COMMITTED and both insert, and every later lookup uses LIMIT 1 —
+    // so removing the user deletes one row and leaves them in the org, and
+    // their effective role becomes whichever duplicate Postgres returns.
+    uniqueIndex("member_org_user_idx").on(table.organizationId, table.userId),
+  ],
+);
+
+export const invitation = pgTable(
+  "invitation",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    role: text("role"),
+    status: text("status").default("pending").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    inviterId: text("inviter_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("invitation_organizationId_idx").on(table.organizationId),
+    index("invitation_email_idx").on(table.email),
+  ],
+);
+
+export const userRelations = relations(user, ({ many }) => ({
+  sessions: many(session),
+  accounts: many(account),
+  members: many(member),
+  invitations: many(invitation),
+}));
+
+export const sessionRelations = relations(session, ({ one }) => ({
+  user: one(user, {
+    fields: [session.userId],
+    references: [user.id],
+  }),
+}));
+
+export const accountRelations = relations(account, ({ one }) => ({
+  user: one(user, {
+    fields: [account.userId],
+    references: [user.id],
+  }),
+}));
+
+export const organizationRelations = relations(organization, ({ many }) => ({
+  members: many(member),
+  invitations: many(invitation),
+}));
+
+export const memberRelations = relations(member, ({ one }) => ({
+  organization: one(organization, {
+    fields: [member.organizationId],
+    references: [organization.id],
+  }),
+  user: one(user, {
+    fields: [member.userId],
+    references: [user.id],
+  }),
+}));
+
+export const invitationRelations = relations(invitation, ({ one }) => ({
+  organization: one(organization, {
+    fields: [invitation.organizationId],
+    references: [organization.id],
+  }),
+  user: one(user, {
+    fields: [invitation.inviterId],
+    references: [user.id],
+  }),
+}));
+// --- iCTRL Domain Tables ---
+//
+// These model what the client actually sends and reads (src/types/inventory.ts).
+// They replace a generic placeholder set (items.sku/name/quantity, a
+// `transactions` table) that no part of this application ever referenced:
+// the app keys stock by `item_code`, counts it in `amount`, classifies it by
+// `abc_curve`, and writes an append-only `transaction_logs` ledger.
+//
+// Column names stay snake_case because the client reads these fields verbatim
+// off the JSON (item.item_code, log.entry_type), with no mapping layer.
+
+export const vendors = pgTable('vendors', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  contactInfo: text('contact_info'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => ({
+  orgIdx: index('vendors_org_idx').on(table.organizationId),
+}));
+
+export const categories = pgTable('categories', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  description: text('description'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => ({
+  orgNameIdx: uniqueIndex('categories_org_name_idx').on(table.organizationId, table.name),
+}));
+
+export const locations = pgTable('locations', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  address: text('address'),
+  // Locations are retired, not deleted: transaction history still points at
+  // them. src/pages/Locations.tsx has always had an Active switch and badge
+  // bound to this field.
+  isActive: boolean('is_active').default(true).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => ({
+  orgIdx: index('locations_org_idx').on(table.organizationId),
+}));
+
+export const projects = pgTable('projects', {
+  projectId: text('project_id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  projectName: text('project_name').notNull(),
+  isActive: boolean('is_active').default(true).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => ({
+  orgIdx: index('projects_org_idx').on(table.organizationId),
+}));
+
+// Stock is identified by item_code, which is what gets printed on a label and
+// read by the scanner. The surrogate id exists so the code can be corrected
+// without breaking the ledger's foreign keys.
+export const items = pgTable('items', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  itemCode: text('item_code').notNull(),
+  description: text('description').notNull().default(''),
+  category: text('category').notNull().default(''),
+  vendorCode: text('vendor_code'),
+  vendorId: text('vendor_id').references(() => vendors.id, { onDelete: 'set null' }),
+  locationId: text('location_id').references(() => locations.id, { onDelete: 'set null' }),
+  amount: integer('amount').default(0).notNull(),
+  initialQuantity: integer('initial_quantity').default(0).notNull(),
+  restockLevel: integer('restock_level').default(0).notNull(),
+  // 'A' | 'B' | 'C'. Drives the low-stock threshold together with the org's
+  // ABC settings; see isLowStock in src/types/inventory.ts.
+  abcCurve: text('abc_curve').default('C').notNull(),
+  optimalInventory: integer('optimal_inventory').default(0).notNull(),
+  unitValue: integer('unit_value').default(0).notNull(),
+  reorderPoint: integer('reorder_point'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => ({
+  // An item code must be unique inside an organisation but may repeat across
+  // organisations, which is also what the scanner lookup assumes.
+  orgCodeIdx: uniqueIndex('items_org_code_idx').on(table.organizationId, table.itemCode),
+  orgIdx: index('items_org_idx').on(table.organizationId),
+}));
+
+// Append-only ledger. Rows are never updated in place by stock movements; an
+// edit from the logs screen is a correction, not a new movement.
+export const transactionLogs = pgTable('transaction_logs', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  itemCode: text('item_code').notNull(),
+  projectId: text('project_id').references(() => projects.projectId, { onDelete: 'set null' }),
+  userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+  quantity: integer('quantity').notNull(),
+  // 'checkout' | 'restock' — which side of the ledger the row sits on.
+  transactionType: text('transaction_type').notNull(),
+  // 'added_item' | 'restock' | 'checkout' | 'return' — the finer reason.
+  entryType: text('entry_type'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (table) => ({
+  orgCreatedIdx: index('transaction_logs_org_created_idx').on(table.organizationId, table.createdAt),
+  orgItemIdx: index('transaction_logs_org_item_idx').on(table.organizationId, table.itemCode),
+}));
+
+// Generic per-organisation key-value store. `value` is JSON text so a setting
+// can hold a scalar (the Projects label) or an object (ABC thresholds, the
+// outbound email configuration) without a migration per setting.
+export const settings = pgTable('settings', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  value: text('value'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => ({
+  orgKeyIdx: uniqueIndex('settings_org_key_idx').on(table.organizationId, table.key),
+}));
+
+export const bugReports = pgTable('bug_reports', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').references(() => organization.id, { onDelete: 'cascade' }),
+  userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  // Where the reporter was when they hit it; far more useful than a title.
+  pageUrl: text('page_url'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// --- Domain relations ---
+
+export const itemsRelations = relations(items, ({ one }) => ({
+  organization: one(organization, { fields: [items.organizationId], references: [organization.id] }),
+  vendor: one(vendors, { fields: [items.vendorId], references: [vendors.id] }),
+  location: one(locations, { fields: [items.locationId], references: [locations.id] }),
+}));
+
+export const transactionLogsRelations = relations(transactionLogs, ({ one }) => ({
+  organization: one(organization, { fields: [transactionLogs.organizationId], references: [organization.id] }),
+  project: one(projects, { fields: [transactionLogs.projectId], references: [projects.projectId] }),
+  user: one(user, { fields: [transactionLogs.userId], references: [user.id] }),
+}));
+
+export const projectsRelations = relations(projects, ({ one, many }) => ({
+  organization: one(organization, { fields: [projects.organizationId], references: [organization.id] }),
+  logs: many(transactionLogs),
+}));
+
+export const vendorsRelations = relations(vendors, ({ one, many }) => ({
+  organization: one(organization, { fields: [vendors.organizationId], references: [organization.id] }),
+  items: many(items),
+}));

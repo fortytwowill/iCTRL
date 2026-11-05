@@ -1,16 +1,32 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
 import { z } from "zod";
 import { authClient } from "@/lib/authClient";
-import { buildPublicAppUrl } from "@/lib/authUrls";
+import {
+ api,
+ type InviteResult,
+ type MeResponse,
+ type OrganizationInvitation,
+ type OrganizationMember,
+} from "@/lib/api";
 
 export type UserRole = "admin" | "user" | "master_admin" | "read_only";
 
+/**
+ * Sheet-label geometry, used by the QR/label print path in Dashboard.tsx and
+ * edited in LabelFormatSettings.tsx. The migration left a five-field stub here
+ * ({paperSize, orientation, fontSize, includeLogo, includeBarcode}) that no
+ * caller ever used; this shape is recovered from PREDEFINED_FORMATS and the
+ * print code that consumes it.
+ */
 export interface LabelFormatConfig {
- paperSize: "4x6" | "A4";
- orientation: "portrait" | "landscape";
- fontSize: number;
- includeLogo: boolean;
- includeBarcode: boolean;
+ id: string;
+ name: string;
+ unit: "in" | "mm";
+ sheet: { width: number; height: number };
+ label: { width: number; height: number };
+ grid: { columns: number; rows: number };
+ margins: { top: number; bottom: number; left: number; right: number };
+ gap: { horizontal: number; vertical: number };
 }
 
 export interface Profile {
@@ -24,11 +40,19 @@ export interface Profile {
 const orgRoleSchema = z.enum(["admin", "user", "master_admin", "read_only"]);
 
 const labelFormatSchema = z.object({
- paperSize: z.enum(["4x6", "A4"]),
- orientation: z.enum(["portrait", "landscape"]),
- fontSize: z.number(),
- includeLogo: z.boolean(),
- includeBarcode: z.boolean(),
+ id: z.string(),
+ name: z.string(),
+ unit: z.enum(["in", "mm"]),
+ sheet: z.object({ width: z.number(), height: z.number() }),
+ label: z.object({ width: z.number(), height: z.number() }),
+ grid: z.object({ columns: z.number(), rows: z.number() }),
+ margins: z.object({
+ top: z.number(),
+ bottom: z.number(),
+ left: z.number(),
+ right: z.number(),
+ }),
+ gap: z.object({ horizontal: z.number(), vertical: z.number() }),
 });
 
 function isLabelFormatConfig(value: unknown): value is LabelFormatConfig {
@@ -57,8 +81,109 @@ export interface AuthContextType {
  updateProfile: (updates: Partial<Profile>) => Promise<{ error: Error | null }>;
  acceptInvitation: (token: string) => Promise<{ error: Error | null }>;
  canWrite: boolean;
+ isReadOnly: boolean;
  isAdmin: boolean;
  isPlatformAdmin: boolean;
+ organizationName: string | null;
+ updateProfileName: (name: string) => Promise<{ error: Error | null }>;
+ changePassword: (currentPassword: string, newPassword: string) => Promise<{ error: Error | null }>;
+ requiresInvitationCompletion: boolean;
+ pendingInvitationToken: string | null;
+
+ // --- Organisation administration (consumed by UserManagement) ---
+ /** True only for the organisation owner; the role cannot be reassigned. */
+ isMasterAdmin: boolean;
+ fetchOrganizationUsers: () => Promise<OrganizationMember[]>;
+ fetchOrganizationInvitations: () => Promise<OrganizationInvitation[]>;
+ inviteUser: (
+ email: string,
+ role: UserRole,
+ ) => Promise<{ error: Error | null; code?: InviteResult["code"] }>;
+ deleteInvitation: (invitationId: string) => Promise<{ error: Error | null }>;
+ updateUserRole: (userId: string, role: UserRole) => Promise<{ error: Error | null }>;
+ removeUser: (userId: string) => Promise<{ error: Error | null }>;
+ updateLabelFormat: (labelFormat: LabelFormatConfig) => Promise<{ error: Error | null }>;
+}
+
+/**
+ * Every admin call funnels through this so one failed request cannot take the
+ * screen down: the caller gets a typed error to show, not an exception.
+ */
+async function guard(run: () => Promise<unknown>): Promise<{ error: Error | null }> {
+ try {
+ await run();
+ return { error: null };
+ } catch (e) {
+ return { error: e instanceof Error ? e : new Error(String(e)) };
+ }
+}
+
+/**
+ * Where the invitation link parks its token until the user finishes signing in.
+ * Session-scoped so a stale token cannot strand a later visitor on the
+ * accept-invitation screen.
+ */
+const PENDING_INVITATION_KEY = "ictrl.pendingInvitationToken";
+
+/**
+ * The invitation email links to /accept-invitation?invitation=<id>. Capture
+ * that id into session storage on the way past, because the user usually has
+ * to sign in or sign up first and the query string does not survive the round
+ * trip. Nothing read this parameter before, so an emailed invitation could
+ * never actually be accepted.
+ */
+function captureInvitationFromUrl(): void {
+ if (typeof window === "undefined") return;
+ try {
+ const fromUrl = new URLSearchParams(window.location.search).get("invitation");
+ if (fromUrl) window.sessionStorage.setItem(PENDING_INVITATION_KEY, fromUrl);
+ } catch {
+ // A blocked sessionStorage must not stop the page rendering.
+ }
+}
+
+function readPendingInvitationToken(): string | null {
+ if (typeof window === "undefined") return null;
+ try {
+ captureInvitationFromUrl();
+ return window.sessionStorage.getItem(PENDING_INVITATION_KEY);
+ } catch {
+ return null;
+ }
+}
+
+export function clearPendingInvitationToken(): void {
+ if (typeof window === "undefined") return;
+ try {
+ window.sessionStorage.removeItem(PENDING_INVITATION_KEY);
+ } catch {
+ // Nothing to do; a stale token only costs one extra redirect.
+ }
+}
+
+function toProfile(user: MeResponse["user"]): Profile | null {
+ if (!user) return null;
+ return {
+ id: user.id,
+ userId: user.id,
+ displayName: user.name ?? null,
+ // /auth/me does not return either field yet; see api.ts.
+ labelFormat: null,
+ isPlatformAdmin: false,
+ };
+}
+
+function toOrganizationUser(membership: MeResponse["membership"]): OrganizationUser | null {
+ if (!membership) return null;
+ const role = orgRoleSchema.safeParse(membership.role);
+ return {
+ id: membership.id,
+ organizationId: membership.organization_id,
+ userId: membership.user_id,
+ role: role.success ? role.data : "user",
+ createdAt: new Date(),
+ updatedAt: new Date(),
+ };
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -73,16 +198,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
  const loadSession = useCallback(async () => {
  try {
- const { data } = await authClient.getSession();
+ const { data } = await authClient.getSession({ query: {} });
  if (data?.session) {
  setSession(data.session);
  setUser(data.user);
- const res = await fetch("/api/me");
- if (res.ok) {
- const me = await res.json();
- setProfile(me.profile);
- setCurrentOrg(me.currentOrg);
- setCurrentOrgUser(me.currentOrgUser);
+ // Fetch org/user details from our API
+ try {
+ const me = await api.auth.me();
+ setProfile(toProfile(me.user));
+ setCurrentOrg(me.organization ?? null);
+ setCurrentOrgUser(toOrganizationUser(me.membership));
+ } catch (e) {
+ console.error("Failed to fetch user details", e);
  }
  } else {
  setSession(null);
@@ -123,7 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  }, [loadSession]);
 
  const signOut = useCallback(async () => {
- await authClient.signOut();
+ await authClient.signOut({});
  setUser(null);
  setSession(null);
  setProfile(null);
@@ -133,28 +260,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
  const updateProfile = useCallback(async (updates: Partial<Profile>) => {
  try {
- const res = await fetch("/api/profile", {
- method: "PATCH",
- headers: { "Content-Type": "application/json" },
- body: JSON.stringify(updates),
+ // The endpoint accepts `name` / `image`; displayName is our name for it.
+ const updated = await api.auth.updateProfile({
+ ...(updates.displayName !== undefined ? { name: updates.displayName } : {}),
  });
- if (!res.ok) throw new Error("Failed to update profile");
- const updated = await res.json();
- setProfile(updated.profile);
+ setProfile((current) => toProfile(updated.user) ?? current);
  return { error: null };
  } catch (e: any) {
  return { error: e };
  }
  }, []);
 
+ const updateProfileName = useCallback(
+ (name: string) => updateProfile({ displayName: name }),
+ [updateProfile],
+ );
+
+ const changePassword = useCallback(
+ async (currentPassword: string, newPassword: string) => {
+ try {
+ await authClient.changePassword({ currentPassword, newPassword });
+ return { error: null };
+ } catch (e: any) {
+ return { error: e };
+ }
+ },
+ [],
+ );
+
  const acceptInvitation = useCallback(async (token: string) => {
  try {
- const res = await fetch("/api/invitations/accept", {
- method: "POST",
- headers: { "Content-Type": "application/json" },
- body: JSON.stringify({ token }),
- });
- if (!res.ok) throw new Error("Failed to accept invitation");
+ await api.auth.acceptInvitation(token);
+ // Drop the stored id before reloading: the membership now exists, and a
+ // leftover token would keep requiresInvitationCompletion true and bounce
+ // the user straight back to the accept screen.
+ clearPendingInvitationToken();
  await loadSession();
  return { error: null };
  } catch (e: any) {
@@ -162,9 +302,74 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  }
  }, [loadSession]);
 
+ const fetchOrganizationUsers = useCallback(async (): Promise<OrganizationMember[]> => {
+ try {
+ return await api.users.list();
+ } catch {
+ // UserManagement renders the list straight from this value, so an empty
+ // array keeps the page usable instead of leaving it on a stuck spinner.
+ return [];
+ }
+ }, []);
+
+ const fetchOrganizationInvitations = useCallback(async (): Promise<OrganizationInvitation[]> => {
+ try {
+ return await api.invitations.list();
+ } catch {
+ return [];
+ }
+ }, []);
+
+ const inviteUser = useCallback(
+ async (email: string, role: UserRole) => {
+ try {
+ const result = await api.invitations.create(email, role);
+ // The invitation may be stored and still undelivered; the caller needs
+ // the code to tell those two outcomes apart.
+ return { error: null, code: result.code };
+ } catch (e) {
+ return { error: e instanceof Error ? e : new Error(String(e)) };
+ }
+ },
+ [],
+ );
+
+ const deleteInvitation = useCallback(
+ (invitationId: string) => guard(() => api.invitations.remove(invitationId)),
+ [],
+ );
+
+ const updateUserRole = useCallback(
+ (userId: string, role: UserRole) => guard(() => api.users.updateRole(userId, role)),
+ [],
+ );
+
+ const removeUser = useCallback((userId: string) => guard(() => api.users.remove(userId)), []);
+
+ const updateLabelFormat = useCallback(
+ async (labelFormat: LabelFormatConfig) => {
+ const result = await guard(() => api.auth.updateProfile({ labelFormat }));
+ if (!result.error) {
+ setProfile((prev) => (prev ? { ...prev, labelFormat } : prev));
+ }
+ return result;
+ },
+ [],
+ );
+
  const canWrite = currentOrgUser?.role !== "read_only";
+ const isReadOnly = !canWrite;
  const isAdmin = currentOrgUser?.role === "admin" || currentOrgUser?.role === "master_admin";
+ const isMasterAdmin = currentOrgUser?.role === "master_admin";
  const isPlatformAdmin = profile?.isPlatformAdmin || false;
+ const organizationName =
+ typeof currentOrg?.name === "string" ? currentOrg.name : null;
+ const pendingInvitationToken = readPendingInvitationToken();
+ // Only a signed-in user who holds an invitation token but has no membership
+ // yet is mid-flow. Without the token check an ordinary org-less user would be
+ // redirected to accept-invitation forever.
+ const requiresInvitationCompletion =
+ Boolean(user) && !currentOrgUser && pendingInvitationToken !== null;
 
  return (
  <AuthContext.Provider
@@ -181,8 +386,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  updateProfile,
  acceptInvitation,
  canWrite,
+ isReadOnly,
  isAdmin,
  isPlatformAdmin,
+ organizationName,
+ updateProfileName,
+ changePassword,
+ requiresInvitationCompletion,
+ pendingInvitationToken,
+ isMasterAdmin,
+ fetchOrganizationUsers,
+ fetchOrganizationInvitations,
+ inviteUser,
+ deleteInvitation,
+ updateUserRole,
+ removeUser,
+ updateLabelFormat,
  }}
  >
  {children}

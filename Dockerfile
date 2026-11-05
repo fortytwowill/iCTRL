@@ -1,31 +1,35 @@
-# Stage 1: Build frontend
-FROM node:20-alpine AS frontend
+# Build stage
+FROM node:20-alpine AS builder
+
 WORKDIR /app
-COPY package.json package-lock.json* pnpm-lock.yaml* ./
-RUN if [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile; \
- elif [ -f package-lock.json ]; then npm ci; \
- else npm install; fi
+
+# Copy package files
+COPY package.json pnpm-lock.yaml ./
+
+# Install dependencies
+RUN npm install -g pnpm && pnpm install --frozen-lockfile
+
+# Copy source code
 COPY . .
-RUN if [ -f pnpm-lock.yaml ]; then pnpm build; \
- elif [ -f package-lock.json ]; then npm run build; \
- else npm run build; fi
 
-# Stage 2: Production
-FROM node:20-alpine AS production
+# Build the application
+RUN pnpm run build
+
+# Production stage
+FROM node:20-alpine
+
 WORKDIR /app
-ENV NODE_ENV=production
 
-COPY package.json package-lock.json* pnpm-lock.yaml* ./
-RUN if [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile --prod; \
- elif [ -f package-lock.json ]; then npm ci --omit=dev; \
- else npm install --omit=dev; fi
+# Copy package files and install production dependencies only
+COPY package.json pnpm-lock.yaml ./
+RUN npm install -g pnpm && pnpm install --prod --frozen-lockfile
 
-COPY server/ ./server/
-COPY --from=frontend /app/dist ./dist
+# Copy built assets from builder
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/server ./server
 
-# Install tsx for running TypeScript server without pre-compilation
-# ponytail: avoids adding a build:server step; upgrade to tsc compile if cold-start matters
-RUN npm install -g tsx
-
+# Expose port
 EXPOSE 3000
-CMD ["tsx", "server/index.ts"]
+
+# Start the server
+CMD ["node", "server/index.js"]

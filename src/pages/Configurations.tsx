@@ -2,22 +2,19 @@ import { useState, useEffect } from "react";
 import { Settings as SettingsIcon, Save, Building2, Users, Info, ChevronDown } from "lucide-react";
 import { Button, Card, TextInput, Text, Title, Stack, Group, Skeleton, Tabs, NumberInput, Collapse } from "@mantine/core";
 import { useABCThresholds, useUpdateABCThresholds, useProjectLabel, useUpdateProjectLabel } from "@/hooks/useInventory";
-import { ABCThresholds } from "@/types/inventory";
+import { ABCThresholds, DEFAULT_ABC_THRESHOLDS } from "@/types/inventory";
 import UserManagement from "@/components/UserManagement";
-import { useCanWrite } from "@/hooks/useCanWrite";
+import { EmailSettingsCard } from "@/components/settings/EmailSettingsCard";
+import { useCanAdministerOrg } from "@/hooks/useCanWrite";
 
 export default function Configurations() {
-  const { canWrite } = useCanWrite();
+  const { canAdminister } = useCanAdministerOrg();
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
   const { data: projectLabel, isLoading: labelLoading } = useProjectLabel();
   const updateThresholds = useUpdateABCThresholds();
   const updateProjectLabel = useUpdateProjectLabel();
   
-  const [formData, setFormData] = useState<ABCThresholds>({
-    A: 30,
-    B: 20,
-    C: 10,
-  });
+  const [formData, setFormData] = useState<ABCThresholds>(DEFAULT_ABC_THRESHOLDS);
   
   const [labelValue, setLabelValue] = useState("Projects");
   const [abcInfoOpen, setAbcInfoOpen] = useState(false);
@@ -91,7 +88,7 @@ export default function Configurations() {
                               value={formData[info.curve]}
                               onChange={(val) => setFormData((f) => ({ ...f, [info.curve]: typeof val === 'number' ? val : 0 }))}
                               w={80} size="xs"
-                              disabled={!canWrite}
+                              disabled={!canAdminister}
                             />
                             <Text size="sm" c="dimmed">%</Text>
                           </Group>
@@ -101,7 +98,7 @@ export default function Configurations() {
                   </Group>
                 )}
                 <Group justify="flex-end" pt="xs">
-                  <Button onClick={handleSaveThresholds} disabled={updateThresholds.isPending || !canWrite} size="sm" leftSection={<Save size={16} />}>
+                  <Button onClick={handleSaveThresholds} disabled={updateThresholds.isPending || !canAdminister} size="sm" leftSection={<Save size={16} />}>
                     {updateThresholds.isPending ? "Saving..." : "Save Thresholds"}
                   </Button>
                 </Group>
@@ -134,6 +131,7 @@ export default function Configurations() {
         </Tabs.Panel>
 
         <Tabs.Panel value="custom">
+          <Stack gap="md">
           <Card withBorder>
             <Card.Section withBorder p="md">
               <Group gap="xs">
@@ -154,15 +152,17 @@ export default function Configurations() {
                     onChange={(e) => setLabelValue(e.currentTarget.value)}
                     placeholder="Projects"
                     maw={320} mb="md"
-                    disabled={!canWrite}
+                    disabled={!canAdminister}
                   />
-                  <Button onClick={handleSaveLabel} disabled={updateProjectLabel.isPending || labelValue === projectLabel || !canWrite} leftSection={<Save size={16} />}>
+                  <Button onClick={handleSaveLabel} disabled={updateProjectLabel.isPending || labelValue === projectLabel || !canAdminister} leftSection={<Save size={16} />}>
                     {updateProjectLabel.isPending ? "Saving..." : "Save"}
                   </Button>
                 </div>
               )}
             </Stack>
           </Card>
+          <EmailSettingsCard />
+          </Stack>
         </Tabs.Panel>
 
         <Tabs.Panel value="users">

@@ -36,7 +36,6 @@ import {
   useABCThresholds,
   useCategories,
   useLocations,
-  usePurchaseOrders,
 } from "@/hooks/useInventory";
 import {
   isLowStock,
@@ -44,8 +43,8 @@ import {
   isOverstock,
   ABCThresholds,
   Item,
+  DEFAULT_ABC_THRESHOLDS,
 } from "@/types/inventory";
-import { exportDashboardInventoryToExcel } from "@/lib/exportExcel";
 import {
   DEFAULT_PAGE_SIZE,
   PageNavigation,
@@ -54,12 +53,11 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { PREDEFINED_FORMATS } from "@/components/profile/LabelFormatSettings";
 import { PuterAIAssistant } from "@/components/PuterAIAssistant";
+import { BRAND_GRADIENT } from "@/theme";
+import { LowStockBanner } from "@/components/common/LowStockBanner";
+ import { AskAICard } from "@/components/dashboard/AskAICard";
 
  const DASHBOARD_VIEWED_SESSION_KEY = "analytics_dashboard_viewed";
-
-export default function Dashboard() { … }
-
-const DASHBOARD_VIEWED_SESSION_KEY = "analytics_dashboard_viewed";
 
 export default function Dashboard() {
   const [search, setSearch] = useState("");
@@ -82,9 +80,8 @@ export default function Dashboard() {
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
   const { data: categories } = useCategories();
   const { data: locations } = useLocations();
-  const { data: purchaseOrders } = usePurchaseOrders();
 
-  const defaultThresholds: ABCThresholds = { A: 30, B: 20, C: 10 };
+  const defaultThresholds = DEFAULT_ABC_THRESHOLDS;
   const activeThresholds = thresholds || defaultThresholds;
   const isLoading = itemsLoading || thresholdsLoading;
 
@@ -263,6 +260,10 @@ export default function Dashboard() {
 
   const handleExport = async () => {
     if (filteredItems) {
+      // ExcelJS is ~277 kB gzipped. Dashboard is reached straight from the
+      // landing page, so a static import put the whole spreadsheet writer
+      // in front of the first paint.
+      const { exportDashboardInventoryToExcel } = await import("@/lib/exportExcel");
       await exportDashboardInventoryToExcel(
         filteredItems,
         activeThresholds,
@@ -294,7 +295,7 @@ export default function Dashboard() {
   const handlePrintSelectedQRCodes = () => {
     if (selectedItems.length === 0) return;
 
-    const format = profile?.label_format || PREDEFINED_FORMATS[0];
+    const format = profile?.labelFormat || PREDEFINED_FORMATS[0];
     const u = format.unit;
 
     let qrHeight = "85%";
@@ -679,6 +680,7 @@ export default function Dashboard() {
 
   return (
     <Stack gap="lg">
+ <AskAICard />
       {/* Header */}
       <Flex
         direction={{ base: "column", sm: "row" }}
@@ -687,7 +689,7 @@ export default function Dashboard() {
         gap="sm"
       >
         <Box style={{ minWidth: 0 }}>
-          <Text fz="xl" fw={700} className="gradient-text">
+          <Text fz="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
             Inventory Dashboard
           </Text>
           <Text c="dimmed" fz="sm">
@@ -717,20 +719,11 @@ export default function Dashboard() {
           >
             Export
           </Button>
-          <Button component="a" href="/serial-batch" variant="default">
-            Serial/Batch
-          </Button>
-          <Button component="a" href="/purchase-orders" variant="default">
-            Purchase Orders
-          </Button>
+          {/* Serial/Batch, Purchase Orders, Bundles and Reports used to sit
+              here. None of them has a page or a server route, so every one
+              dropped the user on the 404 screen. */}
           <Button component="a" href="/locations" variant="default">
             Locations
-          </Button>
-          <Button component="a" href="/bundles" variant="default">
-            Bundles
-          </Button>
-          <Button component="a" href="/reports" variant="default">
-            Reports
           </Button>
           <PuterAIAssistant />
         </Group>
@@ -819,17 +812,6 @@ export default function Dashboard() {
           </Text>
         </Card>
 
-        <Card withBorder padding="md" radius="md">
-          <Group justify="space-between" mb="xs">
-            <Text fz="sm" fw={500} c="dimmed">
-              Purchase Orders
-            </Text>
-            <Package size={16} color="var(--mantine-color-blue-filled)" />
-          </Group>
-          <Text fz="xl" fw={700}>
-            {purchaseOrders?.length || 0}
-          </Text>
-        </Card>
       </div>
 
       {/* Filters */}
@@ -940,7 +922,7 @@ export default function Dashboard() {
                 setPageSize(size);
                 setCurrentPage(1);
               }}
-              className="justify-end"
+              justify="flex-end"
             />
           )}
         </Flex>
@@ -988,8 +970,8 @@ export default function Dashboard() {
                   <Table.Th w={55} ta="center" fw={700}>
                     Optimal
                   </Table.Th>
-                  <Table.Th w={75} ta="center" fw={700}>
-                    TT Value
+                  <Table.Th w={85} ta="center" fw={700}>
+                    Total Value
                   </Table.Th>
                   <Table.Th w={190} ta="center" fw={700}>
                     Status
@@ -1301,7 +1283,7 @@ export default function Dashboard() {
         subtitle={qrItem?.description}
       />
 
-      <div className="hidden" aria-hidden="true">
+      <div style={{ display: "none" }} aria-hidden="true">
         {selectedItems.map((item) => (
           <QRCodeCanvas
             key={`bulk-${item.item_code}`}

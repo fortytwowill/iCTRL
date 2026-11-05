@@ -1,6 +1,7 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { Button, Group, Stack, Text } from "@mantine/core";
 import { ScannedCheckoutItem } from "@/types/inventory";
+import motionClasses from "@/components/ui/motion.module.css";
 
 interface ScannedItemsListProps {
   items: ScannedCheckoutItem[];
@@ -27,7 +28,7 @@ export function ScannedItemsList({
       {items.map(({ item, quantity }) => (
         <Group
           key={item.item_code}
-          className="success-flash"
+          className={motionClasses.successFlash}
           justify="space-between"
           p="xs"
           style={{ borderRadius: "var(--mantine-radius-lg)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-card)" }}

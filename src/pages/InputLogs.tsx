@@ -6,7 +6,6 @@ import { notifications } from "@mantine/notifications";
 import { useTransactionLogs, useTransactionLogDateBounds, useProjectLabel } from "@/hooks/useInventory";
 import { LogPeriodPicker } from "@/components/common/LogPeriodPicker";
 import { getLogPeriodBounds, type LogPeriod } from "@/lib/logPeriod";
-import { exportLogsToExcel } from "@/lib/exportExcel";
 import { EntryType, TransactionLog } from "@/types/inventory";
 import {
   DEFAULT_PAGE_SIZE,
@@ -16,6 +15,8 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useCanWrite } from "@/hooks/useCanWrite";
 import { TransactionLogEditDialog } from "@/components/transactions/TransactionLogEditDialog";
+import { BRAND_GRADIENT } from "@/theme";
+import motionClasses from "@/components/ui/motion.module.css";
 
 const INPUT_LOGS_VIEWED_SESSION_KEY = "analytics_logs_viewed_input";
 
@@ -129,6 +130,9 @@ export default function InputLogs() {
       : "input_logs";
     setIsExporting(true);
     try {
+      // ExcelJS is ~277 kB gzipped. Loading it here keeps it out of every
+      // page that merely links to an export button.
+      const { exportLogsToExcel } = await import("@/lib/exportExcel");
       await exportLogsToExcel(logs, filename, projectLabel || undefined);
     } catch {
       notifications.show({ title: "Export failed", message: "Couldn't export logs. Please try again.", color: "red" });
@@ -142,7 +146,7 @@ export default function InputLogs() {
       {/* Header */}
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <div style={{ minWidth: 0 }}>
-          <Text size="xl" fw={700} className="gradient-text">Input Logs</Text>
+          <Text size="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>Input Logs</Text>
           <Text size="sm" c="dimmed">Restocks, returns, and new additions</Text>
         </div>
         <Button onClick={handleExport} disabled={exportDisabled} leftSection={<Download size={16} />} style={{ flexShrink: 0 }}>
@@ -220,7 +224,7 @@ export default function InputLogs() {
           </Card>
         ) : (
           paginatedLogs.map((log) => (
-            <Card key={log.id} withBorder padding="md" className="hover:border-primary/30 transition-colors">
+            <Card key={log.id} withBorder padding="md" className={motionClasses.hoverCard}>
               <Group align="flex-start" gap="md" wrap="nowrap">
                 {/* Icon */}
                 <div style={{ width: 40, height: 40, borderRadius: 8, backgroundColor: "var(--mantine-color-green-1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>

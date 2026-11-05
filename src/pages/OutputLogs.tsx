@@ -6,7 +6,6 @@ import { notifications } from "@mantine/notifications";
 import { useTransactionLogs, useTransactionLogDateBounds, useCategories, useProjects, useProjectLabel } from "@/hooks/useInventory";
 import { LogPeriodPicker } from "@/components/common/LogPeriodPicker";
 import { getLogPeriodBounds, type LogPeriod } from "@/lib/logPeriod";
-import { exportLogsToExcel } from "@/lib/exportExcel";
 import {
   DEFAULT_PAGE_SIZE,
   PageNavigation,
@@ -16,6 +15,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useCanWrite } from "@/hooks/useCanWrite";
 import { TransactionLog } from "@/types/inventory";
 import { TransactionLogEditDialog } from "@/components/transactions/TransactionLogEditDialog";
+import { BRAND_GRADIENT } from "@/theme";
+import motionClasses from "@/components/ui/motion.module.css";
 
 const OUTPUT_LOGS_VIEWED_SESSION_KEY = "analytics_logs_viewed_output";
 
@@ -124,6 +125,8 @@ export default function OutputLogs() {
       : "output_logs";
     setIsExporting(true);
     try {
+      // ExcelJS is ~277 kB gzipped; load it only when an export is asked for.
+      const { exportLogsToExcel } = await import("@/lib/exportExcel");
       await exportLogsToExcel(logs, filename, projectLabel || undefined);
     } catch {
       notifications.show({ title: "Export failed", message: "Couldn't export logs. Please try again.", color: "red" });
@@ -145,7 +148,7 @@ export default function OutputLogs() {
       {/* Header */}
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <div style={{ minWidth: 0 }}>
-          <Text size="xl" fw={700} className="gradient-text">Output Logs</Text>
+          <Text size="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>Output Logs</Text>
           <Text size="sm" c="dimmed">Item withdrawals, checkouts, and returns</Text>
         </div>
         <Button onClick={handleExport} disabled={exportDisabled} leftSection={<Download size={16} />} style={{ flexShrink: 0 }}>
@@ -242,7 +245,7 @@ export default function OutputLogs() {
           paginatedLogs.map((log) => {
             const isReturn = log.entry_type === "return";
             return (
-              <Card key={log.id} withBorder padding="md" className="hover:border-primary/30 transition-colors">
+              <Card key={log.id} withBorder padding="md" className={motionClasses.hoverCard}>
                 <Group align="flex-start" gap="md" wrap="nowrap">
                   <div style={{
                     width: 40,

@@ -32,5 +32,20 @@ bun.lockb
 *.sln
 *.sw?
 .vercel
+# `.env` and `.env.*` above already cover real env files, and `!.env.example`
+# un-ignores the template. A blanket `.env*` here re-ignored it, which is why
+# .env.example was never committed despite being referenced in the docs.
 .env*.local
-.env*
+
+# macOS AppleDouble resource forks (created on exFAT/NTFS volumes)
+._*
+
+# Local runtime database
+data/
+
+# Tooling output (scan artifacts, knowledge graph)
+strix_runs/
+graphify-out/
+
+# TypeScript build-mode incremental state (tsc -b)
+*.tsbuildinfo

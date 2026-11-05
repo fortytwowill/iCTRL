@@ -1,0 +1,62 @@
+import { Card, createTheme } from '@mantine/core';
+import surfaces from './components/ui/surfaces.module.css';
+
+/**
+ * Typography: the previous values named Inter and Fira Code, but nothing ever
+ * loaded either face, so every surface fell back to the system sans. Outfit
+ * and JetBrains Mono are now actually fetched in index.html. The mono family
+ * is not decoration here — item codes, SKUs and scanned barcodes are core
+ * domain objects and need even character widths to compare by eye.
+ */
+const FONT_SANS = '"Outfit", system-ui, -apple-system, "Segoe UI", sans-serif';
+const FONT_MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+
+/**
+ * The brand gradient that the dead `gradient-text` class used to carry. Its
+ * two stops are the old --primary and --accent values from the deleted
+ * src/index.css, kept exactly so headings look as they did before the Mantine
+ * migration. Use with <Text variant="gradient" gradient={BRAND_GRADIENT}>.
+ */
+export const BRAND_GRADIENT = {
+ from: 'hsl(208, 90%, 52%)',
+ to: 'hsl(28, 92%, 54%)',
+ deg: 105,
+};
+
+export const theme = createTheme({
+ primaryColor: 'blue',
+ fontFamily: FONT_SANS,
+ fontFamilyMonospace: FONT_MONO,
+ headings: {
+ fontFamily: FONT_SANS,
+ fontWeight: '600',
+ },
+ components: {
+ Button: {
+ defaultProps: {
+ radius: 'md',
+ },
+ },
+ Card: Card.extend({
+ defaultProps: {
+ radius: 'md',
+ withBorder: true,
+ },
+ // variant="glass" is the replacement for the dead `glass-card` class.
+ // Keeping it here means the treatment has one definition, themes with
+ // the rest of the app, and can be retired in one edit.
+ classNames: (_theme, props: { variant?: string }) =>
+ props.variant === 'glass' ? { root: surfaces.glass } : {},
+ }),
+ TextInput: {
+ defaultProps: {
+ radius: 'md',
+ },
+ },
+ Select: {
+ defaultProps: {
+ radius: 'md',
+ },
+ },
+ },
+});
