@@ -2,93 +2,71 @@
 
 ## Purpose
 
-Describe the current system architecture, including billing (Stripe) and analytics (PostHog).
+Describe how iCTRL is put together: a single Express server that serves a React single-page application and a JSON API over PostgreSQL.
 
-## System overview
+## Shape
 
-InventoryCTRL is a React SPA backed by Supabase:
+iCTRL is one deployable process, not a set of managed services. There are no serverless functions, no hosted backend-as-a-service, and no third-party billing or analytics in the request path.
 
-- Frontend: React + TypeScript + Vite
-- Backend: Supabase Postgres, Auth, RLS, Edge Functions
-- Billing: Stripe via `create-checkout-session` and `stripe-webhook`
-- Analytics: PostHog client-side events
+```text
+browser ──► Express 5 (server/)
+              ├── /api/auth/*     better-auth
+              ├── /api/*          application routes
+              └── static dist/    the built SPA (production only)
+                      │
+                      └──► PostgreSQL via Drizzle ORM
+```
 
-## High-level flow
+## Frontend
 
-1. User authenticates with Supabase Auth.
-2. Frontend reads data through Supabase JS client.
-3. RLS enforces organization isolation.
-4. Billing state is resolved through `get_effective_plan` RPC.
-5. Analytics events are emitted from frontend interaction points.
+- React 18 with TypeScript, built by Vite 6.
+- Mantine v8 for UI (`@mantine/core`, `dates`, `form`, `hooks`, `notifications`). There is no Tailwind and no shadcn/ui; `src/components/ui/` holds only CSS modules.
+- TanStack Query for server state. Routing via React Router.
+- `src/contexts/AuthContext.tsx` wraps the better-auth client.
 
-## Billing architecture
+## Backend
 
-### Frontend path
+`server/` runs Express 5. Routers are mounted in `server/index.ts`:
 
-- `/subscribe` (see `src/pages/Subscribe.tsx`) calls `create-checkout-session`.
-- User is redirected to Stripe Checkout.
-- Stripe redirects back to `/subscribe?success=true` or `?canceled=true`.
+| Path | Router |
+| ------ | -------- |
+| `/api/auth` | better-auth, plus `blockReimplementedAuthRoutes` |
+| `/api/inventory` | inventory items and transactions |
+| `/api/categories` | categories |
+| `/api/locations` | locations |
+| `/api/vendors` | vendors |
+| `/api/projects` | projects |
+| `/api/settings` | organisation settings |
+| `/api/users` | user administration |
+| `/api/invitations` | organisation invitations |
+| `/api/bug-reports` | in-app bug reports |
 
-### Backend path
+## Authorization
 
-- `supabase/functions/create-checkout-session/index.ts`
-- `supabase/functions/stripe-webhook/index.ts`
-- `supabase/migrations/*subscriptions*.sql`
+Authorization is a shared layer rather than per-handler checks. Every list and write route passes through it:
 
-### Admin trial RPCs
+- `server/lib/auth-surface-guard.ts` — guards the authentication surface.
+- `server/lib/org-write-guard.ts` — scopes writes to the caller's organisation.
+- `server/lib/org-roles.ts` — the assignable role set.
+- `server/lib/trusted-origins.ts` — resolves `BETTER_AUTH_TRUSTED_ORIGINS`.
+- `server/src/auth/access-control.ts` — access-control decisions.
 
-`admin_set_trial_end_date` and `admin_extend_trial` atomically update both `organizations.trial_ends_at` and `subscriptions.trial_ends_at` (with matching subscription status), so the trial banner and `get_trial_ends_at` always match the admin-set date. Day-based extensions round partial days up to full 24h periods. Refresh the page after an admin edits a trial date to see the change. Reconciliation is limited to organizations currently in trial with an audited `set_trial_end_date` date.
+Each has unit tests beside it. Invitation acceptance rejects any role that is not assignable rather than trusting the role carried on the invitation.
 
-### Auth expectations
+## Data
 
-- `create-checkout-session`: authenticated call (JWT required).
-- `stripe-webhook`: public callback endpoint, JWT verification disabled in config, signature verified with `STRIPE_WEBHOOK_SECRET`.
-- Membership functions (`invite-user`, `accept-invitation`, `delete-user`, `cancel-invitation`, `update-user-role`):
-  - Supabase gateway JWT verification must stay disabled (`verify_jwt = false`).
-  - Each function authenticates inside the handler with `userClient.auth.getUser()`.
-  - This avoids edge gateway `Invalid JWT` regressions while preserving authorization checks in function code.
+- PostgreSQL, accessed through Drizzle ORM.
+- `server/db/schema.ts` is built on `drizzle-orm/pg-core`; `server/db/index.ts` connects with `postgres-js`.
+- Migrations live in `server/drizzle/`, generated and applied by Drizzle Kit (`drizzle.config.ts`).
 
-## Analytics architecture
+## Email
 
-### Initialization
+Password reset and magic-link sign-in use the deployment's own transport only — one of `RESEND_API_KEY` or `SMTP_URL`. They deliberately ignore any Resend key an organisation has saved in Settings, so account credentials never travel on a tenant's provider. Organisation mail, such as invitations, still prefers the organisation's own key. See `server/lib/email.ts`.
 
-- `initPostHog()` is invoked in `src/App.tsx`.
-- Analytics is disabled when API key is missing or placeholder.
+## AI
 
-### Identity lifecycle
+Optional. Puter AI is loaded client-side from `js.puter.com` and is user-pays, so the deployment holds no AI provider key. See `src/lib/puterAI.ts`.
 
-- User/profile changes in `AuthContext` trigger:
-- `identifyUser(...)`
-- `setUserProperties(...)`
-- `resetAnalyticsIdentity()` on sign out/no user
+## What this replaced
 
-### Event emission
-
-Primary implemented emitters:
-
-- Subscription page (`trackSubscriptionViewed`, `trackPlanSelected`, `trackCheckoutStarted`, `trackTrialStarted`)
-- Scanner page (`trackScanSuccess`, `trackScanFailed`)
-- Setup wizard (`trackWizardStepStarted`, `trackWizardStepCompleted`, `trackWizardCompleted`, `trackItemCreated`)
-
-See detailed taxonomy: `docs/reference/posthog-event-taxonomy.md`.
-
-## Data model highlights
-
-- `organizations`: org metadata + subscription status
-- `profiles`: user role + org relation
-- `subscriptions`: Stripe subscription mirror
-- `plan_limits`: entitlement caps (`trial`, `starter`, `business`, `enterprise`)
-
-## Security
-
-- Supabase RLS across domain tables
-- JWT auth for protected function calls
-- Stripe webhook signature verification
-- Organization scoping for writes and reads
-
-## Related docs
-
-- `docs/reference/stripe-billing-flow.md`
-- `docs/reference/stripe-secrets-and-config.md`
-- `docs/reference/posthog-implementation.md`
-- `docs/reference/posthog-event-taxonomy.md`
+iCTRL is a fork of InventoryCtrl, which ran on Supabase (hosted Postgres, GoTrue auth, edge functions, storage), Stripe billing and PostHog analytics, deployed to Vercel. All of it was removed during the fork. If you find a document or comment describing any of those, it is stale — please open an issue.

@@ -36,7 +36,7 @@ InventoryCTRL solves this by making **project-based inventory consumption** the 
 
 ### Secondary Personas
 
-- **Company owner/founder** — Evaluates subscription, oversees billing, wants visibility into inventory costs per project.
+- **Company owner/founder** — Wants visibility into inventory costs per project.
 
 - **Warehouse staff** — Day-to-day users who scan items in/out; need a fast, reliable mobile scanning experience.
 
@@ -50,9 +50,9 @@ InventoryCTRL solves this by making **project-based inventory consumption** the 
 
 |---|---|
 
-| Auth provider | Supabase Auth (email + password) |
+| Auth provider | better-auth (email + password, magic link) |
 
-| Data isolation | Organization-scoped via Supabase Row-Level Security (RLS) on all domain tables |
+| Data isolation | Organization-scoped in the API, enforced by the guards in `server/lib/` on every list and write route |
 
 | Brute-force protection | Math CAPTCHA after 3 failed login attempts; full lockout after 5 attempts (30-second cooldown) |
 
@@ -78,17 +78,17 @@ Four active roles enforce access throughout the application:
 
 - `master_admin` is assigned automatically to the organization creator and **cannot be reassigned**.
 
-- Three route-level guards enforce access: `ProtectedRoute` (auth + active subscription), `AdminRoute` (admin roles only), `WriteAccessRoute` (blocks read_only users).
+- Route-level guards enforce access: `ProtectedRoute` (authenticated), `AdminRoute` (admin roles only), `WriteAccessRoute` (blocks read_only users). Server-side authorization is independent of these and is the real boundary.
 
 ### 4.3 User & Invitation Management
 
 *Admin-only feature.*
 
-- **Invite users** by email with a pre-assigned role (`admin`, `user`, or `read_only`) via the `invite-user` Edge Function.
+- **Invite users** by email with a pre-assigned role (`admin`, `user`, or `read_only`) via `/api/invitations`.
 
-- **Invitation acceptance** — Invited users receive a link, create credentials if new, and are automatically attached to the inviting organization via the `accept-invitation` Edge Function.
+- **Invitation acceptance** — Invited users receive a link, create credentials if new, and are attached to the inviting organization. The server rejects any role on the invitation that is not assignable.
 
-- **Management actions**: View pending invitations, cancel invitations, change active user roles, and remove users (via `delete-user` Edge Function).
+- **Management actions**: View pending invitations, cancel invitations, change active user roles, and remove users via `/api/users`.
 
 - **Plan enforcement**: Active users + pending invitations are counted together against the plan's user cap. Admins see real-time usage indicators and are blocked from inviting when at capacity.
 
@@ -250,74 +250,6 @@ Five distinct export functions are available throughout the app:
 
 All exports are styled Excel files (.xlsx) with bold headers, grey fills, and auto-sized columns, generated via ExcelJS.
 
-### 4.10 Subscription & Billing
-
-Powered by Stripe Checkout and managed via Supabase Edge Functions.
-
-#### Plan Tiers
-
-| Plan | Monthly Price | Max Users | Max Items |
-
-|---|---|---|---|
-
-| Trial | Free (14 days) | 5 | 200 |
-
-| Starter | $59.99 | 5 | 200 |
-
-| Business | $99.99 | 25 | 700 |
-
-| Enterprise | $149.99 | Unlimited | Unlimited |
-
-**All plans include**: unlimited transactions, QR code scanning, ABC classification, transaction logs, Excel exports, and user role management.
-
-#### Subscription Lifecycle
-
-```text
-pending → trial (14 days) → active (starter/business/enterprise) → expired
-                                  ↕
-                          upgrade / downgrade / cancel
-```
-
-- **Pending**: New organization before starting trial or subscribing.
-
-- **Trial**: Full access for 14 days with Starter-level limits.
-
-- **Active**: Paid subscription with plan-specific limits.
-
-- **Expired**: Trial ended without subscribing; app is locked; user is redirected to the subscription page.
-
-#### Billing Management Features
-
-- View current plan, status, and billing period.
-
-- Usage progress bars (users and items vs. plan cap).
-
-- **Upgrade** — Instant plan change via `upgrade-subscription-plan` Edge Function.
-
-- **Schedule downgrade** — Downgrade takes effect at end of current billing period via `schedule-subscription-downgrade`.
-
-- **Cancel** — Cancels at period end via `cancel-subscription`.
-
-#### Edge Functions (Billing)
-
-| Function | Auth | Purpose |
-
-|---|---|---|
-
-| `create-checkout-session` | JWT | Creates a Stripe Checkout session |
-
-| `stripe-webhook` | Stripe signature | Processes Stripe events, syncs DB |
-
-| `sync-checkout-session` | JWT | Verifies completed sessions |
-
-| `cancel-subscription` | JWT | Cancels at period end |
-
-| `schedule-subscription-downgrade` | JWT | Schedules tier change |
-
-| `upgrade-subscription-plan` | JWT | Immediate tier upgrade |
-
-| `trial-lifecycle-notifier` | JWT | Trial expiry notifications |
-
 ### 4.11 Profile Settings
 
 - View organization name (read-only).
@@ -336,34 +268,6 @@ pending → trial (14 days) → active (starter/business/enterprise) → expired
 
 - **User Management** — Invite, manage roles, and remove users (integrated into the Configurations page).
 
-### 4.13 Analytics
-
-PostHog integration (optional — disabled when API key is missing or placeholder).
-
-~30 tracked events across categories:
-
-| Category | Example Events |
-
-|---|---|
-
-| Authentication | `user_logged_in`, `user_login_failed`, `user_signed_up`, `user_logged_out` |
-
-| Scanner | `scan_started`, `scan_success`, `scan_failed`, `scan_session_completed` |
-
-| Setup Wizard | `wizard_step_started`, `wizard_step_completed`, `wizard_completed`, `wizard_abandoned` |
-
-| Subscription | `subscription_viewed`, `plan_selected`, `checkout_started`, `trial_started`, `trial_expired` |
-
-| Inventory | `item_created`, `item_updated`, `item_deleted`, `category_created`, `project_created` |
-
-| Reports | `logs_viewed`, `filter_applied`, `export_requested`, `search_performed` |
-
-| Settings | `settings_changed` |
-
-User identification and property sync occur on every login via `identifyUser()`.
-
----
-
 ## 5. Data Model Summary
 
 ```text
@@ -373,7 +277,6 @@ organizations ──┬── profiles (users)
                  ├── vendors
                  ├── projects
                  ├── transaction_logs
-                 ├── subscriptions
                  ├── plan_limits
                  ├── organization_invitations
                  └── organization_settings
@@ -383,7 +286,7 @@ organizations ──┬── profiles (users)
 
 |---|---|---|---|
 
-| `organizations` | `id` (UUID) | — | Tenant root; holds subscription status |
+| `organization` | `id` | — | Tenant root, managed by better-auth |
 
 | `profiles` | `id` (UUID, matches auth.users.id) | Yes | Role, full_name, org membership |
 
@@ -396,8 +299,6 @@ organizations ──┬── profiles (users)
 | `vendors` | `id` (UUID) | Yes | Supplier with contact info |
 
 | `transaction_logs` | `id` (UUID) | Yes | Full audit trail of all movements |
-
-| `subscriptions` | `id` (UUID) | Yes | Stripe subscription mirror |
 
 | `plan_limits` | `plan` (string) | No (global) | Max users/items per plan tier |
 
@@ -413,11 +314,11 @@ organizations ──┬── profiles (users)
 
 |---|---|
 
-| **Data isolation** | Supabase Row-Level Security (RLS) on all domain tables — users can only access their own organization's data |
+| **Data isolation** | Enforced in the API by `server/lib/org-write-guard.ts` and `server/src/auth/access-control.ts` — users can only access their own organization's data |
 
-| **Authentication** | Supabase Auth (email/password) with JWT tokens |
+| **Authentication** | better-auth sessions, signed with `BETTER_AUTH_SECRET` |
 
-| **Edge Function auth** | JWT verification on all functions except `stripe-webhook`, which uses Stripe signature verification |
+| **API auth** | Session verification on every route through `server/lib/auth-surface-guard.ts`; allowed origins come from `BETTER_AUTH_TRUSTED_ORIGINS` |
 
 | **Capacity enforcement** | Database-level triggers prevent item and user inserts beyond plan limits |
 
@@ -443,7 +344,7 @@ organizations ──┬── profiles (users)
 
 | **Caching** | React Query: 2-minute stale time, 10-minute garbage collection, refetch-on-focus disabled |
 
-| **Deployment** | Vercel (frontend SPA), Supabase (backend, Edge Functions, database) |
+| **Deployment** | Self-hosted: one Express process serving the built SPA, plus PostgreSQL. Docker Compose provided. |
 
 | **Testing** | Vitest + Testing Library for unit tests |
 

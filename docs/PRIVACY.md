@@ -1,5 +1,9 @@
 # Privacy Policy
 
+> **Scope and accuracy notice.** This document governs the hosted service operated by Capybara Corporation. It does **not** apply to self-hosted deployments of this open-source software: if you run iCTRL yourself, you are the data controller and these terms describe neither your obligations nor your users' rights.
+>
+> It is also **out of date**. It names Supabase, Stripe, PostHog and Vercel as sub-processors. None of those are used by this software any more — the fork removed them. The text has deliberately not been rewritten here, because altering legal representations is not an engineering change. It needs review by whoever is accountable for it before this repository is made public.
+
 Effective date: March 22, 2026
 Version: 20260322
 

@@ -1,107 +1,64 @@
-# Deployment Guide
+# Deployment
 
-## Purpose
+Deploy iCTRL on your own infrastructure. It is one Node process plus a PostgreSQL database; there is no managed backend to provision and no vendor account to create.
 
-Deploy InventoryCTRL frontend and its Supabase/Stripe integrations to production.
+## With Docker Compose
 
-## Audience
+`docker-compose.yml` defines three services:
 
-Engineers responsible for release and operations.
+| Service | Image | Notes |
+| --------- | ------- | ------- |
+| `app` | built from `Dockerfile` | the Express server, serving the built SPA |
+| `db` | `postgres:16-alpine` | published on `POSTGRES_PORT` (default 5433) to avoid clashing with a local Postgres |
+| `mailpit` | `axllent/mailpit:latest` | catches outbound mail; drop it in production and point `SMTP_URL` or `RESEND_API_KEY` at a real transport |
 
-## Prerequisites
-
-- Code pushed to GitHub
-- Production Supabase project
-- Stripe products and webhook configured (if billing enabled)
-
-## Pre-deploy checklist
-
-- Migrations applied: `supabase db push`
-- Function secrets set (see `docs/reference/stripe-secrets-and-config.md`)
-- Edge Functions deployed
-- Auth redirect URLs configured in Supabase
-
-## Frontend deployment
-
-### Vercel
-
-1. Import the repository.
-2. Use build command `npm run build`.
-3. Use output directory `dist`.
-4. Set frontend env vars:
-
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-- `VITE_PUBLIC_APP_URL` (`https://ictrl.app` in production)
-- Optional `VITE_SUPABASE_PUBLISHABLE_KEY`
-- Optional PostHog vars (`VITE_POSTHOG_API_KEY`, `VITE_POSTHOG_HOST`)
-
-#### SPA routing (required for refresh/deep links)
-
-Because the frontend uses React Router with browser history, Vercel must rewrite route requests
-to `index.html` so direct loads like `/login` do not return `404`.
-
-Add `vercel.json` at repo root:
-
-```json
-{
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
-}
-```
-
-### Netlify
-
-Use the same build/output/env settings as Vercel.
-
-## Supabase settings
-
-Configure in `supabase/config.toml` and dashboard:
-
-- `site_url`: `https://ictrl.app` in the production Supabase dashboard
-- `additional_redirect_urls`: include `https://ictrl.app`, `https://www.ictrl.app`, `https://invctrl.vercel.app`, and `http://localhost:5173` during rollout
-- `functions.stripe-webhook.verify_jwt = false` (public Stripe callback endpoint)
-- Membership management functions must keep gateway JWT verification disabled:
-  - `functions.invite-user.verify_jwt = false`
-  - `functions.accept-invitation.verify_jwt = false`
-  - `functions.delete-user.verify_jwt = false`
-  - `functions.cancel-invitation.verify_jwt = false`
-  - `functions.update-user-role.verify_jwt = false`
-  - These functions verify auth in-code via `userClient.auth.getUser()`.
-
-## Deploy functions
+`POSTGRES_USER` and `POSTGRES_PASSWORD` have no defaults — compose fails fast if they are unset, by design.
 
 ```bash
-supabase functions deploy create-checkout-session
-supabase functions deploy stripe-webhook
-supabase functions deploy invite-user --no-verify-jwt
-supabase functions deploy accept-invitation --no-verify-jwt
-supabase functions deploy delete-user --no-verify-jwt
-supabase functions deploy cancel-invitation --no-verify-jwt
-supabase functions deploy update-user-role --no-verify-jwt
-supabase functions deploy trial-lifecycle-notifier
+cp .env.example .env
+# set POSTGRES_USER, POSTGRES_PASSWORD, and a fresh BETTER_AUTH_SECRET
+docker compose up -d
+docker compose exec app pnpm db:migrate
 ```
 
-## Verification
+The database keeps its data in a named volume, so `docker compose down` does not destroy it. `docker compose down -v` does.
 
-1. Open deployed app and sign in.
-2. Open `/subscribe` and start checkout.
-3. Complete Stripe test payment.
-4. Confirm:
+## Without Docker
 
-- `subscriptions` row is created/updated.
-- `organizations.subscription_status` changes to `active`.
-- Returning user reaches dashboard.
+The image is a two-stage build: Node 20 Alpine compiles the frontend and server, then a slim runtime stage exposes port 3000 and runs `node server/index.js`. To do the same by hand:
 
-## Recovery / rollback
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+pnpm db:migrate
+NODE_ENV=production node server/index.js
+```
 
-- If checkout breaks, validate function secrets and webhook signature first.
-- Re-deploy only affected functions after secret correction.
-- For temporary containment, disable billing CTA in frontend release and keep webhook active.
+In production the server serves `dist/` itself, so no separate web server is required. Put a reverse proxy in front of it for TLS.
 
-## Related docs
+## Configuration
 
-- `docs/STRIPE_SETUP.md`
-- `docs/reference/stripe-billing-flow.md`
-- `docs/runbooks/stripe-webhook-operations.md`
+See [reference/environment-variables.md](reference/environment-variables.md). Before going live:
+
+- `BETTER_AUTH_SECRET` — a fresh, unique value. This signs sessions; a shared or leaked secret lets anyone forge one.
+- `BETTER_AUTH_URL` — the public origin, over HTTPS.
+- `BETTER_AUTH_TRUSTED_ORIGINS` — every other origin that calls the API. The value of `BETTER_AUTH_URL` is always trusted and does not need repeating.
+- `RESEND_API_KEY` or `SMTP_URL` — without one, password reset and magic-link sign-in fail.
+- `NODE_ENV=production`.
+
+Keep secrets out of the repository. `.env` is gitignored; supply it through your orchestrator's secret mechanism rather than baking it into an image.
+
+## Migrations
+
+`pnpm db:migrate` runs `drizzle-kit migrate` against `DATABASE_URL`. Run it on every deploy that carries a new file in `server/drizzle/`. Take a database backup first; the command applies forward migrations and has no rollback.
+
+## Upgrades
+
+```bash
+git pull
+pnpm install --frozen-lockfile
+pnpm build
+pnpm db:migrate
+```
+
+Then restart the process, or `docker compose up -d --build`.
