@@ -24,11 +24,13 @@ Verified against history on 2026-11-05. The current tip is clean — a scan of e
 
 ## Step 1 — Rotate. Do this first
 
+**Status as of 2026-11-05: Supabase and PostHog are done. `BETTER_AUTH_SECRET` is not.** That one is the blocker, because it signs sessions.
+
 Rotation is what actually revokes access. The history rewrite in step 2 cannot un-leak anything already cloned, and the repository has been private but shared, so assume the values are known to everyone who had access.
 
 - [ ] **`BETTER_AUTH_SECRET`** — generate a new value with `openssl rand -base64 32` and deploy it everywhere. This invalidates all existing sessions; users will sign in again. Do not skip this because the app "has moved on" — if any running deployment still uses the old value, it stays forgeable.
-- [ ] **Supabase** — the project named in history is `katrzxlydbvuabyhuliq`. If it still exists, rotate its anon and publishable keys, or delete the project if it is genuinely unused. The anon key is designed to be public, but it is only safe behind row-level security that this fork no longer relies on.
-- [ ] **PostHog** — revoke the project API key from `edbc99c`.
+- [x] **Supabase** — done 2026-11-05. Project `katrzxlydbvuabyhuliq` was deleted, which revokes its anon and publishable keys. The values in history are now inert.
+- [x] **PostHog** — done 2026-11-05. The project API key from `edbc99c` was revoked.
 - [ ] **Stripe** — if `docs/reference/stripe-secrets-and-config.md` named live keys or a webhook secret, roll them in the Stripe dashboard.
 - [ ] **Anything the scanner reports quoted** — read `.source-aware/gitleaks.json` and `trufflehog.json` from history, and rotate whatever they found. They were committed, so treat every quoted value as public.
 
@@ -71,8 +73,8 @@ This rewrites every commit SHA. Everyone with a clone must re-clone; existing fo
 
 ## Step 3 — Prepare the repository
 
-- [ ] Fill in the enforcement contact in `CODE_OF_CONDUCT.md`, which currently carries a `TODO`.
-- [ ] Decide what to do with `docs/TERMS.md` and `docs/PRIVACY.md`. Both carry a notice saying they govern the hosted service, not self-hosted copies, and that their sub-processor lists are out of date. Publishing a privacy policy that names processors the software no longer uses is worse than publishing none, so this needs whoever is accountable for that text.
+- [x] Enforcement contact set in `CODE_OF_CONDUCT.md` to `contact@capyco.ca`, 2026-11-05.
+- [x] `docs/TERMS.md` and `docs/PRIVACY.md` removed 2026-11-05. They are contracts for the hosted service, not for this software, and their sub-processor lists were out of date. The hosted service serves them itself.
 - [ ] Confirm `LICENSE` (MIT) names the right copyright holder.
 - [ ] Delete the stale branches `refactor/sqlite-pnpm`, `feat/step5-github-publish`, `security/server-authz-guards` and `chore/postgres-and-mantine-v8` if they are no longer wanted. They will become public too.
 

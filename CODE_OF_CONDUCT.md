@@ -12,7 +12,7 @@ This applies to everyone participating in this repository, and to anyone represe
 
 ## Enforcement
 
-Report unacceptable behaviour to the maintainers. <!-- TODO: add a contact address or link before making this repository public. --> Reports are handled confidentially. Maintainers who do not follow or enforce this code in good faith may face consequences decided by the project's leadership.
+Report unacceptable behaviour to the maintainers at <contact@capyco.ca>. Reports are handled confidentially. Maintainers who do not follow or enforce this code in good faith may face consequences decided by the project's leadership.
 
 For the escalation ladder and the circumstances in which each step applies, see the Enforcement Guidelines in the linked Covenant text.
 

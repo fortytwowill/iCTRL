@@ -18,13 +18,10 @@
 
 - [reference/environment-variables.md](reference/environment-variables.md) — every variable iCTRL reads.
 
-## Legal
-
-These govern the hosted service, not self-hosted copies. See the note at the top of each.
-
-- [TERMS.md](TERMS.md)
-- [PRIVACY.md](PRIVACY.md)
-
 ## Removed
 
-Documentation for Stripe billing, PostHog analytics, Supabase edge functions and subscription tiers was deleted when those dependencies were removed from the product. The history is in git if you need it.
+Documentation for Stripe billing, PostHog analytics, Supabase edge functions and subscription tiers was deleted when those dependencies were removed from the product.
+
+`TERMS.md` and `PRIVACY.md` were also removed. They are contracts for the hosted service operated by Capybara Corporation, not for this MIT-licensed software: if you self-host iCTRL you are the data controller, and those documents described neither your obligations nor your users' rights. They are served from the hosted service instead.
+
+The history is in git if you need any of it.
