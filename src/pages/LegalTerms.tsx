@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Package } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Card, Button, Text, Title, Group, Stack, Box, TypographyStylesProvider } from "@mantine/core";
+import { Card, Button, Text, Title, Group, Stack, Box, Typography } from "@mantine/core";
 import { TERMS_DOCUMENT_TITLE } from "@/lib/legalTerms";
 
 export default function LegalTerms() {
@@ -48,7 +48,7 @@ export default function LegalTerms() {
           </Card.Section>
 
           <Card.Section p="xl" style={{ maxHeight: "68vh", overflowY: "auto" }}>
-            <TypographyStylesProvider>
+            <Typography>
               <h2>1. Acceptance of Terms</h2>
               <p>
                 By accessing or using iCTRL ("the Software"), you agree to be bound by these Terms and Conditions.
@@ -115,7 +115,7 @@ export default function LegalTerms() {
               <p>
                 For questions about these terms, please open an issue on the iCTRL GitHub repository.
               </p>
-            </TypographyStylesProvider>
+            </Typography>
           </Card.Section>
         </Card>
       </Box>

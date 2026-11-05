@@ -5,9 +5,13 @@ import { motion } from "motion/react";
 import { useReducedMotion } from "@mantine/hooks";
 
 // Mantine's Button is polymorphic, so motion.create widens its props to a union
-// TypeScript cannot reconcile with the concrete props we forward. The public
-// MotionButton signature below stays fully typed; only this seam is loose.
-const MotionBase = motion.create(Button) as React.ComponentType<Record<string, unknown>>;
+// TypeScript cannot reconcile with the concrete props we forward. Since Mantine
+// v9 that union is also too wide to satisfy motion.create's own parameter type,
+// so the Button goes in narrowed as well. The public MotionButton signature
+// below stays fully typed; only this seam is loose.
+const MotionBase = motion.create(
+  Button as unknown as React.ComponentType<ButtonProps>
+) as React.ComponentType<Record<string, unknown>>;
 
 // Callers pass native button attributes too (`type="submit"` on the login
 // forms), which ButtonProps alone does not cover.

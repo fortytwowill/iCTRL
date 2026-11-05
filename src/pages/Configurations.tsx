@@ -108,7 +108,7 @@ export default function Configurations() {
             <Button variant="outline" fullWidth onClick={() => setAbcInfoOpen((o) => !o)} rightSection={<ChevronDown size={16} style={{ transform: abcInfoOpen ? 'rotate(180deg)' : undefined, transition: 'transform 200ms' }} />} leftSection={<Info size={16} />}>
               How ABC Analysis Works
             </Button>
-            <Collapse in={abcInfoOpen}>
+            <Collapse expanded={abcInfoOpen}>
               <Card withBorder>
                 <Stack gap="md" p="md">
                   <Group gap="md" wrap="wrap">
