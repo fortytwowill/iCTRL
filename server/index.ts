@@ -5,6 +5,7 @@ import cors from 'cors';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './src/auth/index.js';
 import { blockReimplementedAuthRoutes } from './lib/auth-surface-guard.js';
+import { limitAuthBody } from './lib/auth-body-limit.js';
 import { resolveCorsOrigins } from './lib/trusted-origins.js';
 import authRouter from './routes/auth.js';
 import inventoryRouter from './routes/inventory.js';
@@ -72,7 +73,13 @@ app.use(
  * refuse the organization-plugin endpoints this app reimplements with stricter
  * rules, and after authRouter so it cannot shadow /api/auth/invitations/accept.
  * It reads no body, so it does not disturb the raw stream either.
+ *
+ * limitAuthBody goes ahead of all three because the express.json() below never
+ * reaches this surface, which left the only anonymous-reachable endpoints in
+ * the product with no body cap at all. It reads headers only, so it leaves the
+ * raw stream intact as well. See lib/auth-body-limit.ts.
  */
+app.use('/api/auth', limitAuthBody);
 app.use('/api/auth', authRouter);
 app.use('/api/auth', blockReimplementedAuthRoutes);
 app.use('/api/auth', toNodeHandler(auth));
