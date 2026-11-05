@@ -74,21 +74,21 @@ Resolve this one way or the other rather than leaving both driver sets installed
 1. **Commit to PostgreSQL.** Drop `better-sqlite3` and `@libsql/client`, delete `data/ictl.db`, and rename the branch so it stops advertising a migration that is not happening.
 2. **Finish the SQLite port.** Move `server/db/schema.ts` to `sqlite-core`, swap the driver in `server/db/index.ts`, change the dialect and credentials in `drizzle.config.ts`, regenerate migrations, update `.env.example`, and drop `postgres`. This touches the query layer of every route.
 
-## Open: package manager
+## Fixed: package manager
 
-`packageManager` is `pnpm@11.8.0` and `pnpm-lock.yaml` is the only lockfile, but two scripts still shell out to npm: `package.json:18` (`dev`) and `package.json:24` (`docs:check`) both call `npm run`. Those work only because npm happens to be installed; they should be `pnpm run`.
+`packageManager` is `pnpm@11.8.0` and `pnpm-lock.yaml` is the only lockfile. The `dev` and `docs:check` scripts previously called `npm run`, which worked only because npm happened to be installed. Both now call `pnpm run`; `grep -c '"npm run' package.json` returns 0.
 
-## Open: broken `db:migrate`
+## Fixed: `db:migrate`
 
-`package.json` defines `db:migrate` as `tsx server/db/migrate.ts`, but `server/db/migrate.ts` does not exist. The script fails. Either write that file or point the script at `drizzle-kit migrate`.
+`db:migrate` previously pointed at `tsx server/db/migrate.ts`, a file that does not exist, so the script always failed. It now runs `drizzle-kit migrate`, which reads `drizzle.config.ts` (`out: './server/drizzle'`, `dbCredentials.url` from `DATABASE_URL`, `dotenv/config` already imported) and applies the committed migration `server/drizzle/0000_glossy_black_tom.sql`.
+
+Not yet exercised end to end: applying it needs a live database, so no run has confirmed the migration applies cleanly to an empty one.
 
 ## Next actions
 
 1. Decide PostgreSQL versus SQLite, then execute one of the two paths above.
 2. Decide Mantine v7 versus v8.
-3. Fix `db:migrate` so migrations can actually be applied.
-4. Change the two `npm run` calls to `pnpm run`.
-5. Open the pull request into `main`.
+3. Run `pnpm db:migrate` against an empty database to confirm `0000_glossy_black_tom.sql` applies.
 
 ## Verifying this document
 
