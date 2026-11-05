@@ -8,7 +8,7 @@ Fork/copy InventoryCtrl (local clone at `/Volumes/External/WILL/InventoryCtrl`, 
 
 **Target stack**: better-auth (drizzle adapter), Drizzle ORM, Express 5 server, Mantine (patterns from ui.mantine.dev), Puter AI (keyless user-pays), Docker + docker-compose, MIT License.
 
-**Database**: unsettled. See "Open: database" below. This plan previously named PostgreSQL as the target while the working branch is called `refactor/sqlite-pnpm`; the code runs on PostgreSQL and the branch name is aspirational.
+**Database**: PostgreSQL, settled 2026-11-05. The SQLite drivers that made this ambiguous are removed. See "Settled: database" below.
 
 ---
 
@@ -24,11 +24,13 @@ Billing, legal gating, analytics and plan-limit logic are gone. `grep -rliI` for
 
 `server/` runs Express `^5.3.0` with `better-auth@^1.7.15` and `drizzle-orm@^0.45.4`. Routes exist for auth, inventory, projects, categories, locations, users and vendors.
 
-### Step 3: Mantine UI refactor — complete, but on v7, not v8
+### Step 3: Mantine UI refactor — verified complete on v8
 
 All shadcn/ui and `sonner` usage is gone. `src/components/ui/` survives as a stylesheet location only, holding `motion.module.css` and `surfaces.module.css`; the four files importing from that path import CSS modules, not components.
 
-Installed is `@mantine/core@^7.17.8`, plus `@mantine/dates`, `@mantine/form`, `@mantine/hooks` and `@mantine/notifications`. The v8 target in this document was never met. Decide whether v8 is still wanted or whether v7 is the real target.
+Installed is `@mantine/core@^8.3.18`, plus `@mantine/dates`, `@mantine/form`, `@mantine/hooks` and `@mantine/notifications` at the same version, meeting this document's v8 target as of 2026-11-05.
+
+Note that v8 is no longer the newest Mantine: `latest` is `9.7.5`. v8 was chosen because it is what this plan specified, not because it is current.
 
 ### Step 4: Client swap — verified complete
 
@@ -56,23 +58,25 @@ No `next-themes` or `tailwind-merge` in `package.json` or `src/`. No `@tailwind`
 
 ---
 
-## Open: database
+## Settled: database
 
-The branch is named `refactor/sqlite-pnpm`, but nothing has moved off PostgreSQL:
+PostgreSQL. Decided 2026-11-05.
+
+The application already ran on Postgres end to end, so nothing in the query layer changed:
 
 - `server/db/index.ts:1-2` imports `drizzle-orm/postgres-js` and `postgres`.
 - `server/db/schema.ts` is built on `drizzle-orm/pg-core`.
 - `drizzle.config.ts` declares `dialect: 'postgresql'` with `url: process.env.DATABASE_URL!` and `out: './server/drizzle'`.
 - `.env.example:2` is `DATABASE_URL="postgresql://user:password@localhost:5432/ictl"`.
 
-Meanwhile `better-sqlite3@^13.0.3` and `@libsql/client@^0.18.0` are installed alongside `postgres@^4.0.0`, and a SQLite file sits at `data/ictl.db` (gitignored via `data/`). So SQLite drivers were added and nothing was switched over.
+What the decision removed: `better-sqlite3@^13.0.3` and `@libsql/client@^0.18.0`. `postgres@^4.0.0` is now the only database driver installed, so the dependency tree no longer contradicts the code.
 
-One thing that makes the eventual port cheaper: the single committed migration, `server/drizzle/0000_glossy_black_tom.sql`, uses plain `text` columns with no PostgreSQL-only syntax — no `gen_random_uuid()`, `serial`, `jsonb` or `timestamp with time zone`.
+Two loose ends this left deliberately:
 
-Resolve this one way or the other rather than leaving both driver sets installed:
+- `data/ictl.db`, the local SQLite file, is still on disk. It is gitignored via `data/` and nothing reads it, but it is the user's local data, so deleting it is their call rather than a side effect of this change.
+- The branch `refactor/sqlite-pnpm` still advertises a port that is not happening. Renaming it is cosmetic and was left alone.
 
-1. **Commit to PostgreSQL.** Drop `better-sqlite3` and `@libsql/client`, delete `data/ictl.db`, and rename the branch so it stops advertising a migration that is not happening.
-2. **Finish the SQLite port.** Move `server/db/schema.ts` to `sqlite-core`, swap the driver in `server/db/index.ts`, change the dialect and credentials in `drizzle.config.ts`, regenerate migrations, update `.env.example`, and drop `postgres`. This touches the query layer of every route.
+Comments in `server/routes/auth.ts` and `server/routes/auth.invitations.test.ts` still mention libsql. They explain why the surrounding query code is shaped the way it is and remain accurate history, so they were not touched.
 
 ## Fixed: package manager
 
@@ -86,9 +90,9 @@ Not yet exercised end to end: applying it needs a live database, so no run has c
 
 ## Next actions
 
-1. Decide PostgreSQL versus SQLite, then execute one of the two paths above.
-2. Decide Mantine v7 versus v8.
-3. Run `pnpm db:migrate` against an empty database to confirm `0000_glossy_black_tom.sql` applies.
+1. Run `pnpm db:migrate` against an empty database to confirm `0000_glossy_black_tom.sql` applies.
+2. Import `@mantine/dates/styles.css` in `src/main.tsx`. Only `@mantine/core/styles.css` and `@mantine/notifications/styles.css` are imported, so `DatePickerInput` in `LogPeriodPicker` renders unstyled. This predates the v8 upgrade and is a one-line fix.
+3. Decide whether to move from Mantine v8 to the current `9.7.5`.
 
 ## Verifying this document
 

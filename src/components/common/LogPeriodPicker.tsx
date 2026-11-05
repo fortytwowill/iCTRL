@@ -108,6 +108,11 @@ export function LogPeriodPicker({
     setDraftMonth(next);
   };
 
+  // Mantine 8 moved @mantine/dates onto ISO date strings, while this component's
+  // state, the logPeriod helpers and the tests all speak Date. Convert at the
+  // DatePickerInput boundary rather than reworking every caller.
+  const toDate = (val: string | null) => (val ? parseISO(val) : null);
+
   const handleRangeChange = (val: [Date | null, Date | null]) => {
     setDraftRange(val);
     if (val[0] && !draftMonth) setDraftMonth(val[0]);
@@ -266,9 +271,9 @@ export function LogPeriodPicker({
             label="Calendar"
             placeholder="Pick dates range"
             value={draftRange}
-            onChange={handleRangeChange}
+            onChange={(val) => handleRangeChange([toDate(val[0]), toDate(val[1])])}
             date={draftMonth}
-            onDateChange={setDraftMonth}
+            onDateChange={(val) => setDraftMonth(toDate(val) ?? undefined)}
             minDate={minDate}
             maxDate={maxDate}
             numberOfColumns={wide ? 2 : 1}
