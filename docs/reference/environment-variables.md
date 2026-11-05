@@ -1,53 +1,47 @@
-# Environment Variables Reference
+# Environment variables
 
-## Frontend (`.env`)
+Every variable iCTRL reads. `.env.example` is the authoritative template; copy it to `.env` and edit. `.env` is gitignored and must never be committed.
 
-Required:
+## Required
 
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
+| Variable | Purpose |
+| ---------- | --------- |
+| `DATABASE_URL` | PostgreSQL connection string, e.g. `postgresql://user:password@localhost:5432/ictl`. Used by the server at runtime and by Drizzle Kit for migrations. |
+| `BETTER_AUTH_SECRET` | Signs sessions. Generate with `openssl rand -base64 32`. Unique per environment. Leaking it allows session forgery, so rotate it if it is ever exposed. |
+| `BETTER_AUTH_URL` | The application's own public origin, e.g. `http://localhost:3000` in development. Always a trusted origin. |
 
-Optional:
+## Email
 
-- `VITE_PUBLIC_APP_URL` (canonical app URL for auth redirects; production default is `https://ictrl.app`)
-- `VITE_SUPABASE_PUBLISHABLE_KEY` (fallback compatibility)
-- `VITE_POSTHOG_API_KEY` (analytics enablement)
-- `VITE_POSTHOG_HOST` (defaults to `https://app.posthog.com`)
+One of these is required, or password reset and magic-link sign-in will fail.
 
-Notes:
+| Variable | Purpose |
+| ---------- | --------- |
+| `RESEND_API_KEY` | Resend API key for outbound mail. |
+| `SMTP_URL` | SMTP connection string, e.g. `smtp://localhost:1025` for a local catcher. |
+| `EMAIL_FROM` | From address, e.g. `iCTRL <no-reply@ictrl.local>`. |
 
-- Do not store server secrets in frontend `.env`.
-- If PostHog key is missing/placeholder, analytics is disabled by runtime guard.
+Account mail — password reset and magic-link sign-in — uses the deployment's own transport only. It ignores any Resend key an organisation has saved in Settings, so that account credentials never travel on a tenant's provider. Organisation mail such as invitations still prefers the organisation's own key.
 
-## Supabase Edge Function secrets
+## Optional
 
-Core:
+| Variable | Default | Purpose |
+| ---------- | --------- | --------- |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | — | Comma-separated extra origins allowed to call the auth API, e.g. the Vite dev server on `http://localhost:8080`. `BETTER_AUTH_URL` is trusted automatically. |
+| `PORT` | `3000` | Port the Express server listens on. |
+| `NODE_ENV` | `development` | Set to `production` in production; the server then serves the built `dist/`. |
+| `PUTER_AI_ENABLED` | unset | Enables the optional Puter AI assistant. Puter is keyless and user-pays, so no provider key is stored. |
 
-- `SUPABASE_URL`
-- `SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `ALLOWED_ORIGIN`
-- `SITE_URL`
-- `APP_URL` (optional, used by invitation/trial email flows)
+## Docker Compose only
 
-Stripe billing:
+Read by `docker-compose.yml`, not by the application.
 
-- `STRIPE_SECRET_KEY`
-- `STRIPE_WEBHOOK_SECRET`
-- `STRIPE_PRICE_STARTER`
-- `STRIPE_PRICE_BUSINESS`
-- `STRIPE_PRICE_ENTERPRISE`
+| Variable | Default | Purpose |
+| ---------- | --------- | --------- |
+| `POSTGRES_USER` | none — required | Database user. Compose fails fast if unset. |
+| `POSTGRES_PASSWORD` | none — required | Database password. Compose fails fast if unset. |
+| `POSTGRES_DB` | `ictl` | Database name. |
+| `POSTGRES_PORT` | `5433` | Host port for the database, chosen to avoid clashing with a local Postgres on 5432. |
 
-Trial notifier SMTP (if enabled):
+## Removed
 
-- `SMTP_HOST`
-- `SMTP_PORT`
-- `SMTP_USER`
-- `SMTP_PASS`
-- `TRIAL_EMAIL_FROM`
-
-Contact form email (Resend):
-
-- `RESEND_API_KEY` — Resend API key for sending contact form emails
-- `CONTACT_TO_EMAIL` — Destination email address (e.g. `contact@capyco.ca`)
-- `CONTACT_FROM_EMAIL` — Optional sender address (defaults to `InventoryCTRL Contact <onboarding@resend.dev>`)
+These were read by InventoryCtrl before the fork and are ignored now. If you are migrating an old `.env`, drop them: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_PROJECT_ID`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_POSTHOG_API_KEY`, `VITE_POSTHOG_HOST`, and every `STRIPE_*` variable.

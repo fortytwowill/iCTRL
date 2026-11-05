@@ -23,6 +23,23 @@
 export const ORG_ADMIN_ROLES = ["admin", "owner", "master_admin"];
 
 /**
+ * The role better-auth writes for whoever created the organisation. It must
+ * stay in step with `creatorRole` in `server/src/auth/index.ts`, which is the
+ * only writer of this value anywhere: no route in this application can assign
+ * it, because it is deliberately absent from `ASSIGNABLE_ORG_ROLES`.
+ *
+ * That one-way door is why `server/routes/users.ts` refuses to change or remove
+ * a membership holding it. An `admin` who demoted the creator would destroy a
+ * standing that no application path could restore, and the last-administrator
+ * rule would not notice, because the demotion leaves the demoting admin behind
+ * as an administrator. better-auth's own `update-member-role` and
+ * `remove-member` endpoints hold the same rule for `creatorRole`; this
+ * application refuses those endpoints (see `auth-surface-guard.ts`) and so has
+ * to hold it itself.
+ */
+export const ORG_CREATOR_ROLE = "master_admin";
+
+/**
  * Roles an administrator is allowed to hand out. `owner` and `master_admin`
  * are deliberately absent: ownership is not reassignable, so an admin cannot
  * promote an account (or an invitee) past their own level.

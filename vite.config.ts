@@ -36,5 +36,18 @@ export default defineConfig(({ mode }) => ({
    alias: {
      "@": path.resolve(__dirname, "./src"),
    },
+   // Without this, dev-mode pre-bundling can hand some dependencies their own
+   // copy of React while the app source gets another, and every hook call
+   // throws "Invalid hook call". The production build dedupes on its own, so
+   // this only shows up under `pnpm dev`.
+   dedupe: ["react", "react-dom"],
+ },
+ // Both are only imported from lazily-loaded routes, so Vite discovered them
+ // after the first page load, re-optimized, and briefly served modules from
+ // two different dependency generations - which means two copies of React and
+ // an "Invalid hook call" on a blank page. Declaring them up front keeps the
+ // first optimize pass complete.
+ optimizeDeps: {
+   include: ["@mantine/form", "motion/react"],
  },
 }));

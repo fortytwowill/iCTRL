@@ -14,7 +14,7 @@ Fork/copy InventoryCtrl (local clone at `/Volumes/External/WILL/InventoryCtrl`, 
 
 ## Verified status
 
-Last verified 2026-11-05 against the working tree on `refactor/sqlite-pnpm` at commit `5d570a0`. Each line below was checked by inspection, not carried over from a previous status claim.
+Last verified 2026-11-05 against the working tree on `chore/opensource-readiness` at commit `2b39a27`. Each line below was checked by inspection, not carried over from a previous status claim.
 
 ### Step 1: SaaS code removal — verified complete
 
@@ -24,13 +24,11 @@ Billing, legal gating, analytics and plan-limit logic are gone. `grep -rliI` for
 
 `server/` runs Express `^5.3.0` with `better-auth@^1.7.15` and `drizzle-orm@^0.45.4`. Routes exist for auth, inventory, projects, categories, locations, users and vendors.
 
-### Step 3: Mantine UI refactor — verified complete on v8
+### Step 3: Mantine UI refactor — verified complete on v9
 
 All shadcn/ui and `sonner` usage is gone. `src/components/ui/` survives as a stylesheet location only, holding `motion.module.css` and `surfaces.module.css`; the four files importing from that path import CSS modules, not components.
 
-Installed is `@mantine/core@^8.3.18`, plus `@mantine/dates`, `@mantine/form`, `@mantine/hooks` and `@mantine/notifications` at the same version, meeting this document's v8 target as of 2026-11-05.
-
-Note that v8 is no longer the newest Mantine: `latest` is `9.7.5`. v8 was chosen because it is what this plan specified, not because it is current.
+Installed is `@mantine/core@^9.7.5`, plus `@mantine/dates`, `@mantine/form`, `@mantine/hooks` and `@mantine/notifications` at the same version. See "Settled: Mantine v9 and React 19" below.
 
 ### Step 4: Client swap — verified complete
 
@@ -52,9 +50,11 @@ No `next-themes` or `tailwind-merge` in `package.json` or `src/`. No `@tailwind`
 
 `pnpm typecheck`, `pnpm typecheck:server` and `pnpm test` all exit 0. The suite is 14 files, 120 tests, all passing.
 
-### Step 9: Publish — repository exists, PR not opened
+### Step 9: Publish — repository exists and is still private
 
-`fortytwowill/iCTRL` exists and is **private**, default branch `main`. `refactor/sqlite-pnpm` is pushed and tracking its upstream at `5d570a0`. No pull request is open.
+`fortytwowill/iCTRL` exists and is **private**, default branch `main` at `b766659`. Work has moved to `chore/opensource-readiness`, pushed and tracking its upstream at `2b39a27`.
+
+Pull requests: #6 (`chore/opensource-readiness`, "Prepare for open-sourcing: truthful docs, real CI, repository hygiene") is **open**; #1, #2, #4 and #5 are merged; #3 was closed as opened on a stale `main` ref. Making the repository public is still outstanding.
 
 ---
 
@@ -73,7 +73,7 @@ What the decision removed: `better-sqlite3@^13.0.3` and `@libsql/client@^0.18.0`
 
 Two loose ends this left deliberately:
 
-- `data/ictl.db`, the local SQLite file, is still on disk. It is gitignored via `data/` and nothing reads it, but it is the user's local data, so deleting it is their call rather than a side effect of this change.
+- `data/ictl.db`, the local SQLite file, was deleted on 2026-11-05 once nothing was found to read it.
 - The branch `refactor/sqlite-pnpm` still advertises a port that is not happening. Renaming it is cosmetic and was left alone.
 
 Comments in `server/routes/auth.ts` and `server/routes/auth.invitations.test.ts` still mention libsql. They explain why the surrounding query code is shaped the way it is and remain accurate history, so they were not touched.
@@ -86,13 +86,41 @@ Comments in `server/routes/auth.ts` and `server/routes/auth.invitations.test.ts`
 
 `db:migrate` previously pointed at `tsx server/db/migrate.ts`, a file that does not exist, so the script always failed. It now runs `drizzle-kit migrate`, which reads `drizzle.config.ts` (`out: './server/drizzle'`, `dbCredentials.url` from `DATABASE_URL`, `dotenv/config` already imported) and applies the committed migration `server/drizzle/0000_glossy_black_tom.sql`.
 
-Not yet exercised end to end: applying it needs a live database, so no run has confirmed the migration applies cleanly to an empty one.
+Exercised end to end on 2026-11-05: `drizzle-kit migrate` applied `0000_glossy_black_tom.sql` to a freshly created empty PostgreSQL 16 database, producing all 15 tables (`account`, `bug_reports`, `categories`, `invitation`, `items`, `locations`, `member`, `organization`, `projects`, `session`, `settings`, `transaction_logs`, `user`, `vendors`, `verification`). A second run was a no-op, so the migration is idempotent. The scratch database was dropped afterwards.
+
+## Settled: Mantine v9 and React 19
+
+Mantine moved from v8.3.18 to v9.7.5 on 2026-11-05. v9 requires React 19.2+, so React went from 18.3.1 to 19.3.1 in the same change, along with `@types/react` and `@types/react-dom`. Every other direct dependency already accepted React 19, and neither `@mantine/charts` nor `@mantine/tiptap` is installed, so the Recharts 3 and Tiptap 3 requirements did not apply.
+
+The v9 defaults were adopted rather than pinned back: `defaultRadius` is now `md` instead of `sm`, and the `light` variant uses solid colours instead of transparency. `v8CssVariablesResolver` was deliberately not used.
+
+Source changes the upgrade required:
+
+- `TypographyStylesProvider` is now `Typography` (`src/pages/LegalTerms.tsx`).
+- `Collapse` takes `expanded` instead of `in` (`src/pages/Configurations.tsx`).
+- `src/components/common/MotionButton.tsx` narrows `Button` before handing it to `motion.create`. The v9 polymorphic prop union no longer satisfies that function's own parameter type.
+
+Also removed: `react-day-picker`, `react-hook-form` and `recharts`, none of which were imported anywhere in `src/` after the shadcn removal.
+
+### Two dev-server traps this uncovered
+
+Neither affects the production build, and both are now handled in `vite.config.ts`:
+
+- `resolve.dedupe` lists `react` and `react-dom`, so dev-mode pre-bundling cannot hand a dependency its own React copy.
+- `optimizeDeps.include` lists `@mantine/form` and `motion/react`. Both are reached only through lazily-loaded routes, so Vite used to discover them after first paint, re-optimize, and briefly serve modules from two dependency generations at once. That meant two copies of React and an `Invalid hook call` on a blank page.
+
+Note that upgrading React through `pnpm add` alone is not enough: the store keeps every React-peer package linked against the old version (`react-router-dom@6.30.6_react@18.3.1` and so on). Removing `node_modules` and reinstalling is what re-resolves those peers.
+
+## Fixed: `@mantine/dates` stylesheet
+
+`src/main.tsx` now imports `@mantine/dates/styles.css` between the core and notifications stylesheets. Without it `DatePickerInput` in `LogPeriodPicker` rendered unstyled. The gap predated the v8 upgrade.
 
 ## Next actions
 
-1. Run `pnpm db:migrate` against an empty database to confirm `0000_glossy_black_tom.sql` applies.
-2. Import `@mantine/dates/styles.css` in `src/main.tsx`. Only `@mantine/core/styles.css` and `@mantine/notifications/styles.css` are imported, so `DatePickerInput` in `LogPeriodPicker` renders unstyled. This predates the v8 upgrade and is a one-line fix.
-3. Decide whether to move from Mantine v8 to the current `9.7.5`.
+1. Merge PR #6, then decide whether to make `fortytwowill/iCTRL` public. A security audit of the repository and its history should come first, since publishing exposes both.
+2. Give the app a visual pass on the v9 defaults. Only `/login` has been looked at since the upgrade; every surface using `variant="light"` or relying on the old `sm` radius now renders differently.
+
+The branch `refactor/sqlite-pnpm` keeps its name. It advertises a port that did not happen, but renaming it is cosmetic and would break existing links.
 
 ## Verifying this document
 

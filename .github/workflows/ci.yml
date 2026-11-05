@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Each step runs even if an earlier one failed, so a single CI run
+      # reports every problem rather than only the first.
+      - name: Typecheck (frontend)
+        if: ${{ !cancelled() }}
+        run: pnpm typecheck
+
+      - name: Typecheck (server)
+        if: ${{ !cancelled() }}
+        run: pnpm typecheck:server
+
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: pnpm lint
+
+      - name: Test
+        if: ${{ !cancelled() }}
+        run: pnpm test
+
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: pnpm build
+
+  secrets:
+    runs-on: ubuntu-latest
+    # gitleaks-action lists the pull request's commits through the API. Without
+    # pull-requests: read the default GITHUB_TOKEN gets 403 "Resource not
+    # accessible by integration" and the job crashes before scanning anything.
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          # gitleaks needs history to scan commits, not just the tip.
+          fetch-depth: 0
+
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

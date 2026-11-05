@@ -1,34 +1,27 @@
-# Documentation Index
+# Documentation index
 
-## Tutorials / onboarding
+## Getting started
 
-- `docs/GETTING_STARTED.md`
+- [GETTING_STARTED.md](GETTING_STARTED.md) — run iCTRL locally for development.
 
-## How-to guides
+## How-to
 
-- `docs/DEPLOYMENT.md`
-- `docs/STRIPE_SETUP.md`
+- [DEPLOYMENT.md](DEPLOYMENT.md) — deploy with Docker Compose or as a plain Node process.
 
-## Explanations
+## Explanation
 
-- `docs/ARCHITECTURE.md`
-- `docs/PROJECT_CONTEXT_SUMMARY.md`
-- `docs/SUBSCRIPTION_STRATEGY.md`
+- [ARCHITECTURE.md](ARCHITECTURE.md) — how the pieces fit together.
+- [CONTEXT.md](CONTEXT.md) — orientation for coding assistants and new contributors.
+- [PRD.md](PRD.md) — product requirements and feature behaviour.
 
 ## Reference
 
-- `docs/reference/environment-variables.md`
-- `docs/reference/stripe-billing-flow.md`
-- `docs/reference/stripe-secrets-and-config.md`
-- `docs/reference/posthog-implementation.md`
-- `docs/reference/posthog-event-taxonomy.md`
+- [reference/environment-variables.md](reference/environment-variables.md) — every variable iCTRL reads.
 
-## Runbooks
+## Removed
 
-- `docs/runbooks/stripe-webhook-operations.md`
-- `docs/runbooks/posthog-validation.md`
+Documentation for Stripe billing, PostHog analytics, Supabase edge functions and subscription tiers was deleted when those dependencies were removed from the product.
 
-## Governance
+`TERMS.md` and `PRIVACY.md` were also removed. They are contracts for the hosted service operated by Capybara Corporation, not for this MIT-licensed software: if you self-host iCTRL you are the data controller, and those documents described neither your obligations nor your users' rights. They are served from the hosted service instead.
 
-- `docs/governance.md`
-- `Need update it`
+The history is in git if you need any of it.

@@ -1,107 +1,80 @@
-# Getting Started
+# Getting started
 
-## Purpose
-
-Set up InventoryCTRL locally with Supabase and optional Stripe/PostHog integration.
-
-## Audience
-
-Engineers running the project for development.
+Run iCTRL locally for development.
 
 ## Prerequisites
 
-- Node.js 18+
-- npm 9+
-- Git
-- Supabase project
-- Stripe account (optional for billing flows)
+- Node.js 20 or newer
+- pnpm 11 (the repository pins `pnpm@11.8.0` via `packageManager`)
+- PostgreSQL 16 or newer, reachable from your machine
+- An SMTP server or a Resend API key, if you want password reset and magic-link sign-in to deliver mail. For local work, a catcher such as Mailpit on `smtp://localhost:1025` is enough.
 
-## 1. Clone and install
+Docker is an alternative to installing Postgres yourself — see [DEPLOYMENT.md](DEPLOYMENT.md).
 
-```bash
-git clone https://github.com/rickadipa/IMStool.git
-cd IMStool
-npm install
-```
-
-## 2. Configure frontend environment
-
-Copy `.env.example` to `.env` and set:
-
-```env
-VITE_SUPABASE_URL=https://your-project-id.supabase.co
-VITE_SUPABASE_ANON_KEY=your_anon_key
-```
-
-Optional:
-
-```env
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
-VITE_POSTHOG_API_KEY=phc_xxx
-VITE_POSTHOG_HOST=https://app.posthog.com
-```
-
-## 3. Link Supabase and apply migrations
+## Install
 
 ```bash
-supabase login
-supabase link --project-ref your-project-ref
-supabase db push
+pnpm install
 ```
 
-## 4. Start the app
+## Configure
 
 ```bash
-npm run dev
+cp .env.example .env
 ```
 
-Expected output includes:
+Then edit `.env`. Every variable is documented in [reference/environment-variables.md](reference/environment-variables.md). The two you must set:
 
-- Local URL: `http://localhost:5173`
-
-## 5. Stripe (optional)
-
-If you want to test subscription flows, follow `docs/STRIPE_SETUP.md` and deploy:
-
-- `create-checkout-session`
-- `stripe-webhook`
-
-## 6. Verify basic flows
-
-1. Sign up and sign in.
-2. Confirm you can access dashboard routes.
-3. Open `/subscribe` and ensure plans render.
-
-## Troubleshooting
-
-### Supabase connection errors
-
-- Validate `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-- Confirm your Supabase project is active.
-
-### Database migration issues
-
-- Run `supabase migration list`.
-- Validate project link with `supabase projects list`.
-
-### Dependency/install issues (PowerShell)
-
-```powershell
-Remove-Item -Recurse -Force node_modules
-Remove-Item -Force package-lock.json
-npm install
-```
-
-### Dependency/install issues (Bash)
+- `DATABASE_URL` — your PostgreSQL connection string.
+- `BETTER_AUTH_SECRET` — generate a fresh value, do not keep the placeholder:
 
 ```bash
-rm -rf node_modules package-lock.json
-npm install
+openssl rand -base64 32
 ```
 
-## Next docs
+This secret signs sessions. Treat it like a password, never commit it, and use a different one per environment.
 
-- `docs/DEPLOYMENT.md`
-- `docs/ARCHITECTURE.md`
-- `docs/STRIPE_SETUP.md`
-- `docs/reference/environment-variables.md`
+## Create the schema
+
+```bash
+pnpm db:migrate
+```
+
+This runs `drizzle-kit migrate`, which reads `drizzle.config.ts` and applies the migrations in `server/drizzle/` to the database named by `DATABASE_URL`.
+
+To change the schema, edit `server/db/schema.ts`, then:
+
+```bash
+pnpm db:generate   # write a new migration
+pnpm db:migrate    # apply it
+```
+
+## Run
+
+```bash
+pnpm dev
+```
+
+This starts both halves concurrently: Vite on port 8080 and the API on `PORT` (3000 by default). Open `http://localhost:8080`.
+
+Note that `BETTER_AUTH_TRUSTED_ORIGINS` must include the origin you browse from, or auth calls will be rejected. `http://localhost:8080` is already in `.env.example`.
+
+## Checks
+
+```bash
+pnpm typecheck         # frontend and shared types
+pnpm typecheck:server  # server
+pnpm test              # vitest
+pnpm lint              # eslint
+pnpm build             # production build
+pnpm docs:check        # markdown lint and link check
+```
+
+## Layout
+
+```text
+src/        React SPA (components, pages, hooks, contexts, lib)
+server/     Express API (index.ts, routes/, lib/, db/, src/auth/)
+server/drizzle/  committed migrations
+docs/       this documentation
+```
