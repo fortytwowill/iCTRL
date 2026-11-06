@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { and, desc, eq, gt } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { invitation } from "../db/schema.js";
+import { invitation, member, user } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { sendEmail } from "../lib/email.js";
 import { ASSIGNABLE_ORG_ROLES, requireOrgAdmin, routeParam } from "./users.js";
@@ -26,13 +26,56 @@ function selectInvitations() {
     .from(invitation);
 }
 
-function acceptUrl(req: AuthRequest, invitationId: string) {
+/**
+ * The membership, if any, that this address already holds in the organisation.
+ *
+ * Addresses are compared case-insensitively at both ends. This route
+ * lowercases what it was handed, but nothing in the schema forces the stored
+ * address to have been written that way, and ./auth.ts already compares
+ * invitation and account addresses with the same indifference to case.
+ */
+async function findOrgMemberByEmail(organizationId: string, normalizedEmail: string) {
+  const [existing] = await db
+    .select({ id: member.id })
+    .from(member)
+    .innerJoin(user, eq(member.userId, user.id))
+    .where(
+      and(
+        eq(member.organizationId, organizationId),
+        sql`lower(${user.email}) = ${normalizedEmail}`,
+      ),
+    )
+    .limit(1);
+
+  return existing;
+}
+
+/** Whether this address already has an account to sign in with. */
+async function accountExists(normalizedEmail: string) {
+  const [existing] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(sql`lower(${user.email}) = ${normalizedEmail}`)
+    .limit(1);
+
+  return Boolean(existing);
+}
+
+/**
+ * `mode` decides which form /accept-invitation opens on.
+ *
+ * Without it the page always opened its sign-in form, so an invited newcomer
+ * typed the invited address and a chosen password into it and the API answered
+ * "Invalid email or password" — correctly, there being no account yet, but it
+ * read as a broken invitation. See src/components/auth/AcceptInvitation.tsx.
+ */
+function acceptUrl(req: AuthRequest, invitationId: string, mode: "signin" | "signup") {
   // No hardcoded host: the configured public URL wins, otherwise the origin
   // this request actually arrived on, which is correct behind the dev proxy
   // and behind a single-origin production deployment alike.
   const configured = process.env.APP_URL?.trim().replace(/\/+$/, "");
   const base = configured || `${req.protocol}://${req.get("host") ?? "localhost"}`;
-  return `${base}/accept-invitation?invitation=${encodeURIComponent(invitationId)}`;
+  return `${base}/accept-invitation?invitation=${encodeURIComponent(invitationId)}&mode=${mode}`;
 }
 
 // Pending invitations name who is being brought in and at what role. An
@@ -75,6 +118,21 @@ router.post("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReque
 
     const normalizedEmail = email.trim().toLowerCase();
 
+    // Inviting somebody who was already a member used to answer 201 and send
+    // mail: the only check here was for a pending invitation, never for
+    // membership. The member list then hid the real member behind that bogus
+    // invitation, so the organisation appeared to lose a person. An invitation
+    // also carries a role, so redeeming one for an existing membership would
+    // be a role change that never passes the authority rules in ./users.ts.
+    if (await findOrgMemberByEmail(req.organizationId!, normalizedEmail)) {
+      res.status(409).json({
+        code: "already_member",
+        error:
+          "That email address already belongs to this organization. Change their role under Organization Users instead.",
+      });
+      return;
+    }
+
     const [existing] = await selectInvitations()
       .where(
         and(
@@ -111,6 +169,8 @@ router.post("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReque
         created_at: invitation.createdAt,
       });
 
+    const mode = (await accountExists(normalizedEmail)) ? "signin" : "signup";
+
     try {
       await sendEmail(
         {
@@ -119,7 +179,7 @@ router.post("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReque
           text: [
             "You have been invited to join an organization on iCTRL.",
             "",
-            `Accept the invitation: ${acceptUrl(req, created.id)}`,
+            `Accept the invitation: ${acceptUrl(req, created.id, mode)}`,
             "",
             `This invitation expires in ${INVITATION_TTL_DAYS} days.`,
           ].join("\n"),

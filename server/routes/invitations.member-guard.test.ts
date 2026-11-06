@@ -1,0 +1,186 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import express from "express";
+import type { AddressInfo } from "node:net";
+import type { Server } from "node:http";
+
+/**
+ * Inviting somebody who is already a member used to succeed.
+ *
+ * `POST /api/invitations` checked only for an existing *pending invitation*,
+ * never for membership, so it answered 201 and sent mail for an address that
+ * already belonged to the organisation. The browser then made it worse:
+ * `src/components/UserManagement.tsx` hid any member whose address had a
+ * pending invitation, so the real member vanished from "Organization Users"
+ * while the bogus invitation sat in the pending list. A four-member
+ * organisation rendered three.
+ *
+ * The invitation is also a role grant. Redeeming one for an existing
+ * membership is a role change by another name, and it would bypass the
+ * authority rules in ./users.ts — including the creator guard, since nothing
+ * in the invitation path knows what role the invitee already holds.
+ */
+
+/** Rows the mocked `db.select()` hands back, in call order. */
+const selectQueue: unknown[][] = [];
+const inserted: Record<string, unknown>[] = [];
+const sentTo: string[] = [];
+
+function selectChain() {
+  const chain = {
+    from: () => chain,
+    innerJoin: () => chain,
+    where: () => chain,
+    orderBy: async () => selectQueue.shift() ?? [],
+    limit: async () => selectQueue.shift() ?? [],
+  };
+  return chain;
+}
+
+vi.mock("../db/index.js", () => ({
+  db: {
+    select: () => selectChain(),
+    insert: () => ({
+      values: (values: Record<string, unknown>) => {
+        inserted.push(values);
+        return {
+          returning: async () => [
+            {
+              id: "invitation-1",
+              email: values.email,
+              role: values.role,
+              status: "pending",
+              expires_at: values.expiresAt,
+              created_at: new Date(),
+            },
+          ],
+        };
+      },
+    }),
+  },
+}));
+
+vi.mock("../db/schema.js", () => ({
+  invitation: {
+    id: "id",
+    organizationId: "organization_id",
+    email: "email",
+    role: "role",
+    status: "status",
+    expiresAt: "expires_at",
+    createdAt: "created_at",
+    inviterId: "inviter_id",
+  },
+  member: {
+    id: "id",
+    organizationId: "organization_id",
+    userId: "user_id",
+    role: "role",
+  },
+  user: { id: "id", name: "name", email: "email" },
+}));
+
+vi.mock("../lib/email.js", () => ({
+  sendEmail: async (message: { to: string }) => {
+    sentTo.push(message.to);
+  },
+}));
+
+vi.mock("../lib/auth-middleware.js", () => ({
+  requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.userId = "admin-user";
+    req.organizationId = "org-1";
+    next();
+  },
+  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+
+async function startServer() {
+  const { default: invitationsRouter } = await import("./invitations.js");
+  const app = express();
+  app.use(express.json());
+  app.use("/api/invitations", invitationsRouter);
+  const server = await new Promise<Server>((resolve) => {
+    const s = app.listen(0, () => resolve(s));
+  });
+  return { server, port: (server.address() as AddressInfo).port };
+}
+
+describe("POST /api/invitations", () => {
+  let server: Server | undefined;
+  let port = 0;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    selectQueue.length = 0;
+    inserted.length = 0;
+    sentTo.length = 0;
+    const started = await startServer();
+    server = started.server;
+    port = started.port;
+  });
+
+  afterEach(async () => {
+    if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
+    server = undefined;
+  });
+
+  function invite(email: string) {
+    return fetch(`http://127.0.0.1:${port}/api/invitations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, role: "user" }),
+    });
+  }
+
+  it("refuses an address that already belongs to the organisation", async () => {
+    // 1. requireOrgAdmin reads the caller's own membership.
+    selectQueue.push([{ role: "admin" }]);
+    // 2. the membership check finds the invitee already in this organisation.
+    selectQueue.push([{ id: "member-4", role: "user" }]);
+
+    const res = await invite("already@example.com");
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "already_member" });
+    expect(inserted).toHaveLength(0);
+    expect(sentTo).toHaveLength(0);
+  });
+
+  it("matches the existing member whatever case the address was typed in", async () => {
+    selectQueue.push([{ role: "admin" }]);
+    selectQueue.push([{ id: "member-4", role: "user" }]);
+
+    const res = await invite("  Already@Example.COM  ");
+
+    expect(res.status).toBe(409);
+    expect(inserted).toHaveLength(0);
+  });
+
+  it("still creates and sends an invitation for an address that is not a member", async () => {
+    selectQueue.push([{ role: "admin" }]);
+    // No membership, and no pending invitation either.
+    selectQueue.push([]);
+    selectQueue.push([]);
+
+    const res = await invite("fresh@example.com");
+
+    expect(res.status).toBe(201);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({ email: "fresh@example.com", role: "user" });
+    expect(sentTo).toEqual(["fresh@example.com"]);
+  });
+
+  it("still reports an invitation that is already pending", async () => {
+    selectQueue.push([{ role: "admin" }]);
+    selectQueue.push([]);
+    selectQueue.push([{ id: "invitation-0", email: "pending@example.com" }]);
+
+    const res = await invite("pending@example.com");
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ code: "already_pending" });
+    expect(inserted).toHaveLength(0);
+    expect(sentTo).toHaveLength(0);
+  });
+});

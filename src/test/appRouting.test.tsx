@@ -47,7 +47,7 @@ describe("App routing", () => {
     await waitFor(() => {
       const text = document.body.textContent ?? "";
       expect(
-        text.includes("Loading InventoryCTRL") || text.includes("Barcode scanning"),
+        text.includes("Loading iCTRL") || text.includes("Barcode scanning"),
       ).toBe(true);
     });
 
