@@ -6,6 +6,7 @@ import { ABCThresholds, DEFAULT_ABC_THRESHOLDS } from "@/types/inventory";
 import UserManagement from "@/components/UserManagement";
 import { useCanAdministerOrg } from "@/hooks/useCanWrite";
 import { EmailSettingsCard } from "@/components/settings/EmailSettingsCard";
+import { useAIAssistant, useUpdateAIAssistantEnabled } from "@/hooks/useAIAssistant";
 
 export default function Settings() {
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
@@ -31,6 +32,8 @@ export default function Settings() {
 
   // Organisation configuration is administrator-only on the server.
   const { canAdminister } = useCanAdministerOrg();
+  const aiAssistant = useAIAssistant();
+  const updateAIAssistant = useUpdateAIAssistantEnabled();
 
   const handleSaveThresholds = () => {
     updateThresholds.mutate(formData);
@@ -188,9 +191,19 @@ export default function Settings() {
         <Stack gap="md" p="md">
           <Switch
             label="Enable AI Assistant"
-            description="Allows access to AI-powered inventory queries and suggestions."
-            checked={true} 
-            onChange={() => {}} 
+            description={
+              aiAssistant.allowedByDeployment
+                ? "Loads Puter's script from js.puter.com into this app and shows the AI panels. Off by default; nothing is fetched while this is off."
+                : "Disabled for this deployment. The operator sets PUTER_AI_ENABLED=true to allow it."
+            }
+            checked={aiAssistant.enabled}
+            disabled={
+              !aiAssistant.allowedByDeployment ||
+              aiAssistant.loading ||
+              !canAdminister ||
+              updateAIAssistant.isPending
+            }
+            onChange={(event) => updateAIAssistant.mutate(event.currentTarget.checked)}
           />
         </Stack>
       </Card>

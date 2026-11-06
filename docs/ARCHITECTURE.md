@@ -65,7 +65,9 @@ Password reset and magic-link sign-in use the deployment's own transport only â€
 
 ## AI
 
-Optional. Puter AI is loaded client-side from `js.puter.com` and is user-pays, so the deployment holds no AI provider key. See `src/lib/puterAI.ts`.
+Optional, and off unless two separate switches are on. The operator sets `PUTER_AI_ENABLED=true` to permit it at all; each organisation then enables it in Settings. Only then does `src/lib/puterAI.ts` fetch `js.puter.com`, on demand. Until both are on, nothing is requested from Puter and the AI panels do not render. `src/hooks/useAIAssistant.ts` is the single place that decides.
+
+Puter is keyless and user-pays, so the deployment holds no AI provider key. Be aware that the script loads without an integrity hash and this application ships no Content-Security-Policy, so enabling the assistant grants a third party script execution inside your origin.
 
 ## What this replaced
 

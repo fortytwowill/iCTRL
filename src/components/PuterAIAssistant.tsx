@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button, Modal, TextInput, Stack, Text, ScrollArea, Box, Loader } from "@mantine/core";
 import { IconRobot, IconSend } from "@tabler/icons-react";
+import { useAIAssistant } from "@/hooks/useAIAssistant";
 
 declare global {
   interface Window {
@@ -17,6 +18,9 @@ export function PuterAIAssistant() {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<{ role: "user" | "ai"; text: string }[]>([]);
   const [loading, setLoading] = useState(false);
+  // Both gates, and the hook is also what fetches the script now that
+  // index.html no longer loads it for every deployment.
+  const { enabled } = useAIAssistant();
 
   const handleSend = async () => {
     if (!input.trim() || !window.puter) return;
@@ -36,10 +40,14 @@ export function PuterAIAssistant() {
     }
   };
 
+  // Nothing at all when the feature is off: a launcher that opens a panel
+  // nobody can use is the misinformation this whole change removes.
+  if (!enabled) return null;
+
   return (
     <>
-      <Button 
-        leftSection={<IconRobot size={16} />} 
+      <Button
+        leftSection={<IconRobot size={16} />}
         onClick={() => setOpened(true)}
         variant="light"
       >

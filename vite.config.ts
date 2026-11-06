@@ -42,12 +42,29 @@ export default defineConfig(({ mode }) => ({
    // this only shows up under `pnpm dev`.
    dedupe: ["react", "react-dom"],
  },
- // Both are only imported from lazily-loaded routes, so Vite discovered them
- // after the first page load, re-optimized, and briefly served modules from
- // two different dependency generations - which means two copies of React and
- // an "Invalid hook call" on a blank page. Declaring them up front keeps the
- // first optimize pass complete.
+ // Dev-mode dependency pre-bundling, and the reason this block exists.
+ //
+ // Vite's first optimize pass only sees what it can crawl from index.html.
+ // Every route in src/App.tsx is React.lazy, so a dependency used by just one
+ // route was discovered on first navigation instead - at which point Vite
+ // re-optimizes and reloads, and for a moment serves modules from two
+ // dependency generations at once. Two generations means two copies of React,
+ // which means "Invalid hook call" and a blank page.
+ //
+ // `entries` is the fix that scales: it makes Vite crawl every source file at
+ // startup, so each lazy route's imports are in the first pass and there is
+ // no second generation to fall between. `include` then names the three that
+ // actually caused blank pages (@mantine/form and motion/react on /login,
+ // qrcode.react on the dashboard QR dialog) so a regression fails loudly
+ // against a named list rather than silently.
+ //
+ // Verify after adding a dependency to any lazy route: delete
+ // node_modules/.vite, run `pnpm dev`, visit every route, and confirm the dev
+ // server never logs "new dependencies optimized".
+ //
+ // None of this affects `pnpm build`, which crawls the whole graph anyway.
  optimizeDeps: {
-   include: ["@mantine/form", "motion/react"],
+   entries: ["index.html", "src/**/*.{ts,tsx}"],
+   include: ["@mantine/form", "motion/react", "qrcode.react"],
  },
 }));

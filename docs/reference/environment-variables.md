@@ -29,7 +29,7 @@ Account mail — password reset and magic-link sign-in — uses the deployment's
 | `BETTER_AUTH_TRUSTED_ORIGINS` | — | Comma-separated extra origins allowed to call the auth API, e.g. the Vite dev server on `http://localhost:8080`. `BETTER_AUTH_URL` is trusted automatically. |
 | `PORT` | `3000` | Port the Express server listens on. |
 | `NODE_ENV` | `development` | Set to `production` in production; the server then serves the built `dist/`. |
-| `PUTER_AI_ENABLED` | unset | Enables the optional Puter AI assistant. Puter is keyless and user-pays, so no provider key is stored. |
+| `PUTER_AI_ENABLED` | unset | Set to exactly `true` to permit the optional Puter AI assistant. Unset, or any other value, means `js.puter.com` is never contacted and the AI panels never render. This is the deployment gate only: each organisation must still enable the assistant in Settings, and the server refuses to store that choice while this is unset. Puter is keyless and user-pays, so no provider key is stored. |
 
 ## Docker Compose only
 

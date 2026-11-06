@@ -115,10 +115,90 @@ Note that upgrading React through `pnpm add` alone is not enough: the store keep
 
 `src/main.tsx` now imports `@mantine/dates/styles.css` between the core and notifications stylesheets. Without it `DatePickerInput` in `LogPeriodPicker` rendered unstyled. The gap predated the v8 upgrade.
 
+## Added: the visual audit lane
+
+`pnpm visual` renders every route in headless Chromium and fails if a page
+comes up blank, logs a console error, throws, or reloads itself after first
+paint. It runs in CI as the `visual` job and is listed in
+`docs/GETTING_STARTED.md` as a pre-pull-request check.
+
+It exists because `pnpm typecheck`, `pnpm test` and `pnpm build` were all
+green through two separate blank-page regressions during this upgrade.
+Neither was visible to anything that does not paint a page.
+
+The second one was found by the lane's own first run: `qrcode.react` is
+reached only from the dashboard QR dialog, so Vite discovered it after first
+paint, re-optimized and reloaded, and served two dependency generations at
+once — two copies of React and `Invalid hook call`, exactly the failure mode
+`optimizeDeps.include` was supposed to have closed. `vite.config.ts` now sets
+`optimizeDeps.entries` to crawl all of `src/`, which fixes the class rather
+than the instance, and keeps `include` as a named list of the three that
+actually broke. Removing either and clearing `node_modules/.vite` fails three
+route tests, so the gate is known to catch what it was built for.
+
+## Fixed: migration drift
+
+`server/drizzle/0000_glossy_black_tom.sql` was missing two columns that
+`server/db/schema.ts` declares: `user.label_format` and `locations.is_active`.
+A fresh `pnpm db:migrate` therefore produced a schema the application cannot
+query, and sign-up failed with `column "label_format" does not exist` — on the
+very first action a self-hoster takes.
+
+The earlier end-to-end migration check missed it because it counted tables,
+not columns. `server/drizzle/0001_classy_colossus.sql` adds both, and also
+creates `member_org_user_idx`, the unique membership index that invitation
+redemption relies on for atomicity and that the first migration never created.
+Verified by migrating an empty PostgreSQL 16 database and diffing every table's
+columns against the working database: no drift.
+
+## Known, not fixed
+
+- `items.unit_value` is an `integer`, so an item worth $0.74 stores as 1 and
+  one worth $0.09 stores as 0. The dashboard's Total Value is wrong for
+  anything that is not a whole number of dollars. Changing it is a migration
+  and a pricing decision, not a cleanup.
+- The coloured quantity badges at `src/pages/InputLogs.tsx:243` and
+  `src/pages/OutputLogs.tsx:277` still use `variant="light"`, which renders
+  solid rather than transparent under the Mantine v9 defaults. Their dark-mode
+  contrast has never been checked, because the visual lane captures no contrast
+  data. Low severity; distinct from the neutral-badge issue that is now fixed.
+
 ## Next actions
 
-1. Merge PR #6, then decide whether to make `fortytwowill/iCTRL` public. A security audit of the repository and its history should come first, since publishing exposes both.
-2. Give the app a visual pass on the v9 defaults. Only `/login` has been looked at since the upgrade; every surface using `variant="light"` or relying on the old `sm` radius now renders differently.
+1. Extend the visual audit lane:
+   - Four routes in `src/App.tsx` have no entry in `tests/visual/routes.spec.ts`:
+     `/accept-invitation` (needs an invitation token in the URL to reach its real
+     state), `/loading`, `/admin` (a Navigate redirect, so assert the redirect
+     rather than a paint), and the `*` NotFound catch-all.
+   - The lane runs a single 1280×900 viewport, set in both `use:` and the `routes`
+     project in `playwright.config.ts`. It should cover 320, 768, 1024 and 1440.
+   - Dark mode is asserted on the dashboard route only; it should cover the other
+     routes.
+   - The lane has no contrast or accessibility assertion, and no modal, drawer or
+     dialog state — it asserts top-level route paint only.
+2. Close the dependency advisories. `pnpm audit` on `4ae307a` reports 37
+   advisories: 5 critical, 13 high, 15 moderate, 4 low. The direct dependencies
+   are patched — `better-auth@1.7.15` and `drizzle-orm@0.45.4` both sit above
+   their advisory floors. Almost every critical and high reaches the tree through
+   the `@better-auth/cli` devDependency, which pulls a second, older copy of the
+   stack into the lockfile: `better-auth@1.4.22` and `drizzle-orm@0.41.0`. Those
+   carry the OAuth refresh-token replay, the `state`-as-Magic-Link bypass, the
+   stored XSS, the account-takeover and unauthorized-invitation advisories, and
+   the `drizzle-orm` SQL injection. Close it by bumping `@better-auth/cli` to a
+   release that depends on `better-auth >= 1.6.11`, dropping the CLI, or pinning
+   the transitive versions in `pnpm-workspace.yaml` `overrides:`, where the
+   lodash pin already lives. Separately, `zod` is on `^3.25.76` and the
+   memory-exhaustion advisory is patched only in `>= 4.6.6`, so the 3.x line has
+   no fix at all; closing that one is a major upgrade of an auth-adjacent
+   validator. Trivy is still not on PATH on this machine, so no dependency or
+   filesystem scan has run beyond `pnpm audit`.
+3. Decide whether to make `fortytwowill/iCTRL` public. Still blocked, and the
+   blocker is not cosmetic: `docs/runbooks/going-public.md:31` leaves the auth
+   secret rotation box unchecked, and rotation is the only step that revokes the
+   exposed capability — a history rewrite cannot un-publish what has already been
+   cloned. `gitleaks detect` reports 72 findings across 468 commits of history,
+   and the purge list at `docs/runbooks/going-public.md:48-55` covers nine paths
+   while omitting `strix_runs/`, `supabase/.temp/` and `.env.example`.
 
 The branch `refactor/sqlite-pnpm` keeps its name. It advertises a port that did not happen, but renaming it is cosmetic and would break existing links.
 

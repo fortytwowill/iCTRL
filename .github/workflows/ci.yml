@@ -47,6 +47,75 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm build
 
+  # Renders every route in a real browser. This lane exists because typecheck,
+  # the unit suite and the build all passed green through two separate
+  # blank-page regressions: nothing above this point ever paints a page.
+  #
+  # It also applies the committed migrations to an empty database, so a schema
+  # that has drifted from server/db/schema.ts fails here rather than on a
+  # self-hoster's first sign-up.
+  visual:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ictrl
+          POSTGRES_PASSWORD: ictrl
+          POSTGRES_DB: ictrl_visual_audit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ictrl"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      VISUAL_DATABASE_URL: postgresql://ictrl:ictrl@127.0.0.1:5432/ictrl_visual_audit
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Chromium only. The lane checks that pages render and stay quiet, not
+      # that they are pixel-identical across engines, so three browsers would
+      # cost minutes and catch nothing extra.
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Apply migrations to an empty database
+        run: pnpm exec drizzle-kit migrate
+        env:
+          DATABASE_URL: ${{ env.VISUAL_DATABASE_URL }}
+
+      # The runner's database is already provisioned above, so Playwright is
+      # invoked directly rather than through scripts/visual-audit.sh, which
+      # creates one. The secret is per-run and never leaves the job.
+      - name: Visual audit
+        run: |
+          VISUAL_AUTH_SECRET="$(openssl rand -base64 32)" pnpm exec playwright test
+
+      - name: Upload screenshots and report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-audit
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
   secrets:
     runs-on: ubuntu-latest
     # gitleaks-action lists the pull request's commits through the API. Without
