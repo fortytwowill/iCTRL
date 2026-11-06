@@ -157,15 +157,48 @@ columns against the working database: no drift.
   one worth $0.09 stores as 0. The dashboard's Total Value is wrong for
   anything that is not a whole number of dollars. Changing it is a migration
   and a pricing decision, not a cleanup.
-- Under the v9 defaults in dark mode, the grey `variant="light"` badges on the
-  log pages (category and location pills) render near-black on a dark card and
-  are hard to read. The coloured ones are fine. Either give those badges an
-  explicit colour or use `variant="default"` for the neutral ones.
+- The coloured quantity badges at `src/pages/InputLogs.tsx:243` and
+  `src/pages/OutputLogs.tsx:277` still use `variant="light"`, which renders
+  solid rather than transparent under the Mantine v9 defaults. Their dark-mode
+  contrast has never been checked, because the visual lane captures no contrast
+  data. Low severity; distinct from the neutral-badge issue that is now fixed.
 
 ## Next actions
 
-1. Merge PR #6, then decide whether to make `fortytwowill/iCTRL` public. A security audit of the repository and its history should come first, since publishing exposes both.
-2. Give the app a visual pass on the v9 defaults. Only `/login` has been looked at since the upgrade; every surface using `variant="light"` or relying on the old `sm` radius now renders differently.
+1. Extend the visual audit lane:
+   - Four routes in `src/App.tsx` have no entry in `tests/visual/routes.spec.ts`:
+     `/accept-invitation` (needs an invitation token in the URL to reach its real
+     state), `/loading`, `/admin` (a Navigate redirect, so assert the redirect
+     rather than a paint), and the `*` NotFound catch-all.
+   - The lane runs a single 1280×900 viewport, set in both `use:` and the `routes`
+     project in `playwright.config.ts`. It should cover 320, 768, 1024 and 1440.
+   - Dark mode is asserted on the dashboard route only; it should cover the other
+     routes.
+   - The lane has no contrast or accessibility assertion, and no modal, drawer or
+     dialog state — it asserts top-level route paint only.
+2. Close the dependency advisories. `pnpm audit` on `4ae307a` reports 37
+   advisories: 5 critical, 13 high, 15 moderate, 4 low. The direct dependencies
+   are patched — `better-auth@1.7.15` and `drizzle-orm@0.45.4` both sit above
+   their advisory floors. Almost every critical and high reaches the tree through
+   the `@better-auth/cli` devDependency, which pulls a second, older copy of the
+   stack into the lockfile: `better-auth@1.4.22` and `drizzle-orm@0.41.0`. Those
+   carry the OAuth refresh-token replay, the `state`-as-Magic-Link bypass, the
+   stored XSS, the account-takeover and unauthorized-invitation advisories, and
+   the `drizzle-orm` SQL injection. Close it by bumping `@better-auth/cli` to a
+   release that depends on `better-auth >= 1.6.11`, dropping the CLI, or pinning
+   the transitive versions in `pnpm-workspace.yaml` `overrides:`, where the
+   lodash pin already lives. Separately, `zod` is on `^3.25.76` and the
+   memory-exhaustion advisory is patched only in `>= 4.6.6`, so the 3.x line has
+   no fix at all; closing that one is a major upgrade of an auth-adjacent
+   validator. Trivy is still not on PATH on this machine, so no dependency or
+   filesystem scan has run beyond `pnpm audit`.
+3. Decide whether to make `fortytwowill/iCTRL` public. Still blocked, and the
+   blocker is not cosmetic: `docs/runbooks/going-public.md:31` leaves the auth
+   secret rotation box unchecked, and rotation is the only step that revokes the
+   exposed capability — a history rewrite cannot un-publish what has already been
+   cloned. `gitleaks detect` reports 72 findings across 468 commits of history,
+   and the purge list at `docs/runbooks/going-public.md:48-55` covers nine paths
+   while omitting `strix_runs/`, `supabase/.temp/` and `.env.example`.
 
 The branch `refactor/sqlite-pnpm` keeps its name. It advertises a port that did not happen, but renaming it is cosmetic and would break existing links.
 

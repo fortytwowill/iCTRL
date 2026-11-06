@@ -111,8 +111,8 @@ const App = () => (
         </Route>
 
         {/* Organisation admin. AdminLayout also links to /admin/statistics and
-            /admin/admins, but src/pages/admin/ is empty, so those two have no
-            page to route to yet and fall through to NotFound. */}
+            /admin/admins, but no page exists for either, so those two have no
+            route to match yet and fall through to NotFound. */}
         <Route element={<AdminShell />}>
           <Route path="/admin" element={<Navigate to="/admin/accounts" replace />} />
           <Route path="/admin/accounts" element={<UserManagement />} />

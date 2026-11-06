@@ -24,6 +24,12 @@ const WEB_PORT = 8080;
 const API_PORT = 3101;
 const WEB_URL = `http://127.0.0.1:${WEB_PORT}`;
 
+/**
+ * Widths the responsive projects re-render at. 1280 is covered by the `routes`
+ * project below, which is the one that runs every case.
+ */
+const VIEWPORT_WIDTHS = [320, 768, 1024, 1440];
+
 const databaseUrl = process.env.VISUAL_DATABASE_URL;
 const authSecret = process.env.VISUAL_AUTH_SECRET;
 
@@ -82,6 +88,16 @@ export default defineConfig({
       dependencies: ["setup"],
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } },
     },
+    // One project per width, running only the cases tagged @responsive. Running
+    // the whole file at every width would multiply the light/dark matrix by
+    // four as well, turning a lane that finishes into one nobody waits for.
+    ...VIEWPORT_WIDTHS.map((width) => ({
+      name: `responsive-${width}`,
+      testMatch: /routes\.spec\.ts/,
+      grep: /@responsive/,
+      dependencies: ["setup"],
+      use: { ...devices["Desktop Chrome"], viewport: { width, height: 900 } },
+    })),
   ],
   webServer: [
     {

@@ -24,18 +24,71 @@ import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
 
 const RELOAD_MARKER = "__ictrlVisualAudit";
 
+/**
+ * An app-shell route renders a navigation frame, so anything under this is a
+ * tree that threw during render.
+ */
+const MIN_ROOT_LENGTH = 2000;
+
+/**
+ * `/loading` and the 404 page are a centred block of three elements. They are
+ * legitimately tiny, so they carry their own floor: still far above the empty
+ * `#root` this assertion exists to catch.
+ */
+const MIN_ROOT_LENGTH_MINIMAL = 300;
+
 type Route = {
   name: string;
   path: string;
   /** Text that proves this route's own component rendered, not a fallback. */
   expectText: string;
+  /**
+   * Set when the route redirects instead of painting: the pathname it must
+   * land on. `expectText` is then the target's text, not this path's.
+   */
+  redirectsTo?: string;
+  /** Override for routes that render less than an app shell. */
+  minRootLength?: number;
 };
+
+/** Routes the responsive projects re-run at every viewport width. */
+const RESPONSIVE_ROUTES = new Set([
+  "landing",
+  "login",
+  "dashboard",
+  "logs-input",
+  "admin-accounts",
+]);
+
+/** Playwright project `grep` tag; see the responsive projects in playwright.config.ts. */
+function responsiveTag(route: Route) {
+  return RESPONSIVE_ROUTES.has(route.name) ? " @responsive" : "";
+}
 
 const PUBLIC_ROUTES: Route[] = [
   { name: "landing", path: "/", expectText: "Track every item leaving the warehouse" },
   { name: "login", path: "/login", expectText: "Welcome to iCTRL" },
   { name: "legal-terms", path: "/legal/terms", expectText: "Terms and Conditions" },
   { name: "legal-privacy", path: "/legal/privacy", expectText: "Privacy Policy" },
+  // /accept-invitation renders <Login /> (src/App.tsx:96). There is no separate
+  // invitation page, so the login form is this route's real state whether or not
+  // a token is in the URL, and the seeded fixtures do not need to create one.
+  { name: "accept-invitation", path: "/accept-invitation", expectText: "Welcome to iCTRL" },
+  // /loading renders <Loading /> (src/App.tsx:100) as an ordinary route, so
+  // visiting it directly paints deterministically. No auth flow to race.
+  {
+    name: "loading",
+    path: "/loading",
+    expectText: "Loading iCTRL",
+    minRootLength: MIN_ROOT_LENGTH_MINIMAL,
+  },
+  // The * catch-all (src/App.tsx:121). Any path with no route reaches it.
+  {
+    name: "not-found",
+    path: "/this-route-does-not-exist",
+    expectText: "Oops! Page not found",
+    minRootLength: MIN_ROOT_LENGTH_MINIMAL,
+  },
 ];
 
 const AUTHENTICATED_ROUTES: Route[] = [
@@ -48,6 +101,19 @@ const AUTHENTICATED_ROUTES: Route[] = [
   { name: "settings", path: "/manage", expectText: "Configure system parameters" },
   { name: "profile", path: "/profile-settings", expectText: "Profile Settings" },
   { name: "admin-accounts", path: "/admin/accounts", expectText: "User Management" },
+];
+
+/**
+ * Routes that redirect rather than paint. /admin is a <Navigate replace />
+ * (src/App.tsx:117), so the thing worth asserting is where it lands.
+ */
+const AUTHENTICATED_REDIRECTS: Route[] = [
+  {
+    name: "admin-redirect",
+    path: "/admin",
+    redirectsTo: "/admin/accounts",
+    expectText: "User Management",
+  },
 ];
 
 /**
@@ -65,6 +131,10 @@ const IGNORED_CONSOLE = [
   // rejects with NotFoundError. The page is expected to keep rendering its
   // manual-entry fallback, which the text and #root assertions still check.
   /Scanner error: Error getting userMedia/i,
+  // NotFound logs the path it was handed, on mount (src/pages/NotFound.tsx:9).
+  // The 404 case navigates to a non-existent path deliberately, so this log is
+  // the page working, not a regression.
+  /404 Error: User attempted to access non-existent route/i,
 ];
 
 function watchPage(page: Page) {
@@ -92,6 +162,14 @@ async function visit(page: Page, route: Route, problems: string[]) {
     (window as unknown as Record<string, boolean>)[key] = true;
   }, RELOAD_MARKER);
 
+  // A redirect route paints nothing of its own, so prove it arrived before
+  // looking for the target's text: otherwise a redirect that silently stopped
+  // working still passes on whatever the source path happens to render.
+  if (route.redirectsTo) {
+    const destination = route.redirectsTo;
+    await page.waitForURL((url) => url.pathname === destination);
+  }
+
   await expect(page.getByText(route.expectText, { exact: false }).first()).toBeVisible();
 
   const survived = await page.evaluate(
@@ -108,7 +186,9 @@ async function visit(page: Page, route: Route, problems: string[]) {
   const rootLength = await page.evaluate(
     () => document.getElementById("root")?.innerHTML.length ?? 0,
   );
-  expect(rootLength, `${route.path} rendered an empty #root`).toBeGreaterThan(2000);
+  expect(rootLength, `${route.path} rendered an empty #root`).toBeGreaterThan(
+    route.minRootLength ?? MIN_ROOT_LENGTH,
+  );
 
   expect(problems, `${route.path} reported browser errors`).toEqual([]);
 }
@@ -117,7 +197,7 @@ test.describe("public routes", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   for (const route of PUBLIC_ROUTES) {
-    test(`renders ${route.name}`, async ({ page }, testInfo) => {
+    test(`renders ${route.name}${responsiveTag(route)}`, async ({ page }, testInfo) => {
       const problems = watchPage(page);
       await visit(page, route, problems);
       await testInfo.attach(`public-${route.name}.png`, {
@@ -129,8 +209,8 @@ test.describe("public routes", () => {
 });
 
 test.describe("authenticated routes", () => {
-  for (const route of AUTHENTICATED_ROUTES) {
-    test(`renders ${route.name}`, async ({ page }, testInfo) => {
+  for (const route of [...AUTHENTICATED_ROUTES, ...AUTHENTICATED_REDIRECTS]) {
+    test(`renders ${route.name}${responsiveTag(route)}`, async ({ page }, testInfo) => {
       const problems = watchPage(page);
       await visit(page, route, problems);
       await testInfo.attach(`auth-${route.name}.png`, {
@@ -140,27 +220,31 @@ test.describe("authenticated routes", () => {
     });
   }
 
-  // Both themes ship, so both are looked at. Dark mode is where the Mantine v9
-  // solid `light` variant changed most.
+  // Both themes ship, so both are looked at, on every route rather than the
+  // dashboard alone: dark mode is where the Mantine v9 solid `light` variant
+  // changed most, and it changed it everywhere. Tagged @theme so the responsive
+  // projects can leave this matrix out instead of multiplying it by four.
   for (const scheme of ["light", "dark"] as const) {
-    test(`renders the dashboard in ${scheme} mode`, async ({ page }, testInfo) => {
-      const problems = watchPage(page);
-      await page.addInitScript((value) => {
-        window.localStorage.setItem("mantine-color-scheme-value", value);
-      }, scheme);
+    for (const route of AUTHENTICATED_ROUTES) {
+      test(`renders ${route.name} in ${scheme} mode @theme`, async ({ page }, testInfo) => {
+        const problems = watchPage(page);
+        await page.addInitScript((value) => {
+          window.localStorage.setItem("mantine-color-scheme-value", value);
+        }, scheme);
 
-      await visit(page, { name: `dashboard-${scheme}`, path: "/", expectText: "Inventory Dashboard" }, problems);
+        await visit(page, route, problems);
 
-      expect(
-        await page.evaluate(() =>
-          document.documentElement.getAttribute("data-mantine-color-scheme"),
-        ),
-      ).toBe(scheme);
+        expect(
+          await page.evaluate(() =>
+            document.documentElement.getAttribute("data-mantine-color-scheme"),
+          ),
+        ).toBe(scheme);
 
-      await testInfo.attach(`dashboard-${scheme}.png`, {
-        body: await page.screenshot({ fullPage: true }),
-        contentType: "image/png",
+        await testInfo.attach(`auth-${route.name}-${scheme}.png`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: "image/png",
+        });
       });
-    });
+    }
   }
 });
