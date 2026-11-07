@@ -5,7 +5,7 @@ import { Button, Card, Badge, Skeleton, Select, Text, Group, Stack } from "@mant
 import { notifications } from "@mantine/notifications";
 import { useTransactionLogs, useTransactionLogDateBounds, useCategories, useProjects, useProjectLabel } from "@/hooks/useInventory";
 import { LogPeriodPicker } from "@/components/common/LogPeriodPicker";
-import { getLogPeriodBounds, type LogPeriod } from "@/lib/logPeriod";
+import { type LogPeriod } from "@/lib/logPeriod";
 import {
   DEFAULT_PAGE_SIZE,
   PageNavigation,
@@ -24,6 +24,8 @@ const ENTRY_TYPE_FILTER = [
   { value: "all", label: "All Types" },
   { value: "checkout", label: "Checkouts" },
   { value: "return", label: "Returns" },
+  // Written when an item's amount is corrected downward from the item screen.
+  { value: "adjustment_out", label: "Adjustments" },
 ];
 
 export default function OutputLogs() {
@@ -38,10 +40,14 @@ export default function OutputLogs() {
   const { isAdmin } = useAuth();
   const { canWrite } = useCanWrite();
 
-  const entryTypes = useMemo((): ('checkout' | 'return')[] => {
+  // This screen selects by entry type alone, with no transaction_type filter,
+  // which is why an outbound correction has its own entry type: a shared
+  // 'adjustment' would have put upward corrections on the outgoing screen too.
+  const entryTypes = useMemo((): ('checkout' | 'return' | 'adjustment_out')[] => {
     if (entryTypeFilter === "checkout") return ["checkout"];
     if (entryTypeFilter === "return") return ["return"];
-    return ["checkout", "return"];
+    if (entryTypeFilter === "adjustment_out") return ["adjustment_out"];
+    return ["checkout", "return", "adjustment_out"];
   }, [entryTypeFilter]);
 
   const nonDateFilters = useMemo(() => ({
@@ -102,9 +108,9 @@ export default function OutputLogs() {
 
   const handlePeriodChange = (next: LogPeriod | undefined) => {
     setPeriod(next);
-    if (next) {
-      const bounds = getLogPeriodBounds(next);
-    }
+    // The period travels to the server as instants; useTransactionLogs
+    // converts it. This used to call getLogPeriodBounds here and throw
+    // the result away, which is why the conversion never reached a query.
   };
 
   useEffect(() => {
@@ -244,6 +250,7 @@ export default function OutputLogs() {
         ) : (
           paginatedLogs.map((log) => {
             const isReturn = log.entry_type === "return";
+            const isAdjustment = log.entry_type === "adjustment_out";
             return (
               <Card key={log.id} withBorder padding="md" className={motionClasses.hoverCard}>
                 <Group align="flex-start" gap="md" wrap="nowrap">
@@ -281,6 +288,13 @@ export default function OutputLogs() {
                           {isReturn && (
                             <Badge color="green" variant="outline" leftSection={<Undo2 size={12} />}>
                               Return
+                            </Badge>
+                          )}
+                          {/* A correction is not a checkout, and reading it as
+                              one would overstate what left the warehouse. */}
+                          {isAdjustment && (
+                            <Badge color="grape" variant="outline">
+                              Adjustment
                             </Badge>
                           )}
                           {log.items?.abc_curve && (

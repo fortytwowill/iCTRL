@@ -1,10 +1,16 @@
 import * as React from 'react';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, setMonth, setYear } from 'date-fns';
 import { CalendarIcon } from 'lucide-react';
 
  import { Button, Select, Modal, TextInput, Stack, Group, Text, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { LogDateBounds, LogPeriod, parseLogDate } from '@/lib/logPeriod';
+import {
+  getLogPeriodYearRange,
+  isLogDayWithinYears,
+  LogDateBounds,
+  LogPeriod,
+  parseLogDate,
+} from '@/lib/logPeriod';
  import { DatePickerInput } from '@mantine/dates';
 
 const MONTH_NAMES = [
@@ -71,41 +77,41 @@ export function LogPeriodPicker({
     return undefined;
   }, [bounds, value]);
 
-  const minYear = React.useMemo(() => {
-    const years: number[] = [];
-    if (bounds?.earliest) years.push(parseISO(bounds.earliest).getFullYear());
-    if (bounds?.latest) years.push(parseISO(bounds.latest).getFullYear());
-    if (value?.startDate) years.push(parseISO(value.startDate).getFullYear());
-    if (value?.endDate) years.push(parseISO(value.endDate).getFullYear());
-    return years.length ? Math.min(...years) : new Date().getFullYear() - 5;
+  // The navigable year range is padded either side of the known log dates: with
+  // a single day of logs the jump offered exactly one year, so a span starting
+  // in an earlier year could not be reached from it.
+  const yearRange = React.useMemo(() => {
+    const knownYears: number[] = [];
+    if (bounds?.earliest) knownYears.push(parseISO(bounds.earliest).getFullYear());
+    if (bounds?.latest) knownYears.push(parseISO(bounds.latest).getFullYear());
+    if (value?.startDate) knownYears.push(parseISO(value.startDate).getFullYear());
+    if (value?.endDate) knownYears.push(parseISO(value.endDate).getFullYear());
+    return getLogPeriodYearRange(knownYears, new Date().getFullYear());
   }, [bounds, value]);
 
-  const maxYear = React.useMemo(() => {
-    const years: number[] = [];
-    if (bounds?.earliest) years.push(parseISO(bounds.earliest).getFullYear());
-    if (bounds?.latest) years.push(parseISO(bounds.latest).getFullYear());
-    if (value?.startDate) years.push(parseISO(value.startDate).getFullYear());
-    if (value?.endDate) years.push(parseISO(value.endDate).getFullYear());
-    return years.length ? Math.max(...years) : new Date().getFullYear() + 1;
-  }, [bounds, value]);
+  const minSelectableDay = `${yearRange.minYear}-01-01`;
+  const maxSelectableDay = `${yearRange.maxYear}-12-31`;
 
   const years = React.useMemo(
-    () => Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i),
-    [minYear, maxYear]
+    () =>
+      Array.from(
+        { length: yearRange.maxYear - yearRange.minYear + 1 },
+        (_, i) => yearRange.minYear + i
+      ),
+    [yearRange]
   );
 
+  // date-fns clamps the day to the target month or year; Date.setMonth and
+  // Date.setFullYear normalise it instead, so jumping from 31 January to
+  // February landed on 3 March and left the month select reading March.
   const handleMonthJump = (monthIndex: string | null) => {
     if (!draftMonth || monthIndex === null) return;
-    const next = new Date(draftMonth);
-    next.setMonth(Number(monthIndex));
-    setDraftMonth(next);
+    setDraftMonth(setMonth(draftMonth, Number(monthIndex)));
   };
 
   const handleYearJump = (year: string | null) => {
     if (!draftMonth || year === null) return;
-    const next = new Date(draftMonth);
-    next.setFullYear(Number(year));
-    setDraftMonth(next);
+    setDraftMonth(setYear(draftMonth, Number(year)));
   };
 
   // Mantine 8 moved @mantine/dates onto ISO date strings, while this component's
@@ -115,7 +121,10 @@ export function LogPeriodPicker({
 
   const handleRangeChange = (val: [Date | null, Date | null]) => {
     setDraftRange(val);
-    if (val[0] && !draftMonth) setDraftMonth(val[0]);
+    setApplyError(null);
+    // Only on a fresh start pick: following val[0] once an end date exists
+    // would yank the calendar back from the month the end date was chosen in.
+    if (val[0] && !val[1]) setDraftMonth(val[0]);
     if (val[0]) {
       setDraftStart(format(val[0], 'yyyy-MM-dd'));
     } else {
@@ -131,16 +140,22 @@ export function LogPeriodPicker({
   const handleStartChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setDraftStart(val);
+    setApplyError(null);
     const date = parseLogDate(val);
     if (date) {
       setDraftRange(prev => [date, prev[1]]);
-      if (!draftMonth) setDraftMonth(date);
+      // The calendar follows every in-range start date, not only the first one.
+      // Setting it once left the jumps parked on a rejected date — typing
+      // 0001-01-01 and then correcting it kept the month on January and blanked
+      // the year, with no way to move the calendar off it.
+      if (isLogDayWithinYears(val, yearRange)) setDraftMonth(date);
     }
   };
 
   const handleEndChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setDraftEnd(val);
+    setApplyError(null);
     const date = parseLogDate(val);
     if (date) {
       setDraftRange(prev => [prev[0], date]);
@@ -156,6 +171,10 @@ export function LogPeriodPicker({
     }
     if (end < start) {
       setApplyError('End date must be on or after start date.');
+      return;
+    }
+    if (!isLogDayWithinYears(draftStart, yearRange) || !isLogDayWithinYears(draftEnd, yearRange)) {
+      setApplyError(outOfRangeMessage);
       return;
     }
     onChange({ startDate: draftStart, endDate: draftEnd });
@@ -177,16 +196,24 @@ export function LogPeriodPicker({
 
   const startValid = parseLogDate(draftStart);
   const endValid = parseLogDate(draftEnd);
-  const isReversed = startValid && endValid && endValid < startValid;
-  const isApplyDisabled = isLoading || !!error || !draftStart || !draftEnd || !!applyError || isReversed;
+  const startOutOfRange = !!startValid && !isLogDayWithinYears(draftStart, yearRange);
+  const endOutOfRange = !!endValid && !isLogDayWithinYears(draftEnd, yearRange);
 
-  React.useEffect(() => {
-    if (startValid && endValid && endValid < startValid) {
-      setApplyError('End date must be on or after start date.');
-    } else if (applyError === 'End date must be on or after start date.') {
-      setApplyError(null);
-    }
-  }, [draftStart, draftEnd, startValid, endValid]);
+  // Derived from the drafts rather than stored, so correcting an input clears
+  // the message on the same render. The text inputs used to validate the date
+  // FORMAT only, so a date outside the declared min/max — 0001-01-01, say —
+  // was accepted and left Apply enabled.
+  const outOfRangeMessage = `Dates must be between ${format(parseISO(minSelectableDay), 'MMM d, yyyy')} and ${format(parseISO(maxSelectableDay), 'MMM d, yyyy')}.`;
+  const validationError =
+    startOutOfRange || endOutOfRange
+      ? outOfRangeMessage
+      : startValid && endValid && endValid < startValid
+      ? 'End date must be on or after start date.'
+      : null;
+
+  const shownError = validationError ?? applyError;
+  const isApplyDisabled =
+    isLoading || !!error || !draftStart || !draftEnd || !!shownError;
 
   return (
     <>
@@ -221,9 +248,9 @@ export function LogPeriodPicker({
               value={draftStart}
               onChange={handleStartChange}
               disabled={isLoading || !!error}
-              min={`${minYear}-01-01`}
-              max={`${maxYear}-12-31`}
-              error={!!applyError && !draftStart}
+              min={minSelectableDay}
+              max={maxSelectableDay}
+              error={(!!applyError && !draftStart) || startOutOfRange}
             />
             <TextInput
               label="End date"
@@ -231,15 +258,15 @@ export function LogPeriodPicker({
               value={draftEnd}
               onChange={handleEndChange}
               disabled={isLoading || !!error}
-              min={`${minYear}-01-01`}
-              max={`${maxYear}-12-31`}
-              error={!!applyError && !draftEnd}
+              min={minSelectableDay}
+              max={maxSelectableDay}
+              error={(!!applyError && !draftEnd) || endOutOfRange}
             />
           </Group>
 
-          {applyError && (
+          {shownError && (
             <Text size="sm" c="red" role="alert">
-              {applyError}
+              {shownError}
             </Text>
           )}
 

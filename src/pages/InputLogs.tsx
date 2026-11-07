@@ -5,7 +5,7 @@ import { Button, Card, Badge, Skeleton, Select, Text, Group, Stack } from "@mant
 import { notifications } from "@mantine/notifications";
 import { useTransactionLogs, useTransactionLogDateBounds, useProjectLabel } from "@/hooks/useInventory";
 import { LogPeriodPicker } from "@/components/common/LogPeriodPicker";
-import { getLogPeriodBounds, type LogPeriod } from "@/lib/logPeriod";
+import { type LogPeriod } from "@/lib/logPeriod";
 import { EntryType, TransactionLog } from "@/types/inventory";
 import {
   DEFAULT_PAGE_SIZE,
@@ -25,6 +25,8 @@ const ENTRY_TYPES = [
   { value: "added_item", label: "Added Item" },
   { value: "restock", label: "Restock" },
   { value: "return", label: "Return" },
+  // Written when an item's amount is corrected upward from the item screen.
+  { value: "adjustment_in", label: "Adjustment" },
 ];
 
 function formatEntryType(entryType: EntryType | null): string {
@@ -33,6 +35,7 @@ function formatEntryType(entryType: EntryType | null): string {
     case "added_item": return "Added Item";
     case "restock": return "Restock";
     case "return": return "Return";
+    case "adjustment_in": return "Adjustment";
     default: return "Input";
   }
 }
@@ -42,6 +45,7 @@ function entryTypeBadgeColor(entryType: EntryType | null): string {
     case "added_item": return "blue";
     case "restock": return "teal";
     case "return": return "orange";
+    case "adjustment_in": return "grape";
     default: return "gray";
   }
 }
@@ -107,9 +111,9 @@ export default function InputLogs() {
 
   const handlePeriodChange = (next: LogPeriod | undefined) => {
     setPeriod(next);
-    if (next) {
-      const bounds = getLogPeriodBounds(next);
-    }
+    // The period travels to the server as instants; useTransactionLogs
+    // converts it. This used to call getLogPeriodBounds here and throw
+    // the result away, which is why the conversion never reached a query.
   };
 
   useEffect(() => {

@@ -1,11 +1,37 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
 import {
- getLogPeriodBounds,
+ getLogPeriodDayBounds,
  type LogDateBounds,
  type LogPeriod,
 } from "@/lib/logPeriod";
 import { useAuth } from "@/contexts/AuthContext";
+
+/**
+ * Fails with the server's own reason rather than a generic sentence.
+ *
+ * Every mutation in this file used to throw a fixed string, so the message the
+ * API went to the trouble of writing never reached the user. A read-only
+ * member saw "Failed to create item" instead of "Your role does not allow
+ * changes in this organization"; a return of more than was outstanding saw
+ * "Failed to process return" instead of "Cannot return 80 of FST-0041: 50
+ * outstanding"; deleting a location still assigned to inventory saw "Failed to
+ * delete location" instead of the list of items in the way.
+ *
+ * The fallback still applies when the body is empty or is not the `{ error }`
+ * shape the API uses — an HTML error page from a proxy, for instance.
+ */
+async function failWithServerReason(res: Response, fallback: string): Promise<never> {
+  const reason = await res
+    .json()
+    .then((body: unknown) =>
+      body && typeof body === "object" && typeof (body as { error?: unknown }).error === "string"
+        ? (body as { error: string }).error
+        : null,
+    )
+    .catch(() => null);
+  throw new Error(reason || fallback);
+}
 
 export interface ItemProjectAllocation {
  project_id: string;
@@ -20,7 +46,7 @@ export function useItems() {
  queryFn: async () => {
  if (!currentOrg) return [];
  const res = await fetch(`/api/inventory?orgId=${currentOrg.id}`);
- if (!res.ok) throw new Error("Failed to fetch items");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch items");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -38,7 +64,7 @@ export function useCreateItem() {
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify({ ...item, organizationId: currentOrg.id }),
  });
- if (!res.ok) throw new Error("Failed to create item");
+ if (!res.ok) await failWithServerReason(res, "Failed to create item");
  return res.json();
  },
  onSuccess: () => {
@@ -60,7 +86,7 @@ export function useUpdateItem() {
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify(updates),
  });
- if (!res.ok) throw new Error("Failed to update item");
+ if (!res.ok) await failWithServerReason(res, "Failed to update item");
  return res.json();
  },
  onSuccess: () => {
@@ -78,7 +104,7 @@ export function useDeleteItem() {
  return useMutation({
  mutationFn: async (item_code: string) => {
  const res = await fetch(`/api/inventory/items/${encodeURIComponent(item_code)}`, { method: "DELETE" });
- if (!res.ok) throw new Error("Failed to delete item");
+ if (!res.ok) await failWithServerReason(res, "Failed to delete item");
  },
  onSuccess: () => {
  queryClient.invalidateQueries({ queryKey: ["items"] });
@@ -98,7 +124,7 @@ export function useProjects() {
  queryFn: async () => {
  if (!currentOrg) return [];
  const res = await fetch(`/api/projects?orgId=${currentOrg.id}`);
- if (!res.ok) throw new Error("Failed to fetch projects");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch projects");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -116,7 +142,7 @@ export function useCreateProject() {
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify({ ...project, organizationId: currentOrg.id }),
  });
- if (!res.ok) throw new Error("Failed to create project");
+ if (!res.ok) await failWithServerReason(res, "Failed to create project");
  return res.json();
  },
  onSuccess: () => {
@@ -138,7 +164,7 @@ export function useUpdateProject() {
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify(updates),
  });
- if (!res.ok) throw new Error("Failed to update project");
+ if (!res.ok) await failWithServerReason(res, "Failed to update project");
  return res.json();
  },
  onSuccess: () => {
@@ -156,7 +182,7 @@ export function useDeleteProject() {
  return useMutation({
  mutationFn: async (id: string) => {
  const res = await fetch(`/api/projects/${id}`, { method: "DELETE" });
- if (!res.ok) throw new Error("Failed to delete project");
+ if (!res.ok) await failWithServerReason(res, "Failed to delete project");
  },
  onSuccess: () => {
  queryClient.invalidateQueries({ queryKey: ["projects"] });
@@ -179,8 +205,9 @@ export interface TransactionLogFilters {
  type?: "restock" | "checkout";
  /** A single entry type, when the page filters down to one. */
  entryType?: string;
- /** A set of entry types; OutputLogs lists checkouts and returns together. */
- entryTypes?: ("checkout" | "return")[];
+ /** A set of entry types; OutputLogs lists checkouts, returns and outbound
+  * corrections together. */
+ entryTypes?: ("checkout" | "return" | "adjustment_out")[];
  category?: string;
  projectId?: string;
  itemCode?: string;
@@ -194,11 +221,17 @@ export function useTransactionLogs(filters?: TransactionLogFilters) {
  queryFn: async () => {
  if (!currentOrg) return [];
  const params = new URLSearchParams({ orgId: currentOrg.id });
- // A LogPeriod is a committed {startDate, endDate} pair, not a named preset,
- // so it travels as the same two query params the custom range uses.
  if (filters?.period) {
- params.set("startDate", filters.period.startDate);
- params.set("endDate", filters.period.endDate);
+ // A LogPeriod is a pair of inclusive calendar days, and the end has to
+ // be made exclusive for the server to include it: comparing lte against
+ // the end day's own 00:00 excluded all of that day, so today..today
+ // returned nothing at all.
+ //
+ // Day strings rather than instants, deliberately — see
+ // getLogPeriodDayBounds for why the stored timestamps are not instants.
+ const bounds = getLogPeriodDayBounds(filters.period);
+ params.set("startDate", bounds.startDay);
+ params.set("endDate", bounds.endDayExclusive);
  }
  if (filters?.type) params.set("type", filters.type);
  if (filters?.entryType) params.set("entryType", filters.entryType);
@@ -210,7 +243,7 @@ export function useTransactionLogs(filters?: TransactionLogFilters) {
  if (filters?.userId) params.set("userId", filters.userId);
 
  const res = await fetch(`/api/inventory/logs?${params}`);
- if (!res.ok) throw new Error("Failed to fetch logs");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch logs");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -225,7 +258,7 @@ export function useSettings() {
  queryFn: async () => {
  if (!currentOrg) return null;
  const res = await fetch(`/api/settings?orgId=${currentOrg.id}`);
- if (!res.ok) throw new Error("Failed to fetch settings");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch settings");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -245,7 +278,7 @@ export function useCategories() {
  // and Mantine threw "Each option must have value property", taking the
  // whole Dashboard and Output Log pages down with it.
  const res = await fetch(`/api/categories`, { credentials: "include" });
- if (!res.ok) throw new Error("Failed to fetch categories");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch categories");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -260,7 +293,7 @@ export function useVendors() {
  queryFn: async () => {
  if (!currentOrg) return [];
  const res = await fetch(`/api/vendors?orgId=${currentOrg.id}`);
- if (!res.ok) throw new Error("Failed to fetch vendors");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch vendors");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -275,7 +308,7 @@ export function useLocations() {
  queryFn: async () => {
  if (!currentOrg) return [];
  const res = await fetch(`/api/locations?orgId=${currentOrg.id}`);
- if (!res.ok) throw new Error("Failed to fetch locations");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch locations");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -293,7 +326,7 @@ export function useCreateLocation() {
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify({ ...location, organizationId: currentOrg.id }),
  });
- if (!res.ok) throw new Error("Failed to create location");
+ if (!res.ok) await failWithServerReason(res, "Failed to create location");
  return res.json();
  },
  onSuccess: () => {
@@ -315,7 +348,7 @@ export function useUpdateLocation() {
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify(updates),
  });
- if (!res.ok) throw new Error("Failed to update location");
+ if (!res.ok) await failWithServerReason(res, "Failed to update location");
  return res.json();
  },
  onSuccess: () => {
@@ -333,7 +366,7 @@ export function useDeleteLocation() {
  return useMutation({
  mutationFn: async (id: string) => {
  const res = await fetch(`/api/locations/${id}`, { method: "DELETE" });
- if (!res.ok) throw new Error("Failed to delete location");
+ if (!res.ok) await failWithServerReason(res, "Failed to delete location");
  },
  onSuccess: () => {
  queryClient.invalidateQueries({ queryKey: ["locations"] });
@@ -353,7 +386,7 @@ export function useSerialNumbers() {
  queryFn: async () => {
  if (!currentOrg) return [];
  const res = await fetch(`/api/serial-batch/serials?orgId=${currentOrg.id}`);
- if (!res.ok) throw new Error("Failed to fetch serials");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch serials");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -368,7 +401,7 @@ export function useBatchLots() {
  queryFn: async () => {
  if (!currentOrg) return [];
  const res = await fetch(`/api/serial-batch/batches?orgId=${currentOrg.id}`);
- if (!res.ok) throw new Error("Failed to fetch batches");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch batches");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -383,7 +416,7 @@ export function usePurchaseOrders() {
  queryFn: async () => {
  if (!currentOrg) return [];
  const res = await fetch(`/api/purchase-orders?orgId=${currentOrg.id}`);
- if (!res.ok) throw new Error("Failed to fetch POs");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch POs");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -398,7 +431,7 @@ export function useScheduledReports() {
  queryFn: async () => {
  if (!currentOrg) return [];
  const res = await fetch(`/api/scheduled-reports?orgId=${currentOrg.id}`);
- if (!res.ok) throw new Error("Failed to fetch reports");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch reports");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -417,7 +450,7 @@ export function useLookupItemByCode() {
  const res = await fetch(
  `/api/inventory/items/${encodeURIComponent(code)}?orgId=${currentOrg.id}`
  );
- if (!res.ok) throw new Error(`No item found for code ${code}`);
+ if (!res.ok) await failWithServerReason(res, `No item found for code ${code}`);
  return res.json();
  },
  });
@@ -444,7 +477,7 @@ export function useCheckoutItemsBatch() {
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify({ items, project_id, organizationId: currentOrg.id }),
  });
- if (!res.ok) throw new Error("Failed to checkout items");
+ if (!res.ok) await failWithServerReason(res, "Failed to checkout items");
  return res.json();
  },
  onSuccess: () => {
@@ -469,12 +502,20 @@ export function useReturnItem() {
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify({ ...data, organizationId: currentOrg.id }),
  });
- if (!res.ok) throw new Error("Failed to process return");
+ if (!res.ok) await failWithServerReason(res, "Failed to process return");
  return res.json();
  },
  onSuccess: () => {
  queryClient.invalidateQueries({ queryKey: ["items"] });
  queryClient.invalidateQueries({ queryKey: ["transactionLogs"] });
+ // A return is the one write that changes what is still outstanding, so
+ // the allocation query has to be re-read. Without this the scanner kept
+ // offering the pre-return quantity: returning 30 of 80 left the Select
+ // reading "80 allocated" and the confirm button enabled, and the server
+ // then refused it with "Cannot return 80 of FST-0041: 50 outstanding".
+ // The panel never self-corrected, so the operator's only way out was a
+ // reload.
+ queryClient.invalidateQueries({ queryKey: ["returnAllocations"] });
  notifications.show({ title: "Success", message: "Return processed", color: "green" });
  },
  onError: (e: any) => {
@@ -495,7 +536,7 @@ export function useItemReturnAllocations(itemCode?: string) {
  if (!currentOrg || !itemCode) return [];
  const params = new URLSearchParams({ orgId: currentOrg.id, itemCode });
  const res = await fetch(`/api/inventory/returns/allocations?${params}`);
- if (!res.ok) throw new Error("Failed to fetch return allocations");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch return allocations");
  return res.json();
  },
  enabled: !!currentOrg && !!itemCode,
@@ -533,7 +574,7 @@ export function useUpdateTransactionLog() {
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify(updates),
  });
- if (!res.ok) throw new Error("Failed to update transaction log");
+ if (!res.ok) await failWithServerReason(res, "Failed to update transaction log");
  return res.json();
  },
  onSuccess: () => {
@@ -565,7 +606,7 @@ export function useTransactionLogDateBounds(filters?: TransactionLogFilters) {
  if (filters?.itemCode) params.set("itemCode", filters.itemCode);
  if (filters?.userId) params.set("userId", filters.userId);
  const res = await fetch(`/api/inventory/logs/date-bounds?${params}`);
- if (!res.ok) throw new Error("Failed to fetch date bounds");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch date bounds");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -579,7 +620,7 @@ export function useABCThresholds() {
  queryFn: async () => {
  if (!currentOrg) return null;
  const res = await fetch(`/api/settings/abc-thresholds?orgId=${currentOrg.id}`);
- if (!res.ok) throw new Error("Failed to fetch ABC thresholds");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch ABC thresholds");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -597,7 +638,7 @@ export function useUpdateABCThresholds() {
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify({ ...thresholds, organizationId: currentOrg.id }),
  });
- if (!res.ok) throw new Error("Failed to update ABC thresholds");
+ if (!res.ok) await failWithServerReason(res, "Failed to update ABC thresholds");
  return res.json();
  },
  onSuccess: () => {
@@ -623,7 +664,7 @@ export function useUpdateProjectLabel() {
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify({ [PROJECT_LABEL_KEY]: label }),
  });
- if (!res.ok) throw new Error("Failed to update project label");
+ if (!res.ok) await failWithServerReason(res, "Failed to update project label");
  return res.json();
  },
  onSuccess: () => {
@@ -649,7 +690,7 @@ export function useEmailSettings() {
  queryKey: ["emailSettings", currentOrg?.id],
  queryFn: async (): Promise<EmailSettingsView> => {
  const res = await fetch("/api/settings/email", { credentials: "include" });
- if (!res.ok) throw new Error("Failed to fetch email settings");
+ if (!res.ok) await failWithServerReason(res, "Failed to fetch email settings");
  return res.json();
  },
  enabled: !!currentOrg,
@@ -666,7 +707,7 @@ export function useUpdateEmailSettings() {
  credentials: "include",
  body: JSON.stringify(values),
  });
- if (!res.ok) throw new Error("Failed to save email settings");
+ if (!res.ok) await failWithServerReason(res, "Failed to save email settings");
  return res.json();
  },
  onSuccess: () => {

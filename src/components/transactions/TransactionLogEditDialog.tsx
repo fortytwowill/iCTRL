@@ -1,11 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Save } from "lucide-react";
-import { Modal, Button, TextInput, Select, Stack, Group, NumberInput, Text } from "@mantine/core";
+import { Alert, Button, Group, Modal, Select, Stack, Text, TextInput } from "@mantine/core";
 import { TransactionLog } from "@/types/inventory";
-import { useCategories, useItems, useProjects, useUpdateTransactionLog } from "@/hooks/useInventory";
+import { useProjects, useUpdateTransactionLog } from "@/hooks/useInventory";
 
-type TransactionType = "checkout" | "restock";
-type EditEntryType = "added_item" | "restock" | "checkout" | "return";
+/**
+ * Edits the two fields of a ledger row that a user is allowed to change.
+ *
+ * `items.amount` is derived from this ledger, so rewriting a quantity, an item
+ * code or an entry type moves the history without moving the stock, and then
+ * nothing says which of the two is right. `PATCH /api/inventory/logs/:id`
+ * therefore refuses all three outright and accepts only `project_id` and
+ * `created_at` (server/routes/inventory.ts).
+ *
+ * This dialog used to offer every field and send `item_code`, `quantity` and
+ * `entry_type` on every save, so the request was refused every single time:
+ * the endpoint answered 400 and the user saw "Failed to update transaction
+ * log". Not one edit could ever be saved, including a change to the project or
+ * the timestamp, which the endpoint does accept. The fields that cannot move
+ * are now shown as context rather than offered as inputs.
+ */
 
 interface TransactionLogEditDialogProps {
   open: boolean;
@@ -14,11 +28,22 @@ interface TransactionLogEditDialogProps {
   projectLabel?: string;
 }
 
+/** `datetime-local` wants the viewer's wall clock, not a UTC instant. */
 function toLocalDateTimeInput(value: string): string {
   const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 16);
 }
+
+const ENTRY_TYPE_LABELS: Record<string, string> = {
+  added_item: "Added Item",
+  restock: "Restock",
+  checkout: "Checkout",
+  return: "Return",
+  adjustment_in: "Adjustment",
+  adjustment_out: "Adjustment",
+};
 
 export function TransactionLogEditDialog({
   open,
@@ -26,66 +51,38 @@ export function TransactionLogEditDialog({
   log,
   projectLabel,
 }: TransactionLogEditDialogProps) {
-  const { data: items } = useItems();
   const { data: projects } = useProjects();
-  const { data: categories } = useCategories();
   const updateTransactionLog = useUpdateTransactionLog();
 
-  const [itemCode, setItemCode] = useState("");
   const [projectId, setProjectId] = useState("");
-  const [quantity, setQuantity] = useState(1);
-  const [transactionType, setTransactionType] = useState<TransactionType>("checkout");
-  const [entryType, setEntryType] = useState<EditEntryType>("checkout");
   const [createdAtLocal, setCreatedAtLocal] = useState("");
-  const [itemCategory, setItemCategory] = useState("");
 
   useEffect(() => {
     if (log && open) {
-      setItemCode(log.item_code);
       setProjectId(log.project_id || "");
-      setQuantity(log.quantity);
       setCreatedAtLocal(toLocalDateTimeInput(log.created_at));
-      setItemCategory(log.items?.category || "");
-      setTransactionType(log.entry_type === "checkout" ? "checkout" : "restock");
-      setEntryType(log.entry_type as EditEntryType);
     }
   }, [log, open]);
 
-  useEffect(() => {
-    if (transactionType === "checkout") {
-      setEntryType("checkout");
-    } else if (entryType === "checkout") {
-      setEntryType("restock");
-    }
-  }, [transactionType, entryType]);
-
-  const selectedItem = useMemo(
-    () => items?.find((item) => item.item_code === itemCode),
-    [items, itemCode]
-  );
-
-  useEffect(() => {
-    if (selectedItem?.category && !itemCategory) {
-      setItemCategory(selectedItem.category);
-    }
-  }, [selectedItem]);
-
   if (!log) return null;
 
-  const isProjectRequired = entryType === "checkout" || entryType === "return";
+  // A checkout or a return belongs to a project; a stock addition does not, so
+  // there is nothing to reassign it to.
+  const isProjectEditable = log.entry_type === "checkout" || log.entry_type === "return";
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!itemCode || !quantity || quantity <= 0) return;
-    if (isProjectRequired && !projectId) return;
 
-    const updated = await updateTransactionLog.mutateAsync({
+    const createdAt = new Date(createdAtLocal);
+    if (Number.isNaN(createdAt.getTime())) return;
+    if (isProjectEditable && !projectId) return;
+
+    // Only the editable fields. Sending any of the others makes the endpoint
+    // refuse the whole request, which is the bug this dialog had.
+    await updateTransactionLog.mutateAsync({
       id: log.id,
-      item_code: itemCode,
       project_id: projectId || null,
-      quantity,
-      entry_type: entryType,
-      created_at: new Date(createdAtLocal).toISOString(),
+      created_at: createdAt.toISOString(),
     });
 
     onOpenChange(false);
@@ -95,74 +92,73 @@ export function TransactionLogEditDialog({
     <Modal opened={open} onClose={() => onOpenChange(false)} title="Edit Transaction Log" size="lg">
       <form onSubmit={handleSubmit}>
         <Stack gap="md">
-          <Group grow>
-            <Select
-              label="Item"
-              value={itemCode}
-              onChange={(v) => setItemCode(v || "")}
-              data={items?.map((i) => ({ value: i.item_code, label: `${i.item_code} — ${i.description}` })) || []}
-              searchable
-              required
-            />
-            <TextInput
-              label="Category"
-              value={itemCategory}
-              onChange={(e) => setItemCategory(e.target.value)}
-              placeholder="Category"
-            />
+          <Alert color="blue" variant="light">
+            The quantity, item and entry type of a recorded movement cannot be
+            changed: stock on hand is calculated from this log. To correct a
+            quantity, record a compensating movement — a return or a restock.
+          </Alert>
+
+          <Group grow align="flex-start">
+            <div>
+              <Text size="xs" c="dimmed">
+                Item
+              </Text>
+              <Text size="sm" fw={500}>
+                {log.item_code}
+                {log.items?.description ? ` — ${log.items.description}` : ""}
+              </Text>
+            </div>
+            <div>
+              <Text size="xs" c="dimmed">
+                Category
+              </Text>
+              <Text size="sm" fw={500}>
+                {log.items?.category || "—"}
+              </Text>
+            </div>
           </Group>
 
-          <Group grow>
-            <NumberInput
-              label="Quantity"
-              value={quantity}
-              onChange={(v) => setQuantity(typeof v === "number" ? v : 1)}
-              min={1}
-              required
-            />
-            <TextInput
-              label="Created At"
-              type="datetime-local"
-              value={createdAtLocal}
-              onChange={(e) => setCreatedAtLocal(e.target.value)}
-              required
-            />
+          <Group grow align="flex-start">
+            <div>
+              <Text size="xs" c="dimmed">
+                Quantity
+              </Text>
+              <Text size="sm" fw={500}>
+                {log.quantity}
+              </Text>
+            </div>
+            <div>
+              <Text size="xs" c="dimmed">
+                Entry Type
+              </Text>
+              <Text size="sm" fw={500}>
+                {ENTRY_TYPE_LABELS[log.entry_type] ?? log.entry_type}
+              </Text>
+            </div>
           </Group>
 
-          <Group grow>
-            <Select
-              label="Transaction Type"
-              value={transactionType}
-              onChange={(v) => setTransactionType((v as TransactionType) || "checkout")}
-              data={[
-                { value: "checkout", label: "Checkout" },
-                { value: "restock", label: "Restock" },
-              ]}
-              required
-            />
-            <Select
-              label="Entry Type"
-              value={entryType}
-              onChange={(v) => setEntryType((v as EditEntryType) || "checkout")}
-              data={[
-                { value: "added_item", label: "Added Item" },
-                { value: "restock", label: "Restock" },
-                { value: "checkout", label: "Checkout" },
-                { value: "return", label: "Return" },
-              ]}
-              required
-            />
-          </Group>
+          <TextInput
+            label="Created At"
+            type="datetime-local"
+            value={createdAtLocal}
+            onChange={(e) => setCreatedAtLocal(e.target.value)}
+            required
+          />
 
           <Select
-            label={`${projectLabel || "Project"} ${isProjectRequired ? "*" : ""}`}
+            label={`${projectLabel || "Project"}${isProjectEditable ? " *" : ""}`}
             value={projectId || null}
             onChange={(v) => setProjectId(v || "")}
             data={projects?.map((p) => ({ value: p.project_id, label: p.project_name })) || []}
             searchable
             clearable
-            required={isProjectRequired}
-            disabled={!isProjectRequired}
+            required={isProjectEditable}
+            disabled={!isProjectEditable}
+            description={
+              isProjectEditable
+                ? undefined
+                : "Only a checkout or a return is assigned to a project."
+            }
           />
 
           <Group justify="flex-end" gap="sm" mt="md">

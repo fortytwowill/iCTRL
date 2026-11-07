@@ -46,7 +46,21 @@ export interface Project {
   updated_at: string;
 }
 
-export type EntryType = 'added_item' | 'restock' | 'checkout' | 'return';
+/**
+ * 'adjustment_in' and 'adjustment_out' are written when PATCH
+ * /api/inventory/items/:code changes `amount`, which used to move stock with
+ * nothing in the ledger. They are two types rather than one because the logs
+ * screens split on entry type alone: Input Logs reads the restock side, Output
+ * Logs the checkout side, and a single 'adjustment' would have shown upward
+ * corrections on the outgoing screen.
+ */
+export type EntryType =
+  | 'added_item'
+  | 'restock'
+  | 'checkout'
+  | 'return'
+  | 'adjustment_in'
+  | 'adjustment_out';
 
 export interface TransactionLog {
   id: string;
@@ -104,17 +118,30 @@ export interface Settings {
   updated_at: string;
 }
 
+/**
+ * `thresholds[curve] || 10` treated a stored 0 as missing and substituted 10,
+ * so a class configured never to report low stock reported it at 10% of
+ * optimal instead — and 10 was a fourth number, matching neither of the two
+ * threshold sets this file consolidated.
+ *
+ * Only a value that is absent or not finite falls back now, and it falls back
+ * to that class's own documented default.
+ */
+function resolveThreshold(item: Item, thresholds: ABCThresholds): number {
+  const configured = thresholds[item.abc_curve];
+  if (typeof configured === 'number' && Number.isFinite(configured)) return configured;
+  return DEFAULT_ABC_THRESHOLDS[item.abc_curve] ?? DEFAULT_ABC_THRESHOLDS.C;
+}
+
 // Helper function to check if item is low stock based on ABC classification
 export function isLowStock(item: Item, thresholds: ABCThresholds): boolean {
-  const threshold = thresholds[item.abc_curve] || 10;
-  const lowStockLevel = (item.optimal_inventory * threshold) / 100;
+  const lowStockLevel = (item.optimal_inventory * resolveThreshold(item, thresholds)) / 100;
   return item.amount <= lowStockLevel;
 }
 
 // Helper function to get low stock threshold value
 export function getLowStockThreshold(item: Item, thresholds: ABCThresholds): number {
-  const threshold = thresholds[item.abc_curve] || 10;
-  return Math.ceil((item.optimal_inventory * threshold) / 100);
+  return Math.ceil((item.optimal_inventory * resolveThreshold(item, thresholds)) / 100);
 }
 
 // Helper function to check if item is overstocked (Qty > Optimal)

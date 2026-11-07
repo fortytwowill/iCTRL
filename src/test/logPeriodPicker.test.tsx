@@ -182,3 +182,112 @@ describe('LogPeriodPicker', () => {
  expect(mockUseMediaQuery).toHaveBeenCalledWith('(min-width: 768px)');
  });
 });
+describe('LogPeriodPicker jump controls and bounds', () => {
+  const mockOnChange = vi.fn();
+  const mockOnRetry = vi.fn();
+  // A single day of logs: the narrowest possible data bounds, which is what
+  // used to collapse the year jump to one option.
+  const singleDayProps = {
+    value: undefined as LogPeriod | undefined,
+    onChange: mockOnChange,
+    bounds: { earliest: '2026-06-15T12:00:00Z', latest: '2026-06-15T18:00:00Z' } as LogDateBounds,
+    isLoading: false,
+    error: null,
+    onRetry: mockOnRetry,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUseMediaQuery.mockReturnValue(true);
+  });
+
+  async function openPicker(props = singleDayProps) {
+    render(<LogPeriodPicker {...props} />);
+    fireEvent.click(screen.getByText('Period: All dates'));
+    return await screen.findByLabelText('Start date');
+  }
+
+  // Mantine keeps a Select's options mounted inside a Popover whose dropdown
+  // stays `display: none` in jsdom, so role queries hide them and clicking the
+  // combobox never reveals them. The option's own click handler submits the
+  // value regardless, so drive it directly.
+  function jumpOptions(selectLabel: string) {
+    const listbox = screen.getByRole('listbox', { name: selectLabel, hidden: true });
+    return Array.from(listbox.querySelectorAll('[role="option"]')) as HTMLElement[];
+  }
+
+  function chooseOption(selectLabel: string, optionLabel: string) {
+    const option = jumpOptions(selectLabel).find((o) => o.textContent === optionLabel);
+    if (!option) throw new Error(`No "${optionLabel}" option in "${selectLabel}".`);
+    fireEvent.click(option);
+  }
+
+  it('jumping to a shorter month clamps the day instead of overflowing', async () => {
+    const startInput = await openPicker();
+    fireEvent.change(startInput, { target: { value: '2026-01-31' } });
+
+    chooseOption('Jump to month', 'February');
+
+    // Date.setMonth normalised 31 February to 3 March, so the select read March.
+    expect(screen.getByRole('combobox', { name: 'Jump to month' })).toHaveValue('February');
+    expect(screen.getByRole('combobox', { name: 'Jump to year' })).toHaveValue('2026');
+  });
+
+  it('follows a corrected start date instead of staying on the rejected one', async () => {
+    const startInput = await openPicker();
+    fireEvent.change(startInput, { target: { value: '0001-01-01' } });
+    fireEvent.change(startInput, { target: { value: '2026-05-20' } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Jump to month' })).toHaveValue('May');
+      expect(screen.getByRole('combobox', { name: 'Jump to year' })).toHaveValue('2026');
+    });
+  });
+
+  it('rejects an out-of-range typed date with an alert and disables Apply', async () => {
+    const startInput = await openPicker();
+    const endInput = screen.getByLabelText('End date');
+    fireEvent.change(startInput, { target: { value: '0001-01-01' } });
+    fireEvent.change(endInput, { target: { value: '2026-06-15' } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/must be between/i);
+    });
+    expect(screen.getByRole('button', { name: 'Apply period' })).toBeDisabled();
+  });
+
+  it('accepts an in-range date once the out-of-range one is corrected', async () => {
+    const startInput = await openPicker();
+    const endInput = screen.getByLabelText('End date');
+    fireEvent.change(startInput, { target: { value: '0001-01-01' } });
+    fireEvent.change(endInput, { target: { value: '2026-06-15' } });
+    fireEvent.change(startInput, { target: { value: '2026-06-01' } });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply period' }));
+    expect(mockOnChange).toHaveBeenCalledWith({ startDate: '2026-06-01', endDate: '2026-06-15' });
+  });
+
+  it('offers years on both sides of the data bounds in the year jump', async () => {
+    const startInput = await openPicker();
+    fireEvent.change(startInput, { target: { value: '2026-06-15' } });
+
+    // With one day of logs the list used to be exactly ["2026"], so an earlier
+    // year could not be reached from the jump at all.
+    const offered = jumpOptions('Jump to year').map((o) => o.textContent);
+    expect(offered).toContain('2021');
+    expect(offered).toContain('2031');
+  });
+
+  it('jumps to an earlier year that the data bounds do not contain', async () => {
+    const startInput = await openPicker();
+    fireEvent.change(startInput, { target: { value: '2026-06-15' } });
+
+    chooseOption('Jump to year', '2024');
+
+    expect(screen.getByRole('combobox', { name: 'Jump to year' })).toHaveValue('2024');
+    expect(screen.getByRole('combobox', { name: 'Jump to month' })).toHaveValue('June');
+  });
+});

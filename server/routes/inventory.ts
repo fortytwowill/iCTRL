@@ -1,5 +1,5 @@
 import { Router, type Response } from "express";
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
@@ -12,6 +12,21 @@ const TRANSACTION_TYPES = ["checkout", "restock"] as const;
 
 /** Every quantity column is int4, so anything larger is a caller mistake. */
 const INT4_MAX = 2147483647;
+
+const RESTOCK_LEVEL_MESSAGE = "restock_level cannot exceed optimal_inventory";
+
+/**
+ * Low stock is a percentage of optimal_inventory (isLowStock in
+ * src/types/inventory.ts), so a restock level above the optimal level describes
+ * a shelf that is low and over-stocked at the same time, and the dashboard
+ * showed both badges at once with no way for the user to resolve it.
+ *
+ * optimal_inventory 0 is the column default and means "not configured", so it
+ * is deliberately not read as a ceiling of zero.
+ */
+function restockLevelExceedsOptimal(restockLevel: number, optimalInventory: number): boolean {
+  return optimalInventory > 0 && restockLevel > optimalInventory;
+}
 
 /**
  * Drizzle returns camelCase property names for snake_case columns, and the
@@ -173,7 +188,12 @@ function buildLogConditions(req: AuthRequest, options: { includeDateRange: boole
     if (req.query.endDate !== undefined) {
       const endDate = toDate(req.query.endDate);
       if (!endDate) return { ok: false, message: "Invalid endDate" };
-      conditions.push(lte(transactionLogs.createdAt, endDate));
+      // Exclusive. The client sends local midnight AFTER its end day (see
+      // getLogPeriodBounds in src/lib/logPeriod.ts), which is the only way a
+      // server with no knowledge of the caller's timezone can honour an
+      // inclusive local calendar day. With lte and a bare YYYY-MM-DD the end
+      // landed on 00:00Z of the end day itself and excluded all of it.
+      conditions.push(lt(transactionLogs.createdAt, endDate));
     }
   }
 
@@ -286,6 +306,11 @@ router.post("/items", requireAuth, requireOrg, requireOrgWrite, async (req: Auth
       unitValue === null
     ) {
       res.status(400).json({ error: "Numeric fields must be non-negative whole numbers" });
+      return;
+    }
+
+    if (restockLevelExceedsOptimal(restockLevel, optimalInventory)) {
+      res.status(400).json({ error: RESTOCK_LEVEL_MESSAGE });
       return;
     }
 
@@ -485,6 +510,34 @@ router.patch("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, async
     const currentCode = toRouteParam(req.params.itemCode);
 
     const updated = await db.transaction(async (tx) => {
+      // Locked, not merely read: the amount delta below is measured against
+      // this row, so a concurrent edit landing between the read and the write
+      // would make the ledger row describe a movement that never happened.
+      const [current] = await tx
+        .select({
+          amount: items.amount,
+          restockLevel: items.restockLevel,
+          optimalInventory: items.optimalInventory,
+        })
+        .from(items)
+        .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, currentCode)))
+        .limit(1)
+        .for("update");
+
+      if (!current) return null;
+
+      // Checked against the merged row rather than the body alone: a patch
+      // that raises restock_level by itself can still put it above the optimal
+      // level the item already carries.
+      if (
+        restockLevelExceedsOptimal(
+          patch.restockLevel ?? current.restockLevel,
+          patch.optimalInventory ?? current.optimalInventory,
+        )
+      ) {
+        throw new RequestError(RESTOCK_LEVEL_MESSAGE);
+      }
+
       // Renaming onto a code the organisation already uses would otherwise
       // surface as a bare unique-violation 500, which the caller cannot tell
       // apart from a real server fault.
@@ -522,6 +575,28 @@ router.patch("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, async
           );
       }
 
+      // An amount corrected from the item screen is stock movement like any
+      // other, and it used to be written straight to items.amount with nothing
+      // in the ledger. The input log and items.amount could then never be
+      // reconciled: the running total the ledger implies drifted from the
+      // stored amount, with no row saying why or who did it.
+      //
+      // The row carries the delta on the side the stock moved, under its own
+      // entry type, so a correction is never read back as a restock or a
+      // checkout.
+      if (patch.amount !== undefined && patch.amount !== current.amount) {
+        const delta = patch.amount - current.amount;
+        await tx.insert(transactionLogs).values({
+          id: crypto.randomUUID(),
+          organizationId,
+          itemCode: row.item_code,
+          userId: req.userId ?? null,
+          quantity: Math.abs(delta),
+          transactionType: delta > 0 ? "restock" : "checkout",
+          entryType: delta > 0 ? "adjustment_in" : "adjustment_out",
+        });
+      }
+
       return row;
     });
 
@@ -532,6 +607,14 @@ router.patch("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, async
 
     res.json(updated);
   } catch (error) {
+    if (error instanceof RequestError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    if (error instanceof ConflictError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
     console.error("PATCH /api/inventory/items/:itemCode failed", error);
     res.status(500).json({ error: "Failed to update item" });
   }
@@ -543,20 +626,31 @@ router.delete("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, asyn
     const itemCode = toRouteParam(req.params.itemCode);
 
     const deleted = await db.transaction(async (tx) => {
-      // The ledger keys on item_code, not on the item's id, so the rows survive
+      // The ledger keys on item_code, not on the item's id, so its rows survive
       // the delete and a later item reusing the code would inherit another
-      // item's movements. An item with history is retired, never removed.
-      const [history] = await tx
+      // item's movements. An item with real history is retired, never removed.
+      //
+      // Its own opening row is the one exception. POST /items writes an
+      // 'added_item' row for the quantity the item was created with, so every
+      // item created with stock was born undeletable and a mistyped code could
+      // not be taken back. Those rows describe this item alone, and they are
+      // removed with it below. A null entry_type predates the finer reasons and
+      // counts as movement, because nothing records that it was not.
+      const [movement] = await tx
         .select({ id: transactionLogs.id })
         .from(transactionLogs)
         .where(
           and(
             eq(transactionLogs.organizationId, organizationId),
             eq(transactionLogs.itemCode, itemCode),
+            or(
+              isNull(transactionLogs.entryType),
+              ne(transactionLogs.entryType, "added_item"),
+            ),
           ),
         )
         .limit(1);
-      if (history) {
+      if (movement) {
         throw new ConflictError(
           "This item has movement history and cannot be deleted. Retire it instead.",
         );
@@ -567,7 +661,21 @@ router.delete("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, asyn
         .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, itemCode)))
         .returning({ item_code: items.itemCode });
 
-      return row ?? null;
+      if (!row) return null;
+
+      // Deleted with the item rather than left behind: an 'added_item' row for
+      // a code that no longer exists would be inherited by the next item to
+      // take that code.
+      await tx
+        .delete(transactionLogs)
+        .where(
+          and(
+            eq(transactionLogs.organizationId, organizationId),
+            eq(transactionLogs.itemCode, itemCode),
+          ),
+        );
+
+      return row;
     });
 
     if (!deleted) {
@@ -590,9 +698,13 @@ router.post("/restock", requireAuth, requireOrg, requireOrgWrite, async (req: Au
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
 
-    const itemCode = toTrimmedString(body.itemCode);
+    // Every sibling route reads snake_case; this one read camelCase alone, so
+    // a caller that followed the rest of the API got "itemCode is required"
+    // for a body that named the field the documented way. Both spellings are
+    // accepted and the message names the snake_case one.
+    const itemCode = toTrimmedString(body.item_code ?? body.itemCode);
     if (!itemCode) {
-      res.status(400).json({ error: "itemCode is required" });
+      res.status(400).json({ error: "item_code is required" });
       return;
     }
 
@@ -602,11 +714,13 @@ router.post("/restock", requireAuth, requireOrg, requireOrgWrite, async (req: Au
       return;
     }
 
+    // Same two spellings as item_code above.
+    const restockLevelInput = body.restock_level ?? body.restockLevel;
     let restockLevel: number | null = null;
-    if (body.restockLevel !== undefined && body.restockLevel !== null) {
-      restockLevel = toInt(body.restockLevel, { min: 0 });
+    if (restockLevelInput !== undefined && restockLevelInput !== null) {
+      restockLevel = toInt(restockLevelInput, { min: 0 });
       if (restockLevel === null) {
-        res.status(400).json({ error: "restockLevel must be a non-negative whole number" });
+        res.status(400).json({ error: "restock_level must be a non-negative whole number" });
         return;
       }
     }
@@ -629,6 +743,15 @@ router.post("/restock", requireAuth, requireOrg, requireOrgWrite, async (req: Au
         .returning(ITEM_FIELDS);
 
       if (!updated) throw new RequestError(`Unknown item ${itemCode}`);
+
+      // Checked after the update and inside the transaction: the ceiling is the
+      // item's own optimal level, and throwing here rolls the increment back.
+      if (
+        restockLevel !== null &&
+        restockLevelExceedsOptimal(restockLevel, updated.optimal_inventory)
+      ) {
+        throw new RequestError(RESTOCK_LEVEL_MESSAGE);
+      }
 
       const [log] = await tx
         .insert(transactionLogs)
