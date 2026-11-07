@@ -20,7 +20,7 @@ function HomeLoadingScreen() {
       <Stack align="center" gap="md">
         <Loader size="lg" color="blue" />
         <Text size="sm" c="dimmed">
-          Loading InventoryCTRL...
+          Loading iCTRL...
         </Text>
       </Stack>
     </Center>

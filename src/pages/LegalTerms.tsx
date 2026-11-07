@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Package } from "lucide-react";
+import { BrandMark } from "@/components/common/BrandMark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, Button, Text, Title, Group, Stack, Box, Typography } from "@mantine/core";
 import { TERMS_DOCUMENT_TITLE } from "@/lib/legalTerms";
@@ -11,20 +11,7 @@ export default function LegalTerms() {
         <Group justify="space-between" align="center" maw={1200} mx="auto" px="md" py="md">
           <Link to="/" style={{ textDecoration: "none", color: "inherit" }}>
             <Group gap="sm">
-              <Box
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 12,
-                  backgroundColor: "var(--mantine-color-blue-filled)",
-                  color: "var(--mantine-color-white)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Package size={20} />
-              </Box>
+              <BrandMark />
               <div>
                 <Text size="sm" fw={500} c="dimmed">iCTRL</Text>
                 <Text size="lg" fw={600}>{TERMS_DOCUMENT_TITLE}</Text>
