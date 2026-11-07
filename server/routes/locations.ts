@@ -5,6 +5,7 @@ import { db } from "../db/index.js";
 import { items, locations } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { requireOrgWrite } from "../lib/org-write-guard.js";
+import { isUniqueViolation } from "../lib/unique-violation.js";
 
 const router = Router();
 
@@ -19,8 +20,10 @@ const DUPLICATE_NAME_MESSAGE = "A location with that name already exists";
  * Compared case-insensitively, because "Warehouse" and "warehouse" read as the
  * same place. `categories` has carried a unique index on
  * (organization_id, name) from the first migration; `locations` now has one
- * too, and this check exists so a clash answers 409 instead of reaching the
- * caller as an opaque driver error behind a 500.
+ * too. This check enforces the case-insensitive rule, which the case-sensitive
+ * index cannot; two identical names arriving at once both pass it, and the
+ * index's refusal of the second is caught in the handlers and answered 409 as
+ * well.
  */
 async function isNameTaken(
   organizationId: string,
@@ -94,6 +97,10 @@ router.post("/", requireAuth, requireOrg, requireOrgWrite, async (req: AuthReque
       .returning(locationColumns);
     res.status(201).json(created);
   } catch (error) {
+    if (isUniqueViolation(error, "locations_org_name_idx")) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
+      return;
+    }
     console.error("POST /api/locations failed", error);
     res.status(500).json({ error: "Failed to create location" });
   }
@@ -144,6 +151,10 @@ router.patch("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthR
     }
     res.json(updated);
   } catch (error) {
+    if (isUniqueViolation(error, "locations_org_name_idx")) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
+      return;
+    }
     console.error("PATCH /api/locations/:id failed", error);
     res.status(500).json({ error: "Failed to update location" });
   }

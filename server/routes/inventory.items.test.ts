@@ -175,7 +175,7 @@ describe("the item routes", () => {
   it("records an upward amount correction in the ledger", async () => {
     txSelectQueue.push(currentItem({ amount: 5 }));
 
-    const response = await patchItem({ amount: 8 });
+    const response = await patchItem({ amount: 8, expected_amount: 5 });
 
     expect(response.status).toBe(200);
     expect(insertedLogs).toHaveLength(1);
@@ -192,7 +192,7 @@ describe("the item routes", () => {
   it("records a downward amount correction on the outgoing side", async () => {
     txSelectQueue.push(currentItem({ amount: 5 }));
 
-    const response = await patchItem({ amount: 2 });
+    const response = await patchItem({ amount: 2, expected_amount: 5 });
 
     expect(response.status).toBe(200);
     expect(insertedLogs).toHaveLength(1);
@@ -206,11 +206,33 @@ describe("the item routes", () => {
   it("writes no ledger row when the amount does not change", async () => {
     txSelectQueue.push(currentItem({ amount: 5 }));
 
-    const response = await patchItem({ amount: 5, description: "Renamed" });
+    const response = await patchItem({ amount: 5, expected_amount: 5, description: "Renamed" });
 
     expect(response.status).toBe(200);
     expect(itemUpdates).toHaveLength(1);
     expect(insertedLogs).toEqual([]);
+  });
+
+  it("refuses a count saved over stock that moved since it was loaded", async () => {
+    txSelectQueue.push(currentItem({ amount: 10 }));
+
+    const response = await patchItem({ amount: 15, expected_amount: 15 });
+    const body = (await response.json()) as { error?: string };
+
+    expect(response.status).toBe(409);
+    expect(body.error).toMatch(/changed since it was loaded: expected 15, now 10/);
+    // Refused inside the transaction, so neither the item nor the ledger moved.
+    expect(itemUpdates).toEqual([]);
+    expect(insertedLogs).toEqual([]);
+  });
+
+  it("requires the loaded count alongside a new amount", async () => {
+    const response = await patchItem({ amount: 3 });
+    const body = (await response.json()) as { error?: string };
+
+    expect(response.status).toBe(400);
+    expect(body.error).toBe("expected_amount is required with amount: send the amount you last loaded");
+    expect(itemUpdates).toEqual([]);
   });
 
   it("refuses a restock level above the item's optimal level", async () => {
@@ -247,7 +269,7 @@ describe("the item routes", () => {
   it("answers 404 for an item the organisation does not have", async () => {
     txSelectQueue.push([]);
 
-    const response = await patchItem({ amount: 1 });
+    const response = await patchItem({ amount: 1, expected_amount: 0 });
 
     expect(response.status).toBe(404);
     expect(itemUpdates).toEqual([]);
@@ -255,8 +277,9 @@ describe("the item routes", () => {
   });
 
   it("deletes an item whose only history is its own opening row", async () => {
-    // The movement query excludes 'added_item', so it finds nothing.
-    txSelectQueue.push([]);
+    // The lock finds the item; the movement query, which excludes 'added_item',
+    // finds nothing.
+    txSelectQueue.push([{ id: "item-1" }], []);
 
     const response = await fetch(`http://127.0.0.1:${port}/api/inventory/items/AAA`, {
       method: "DELETE",
@@ -269,7 +292,7 @@ describe("the item routes", () => {
   });
 
   it("still refuses an item with real movement", async () => {
-    txSelectQueue.push([{ id: "log-1" }]);
+    txSelectQueue.push([{ id: "item-1" }], [{ id: "log-1" }]);
 
     const response = await fetch(`http://127.0.0.1:${port}/api/inventory/items/AAA`, {
       method: "DELETE",

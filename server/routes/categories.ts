@@ -5,8 +5,11 @@ import { db } from "../db/index.js";
 import { categories } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { requireOrgWrite } from "../lib/org-write-guard.js";
+import { isUniqueViolation } from "../lib/unique-violation.js";
 
 const router = Router();
+
+const DUPLICATE_NAME_MESSAGE = "A category with that name already exists";
 
 // The client reads these fields verbatim off the JSON (src/types/inventory.ts),
 // so every select aliases drizzle's camelCase columns back to snake_case.
@@ -52,6 +55,10 @@ router.post("/", requireAuth, requireOrg, requireOrgWrite, async (req: AuthReque
       .returning(categoryColumns);
     res.status(201).json(created);
   } catch (error) {
+    if (isUniqueViolation(error, "categories_org_name_idx")) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
+      return;
+    }
     console.error("POST /api/categories failed", error);
     res.status(500).json({ error: "Failed to create category" });
   }
@@ -90,6 +97,10 @@ router.patch("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthR
     }
     res.json(updated);
   } catch (error) {
+    if (isUniqueViolation(error, "categories_org_name_idx")) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
+      return;
+    }
     console.error("PATCH /api/categories/:id failed", error);
     res.status(500).json({ error: "Failed to update category" });
   }

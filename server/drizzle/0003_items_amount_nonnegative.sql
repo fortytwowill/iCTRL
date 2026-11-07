@@ -1,0 +1,1 @@
+ALTER TABLE "items" ADD CONSTRAINT "items_amount_nonnegative" CHECK ("items"."amount" >= 0);

@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   pgTable,
   text,
@@ -7,6 +7,7 @@ import {
   index,
   uniqueIndex,
   integer,
+  check,
 } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
@@ -292,6 +293,10 @@ export const items = pgTable('items', {
   // organisations, which is also what the scanner lookup assumes.
   orgCodeIdx: uniqueIndex('items_org_code_idx').on(table.organizationId, table.itemCode),
   orgIdx: index('items_org_idx').on(table.organizationId),
+  // Backstop for the application checks in server/routes/inventory.ts: no
+  // route writes a negative amount, and a bug that tried would now fail its
+  // transaction instead of storing it.
+  amountNonNegative: check('items_amount_nonnegative', sql`${table.amount} >= 0`),
 }));
 
 // Append-only ledger. Rows are never updated in place by stock movements; an
