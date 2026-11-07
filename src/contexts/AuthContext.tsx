@@ -229,9 +229,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  loadSession();
  }, [loadSession]);
 
+ /**
+  * better-auth answers refused credentials with an `error` object rather than
+  * throwing, so both of these used to report `{ error: null }` after a failed
+  * attempt: the caller had nothing to show and the form sat there looking as
+  * if the submit had never happened. The thrown case is still caught, for a
+  * network failure.
+  */
  const signIn = useCallback(async (email: string, password: string) => {
  try {
- await authClient.signIn.email({ email, password });
+ const { error } = await authClient.signIn.email({ email, password });
+ if (error) {
+   return { error: new Error(error.message || "Sign in failed") };
+ }
  await loadSession();
  return { error: null };
  } catch (e: any) {
@@ -241,7 +251,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
  const signUp = useCallback(async (email: string, password: string, name: string) => {
  try {
- await authClient.signUp.email({ email, password, name });
+ const { error } = await authClient.signUp.email({ email, password, name });
+ if (error) {
+   return { error: new Error(error.message || "Sign up failed") };
+ }
  await loadSession();
  return { error: null };
  } catch (e: any) {

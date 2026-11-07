@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Camera, CameraOff, Keyboard } from "lucide-react";
-import { Button, TextInput, Text, Stack, Group, Flex } from "@mantine/core";
+import { Button, TextInput, Text, Stack, Group, Flex, Combobox, useCombobox } from "@mantine/core";
 import { useItems } from "@/hooks/useInventory";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
@@ -166,7 +166,7 @@ export function BarcodeScanner({
   const [manualCode, setManualCode] = useState("");
   const [scannerError, setScannerError] = useState<string | null>(null);
   const [scannerKey, setScannerKey] = useState(0);
-  const [isFocused, setIsFocused] = useState(false);
+  const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() });
 
   // We check for isMobile to restrict the dropdown results count (desktop: 5, mobile: 3)
   const isMobile = useMediaQuery("(max-width: 640px)");
@@ -195,8 +195,11 @@ export function BarcodeScanner({
 
   const handleScannerError = useCallback((error: string) => {
     setScannerError(error);
-    // Keep useCamera=true so the error panel renders (it requires useCamera to be true).
-    // The user can explicitly switch to manual via the "Use Manual Entry" button inside the error panel.
+    // useCamera stays true so the error panel renders and says why the camera
+    // is not running. The manual-entry form renders alongside it (see its
+    // condition below): it used to appear only after the panel's button was
+    // pressed, so an operator on a device with a denied camera was handed a
+    // dead panel and no way to enter a code.
   }, []);
 
   const activateCamera = () => {
@@ -216,6 +219,12 @@ export function BarcodeScanner({
       onScan(manualCode.trim());
       setManualCode("");
     }
+  };
+
+  const handleSuggestionSubmit = (itemCode: string) => {
+    setManualCode("");
+    combobox.closeDropdown();
+    onScan(itemCode);
   };
 
   return (
@@ -265,42 +274,38 @@ export function BarcodeScanner({
         </div>
       )}
 
-      {/* Manual Entry */}
-      {(!useCamera || !isActive) && (
+      {/* Manual Entry. Also shown while the camera is in error, so a refused or
+          missing camera never leaves the operator without an input. */}
+      {(!useCamera || !isActive || scannerError) && (
         <Flex
           component="form"
           onSubmit={handleManualSubmit}
           direction={{ base: "column", sm: "row" }}
           gap={8}
-          style={{ position: "relative" }}
         >
-          <div style={{ position: "relative", flex: 1 }}>
-            <TextInput
-              value={manualCode}
-              onChange={(e) => setManualCode(e.currentTarget.value)}
-              onFocus={() => setIsFocused(true)}
-              onBlur={() => {
-                // Delay hiding dropdown so clicks can register on the <li> elements
-                setTimeout(() => setIsFocused(false), 150);
-              }}
-              placeholder={placeholder}
-              autoFocus
-            />
-            {/* Auto-complete Dropdown */}
-            {isFocused && filteredItems.length > 0 && (
-              <ul style={{ position: "absolute", left: 0, marginTop: 4, width: "100%", maxHeight: 300, overflow: "auto", borderRadius: "var(--mantine-radius-md)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-body)", boxShadow: "var(--mantine-shadow-md)", zIndex: 50 }}>
+          {/* A Combobox, not a hand-rolled absolute list: its dropdown is
+              portalled, so the card around the scanner cannot clip the
+              suggestions the way it clipped every one of them before. */}
+          <Combobox store={combobox} onOptionSubmit={handleSuggestionSubmit}>
+            <Combobox.Target>
+              <TextInput
+                value={manualCode}
+                onChange={(e) => {
+                  setManualCode(e.currentTarget.value);
+                  combobox.openDropdown();
+                }}
+                onFocus={() => combobox.openDropdown()}
+                onBlur={() => combobox.closeDropdown()}
+                placeholder={placeholder}
+                style={{ flex: 1 }}
+                autoFocus
+              />
+            </Combobox.Target>
+            {/* Nothing to say until something is typed and the items have loaded. */}
+            <Combobox.Dropdown hidden={!manualCode.trim() || !items}>
+              <Combobox.Options mah={300} style={{ overflowY: "auto" }}>
                 {filteredItems.map((item) => (
-                  <li
-                    key={item.item_code}
-                    style={{ cursor: "pointer", padding: "8px 12px", fontSize: 14, color: "var(--mantine-color-text)" }}
-                    onMouseDown={(e) => {
-                      e.preventDefault(); // Prevents input from losing focus immediately BEFORE the click fires
-                      setManualCode("");
-                      onScan(item.item_code);
-                    }}
-                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "var(--mantine-color-gray-light-hover)"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "transparent"; }}
-                  >
+                  <Combobox.Option value={item.item_code} key={item.item_code}>
                     <div style={{ fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
                       <span>{item.item_code}</span>
                       {item.vendor_code && (
@@ -310,18 +315,12 @@ export function BarcodeScanner({
                       )}
                     </div>
                     <div style={{ fontSize: 12, color: "var(--mantine-color-dimmed)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</div>
-                  </li>
+                  </Combobox.Option>
                 ))}
-              </ul>
-            )}
-            
-            {/* No items found visual cue */}
-            {isFocused && manualCode.trim().length > 0 && filteredItems.length === 0 && items && (
-              <div style={{ position: "absolute", left: 0, marginTop: 4, width: "100%", borderRadius: "var(--mantine-radius-md)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-body)", boxShadow: "var(--mantine-shadow-md)", zIndex: 50, padding: 12, fontSize: 14, color: "var(--mantine-color-dimmed)", textAlign: "center" }}>
-                No items found
-              </div>
-            )}
-          </div>
+                {filteredItems.length === 0 && <Combobox.Empty>No items found</Combobox.Empty>}
+              </Combobox.Options>
+            </Combobox.Dropdown>
+          </Combobox>
           <Button type="submit" disabled={!manualCode.trim()}>
             Enter
           </Button>

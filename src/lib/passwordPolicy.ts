@@ -1,0 +1,55 @@
+/**
+ * The browser half of the password policy.
+ *
+ * It mirrors `server/lib/password-policy.ts`, which is the enforcing copy. The
+ * two must agree: a form that validates more loosely than the API offers the
+ * user a password the API then refuses, which is exactly what happened when
+ * the reset form (six characters) met the server guard (ten, with mixed case
+ * and a digit) and every reset failed with a generic error.
+ *
+ * There were three different client rules before this module: the sign-in and
+ * sign-up forms at six characters, the reset form at six, and
+ * ProfileSettings' own private copy at the real policy. Now there is one.
+ */
+
+/** Must equal MIN_PASSWORD_LENGTH in server/lib/password-policy.ts. */
+export const MIN_PASSWORD_LENGTH = 10;
+
+/**
+ * The rule `value` breaks, or null when it satisfies all of them.
+ *
+ * Applies where the server applies the whole policy: changing a password and
+ * resetting one.
+ */
+export function passwordPolicyBreach(value: string): string | null {
+  if (value === "") {
+    return "A new password is required.";
+  }
+  if (value.length < MIN_PASSWORD_LENGTH) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+  }
+  if (!/[a-z]/.test(value) || !/[A-Z]/.test(value) || !/\d/.test(value)) {
+    return "Password must include an uppercase letter, a lowercase letter and a number";
+  }
+  return null;
+}
+
+/** Whether `value` satisfies the whole policy. */
+export function meetsPasswordPolicy(value: string): boolean {
+  return passwordPolicyBreach(value) === null;
+}
+
+/**
+ * Length only, for sign-up.
+ *
+ * `emailAndPassword.minPasswordLength` on the Better Auth instance refuses a
+ * shorter password at registration, so the form has to agree on the length.
+ * The complexity half is deliberately NOT applied here: requiring it at
+ * registration is a decision about who may create an account, not a bug fix,
+ * and it is recorded as open in MIGRATION_PLAN.md.
+ */
+export function passwordLengthBreach(value: string): string | null {
+  return value.length >= MIN_PASSWORD_LENGTH
+    ? null
+    : `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+}

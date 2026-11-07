@@ -31,9 +31,9 @@ const RELOAD_MARKER = "__ictrlVisualAudit";
 const MIN_ROOT_LENGTH = 2000;
 
 /**
- * `/loading` and the 404 page are a centred block of three elements. They are
- * legitimately tiny, so they carry their own floor: still far above the empty
- * `#root` this assertion exists to catch.
+ * The 404 page is a centred block of three elements. It is legitimately tiny,
+ * so it carries its own floor: still far above the empty `#root` this
+ * assertion exists to catch.
  */
 const MIN_ROOT_LENGTH_MINIMAL = 300;
 
@@ -70,18 +70,13 @@ const PUBLIC_ROUTES: Route[] = [
   { name: "login", path: "/login", expectText: "Welcome to iCTRL" },
   { name: "legal-terms", path: "/legal/terms", expectText: "Terms and Conditions" },
   { name: "legal-privacy", path: "/legal/privacy", expectText: "Privacy Policy" },
-  // /accept-invitation renders <Login /> (src/App.tsx:96). There is no separate
-  // invitation page, so the login form is this route's real state whether or not
-  // a token is in the URL, and the seeded fixtures do not need to create one.
-  { name: "accept-invitation", path: "/accept-invitation", expectText: "Welcome to iCTRL" },
-  // /loading renders <Loading /> (src/App.tsx:100) as an ordinary route, so
-  // visiting it directly paints deterministically. No auth flow to race.
-  {
-    name: "loading",
-    path: "/loading",
-    expectText: "Loading iCTRL",
-    minRootLength: MIN_ROOT_LENGTH_MINIMAL,
-  },
+  // /accept-invitation now renders <AcceptInvitation />, not <Login />: the
+  // emailed link used to open a login form that had no notion of an
+  // invitation, so it could be signed in through and still redeem nothing.
+  // Public on purpose — the invited person may not have an account yet — and
+  // its heading is the same with or without a token in the URL, so the seeded
+  // fixtures do not need to create one.
+  { name: "accept-invitation", path: "/accept-invitation", expectText: "Join your team on iCTRL" },
   // The * catch-all (src/App.tsx:121). Any path with no route reaches it.
   {
     name: "not-found",

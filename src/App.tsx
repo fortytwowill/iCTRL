@@ -28,9 +28,9 @@ const OutputLogs = lazy(() => import("./pages/OutputLogs"));
 const Configurations = lazy(() => import("./pages/Configurations"));
 const Settings = lazy(() => import("./pages/Settings"));
 const ProfileSettings = lazy(() => import("./pages/ProfileSettings"));
-const Loading = lazy(() => import("./pages/Loading"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const UserManagement = lazy(() => import("@/components/UserManagement"));
+const AcceptInvitation = lazy(() => import("@/components/auth/AcceptInvitation"));
 
 /**
  * The fallback deliberately matches the loading screen pages/Home.tsx shows
@@ -94,10 +94,17 @@ const App = () => (
         {/* Public */}
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/accept-invitation" element={<Login />} />
+        {/* This rendered <Login/>, which has no notion of an invitation: the
+            emailed link could be opened, signed in through, and still redeem
+            nothing. Public on purpose — the invited person may not have an
+            account yet, and AcceptInvitation authenticates in place. */}
+        <Route path="/accept-invitation" element={<AcceptInvitation />} />
         <Route path="/legal/terms" element={<LegalTerms />} />
         <Route path="/legal/privacy" element={<LegalPrivacy />} />
-        <Route path="/loading" element={<Loading />} />
+        {/* /loading was a public route rendering a spinner for ever, with no
+            links and no buttons: nothing in the app ever navigated to it, and
+            anyone who reached it directly was stuck. The in-app waits use
+            RouteFallback above and the loading state inside pages/Home.tsx. */}
 
         {/* Signed in, inside the app shell */}
         <Route element={<ProtectedShell />}>
