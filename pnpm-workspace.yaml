@@ -3,6 +3,8 @@ allowBuilds:
   '@swc/core': false
   better-sqlite3: false
   esbuild: false
+  # OTLP exporter dep; its postinstall only builds its own CLI, runtime never needs it
+  protobufjs: false
 
 # Transitive dependency pins.
 #

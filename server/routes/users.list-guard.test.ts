@@ -29,7 +29,8 @@ function selectChain() {
     from: () => chain,
     innerJoin: () => chain,
     where: () => chain,
-    orderBy: async () => selectQueue.shift() ?? [],
+    // Chainable: the listing ends in .limit(1000), which is what resolves.
+    orderBy: () => chain,
     limit: async () => selectQueue.shift() ?? [],
   };
   return chain;

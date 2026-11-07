@@ -5,6 +5,7 @@ import { admin } from "better-auth/plugins/admin";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { db } from "../../db/index.js";
 import { sendAccountEmail } from "../../lib/email.js";
+import { runBackground } from "../../lib/background.js";
 import { resolveInitialOrganizationId } from "../../lib/initial-organization.js";
 import { MIN_PASSWORD_LENGTH } from "../../lib/password-policy.js";
 import {
@@ -166,11 +167,17 @@ export const auth = betterAuth({
     // sendAccountEmail, not sendEmail: a reset link is about this account, so
     // it must not ride on any organisation's own stored mail credentials.
     sendResetPassword: async ({ user, url }) => {
-      await sendAccountEmail({
-        to: user.email,
-        subject: "Reset your iCTRL password",
-        text: `Open this link to choose a new password:\n\n${url}\n\nIf you did not ask for this, ignore this message and your password stays as it is.`,
-      });
+      // The reset endpoint answers the same way whether or not the mail left
+      // (by design — it must not leak which addresses exist), so the send is
+      // dispatched in the background instead of adding up to its 10 s bound
+      // to the response.
+      runBackground("reset-password email", () =>
+        sendAccountEmail({
+          to: user.email,
+          subject: "Reset your iCTRL password",
+          text: `Open this link to choose a new password:\n\n${url}\n\nIf you did not ask for this, ignore this message and your password stays as it is.`,
+        }),
+      );
     },
   },
   plugins: [
@@ -182,11 +189,16 @@ export const auth = betterAuth({
         // to the API's own root after verifying. See withAbsoluteCallbacks.
         const signInUrl = withAbsoluteCallbacks(url, appOrigin);
 
-        await sendAccountEmail({
-          to: email,
-          subject: "Your iCTRL sign-in link",
-          text: `Open this link to sign in:\n\n${signInUrl}\n\nThe link can be used once and expires shortly.`,
-        });
+        // Dispatched rather than awaited for the same reason as the reset
+        // mail: the sign-in answer does not depend on the send, which is
+        // bounded at 10 s and logged if it fails.
+        runBackground("magic-link email", () =>
+          sendAccountEmail({
+            to: email,
+            subject: "Your iCTRL sign-in link",
+            text: `Open this link to sign in:\n\n${signInUrl}\n\nThe link can be used once and expires shortly.`,
+          }),
+        );
       },
     }),
     organization({

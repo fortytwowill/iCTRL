@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
 import { settings } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
+import { cached, invalidateCache } from "../lib/cache.js";
 import { requireOrgAdmin } from "./users.js";
 
 const router = Router();
@@ -163,24 +164,30 @@ export function aiAssistantAllowedByDeployment() {
 
 router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
   try {
-    const rows = await db
-      .select({ key: settings.key, value: settings.value })
-      .from(settings)
-      .where(eq(settings.organizationId, req.organizationId!));
+    // Config data, read on nearly every page load and written rarely: served
+    // from a 30 s cache and dropped by the PUT below, so a stale answer lives
+    // at most one TTL — and none after a write.
+    const flat = await cached(`settings:${req.organizationId!}`, 30_000, async () => {
+      const rows = await db
+        .select({ key: settings.key, value: settings.value })
+        .from(settings)
+        .where(eq(settings.organizationId, req.organizationId!));
 
-    const flat: Record<string, unknown> = {};
-    for (const row of rows) {
-      if (PROTECTED_KEYS.has(row.key)) continue;
-      flat[row.key] = parseSettingValue(row.value);
-    }
+      const loaded: Record<string, unknown> = {};
+      for (const row of rows) {
+        if (PROTECTED_KEYS.has(row.key)) continue;
+        loaded[row.key] = parseSettingValue(row.value);
+      }
 
-    // Both AI keys are answered here rather than left undefined, so the client
-    // never has to guess what an absent key means. Absent organisation choice
-    // is off, which is what the Privacy page promises.
-    flat[AI_ASSISTANT_KEY] = flat[AI_ASSISTANT_KEY] === true;
-    // Written last, so a stored row of the same name cannot shadow the
-    // deployment's answer.
-    flat[AI_ASSISTANT_AVAILABLE_KEY] = aiAssistantAllowedByDeployment();
+      // Both AI keys are answered here rather than left undefined, so the client
+      // never has to guess what an absent key means. Absent organisation choice
+      // is off, which is what the Privacy page promises.
+      loaded[AI_ASSISTANT_KEY] = loaded[AI_ASSISTANT_KEY] === true;
+      // Written last, so a stored row of the same name cannot shadow the
+      // deployment's answer.
+      loaded[AI_ASSISTANT_AVAILABLE_KEY] = aiAssistantAllowedByDeployment();
+      return loaded;
+    });
 
     res.json(flat);
   } catch (error) {
@@ -244,6 +251,7 @@ router.put("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
     }
 
     await upsertSettings(req.organizationId!, entries);
+    invalidateCache(`settings:${req.organizationId!}`);
 
     const updated: Record<string, unknown> = {};
     for (const [key, value] of entries) updated[key] = value;
@@ -278,6 +286,7 @@ async function saveThresholds(req: AuthRequest, res: Response) {
 
     const thresholds = parsed.data;
     await upsertSettings(req.organizationId!, [[ABC_THRESHOLDS_KEY, thresholds]]);
+    invalidateCache(`settings:${req.organizationId!}`);
     res.json(thresholds);
   } catch (error) {
     console.error("Write to /api/settings/abc-thresholds failed", error);
@@ -379,6 +388,10 @@ router.put("/email", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthR
     }
 
     await upsertSettings(req.organizationId!, [[EMAIL_KEY, next]]);
+    // The cached GET filters protected keys out, but the invalidation keeps
+    // the rule "a settings write drops the org's cache entry" without
+    // exceptions to remember.
+    invalidateCache(`settings:${req.organizationId!}`);
 
     // Deliberately echoes the same shape as GET: never the key itself.
     res.json({ hasResendApiKey: Boolean(next.resendApiKey), from: next.from ?? "" });

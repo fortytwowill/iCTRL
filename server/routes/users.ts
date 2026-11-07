@@ -149,7 +149,10 @@ router.get("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
   try {
     const members = await selectOrgMembers()
       .where(eq(member.organizationId, req.organizationId!))
-      .orderBy(member.createdAt);
+      // Bounded by the org's own headcount, capped so no client can pull an
+      // unbounded table.
+      .orderBy(member.createdAt)
+      .limit(1000);
 
     res.json(members);
   } catch (error) {

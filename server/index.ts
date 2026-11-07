@@ -1,5 +1,7 @@
 import 'dotenv/config';
 import compression from 'compression';
+import { startTracing } from './lib/tracing.js';
+import { recordRequestDuration, startDurationLogging } from './lib/request-metrics.js';
 import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
@@ -21,6 +23,10 @@ import bugReportsRouter from './routes/bug-reports.js';
 
 const app = express();
 const PORT = process.env.PORT || 3101;
+
+// Tracing first, so the http instrumentation wraps the listen call below.
+startTracing();
+startDurationLogging();
 
 /**
  * The browser talks to this API through the Vite dev proxy (and, in
@@ -56,6 +62,15 @@ if (isProduction && allowedOrigins.length === 0) {
 // means every handler inherits it. Cookies and already-compressed binaries are
 // left alone by the filter.
 app.use(compression());
+
+// Every response reports how long the whole handler chain took — routes,
+// database work and external calls alike. This is what the 60 s P95/P99 log
+// line summarises, and how a slow dependency gets noticed at all.
+app.use((_req, res, next) => {
+  const startedAt = Date.now();
+  res.on('finish', () => recordRequestDuration(Date.now() - startedAt));
+  next();
+});
 
 app.use(
   cors({

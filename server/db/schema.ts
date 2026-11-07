@@ -293,6 +293,11 @@ export const items = pgTable('items', {
   // organisations, which is also what the scanner lookup assumes.
   orgCodeIdx: uniqueIndex('items_org_code_idx').on(table.organizationId, table.itemCode),
   orgIdx: index('items_org_idx').on(table.organizationId),
+  // DELETE /api/locations/:id checks what still points here before refusing,
+  // and the location filter narrows by this pair.
+  orgLocationIdx: index('items_org_location_idx').on(table.organizationId, table.locationId),
+  // GET /api/inventory/categories walks the distinct category values per org.
+  orgCategoryIdx: index('items_org_category_idx').on(table.organizationId, table.category),
   // Backstop for the application checks in server/routes/inventory.ts: no
   // route writes a negative amount, and a bug that tried would now fail its
   // transaction instead of storing it.
@@ -320,6 +325,14 @@ export const transactionLogs = pgTable('transaction_logs', {
 }, (table) => ({
   orgCreatedIdx: index('transaction_logs_org_created_idx').on(table.organizationId, table.createdAt),
   orgItemIdx: index('transaction_logs_org_item_idx').on(table.organizationId, table.itemCode),
+  // The outstanding-balance read (POST /return, PATCH /logs/:id) and the
+  // returns/allocations grouping both filter (org, item) and slice by
+  // project; this index keeps that scan to the item's own rows.
+  orgItemProjectIdx: index('transaction_logs_org_item_project_idx').on(
+    table.organizationId,
+    table.itemCode,
+    table.projectId,
+  ),
 }));
 
 // Generic per-organisation key-value store. `value` is JSON text so a setting

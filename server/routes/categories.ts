@@ -28,7 +28,10 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
       .select(categoryColumns)
       .from(categories)
       .where(eq(categories.organizationId, req.organizationId!))
-      .orderBy(asc(categories.name));
+      // A catalogue of names an org creates one at a time: bounded in
+      // practice, but capped so no client can pull an unbounded table.
+      .orderBy(asc(categories.name))
+      .limit(1000);
     res.json(rows);
   } catch (error) {
     console.error("GET /api/categories failed", error);

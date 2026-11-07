@@ -25,7 +25,9 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
       .select(vendorColumns)
       .from(vendors)
       .where(eq(vendors.organizationId, req.organizationId!))
-      .orderBy(asc(vendors.name));
+      // Bounded reference data, capped so no client can pull an unbounded table.
+      .orderBy(asc(vendors.name))
+      .limit(1000);
     res.json(rows);
   } catch (error) {
     console.error("GET /api/vendors failed", error);

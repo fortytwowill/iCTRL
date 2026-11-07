@@ -25,7 +25,9 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
       .select(projectColumns)
       .from(projects)
       .where(eq(projects.organizationId, req.organizationId!))
-      .orderBy(asc(projects.projectName));
+      // Bounded reference data, capped so no client can pull an unbounded table.
+      .orderBy(asc(projects.projectName))
+      .limit(1000);
     res.json(rows);
   } catch (error) {
     console.error("GET /api/projects failed", error);

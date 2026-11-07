@@ -62,7 +62,10 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
       .select(locationColumns)
       .from(locations)
       .where(eq(locations.organizationId, req.organizationId!))
-      .orderBy(asc(locations.name));
+      // Bounded reference data (an org creates these one at a time), capped
+      // so no client can pull an unbounded table.
+      .orderBy(asc(locations.name))
+      .limit(1000);
     res.json(rows);
   } catch (error) {
     console.error("GET /api/locations failed", error);

@@ -1,5 +1,5 @@
 import { Router, type Response } from "express";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
@@ -261,18 +261,31 @@ function buildLogConditions(req: AuthRequest, options: { includeDateRange: boole
 
 router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
   try {
-    const rows = await db
-      .select({ ...ITEM_FIELDS, vendors: VENDOR_FIELDS })
-      .from(items)
-      .leftJoin(
-        vendors,
-        and(
-          eq(vendors.id, items.vendorId),
-          eq(vendors.organizationId, req.organizationId!),
-        ),
-      )
-      .where(eq(items.organizationId, req.organizationId!))
-      .orderBy(asc(items.itemCode));
+    // Same contract as GET /logs: a cap by default, explicit limit/offset for
+    // clients that page, and the filtered total in a header. Stock screens
+    // re-read this constantly, so it must never silently become "every row
+    // the org has, forever".
+    const limit = Math.min(toInt(toTrimmedString(req.query.limit) ?? undefined, { min: 1 }) ?? 1000, 1000);
+    const offset = toInt(toTrimmedString(req.query.offset) ?? undefined, { min: 0 }) ?? 0;
+
+    const [rows, totals] = await Promise.all([
+      db
+        .select({ ...ITEM_FIELDS, vendors: VENDOR_FIELDS })
+        .from(items)
+        .leftJoin(
+          vendors,
+          and(
+            eq(vendors.id, items.vendorId),
+            eq(vendors.organizationId, req.organizationId!),
+          ),
+        )
+        .where(eq(items.organizationId, req.organizationId!))
+        .orderBy(asc(items.itemCode))
+        .limit(limit)
+        .offset(offset),
+      db.select({ total: count() }).from(items).where(eq(items.organizationId, req.organizationId!)),
+    ]);
+    res.setHeader("X-Total-Count", String(totals[0]?.total ?? 0));
 
     // An unmatched left join yields an all-null nested object rather than
     // null, which would read as a present vendor with no name on the client.
@@ -837,40 +850,56 @@ router.get("/logs", requireAuth, requireOrg, async (req: AuthRequest, res: Respo
       return;
     }
 
-    const rows = await db
-      .select(LOG_FIELDS_WITH_RELATIONS)
-      .from(transactionLogs)
-      .leftJoin(
-        items,
-        and(
-          eq(items.organizationId, req.organizationId!),
-          eq(items.itemCode, transactionLogs.itemCode),
-        ),
-      )
-      .leftJoin(
-        vendors,
-        and(
-          eq(vendors.id, items.vendorId),
-          eq(vendors.organizationId, req.organizationId!),
-        ),
-      )
-      .leftJoin(
-        locations,
-        and(
-          eq(locations.id, items.locationId),
-          eq(locations.organizationId, req.organizationId!),
-        ),
-      )
-      .leftJoin(
-        projects,
-        and(
-          eq(projects.organizationId, req.organizationId!),
-          eq(projects.projectId, transactionLogs.projectId),
-        ),
-      )
-      .leftJoin(user, eq(user.id, transactionLogs.userId))
-      .where(and(...filters.conditions))
-      .orderBy(desc(transactionLogs.createdAt));
+    // Explicit pagination on the heaviest listing in the app: four joins over
+    // a table that only ever grows. `limit` defaults to the cap, so a client
+    // that never paginates still gets at most the 1000 newest rows rather than
+    // the whole table, and `offset` pages within the filtered set. The total
+    // rides along in a header, so a client can build page controls without a
+    // second response shape.
+    const limit = Math.min(toInt(toTrimmedString(req.query.limit) ?? undefined, { min: 1 }) ?? 1000, 1000);
+    const offset = toInt(toTrimmedString(req.query.offset) ?? undefined, { min: 0 }) ?? 0;
+
+    const [rows, totals] = await Promise.all([
+      db
+        .select(LOG_FIELDS_WITH_RELATIONS)
+        .from(transactionLogs)
+        .leftJoin(
+          items,
+          and(
+            eq(items.organizationId, req.organizationId!),
+            eq(items.itemCode, transactionLogs.itemCode),
+          ),
+        )
+        .leftJoin(
+          vendors,
+          and(
+            eq(vendors.id, items.vendorId),
+            eq(vendors.organizationId, req.organizationId!),
+          ),
+        )
+        .leftJoin(
+          locations,
+          and(
+            eq(locations.id, items.locationId),
+            eq(locations.organizationId, req.organizationId!),
+          ),
+        )
+        .leftJoin(
+          projects,
+          and(
+            eq(projects.organizationId, req.organizationId!),
+            eq(projects.projectId, transactionLogs.projectId),
+          ),
+        )
+        .leftJoin(user, eq(user.id, transactionLogs.userId))
+        .where(and(...filters.conditions))
+        .orderBy(desc(transactionLogs.createdAt))
+        .limit(limit)
+        .offset(offset),
+      // Same predicate as the page query, so the header is the page's total.
+      db.select({ total: count() }).from(transactionLogs).where(and(...filters.conditions)),
+    ]);
+    res.setHeader("X-Total-Count", String(totals[0]?.total ?? 0));
 
     // Collapse all-null nested objects from unmatched left joins to null, so
     // the client's `log.projects && …` and `log.items?.category` checks read
