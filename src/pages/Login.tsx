@@ -1,23 +1,67 @@
-import { TextInput, PasswordInput, Stack, Title, Text, Box, Tabs, Alert, Anchor, Group } from '@mantine/core';
+import { TextInput, PasswordInput, Stack, Title, Box, Tabs, Alert, Anchor, Group } from '@mantine/core';
+import { BrandMark } from '@/components/common/BrandMark';
 import { MotionButton } from '@/components/common/MotionButton';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from '@mantine/form';
 import { authClient } from '@/lib/authClient';
-import { useAuth } from '@/contexts/AuthContext';
+import { getSafeInternalPath, getSafePathFromLocation } from '@/lib/authNavigation';
+import { passwordLengthBreach } from '@/lib/passwordPolicy';
+import { PasswordResetForm } from '@/components/auth/PasswordResetForm';
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const modeParam = searchParams.get('mode');
   const initialMode = modeParam === 'signup' ? 'signup' : 'signin';
+
+  /**
+   * The emailed password reset link lands here.
+   *
+   * better-auth redirects its /reset-password/:token callback to the
+   * `redirectTo` origin handleForgotPassword asks for — this page — carrying
+   * either `?token=<token>` or `?error=INVALID_TOKEN` when the link has
+   * expired or was already spent. Only `?mode=` was read here, so the
+   * recipient arrived at the ordinary sign-in form with no field to type a new
+   * password into and the token left dangling in the address bar: the reset
+   * mail led nowhere, although POST /api/auth/reset-password worked.
+   */
+  const resetToken = searchParams.get('token');
+  const resetLinkError = searchParams.get('error');
+
+  /**
+   * Where a successful sign-in or sign-up lands.
+   *
+   * Two sources, most explicit first: the `?next=` parameter that
+   * `buildLoginHref` writes, and the `location.state.from` that ProtectedRoute
+   * sets when it bounces an unauthenticated visitor. Both are validated by
+   * getSafeInternalPath, which refuses an absolute URL, a protocol-relative
+   * //host and /login itself — so a crafted `?next=` cannot turn this form
+   * into an open redirect.
+   *
+   * The fallback is the application root, which renders the dashboard for a
+   * signed-in user (src/pages/Home.tsx). This used to navigate to a hardcoded
+   * '/dashboard', a path with no route in src/App.tsx: the session was created
+   * and the user was then shown the 404 page, on every sign-in and every
+   * sign-up. `?next=` and `location.state` were both written by other modules
+   * and read by nobody.
+   */
+  const destination =
+    getSafeInternalPath(searchParams.get('next')) ??
+    getSafePathFromLocation(
+      (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)
+        ?.from,
+    ) ??
+    '/';
   
   const [activeTab, setActiveTab] = useState<'signin' | 'signup'>(initialMode);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [showMagicLink, setShowMagicLink] = useState(false);
   const [magicLinkSent, setMagicLinkSent] = useState(false);
+  const [passwordWasReset, setPasswordWasReset] = useState(false);
 
   const signInForm = useForm({
     initialValues: { email: '', password: '' },
@@ -32,7 +76,10 @@ export default function Login() {
     validate: {
       name: (value) => (value.length > 0 ? null : 'Name is required'),
       email: (value) => (/^\S+@\S+$/.test(value) ? null : 'Invalid email'),
-      password: (value) => (value.length >= 6 ? null : 'Password must be at least 6 characters'),
+      // Agrees with emailAndPassword.minPasswordLength on the server, which
+      // refuses a shorter password at registration. The complexity half of the
+      // policy is not applied here; see src/lib/passwordPolicy.ts.
+      password: (value) => passwordLengthBreach(value),
     },
   });
 
@@ -47,7 +94,7 @@ export default function Login() {
       if (res.error) {
         setError(res.error.message || 'Sign in failed');
       } else {
-        navigate('/dashboard');
+        navigate(destination, { replace: true });
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : 'An unexpected error occurred';
@@ -61,8 +108,16 @@ export default function Login() {
     setIsLoading(true);
     setError(null);
     try {
-      await authClient.signIn.magicLink({ email });
-      setMagicLinkSent(true);
+      // Better Auth returns a refusal as res.error rather than throwing, so
+      // the catch below never saw one: a rate-limited or undeliverable request
+      // still showed the "check your email" confirmation. Same check as
+      // handleSignIn above. See src/test/loginMagicLink.test.tsx.
+      const res = await authClient.signIn.magicLink({ email });
+      if (res.error) {
+        setError(res.error.message || 'Failed to send magic link');
+      } else {
+        setMagicLinkSent(true);
+      }
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Failed to send magic link';
       setError(message);
@@ -85,6 +140,18 @@ export default function Login() {
     }
   };
 
+  /**
+   * A spent token must not stay in the address bar: reloading or sharing that
+   * URL would otherwise reopen a reset form the server can no longer honour.
+   * Dropping the query leaves this same page on its sign-in form, which is
+   * where the new password is now used.
+   */
+  const handlePasswordReset = () => {
+    setPasswordWasReset(true);
+    setError(null);
+    navigate('/login', { replace: true });
+  };
+
   const handleSignUp = async (values: typeof signUpForm.values) => {
     setIsLoading(true);
     setError(null);
@@ -97,7 +164,7 @@ export default function Login() {
       if (res.error) {
         setError(res.error.message || 'Sign up failed');
       } else {
-        navigate('/dashboard');
+        navigate(destination, { replace: true });
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : 'An unexpected error occurred';
@@ -113,12 +180,40 @@ export default function Login() {
   // third of a phone screen.
   return (
     <Box maw={400} mx="auto" px="md" mt={{ base: 48, sm: 100 }}>
-      <Group justify="space-between" mb="lg">
-        <Title order={2}>Welcome to iCTRL</Title>
+      <Group justify="flex-end">
         <ThemeToggle />
       </Group>
+      <Stack align="center" gap="sm" mb="lg">
+        <BrandMark size={48} />
+        <Title order={2} ta="center">Welcome to iCTRL</Title>
+      </Stack>
       
-      <Tabs value={activeTab} onChange={(val) => setActiveTab(val as 'signin' | 'signup')}>
+      {passwordWasReset && (
+        <Alert color="green" mb="md">Your password has been changed. Sign in with it below.</Alert>
+      )}
+
+      {resetToken ? (
+        <PasswordResetForm token={resetToken} onComplete={handlePasswordReset} />
+      ) : resetLinkError ? (
+        <Stack>
+          <Alert color="red">
+            This password reset link has expired or has already been used. Ask for a new one
+            below.
+          </Alert>
+          <Anchor size="sm" onClick={() => navigate('/login', { replace: true })}>
+            Back to sign in
+          </Anchor>
+        </Stack>
+      ) : (
+      /* keepMounted={false} is not a detail: Mantine keeps every panel in the
+         DOM by default, so the sign-in and sign-up forms were both mounted and
+         a password manager saw two email fields and two password fields and
+         filled the wrong pair. */
+      <Tabs
+        value={activeTab}
+        onChange={(val) => setActiveTab(val as 'signin' | 'signup')}
+        keepMounted={false}
+      >
         <Tabs.List grow mb="md">
           <Tabs.Tab value="signin">Sign In</Tabs.Tab>
           <Tabs.Tab value="signup">Sign Up</Tabs.Tab>
@@ -198,6 +293,7 @@ export default function Login() {
           </form>
         </Tabs.Panel>
       </Tabs>
+      )}
     </Box>
   );
 }

@@ -39,20 +39,37 @@ export interface Profile {
 
 const orgRoleSchema = z.enum(["admin", "user", "master_admin", "read_only"]);
 
+/**
+ * Geometry is coerced rather than required to be a number, because the
+ * custom-format form writes its text inputs straight through: a saved
+ * format arrives as `{"sheet":{"width":"10","height":11}}`, mixing
+ * strings and numbers in one object. Requiring `z.number()` rejected
+ * those rows, and because the print path falls back to the first
+ * predefined format, a saved custom layout printed as Avery 5160.
+ * Coercion also heals the rows already stored that way.
+ *
+ * `z.number()` rejects NaN, so a non-numeric string still fails. A
+ * sheet, a label or a grid of zero cannot be printed, hence
+ * `positive()`; a margin or a gap of zero is ordinary, hence
+ * `nonnegative()`.
+ */
+const dimension = z.coerce.number().positive();
+const offset = z.coerce.number().nonnegative();
+
 const labelFormatSchema = z.object({
  id: z.string(),
  name: z.string(),
  unit: z.enum(["in", "mm"]),
- sheet: z.object({ width: z.number(), height: z.number() }),
- label: z.object({ width: z.number(), height: z.number() }),
- grid: z.object({ columns: z.number(), rows: z.number() }),
+ sheet: z.object({ width: dimension, height: dimension }),
+ label: z.object({ width: dimension, height: dimension }),
+ grid: z.object({ columns: dimension, rows: dimension }),
  margins: z.object({
- top: z.number(),
- bottom: z.number(),
- left: z.number(),
- right: z.number(),
+ top: offset,
+ bottom: offset,
+ left: offset,
+ right: offset,
  }),
- gap: z.object({ horizontal: z.number(), vertical: z.number() }),
+ gap: z.object({ horizontal: offset, vertical: offset }),
 });
 
 function isLabelFormatConfig(value: unknown): value is LabelFormatConfig {
@@ -167,8 +184,15 @@ function toProfile(user: MeResponse["user"]): Profile | null {
  id: user.id,
  userId: user.id,
  displayName: user.name ?? null,
- // /auth/me does not return either field yet; see api.ts.
- labelFormat: null,
+ /**
+  * GET /api/auth/me does return this (server/routes/auth.ts), and this
+  * mapper hardcoded null with a comment claiming it did not. Every
+  * consumer therefore read null: LabelFormatSettings highlighted the
+  * first predefined card whatever had been saved, and the dashboard's
+  * QR print used Avery 5160 for everyone. Validated rather than cast,
+  * because the column holds JSON written by an earlier form.
+  */
+ labelFormat: isLabelFormatConfig(user.labelFormat) ? user.labelFormat : null,
  isPlatformAdmin: false,
  };
 }
@@ -240,7 +264,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  try {
  const { error } = await authClient.signIn.email({ email, password });
  if (error) {
-   return { error: new Error(error.message || "Sign in failed") };
+ return { error: new Error(error.message || "Sign in failed") };
  }
  await loadSession();
  return { error: null };
@@ -253,7 +277,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  try {
  const { error } = await authClient.signUp.email({ email, password, name });
  if (error) {
-   return { error: new Error(error.message || "Sign up failed") };
+ return { error: new Error(error.message || "Sign up failed") };
  }
  await loadSession();
  return { error: null };
@@ -292,7 +316,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  const changePassword = useCallback(
  async (currentPassword: string, newPassword: string) => {
  try {
- await authClient.changePassword({ currentPassword, newPassword });
+ // The better-auth client resolves with { data, error } and does not
+ // throw, so the catch below never ran and this returned success for
+ // every failure: a wrong current password, the server's own policy
+ // refusal, everything. ProfileSettings then announced "Password
+ // updated successfully." signIn and signUp above read `error` the same
+ // way.
+ const { error } = await authClient.changePassword({ currentPassword, newPassword });
+ if (error) {
+ return { error: new Error(error.message || "Password change failed") };
+ }
  return { error: null };
  } catch (e: any) {
  return { error: e };
@@ -308,6 +341,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  // leftover token would keep requiresInvitationCompletion true and bounce
  // the user straight back to the accept screen.
  clearPendingInvitationToken();
+ setPendingInvitationToken(null);
  await loadSession();
  return { error: null };
  } catch (e: any) {
@@ -377,7 +411,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  const isPlatformAdmin = profile?.isPlatformAdmin || false;
  const organizationName =
  typeof currentOrg?.name === "string" ? currentOrg.name : null;
- const pendingInvitationToken = readPendingInvitationToken();
+ /**
+  * Captured once, when the provider mounts: an invitation link is always a
+  * full page load, so the query string is there to read. This used to be
+  * re-read on every render, and because reading also captures from the URL it
+  * quietly re-stored the id that acceptInvitation had just cleared — a spent
+  * token then survived in the tab and bounced the next person who signed in
+  * without a membership to the accept screen.
+  */
+ const [pendingInvitationToken, setPendingInvitationToken] = useState<string | null>(
+ readPendingInvitationToken,
+ );
  // Only a signed-in user who holds an invitation token but has no membership
  // yet is mid-flow. Without the token check an ordinary org-less user would be
  // redirected to accept-invitation forever.

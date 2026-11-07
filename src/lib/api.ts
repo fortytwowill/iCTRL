@@ -15,7 +15,17 @@ const API_BASE = import.meta.env.VITE_API_URL || '/api';
  * of being typed as present and arriving undefined.
  */
 export interface MeResponse {
- user?: { id: string; name?: string | null; email?: string | null; image?: string | null } | null;
+ user?: {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+  /**
+   * Parsed from `user.label_format` by GET /api/auth/me. Typed as unknown
+   * because the column holds free-form JSON; AuthContext validates it.
+   */
+  labelFormat?: unknown;
+ } | null;
  organization?: { id: string; name?: string | null } | null;
  membership?: { id: string; organization_id: string; user_id: string; role: string } | null;
 }

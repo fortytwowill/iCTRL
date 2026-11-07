@@ -5,6 +5,8 @@ import { admin } from "better-auth/plugins/admin";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { db } from "../../db/index.js";
 import { sendAccountEmail } from "../../lib/email.js";
+import { resolveInitialOrganizationId } from "../../lib/initial-organization.js";
+import { MIN_PASSWORD_LENGTH } from "../../lib/password-policy.js";
 import {
   DEFAULT_DEV_ORIGIN,
   parseTrustedOrigins,
@@ -24,6 +26,79 @@ if (!secret) {
 }
 
 /**
+ * The origin the browser must land on once an emailed link has been verified.
+ *
+ * APP_URL is the same variable server/routes/invitations.ts already uses for
+ * invitation accept links. Outside production the web application is a
+ * different origin from the API — this project develops on :8080 against
+ * :3101 — so the Vite dev server is the fallback there, which is the same
+ * fallback ../../lib/trusted-origins.js makes for CORS and trusted origins. In
+ * production Express serves the built SPA from the API's own origin, which is
+ * what `serverUrl` is.
+ */
+export function resolveAppOrigin({
+  appUrl,
+  serverUrl: server,
+  isProduction,
+}: {
+  appUrl: string | undefined;
+  serverUrl: string;
+  isProduction: boolean;
+}): string {
+  const configured = appUrl?.trim().replace(/\/+$/, "");
+  if (configured) {
+    return configured;
+  }
+
+  return isProduction ? server : DEFAULT_DEV_ORIGIN;
+}
+
+const appOrigin = resolveAppOrigin({
+  appUrl: process.env.APP_URL,
+  serverUrl,
+  isProduction: process.env.NODE_ENV === "production",
+});
+
+/**
+ * The query parameters better-auth resolves against its own `baseURL` before
+ * redirecting. They are the application's URLs, not the API's.
+ */
+const CALLBACK_PARAMS = [
+  "callbackURL",
+  "newUserCallbackURL",
+  "errorCallbackURL",
+] as const;
+
+/**
+ * Makes an emailed link's callback parameters absolute against the web
+ * application's origin.
+ *
+ * The magic link used to carry `callbackURL=/`, and the verify endpoint
+ * resolves a relative value against `baseURL` — the API's origin. Verification
+ * succeeded and set the session, then sent the browser to the API root, which
+ * answers 404 with a blank body that the API's `default-src 'none'` CSP then
+ * stripped of everything. Rewriting the link's host did not help, because the
+ * redirect is built from `baseURL` regardless; only an absolute `callbackURL`
+ * changes where the browser ends up.
+ *
+ * The verify endpoint itself stays on the API: it is the API that consumes the
+ * token and sets the session cookie.
+ */
+export function withAbsoluteCallbacks(url: string, origin: string): string {
+  const link = new URL(url);
+
+  for (const param of CALLBACK_PARAMS) {
+    const value = link.searchParams.get(param);
+    if (value === null) continue;
+    // An absolute value is kept as it is: `new URL` ignores the base then, so
+    // a client that already sent a full URL is not second-guessed.
+    link.searchParams.set(param, new URL(value, origin).toString());
+  }
+
+  return link.toString();
+}
+
+/**
  * Auth-trusted origins. Previously a hardcoded list of one developer's LAN and
  * tailnet addresses, which drifted out of sync with `vite.config.ts` and
  * shipped private IPs in the repository. Supply a comma-separated
@@ -32,6 +107,10 @@ if (!secret) {
  * The parsing lives in ../../lib/trusted-origins.js, shared with the CORS
  * allow-list in server/index.ts so the two cannot disagree about what the
  * variable means.
+ *
+ * The web application's own origin is trusted too: `magic-link/verify` runs an
+ * origin check on its `callbackURL`, so an APP_URL that was not on this list
+ * would make every verified sign-in redirect to an error instead.
  */
 function trustedOrigins(): string[] {
   const configured = parseTrustedOrigins(
@@ -39,16 +118,48 @@ function trustedOrigins(): string[] {
   );
 
   const origins = configured.length > 0 ? configured : [DEFAULT_DEV_ORIGIN];
-  return [...new Set([serverUrl, ...origins])];
+  return [...new Set([serverUrl, appOrigin, ...origins])];
 }
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg" }),
   baseURL: serverUrl,
   secret,
+  // Every sign-in starts with activeOrganizationId null — Better Auth leaves
+  // the choice to the application. Nothing made it, so a password or
+  // magic-link sign-in produced a session that failed `requireOrg` on every
+  // org-scoped route. One hook here covers all of them; the explicit
+  // setActiveOrganization in server/routes/auth.ts still handles joining an
+  // organisation mid-session, when no new session is created.
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => ({
+          data: {
+            ...session,
+            activeOrganizationId: await resolveInitialOrganizationId(
+              session.userId,
+            ),
+          },
+        }),
+      },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
+    // Defence in depth under the Express guard on /change-password and
+    // /reset-password (server/routes/auth.ts). That guard cannot reach an
+    // in-process `auth.api.*` caller, which never passes through Express, and
+    // Better Auth's own default minimum is 8.
+    //
+    // Length only, deliberately. The product's full policy also demands an
+    // upper-case letter, a lower-case letter and a digit, and applying that
+    // here would apply it to sign-up as well — which is a product decision
+    // about who may register, not a bug fix, and would invalidate every
+    // existing account whose password predates it. The asymmetry is recorded
+    // in MIGRATION_PLAN.md.
+    minPasswordLength: MIN_PASSWORD_LENGTH,
     // `forgetPassword: { enabled: true }` used to sit at the top level of this
     // config, where betterAuth ignored it, so Login's "Forgot password?" sent
     // nothing at all. Reset mail is this callback.
@@ -67,10 +178,14 @@ export const auth = betterAuth({
     // magic link is a plugin, and the client needs magicLinkClient() to match.
     magicLink({
       sendMagicLink: async ({ email, url }) => {
+        // The link's callbackURL was relative, so the browser was redirected
+        // to the API's own root after verifying. See withAbsoluteCallbacks.
+        const signInUrl = withAbsoluteCallbacks(url, appOrigin);
+
         await sendAccountEmail({
           to: email,
           subject: "Your iCTRL sign-in link",
-          text: `Open this link to sign in:\n\n${url}\n\nThe link can be used once and expires shortly.`,
+          text: `Open this link to sign in:\n\n${signInUrl}\n\nThe link can be used once and expires shortly.`,
         });
       },
     }),

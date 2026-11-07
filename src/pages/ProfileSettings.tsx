@@ -1,18 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Building2, Lock, Save, User as UserIcon } from "lucide-react";
-import { Card, Button, TextInput, Text, Title, Stack, Group, Skeleton, Switch } from "@mantine/core";
+import { Card, Button, TextInput, Text, Title, Stack, Group, Skeleton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useAuth } from "@/contexts/AuthContext";
+import { meetsPasswordPolicy as meetsPasswordRequirements } from "@/lib/passwordPolicy";
 import LabelFormatSettings from "@/components/profile/LabelFormatSettings";
-
-function meetsPasswordRequirements(value: string) {
-  return (
-    value.length >= 10 &&
-    /[a-z]/.test(value) &&
-    /[A-Z]/.test(value) &&
-    /\d/.test(value)
-  );
-}
 
 export default function ProfileSettings() {
   const {
@@ -108,34 +100,15 @@ export default function ProfileSettings() {
         <Text c="dimmed">Manage your account profile and security settings.</Text>
       </div>
 
-      {/* Notification Preferences */}
-      <Card withBorder>
-        <Card.Section withBorder p="md">
-          <Group gap="xs">
-            <UserIcon size={20} />
-            <Text fw={600}>Notification Preferences</Text>
-          </Group>
-          <Text size="sm" c="dimmed" mt={4}>
-            Configure how you receive inventory alerts and reports
-          </Text>
-        </Card.Section>
-        <Stack gap="md" p="md">
-          <Group justify="space-between">
-            <div>
-              <Text size="sm" fw={500}>Low Stock Alerts</Text>
-              <Text size="xs" c="dimmed">Receive notifications when items fall below reorder point</Text>
-            </div>
-            <Switch defaultChecked />
-          </Group>
-          <Group justify="space-between">
-            <div>
-              <Text size="sm" fw={500}>Scheduled Reports</Text>
-              <Text size="xs" c="dimmed">Receive automated inventory summaries via email</Text>
-            </div>
-            <Switch defaultChecked />
-          </Group>
-        </Stack>
-      </Card>
+      {/* A "Notification Preferences" card used to sit here with two switches,
+          "Low Stock Alerts" and "Scheduled Reports". Both were
+          `<Switch defaultChecked />` with no handler, no state and no request:
+          they flipped, and the old value came back on reload. Nothing in the
+          product stores a notification preference — no column, no scheduler, no
+          consumer — so the card advertised two features that do not exist. It
+          was removed rather than disabled, because a disabled switch would still
+          promise them. Restore it with the preference and its sender, not
+          before. */}
 
       <Card withBorder>
         <Card.Section withBorder p="md">

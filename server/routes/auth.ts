@@ -1,10 +1,11 @@
-import express, { Router } from 'express';
+import express, { Router, type NextFunction, type Request, type Response } from 'express';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { invitation, member, organization, user as userTable } from '../db/schema.js';
 import { requireAuth, type AuthRequest } from '../lib/auth-middleware.js';
 import { isAssignableOrgRole } from '../lib/org-roles.js';
 import { auth } from '../src/auth/index.js';
+import { z } from 'zod';
 
 const router = Router();
 
@@ -31,6 +32,112 @@ function parseJson(value: string | null): unknown {
   } catch {
     return null;
   }
+}
+
+/**
+ * The password rules this product states on the Profile Settings page.
+ *
+ * They were enforced only in the browser: `meetsPasswordRequirements` in
+ * src/pages/ProfileSettings.tsx was the only implementation. Better Auth's own
+ * endpoints are mounted wholesale in server/index.ts and apply nothing but
+ * their own minimum length, so `POST /api/auth/change-password` with
+ * `{"newPassword":"alllowercase1"}` answered 200 and stored a password the
+ * product's own stated rules reject.
+ */
+export { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from '../lib/password-policy.js';
+import { passwordPolicyBreach } from '../lib/password-policy.js';
+
+/**
+ * Applies the policy to the Better Auth endpoints that set a password from a
+ * submitted value.
+ *
+ * It lives here because this router is mounted ahead of `toNodeHandler(auth)`
+ * (see the ordering note in server/index.ts). Parsing the body on this surface
+ * is safe even though Better Auth reads the raw stream: better-call's node
+ * adapter re-serialises `req.body` when the stream has already been consumed —
+ * `getRequest` in better-call/dist/adapters/node/request.mjs — so the request
+ * still reaches Better Auth whole. auth.password-policy.test.ts asserts exactly
+ * that, through the same `getRequest`.
+ *
+ * It fails closed: a body this guard cannot read is refused rather than passed
+ * on, because a password it cannot see is a password it cannot check. Every
+ * client in this repository sends JSON, which is what `express.json()` parses.
+ *
+ * The answer mimics Better Auth's own error shape (`message`, `code`) because
+ * the caller is Better Auth's client, which reads `message`.
+ */
+function enforcePasswordPolicy(req: Request, res: Response, next: NextFunction) {
+  const body = req.body as Record<string, unknown> | undefined;
+  const breach = passwordPolicyBreach(body?.newPassword);
+
+  if (breach) {
+    res.status(400).json({ message: breach, code: 'PASSWORD_POLICY_NOT_MET' });
+    return;
+  }
+
+  next();
+}
+
+/**
+ * The two HTTP endpoints that take a new password under `newPassword`. Better
+ * Auth answers both; this router only vets the value and hands the request on.
+ *
+ * `/sign-up/email` carries its password as `password` and is deliberately not
+ * covered: the invitation flow signs an account up on the user's behalf, so the
+ * rule belongs with the rest of that flow rather than in a guard that would
+ * reject it. Covering sign-up, and every in-process `auth.api` caller that
+ * bypasses Express altogether, needs a `hooks.before` on the Better Auth
+ * instance in server/src/auth/index.ts; `passwordPolicyBreach` above is
+ * exported for it.
+ */
+router.post('/change-password', express.json(), enforcePasswordPolicy);
+router.post('/reset-password', express.json(), enforcePasswordPolicy);
+
+/**
+ * The shape `PATCH /profile` accepts.
+ *
+ * Every field used to be taken on trust. `{"name":""}` answered 200 and stored
+ * a blank display name, although the Save button in
+ * src/pages/ProfileSettings.tsx refuses to send one; and `labelFormat` went to
+ * `JSON.stringify` unchecked, so the twelve text inputs in
+ * src/components/profile/LabelFormatSettings.tsx stored their raw strings. A
+ * saved format arrived as
+ * `{"sheet":{"width":"10","height":11},"grid":{"columns":"14","rows":"15"}}`,
+ * and `{"sheet":{"width":"-5"},"grid":{"columns":"0"}}` was persisted as
+ * readily, although `LabelFormatConfig` declares numbers.
+ *
+ * The geometry rules are the ones the reader already applies —
+ * `labelFormatSchema` in src/contexts/AuthContext.tsx — so the two ends agree:
+ * coerce, because rows stored before this check still hold strings; positive
+ * for a sheet, a label and a grid, none of which can be printed at zero;
+ * non-negative for margins and gaps, where zero is ordinary.
+ */
+const dimension = z.coerce.number().positive();
+const offset = z.coerce.number().nonnegative();
+
+const labelFormatSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  unit: z.enum(['in', 'mm']),
+  sheet: z.object({ width: dimension, height: dimension }),
+  label: z.object({ width: dimension, height: dimension }),
+  grid: z.object({ columns: dimension, rows: dimension }),
+  margins: z.object({ top: offset, bottom: offset, left: offset, right: offset }),
+  gap: z.object({ horizontal: offset, vertical: offset }),
+});
+
+const profileUpdateSchema = z.object({
+  name: z.string().trim().min(1, 'Display name cannot be empty').optional(),
+  image: z.string().nullable().optional(),
+  labelFormat: labelFormatSchema.nullable().optional(),
+});
+
+/** `sheet.width: ...` — the field first, so the client can say where to look. */
+function firstIssueMessage(error: z.ZodError): string {
+  const issue = error.issues[0];
+  if (!issue) return 'Invalid request body';
+  const path = issue.path.join('.');
+  return path ? `${path}: ${issue.message}` : issue.message;
 }
 
 // GET /api/auth/me — the caller, their active organisation, and their membership
@@ -75,6 +182,15 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
           .limit(1)
       : [];
 
+    // A session keeps its activeOrganizationId after the membership row is
+    // deleted, so a removed member was still told the name of the organisation
+    // they had been removed from: the shell rendered its header while every
+    // page beneath it answered 403. The membership is what makes the active
+    // organisation real — requireOrg now checks exactly that
+    // (server/lib/auth-middleware.ts) — so without one there is no
+    // organisation to report.
+    const activeOrg = currentMember ? (currentOrg ?? null) : null;
+
     res.json({
       user: profile
         ? {
@@ -86,7 +202,7 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
             isPlatformAdmin: profile.role === 'platform_admin',
           }
         : null,
-      organization: currentOrg ?? null,
+      organization: activeOrg,
       membership: currentMember ?? null,
     });
   } catch (error) {
@@ -99,12 +215,19 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
 router.patch('/profile', express.json(), requireAuth, async (req: AuthRequest, res) => {
   try {
     const userId = req.user!.id;
-    const { name, image, labelFormat } = req.body ?? {};
+
+    const parsed = profileUpdateSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: firstIssueMessage(parsed.error) });
+    }
+    const { name, image, labelFormat } = parsed.data;
 
     const updates: Partial<typeof userTable.$inferInsert> = {};
-    if (typeof name === 'string') updates.name = name.trim();
-    if (typeof image === 'string' || image === null) updates.image = image;
+    if (name !== undefined) updates.name = name;
+    if (image !== undefined) updates.image = image;
     // Stored as text, so it round-trips through JSON on the way in and out.
+    // Stringified from the *parsed* value: that is what turns the form's "10"
+    // into 10 before it reaches the column.
     if (labelFormat !== undefined) {
       updates.labelFormat = labelFormat === null ? null : JSON.stringify(labelFormat);
     }
