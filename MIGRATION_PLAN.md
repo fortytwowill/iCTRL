@@ -151,6 +151,29 @@ redemption relies on for atomicity and that the first migration never created.
 Verified by migrating an empty PostgreSQL 16 database and diffing every table's
 columns against the working database: no drift.
 
+## Added: `locations_org_name_idx` (0002) — read before deploying
+
+`server/drizzle/0002_locations_org_name_unique.sql` adds a unique index on
+`locations (organization_id, name)`, the rule `categories` has carried since
+the first migration. `POST`/`PATCH /api/locations` now refuse a duplicate name
+with 409 (`server/routes/locations.ts`).
+
+**A database that already holds duplicate location names cannot run this
+migration**: `CREATE UNIQUE INDEX` fails, and `pnpm db:migrate` stops there.
+Find them first, and rename or merge before migrating:
+
+```sql
+SELECT organization_id, lower(name) AS name, count(*), array_agg(id)
+FROM locations
+GROUP BY organization_id, lower(name)
+HAVING count(*) > 1;
+```
+
+The index itself is case-sensitive, matching `categories`. The route's check is
+case-insensitive and therefore stricter: "Warehouse" and "warehouse" read as
+the same place to a user, so the API refuses the second one even though the
+index would accept it.
+
 ## Known, not fixed
 
 - `items.unit_value` is an `integer`, so an item worth $0.74 stores as 1 and
@@ -162,6 +185,36 @@ columns against the working database: no drift.
   solid rather than transparent under the Mantine v9 defaults. Their dark-mode
   contrast has never been checked, because the visual lane captures no contrast
   data. Low severity; distinct from the neutral-badge issue that is now fixed.
+
+## Open defect: timestamps are stored without a time zone
+
+Every `created_at` / `updated_at` column in `server/db/schema.ts` is
+`timestamp` (`timestamp without time zone`) and is written by `defaultNow()`.
+Postgres therefore stores the **database server's local wall clock** with the
+offset discarded, and the API serialises the value with a trailing `Z`. A row
+written at 06:31 MST comes back to the browser as `2026-11-06T06:31:32.830Z`,
+which is 7 hours earlier than the instant it describes.
+
+Observed consequences:
+
+- Every timestamp rendered in the input and output logs is wrong by the
+  server's UTC offset.
+- `LogPeriodPicker` converts the `GET /api/inventory/logs/date-bounds`
+  instants to local days with `parseISO` (`src/components/common/LogPeriodPicker.tsx:62-72`),
+  which is correct code given correct data. Fed a naive timestamp labelled
+  `Z`, it shifts the whole selectable span back a day in any timezone behind
+  UTC: for logs written on 6 November it reported "Available records: Nov 5 –
+  Nov 5" and rendered 6 November disabled.
+- The log date filter cannot use true instants, so
+  `getLogPeriodDayBounds` (`src/lib/logPeriod.ts`) deliberately compares bare
+  calendar days instead — both sides are then the same naive wall clock. The
+  comment there points back here.
+
+The fix is a migration changing these columns to `timestamptz`, plus a decision
+about existing rows: they must be reinterpreted in the timezone the database
+server ran in when they were written, which is only knowable by convention.
+It touches every table in the schema, so it is not a surgical change and is
+recorded here rather than attempted alongside the functional-audit fixes.
 
 ## Next actions
 

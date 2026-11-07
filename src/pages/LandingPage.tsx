@@ -29,6 +29,7 @@ import {
   SimpleGrid,
   Accordion,
 } from "@mantine/core";
+import { BrandMark } from "@/components/common/BrandMark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buildLoginHref } from "@/lib/authNavigation";
 
@@ -108,19 +109,7 @@ export default function LandingPage() {
             <Group gap="xs">
               <Anchor href="#hero" underline="never">
                 <Flex align="center" gap="xs">
-                  <Box
-                    style={{
-                      height: 40,
-                      width: 40,
-                      borderRadius: "var(--mantine-radius-xl)",
-                      backgroundColor: "var(--mantine-color-primary-filled)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Package size={20} color="var(--mantine-color-white)" />
-                  </Box>
+                  <BrandMark size={40} />
                   <Text fw={700} size="lg">iCTRL</Text>
                 </Flex>
               </Anchor>

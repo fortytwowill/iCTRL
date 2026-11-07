@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "locations_org_name_idx" ON "locations" USING btree ("organization_id","name");

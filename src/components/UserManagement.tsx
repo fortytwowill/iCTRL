@@ -39,24 +39,18 @@ export default function UserManagement() {
  const [invitationsPage, setInvitationsPage] = useState(1);
  const [invitationsPageSize, setInvitationsPageSize] = useState(DEFAULT_PAGE_SIZE);
 
- const pendingInvitationEmails = useMemo(() => {
- return new Set(
- invitations
- .filter((invitation) => invitation.status.trim().toLowerCase() === "pending")
- .map((invitation) => invitation.email.trim().toLowerCase())
- );
- }, [invitations]);
-
- const visibleUsers = useMemo(() => {
- return users.filter((orgUser) => !pendingInvitationEmails.has(orgUser.email.trim().toLowerCase()));
- }, [users, pendingInvitationEmails]);
-
- const totalUsers = visibleUsers.length;
+ // Members whose address had a pending invitation used to be filtered out of
+ // this list so that one seat was not counted twice. It hid real people: a
+ // four-member organization rendered three as soon as somebody was invited at
+ // an address that already belonged to a member. The server now refuses that
+ // invitation with 409 already_member, so a pending invitation can no longer
+ // name a member and there is nothing left to deduplicate.
+ const totalUsers = users.length;
  const userTotalPages = Math.max(1, Math.ceil(totalUsers / usersPageSize));
  const paginatedUsers = useMemo(() => {
  const start = (usersPage - 1) * usersPageSize;
- return visibleUsers.slice(start, start + usersPageSize);
- }, [visibleUsers, usersPage, usersPageSize]);
+ return users.slice(start, start + usersPageSize);
+ }, [users, usersPage, usersPageSize]);
 
  const totalInvitations = invitations.length;
  const invitationTotalPages = Math.max(1, Math.ceil(totalInvitations / invitationsPageSize));
@@ -135,13 +129,17 @@ export default function UserManagement() {
 
  const handleRoleChange = async (userId: string, newRole: UserRole) => {
  setUpdatingId(userId);
+ const previous = users;
+ // The row flips before the request resolves; a refusal restores it with the
+ // server's reason instead of waiting for the refetch to contradict it.
+ setUsers((rows) => rows.map((row) => (row.id === userId ? { ...row, role: newRole } : row)));
  const { error } = await updateUserRole(userId, newRole);
  
  if (error) {
+ setUsers(previous);
  notifications.show({ title: "Error", message: error.message, color: "red" });
  } else {
  notifications.show({ title: "Success", message: "User role updated successfully" });
- await loadUsers();
  }
  
  setUpdatingId(null);
@@ -161,13 +159,17 @@ export default function UserManagement() {
  if (!confirmed) return;
 
  setRemovingId(orgUser.id);
+ const previous = users;
+ // The row leaves the list immediately; a refusal puts it back with the
+ // reason instead of a refetch contradicting the confirm dialog.
+ setUsers((rows) => rows.filter((row) => row.id !== orgUser.id));
  const { error } = await removeUser(orgUser.id);
 
  if (error) {
+ setUsers(previous);
  notifications.show({ title: "Error", message: error.message, color: "red" });
  } else {
  notifications.show({ title: "User removed", message: `${orgUser.email} has been removed.` });
- await loadUsers();
  }
 
  setRemovingId(null);
@@ -291,7 +293,7 @@ export default function UserManagement() {
  <Skeleton key={i} height={80} width="100%" />
  ))}
  </Stack>
- ) : visibleUsers.length === 0 ? (
+ ) : users.length === 0 ? (
  <Text ta="center" py="xl" c="dimmed">
  No users found in your organization.
  </Text>
@@ -348,6 +350,10 @@ export default function UserManagement() {
  <>
  <Select
  value={orgUser.role}
+ // Mantine's Select deselects when the option already chosen is
+ // clicked, which sent null through the cast below and on to
+ // PATCH /api/users/:id/role as `{"role":null}`.
+ allowDeselect={false}
  onChange={(value) => handleRoleChange(orgUser.id, value as UserRole)}
  disabled={updatingId === orgUser.id || removingId === orgUser.id || !canWrite}
  w={{ base: "100%", sm: 128 }}
@@ -402,6 +408,11 @@ export default function UserManagement() {
  <Text size="sm" fw={500}>Initial Role</Text>
  <Select
  value={inviteRole}
+ // Without this, clicking the highlighted default option cleared the
+ // role: POST /api/invitations answered 400 "Role must be one of:
+ // admin, user, read_only" and the modal stayed open. That was the
+ // default-role path, so it was the most common invitation of all.
+ allowDeselect={false}
  onChange={(value) => setInviteRole(value as UserRole)}
  disabled={isInviting}
  data={[

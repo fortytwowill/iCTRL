@@ -96,16 +96,35 @@ export function useUpdateAIAssistantEnabled() {
       }
       return res.json();
     },
+    // The switch moves immediately; the server can still refuse it (a
+    // deployment that forbids the assistant answers 400), and the snapshot
+    // restore flips it back with the reason.
+    onMutate: async (nextEnabled) => {
+      await queryClient.cancelQueries({ queryKey: ["settings"] });
+      const previous = queryClient.getQueriesData({ queryKey: ["settings"] });
+      queryClient.setQueriesData<Record<string, unknown>>(
+        { queryKey: ["settings"] },
+        (old) => (old ? { ...old, [AI_ASSISTANT_KEY]: nextEnabled } : old),
+      );
+      return { previous };
+    },
     onSuccess: (_data, nextEnabled) => {
-      queryClient.invalidateQueries({ queryKey: ["settings"] });
       notifications.show({
         title: "Saved",
         message: nextEnabled ? "AI assistant enabled" : "AI assistant disabled",
         color: "green",
       });
     },
-    onError: (error: Error) => {
-      notifications.show({ title: "Error", message: error.message, color: "red" });
+    onError: (error: unknown, _nextEnabled, context) => {
+      context?.previous.forEach(([key, value]) => queryClient.setQueryData(key, value));
+      notifications.show({
+        title: "Error",
+        message: error instanceof Error ? error.message : String(error),
+        color: "red",
+      });
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings"] });
     },
   });
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { z } from "zod";
 import { Mail, Save } from "lucide-react";
 import {
   Alert,
@@ -27,6 +28,30 @@ import { useCanAdministerOrg } from "@/hooks/useCanWrite";
  * local Mailpit catcher and the server prefers a saved key only when one
  * exists.
  */
+/**
+ * The From address, in the two forms a mail provider accepts: a bare address,
+ * or a display name with the address in angle brackets.
+ *
+ * Nothing validated this field, so `this is not an address <<>>` was saved and
+ * outbound mail only failed later, the next time a sign-in link was sent.
+ * `PUT /api/settings/email` applies the same rule, because a disabled button is
+ * not a validation.
+ *
+ * A host with no dot — `no-reply@localhost` — is refused along with the rest: a
+ * provider will not accept it either, and a deployment with no provider key
+ * hands its mail to SMTP_URL without consulting this setting at all.
+ */
+const DISPLAY_NAME_ADDRESS = /^[^<>]*<([^<>]+)>$/;
+const FROM_ADDRESS_RULE =
+  'Must be an email address, optionally as "Name <address@domain>".';
+
+export function isUsableFromAddress(value: string): boolean {
+  const trimmed = value.trim();
+  const bracketed = DISPLAY_NAME_ADDRESS.exec(trimmed);
+  const address = (bracketed ? bracketed[1] : trimmed).trim();
+  return z.string().email().safeParse(address).success;
+}
+
 export function EmailSettingsCard() {
   const { data: config, isLoading } = useEmailSettings();
   const updateEmail = useUpdateEmailSettings();
@@ -47,7 +72,13 @@ export function EmailSettingsCard() {
 
   const hasStoredKey = Boolean(config?.hasResendApiKey);
 
+  // An empty field is not a problem to report: it clears the stored address and
+  // sends the deployment back to SMTP_URL.
+  const fromProblem =
+    from.trim() !== "" && !isUsableFromAddress(from) ? FROM_ADDRESS_RULE : null;
+
   const handleSave = () => {
+    if (fromProblem) return;
     const payload: { from?: string; resendApiKey?: string } = {};
     if (from.trim() !== (config?.from ?? "")) payload.from = from.trim();
     if (apiKey.trim()) payload.resendApiKey = apiKey.trim();
@@ -112,6 +143,7 @@ export function EmailSettingsCard() {
             setFrom(e.currentTarget.value);
             setTouched(true);
           }}
+          error={fromProblem}
           disabled={!canAdminister || isLoading}
         />
 
@@ -127,7 +159,7 @@ export function EmailSettingsCard() {
           <Button
             onClick={handleSave}
             loading={updateEmail.isPending}
-            disabled={!canAdminister}
+            disabled={!canAdminister || fromProblem !== null}
             leftSection={<Save size={16} />}
           >
             Save

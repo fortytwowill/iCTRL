@@ -20,12 +20,50 @@ import {
  * filter use, so the banner can never disagree with the table underneath it.
  * Dismissal is deliberately local and per-session: without a server resource
  * there is nowhere to record it, and silently forgetting a dismissal is far
- * better than pretending it persisted.
+ * better than pretending it persisted. It is held in sessionStorage so that
+ * "per-session" survives a reload, which component state did not.
  */
+
+/**
+ * The dashboard, with its stock filter set from the URL. This link used to
+ * point at /manage?filter=low_stock: /manage renders organisation settings,
+ * which reads no filter parameter and lists no items, so the banner's only
+ * call to action showed the user nothing.
+ *
+ * The literal mirrors STOCK_FILTER_PARAM in src/pages/Dashboard.tsx, which
+ * imports this component and so cannot be imported back from it.
+ */
+const LOW_STOCK_DASHBOARD_PATH = "/?stock=low";
+
+/**
+ * Where the per-session dismissal is kept. It was component state, so it did
+ * not even survive a page reload, and the banner came back on every refresh.
+ * sessionStorage is what "per-session" already claimed to mean: gone when the
+ * tab closes, honoured until then. Access is guarded because a browser with
+ * storage blocked throws on the property itself.
+ */
+const DISMISSED_SESSION_KEY = "low_stock_banner_dismissed";
+
+function readDismissed(): boolean {
+  try {
+    return window.sessionStorage.getItem(DISMISSED_SESSION_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberDismissed(): void {
+  try {
+    window.sessionStorage.setItem(DISMISSED_SESSION_KEY, "1");
+  } catch {
+    // A dismissal that cannot be stored is still honoured for this render.
+  }
+}
+
 export function LowStockBanner() {
   const { data: items, isLoading } = useItems();
   const { data: thresholds } = useABCThresholds();
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissed] = useState(readDismissed);
 
   const activeThresholds = thresholds ?? DEFAULT_ABC_THRESHOLDS;
 
@@ -49,7 +87,10 @@ export function LowStockBanner() {
       icon={<AlertTriangle size={20} />}
       withCloseButton
       closeButtonLabel="Dismiss low stock warning"
-      onClose={() => setDismissed(true)}
+      onClose={() => {
+        rememberDismissed();
+        setDismissed(true);
+      }}
     >
       <Stack gap={4}>
         <Text fw={600} c="yellow.7">
@@ -59,7 +100,7 @@ export function LowStockBanner() {
           Review and restock to avoid disruptions.{" "}
           <Anchor
             component={Link}
-            to="/manage?filter=low_stock"
+            to={LOW_STOCK_DASHBOARD_PATH}
             fw={600}
             c="yellow.8"
             underline="always"

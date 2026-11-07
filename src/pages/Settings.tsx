@@ -81,7 +81,7 @@ export default function Settings() {
             <Text fw={600}>Custom Settings</Text>
           </Group>
           <Text size="sm" c="dimmed" mt={4}>
-            Customize labels and naming used across InventoryCTRL
+            Customize labels and naming used across iCTRL
           </Text>
         </Card.Section>
         <Stack gap="md" p="md">

@@ -1,43 +1,63 @@
-import { useState } from "react";
-import { Button, Modal, TextInput, Stack, Text, ScrollArea, Box, Loader } from "@mantine/core";
+import { useRef, useState } from "react";
+import { Button, Modal, TextInput, Stack, Text, ScrollArea, Box } from "@mantine/core";
 import { IconRobot, IconSend } from "@tabler/icons-react";
 import { useAIAssistant } from "@/hooks/useAIAssistant";
-
-declare global {
-  interface Window {
-    puter?: {
-      ai: {
-        chat: (prompt: string) => Promise<{ message: string }>;
-      };
-    };
-  }
-}
+import { streamPuterAI } from "@/lib/puterAI";
 
 export function PuterAIAssistant() {
   const [opened, setOpened] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<{ role: "user" | "ai"; text: string }[]>([]);
   const [loading, setLoading] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
   // Both gates, and the hook is also what fetches the script now that
   // index.html no longer loads it for every deployment.
   const { enabled } = useAIAssistant();
 
   const handleSend = async () => {
-    if (!input.trim() || !window.puter) return;
-    
+    if (!input.trim()) return;
+
     const userMsg = input;
     setInput("");
-    setMessages(prev => [...prev, { role: "user", text: userMsg }]);
+    // The assistant row exists from the start and grows token by token, so the
+    // answer appears as it is generated rather than after the full payload.
+    setMessages((prev) => [...prev, { role: "user", text: userMsg }, { role: "ai", text: "" }]);
     setLoading(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
-      const response = await window.puter.ai.chat(userMsg);
-      setMessages(prev => [...prev, { role: "ai", text: response.message }]);
-    } catch (err) {
-      setMessages(prev => [...prev, { role: "ai", text: "Error connecting to Puter.js AI." }]);
+      const result = await streamPuterAI(
+        userMsg,
+        undefined,
+        (token) => {
+          setMessages((prev) => {
+            const next = [...prev];
+            const last = next.length - 1;
+            next[last] = { ...next[last], text: next[last].text + token };
+            return next;
+          });
+        },
+        controller.signal,
+      );
+      if (!result.success && !controller.signal.aborted) {
+        setMessages((prev) => {
+          const next = [...prev];
+          next[next.length - 1] = { role: "ai", text: result.message };
+          return next;
+        });
+      }
     } finally {
       setLoading(false);
+      abortRef.current = null;
     }
+  };
+
+  // Closing the modal abandons the stream instead of letting tokens pile onto
+  // a conversation nobody is reading.
+  const handleClose = () => {
+    abortRef.current?.abort();
+    setOpened(false);
   };
 
   // Nothing at all when the feature is off: a launcher that opens a panel
@@ -54,7 +74,7 @@ export function PuterAIAssistant() {
         AI Assistant
       </Button>
 
-      <Modal opened={opened} onClose={() => setOpened(false)} title="iCTRL AI Assistant" size="lg">
+      <Modal opened={opened} onClose={handleClose} title="iCTRL AI Assistant" size="lg">
         <Stack h={400}>
           <ScrollArea flex={1} p="md" bg="var(--mantine-color-body)">
             <Stack gap="md">
@@ -65,7 +85,9 @@ export function PuterAIAssistant() {
                   </Text>
                 </Box>
               ))}
-              {loading && <Loader size="sm" />}
+              {loading && (
+                <Text size="sm" c="dimmed">Thinking…</Text>
+              )}
             </Stack>
           </ScrollArea>
           

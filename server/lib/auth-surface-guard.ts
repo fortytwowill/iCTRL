@@ -25,6 +25,12 @@ import type { NextFunction, Request, Response } from "express";
  *   row lock.
  * - `list-invitations` exposes pending invitation ids and roles to any member,
  *   which `GET /api/invitations` deliberately restricts to administrators.
+ * - `get-full-organization` and `list-members` do the same thing by another
+ *   door. `getFullOrganization` answers with `members` and `invitations`
+ *   together, so any member — `read_only` included — could read every
+ *   colleague's name and email address alongside every pending invitation's
+ *   address, role, inviter and expiry. Blocking `list-invitations` while
+ *   leaving these two open closed the front door and left the side one ajar.
  * - `delete` and `update` have no counterpart in this application at all;
  *   organisation deletion cascades every domain table.
  *
@@ -41,9 +47,9 @@ import type { NextFunction, Request, Response } from "express";
  * Paths refused by the guard, relative to the `/api/auth` mount.
  *
  * Read endpoints the application might plausibly want (`set-active`, `list`,
- * `get-full-organization`, `list-members`, `get-active-member`) are left alone,
- * as are every sign-in, session, password-reset, magic-link and admin-plugin
- * route.
+ * `get-active-member`) are left alone, as are every sign-in, session,
+ * password-reset, magic-link and admin-plugin route. The two member-directory
+ * reads are not among them: see the `get-full-organization` note above.
  */
 export const BLOCKED_AUTH_SUBPATHS: readonly string[] = [
   // Invitation lifecycle: /api/invitations and
@@ -55,6 +61,11 @@ export const BLOCKED_AUTH_SUBPATHS: readonly string[] = [
   "/organization/list-invitations",
   "/organization/list-user-invitations",
   "/organization/get-invitation",
+  // Member directory reads: GET /api/users owns the member list and restricts
+  // it to administrators. getFullOrganization also returns the pending
+  // invitations, which is what list-invitations above is blocked for.
+  "/organization/get-full-organization",
+  "/organization/list-members",
   // Membership and role writes: /api/users owns these, with the assignable-role
   // list and the last-administrator rule.
   "/organization/update-member-role",
@@ -76,12 +87,27 @@ export const BLOCKED_AUTH_SUBPATHS: readonly string[] = [
 /**
  * Normalises a request path for comparison.
  *
- * Lower-cased and stripped of a trailing slash so that neither casing nor a
- * trailing slash can walk past the list. Over-blocking a near-miss spelling is
+ * Percent-decoded, lower-cased and stripped of a trailing slash, so that no
+ * spelling of the same path walks past the list. Over-blocking a near-miss is
  * the safe direction for this guard.
+ *
+ * The decode is why this is not a plain string compare. `req.path` is not
+ * decoded, so `/organization/get%2Dfull%2Dorganization` misses an exact match
+ * on the literal spelling. Today better-auth's own router does not match that
+ * spelling either, so it answers 404 anyway — but that is the router's
+ * behaviour protecting the member directory, not this guard's, and the two
+ * can drift apart in a dependency bump. A malformed escape sequence makes
+ * decodeURIComponent throw; the raw path is then compared, which still blocks
+ * every spelling the list names literally.
  */
 function normalise(path: string) {
-  const lowered = path.toLowerCase();
+  let decoded = path;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    // Malformed percent-encoding: compare what arrived.
+  }
+  const lowered = decoded.toLowerCase();
   return lowered.length > 1 && lowered.endsWith("/")
     ? lowered.slice(0, -1)
     : lowered;

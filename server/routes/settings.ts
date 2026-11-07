@@ -1,9 +1,11 @@
 import { Router, type Response } from "express";
+import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
 import { settings } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
+import { cached, invalidateCache } from "../lib/cache.js";
 import { requireOrgAdmin } from "./users.js";
 
 const router = Router();
@@ -62,14 +64,66 @@ async function readSetting(organizationId: string, key: string): Promise<unknown
   return row ? parseSettingValue(row.value) : undefined;
 }
 
-function coerceThresholds(input: unknown): { A: number; B: number; C: number } {
-  const source = (input ?? {}) as Record<string, unknown>;
-  const pick = (key: "A" | "B" | "C") => {
-    const raw = source[key];
-    const parsed = typeof raw === "number" ? raw : Number(raw);
-    return Number.isFinite(parsed) ? parsed : DEFAULT_ABC_THRESHOLDS[key];
-  };
-  return { A: pick("A"), B: pick("B"), C: pick("C") };
+/**
+ * Bounds and ordering for the ABC thresholds.
+ *
+ * Each value is the percentage of optimal inventory at which an item of that
+ * class is flagged low (`isLowStock` in src/types/inventory.ts), so a
+ * percentage outside 1..100 is not a policy at all: 0 never flags anything, and
+ * 500 flags every item holding less than five times its optimal stock. The
+ * numbers were only coerced, with no bound applied, so
+ * `POST /api/settings/abc-thresholds` with `A=500, B=-20, C=0` answered 200.
+ *
+ * The ordering rule follows from how the numbers are used rather than from the
+ * letters: a *higher* percentage flags an item sooner. A-class lines are the few
+ * high-value ones, watched most closely and run on the smallest cushion, which
+ * is why the shipped defaults rise 10/15/20 from A to C. `A=90, B=50, C=5`
+ * inverts that — every A-class item then reads as low below 90% of optimal — so
+ * A may not sit above B, nor B above C. Three equal percentages are a
+ * deliberate single policy and stay allowed.
+ */
+const MIN_THRESHOLD_PERCENT = 1;
+const MAX_THRESHOLD_PERCENT = 100;
+
+const thresholdPercent = z.coerce
+  .number({ invalid_type_error: `must be a percentage between ${MIN_THRESHOLD_PERCENT} and ${MAX_THRESHOLD_PERCENT}` })
+  .min(MIN_THRESHOLD_PERCENT, `must be at least ${MIN_THRESHOLD_PERCENT}%`)
+  .max(MAX_THRESHOLD_PERCENT, `must not exceed ${MAX_THRESHOLD_PERCENT}%`);
+
+const abcThresholdsSchema = z
+  .object({ A: thresholdPercent, B: thresholdPercent, C: thresholdPercent })
+  .superRefine((thresholds, ctx) => {
+    if (thresholds.A > thresholds.B) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Threshold A (${thresholds.A}%) must not be higher than B (${thresholds.B}%): an A-class item runs on the tightest cushion.`,
+      });
+    }
+    if (thresholds.B > thresholds.C) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Threshold B (${thresholds.B}%) must not be higher than C (${thresholds.C}%): a C-class item carries the widest cushion.`,
+      });
+    }
+  });
+
+/** `A: must not exceed 100%` — the class first, so the client can say which. */
+function firstIssueMessage(error: z.ZodError): string {
+  const issue = error.issues[0];
+  if (!issue) return "Invalid ABC thresholds";
+  const path = issue.path.join(".");
+  return path ? `${path}: ${issue.message}` : issue.message;
+}
+
+/**
+ * A stored row may predate the rule above — the endpoint used to accept
+ * `A=500, B=-20, C=0` — so a trio that breaks it is read back as the shipped
+ * default rather than handed to `isLowStock`. Wholesale, not field by field:
+ * the ordering rule is a property of the three together.
+ */
+function readableThresholds(stored: unknown): { A: number; B: number; C: number } {
+  const parsed = abcThresholdsSchema.safeParse(stored);
+  return parsed.success ? parsed.data : DEFAULT_ABC_THRESHOLDS;
 }
 
 /**
@@ -110,24 +164,30 @@ export function aiAssistantAllowedByDeployment() {
 
 router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
   try {
-    const rows = await db
-      .select({ key: settings.key, value: settings.value })
-      .from(settings)
-      .where(eq(settings.organizationId, req.organizationId!));
+    // Config data, read on nearly every page load and written rarely: served
+    // from a 30 s cache and dropped by the PUT below, so a stale answer lives
+    // at most one TTL — and none after a write.
+    const flat = await cached(`settings:${req.organizationId!}`, 30_000, async () => {
+      const rows = await db
+        .select({ key: settings.key, value: settings.value })
+        .from(settings)
+        .where(eq(settings.organizationId, req.organizationId!));
 
-    const flat: Record<string, unknown> = {};
-    for (const row of rows) {
-      if (PROTECTED_KEYS.has(row.key)) continue;
-      flat[row.key] = parseSettingValue(row.value);
-    }
+      const loaded: Record<string, unknown> = {};
+      for (const row of rows) {
+        if (PROTECTED_KEYS.has(row.key)) continue;
+        loaded[row.key] = parseSettingValue(row.value);
+      }
 
-    // Both AI keys are answered here rather than left undefined, so the client
-    // never has to guess what an absent key means. Absent organisation choice
-    // is off, which is what the Privacy page promises.
-    flat[AI_ASSISTANT_KEY] = flat[AI_ASSISTANT_KEY] === true;
-    // Written last, so a stored row of the same name cannot shadow the
-    // deployment's answer.
-    flat[AI_ASSISTANT_AVAILABLE_KEY] = aiAssistantAllowedByDeployment();
+      // Both AI keys are answered here rather than left undefined, so the client
+      // never has to guess what an absent key means. Absent organisation choice
+      // is off, which is what the Privacy page promises.
+      loaded[AI_ASSISTANT_KEY] = loaded[AI_ASSISTANT_KEY] === true;
+      // Written last, so a stored row of the same name cannot shadow the
+      // deployment's answer.
+      loaded[AI_ASSISTANT_AVAILABLE_KEY] = aiAssistantAllowedByDeployment();
+      return loaded;
+    });
 
     res.json(flat);
   } catch (error) {
@@ -191,6 +251,7 @@ router.put("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
     }
 
     await upsertSettings(req.organizationId!, entries);
+    invalidateCache(`settings:${req.organizationId!}`);
 
     const updated: Record<string, unknown> = {};
     for (const [key, value] of entries) updated[key] = value;
@@ -206,7 +267,7 @@ router.put("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
 router.get("/abc-thresholds", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
   try {
     const stored = await readSetting(req.organizationId!, ABC_THRESHOLDS_KEY);
-    res.json(stored === undefined ? DEFAULT_ABC_THRESHOLDS : coerceThresholds(stored));
+    res.json(stored === undefined ? DEFAULT_ABC_THRESHOLDS : readableThresholds(stored));
   } catch (error) {
     console.error("GET /api/settings/abc-thresholds failed", error);
     res.status(500).json({ error: "Failed to fetch ABC thresholds" });
@@ -215,8 +276,17 @@ router.get("/abc-thresholds", requireAuth, requireOrg, async (req: AuthRequest, 
 
 async function saveThresholds(req: AuthRequest, res: Response) {
   try {
-    const thresholds = coerceThresholds(req.body);
+    // `organizationId` rides along on the client's payload as a routing hint;
+    // the schema drops it, and the org always comes from the session.
+    const parsed = abcThresholdsSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: firstIssueMessage(parsed.error) });
+      return;
+    }
+
+    const thresholds = parsed.data;
     await upsertSettings(req.organizationId!, [[ABC_THRESHOLDS_KEY, thresholds]]);
+    invalidateCache(`settings:${req.organizationId!}`);
     res.json(thresholds);
   } catch (error) {
     console.error("Write to /api/settings/abc-thresholds failed", error);
@@ -241,6 +311,30 @@ const EMAIL_KEY = "email";
 interface StoredEmailConfig {
   resendApiKey?: string;
   from?: string;
+}
+
+/**
+ * The From address, in the two forms a mail provider accepts: a bare address,
+ * or a display name with the address in angle brackets.
+ *
+ * Nothing validated this field at either end, so `PUT /api/settings/email`
+ * stored `this is not an address <<>>` verbatim and outbound mail only failed
+ * later, the next time a sign-in link was sent. The same rule is applied in the
+ * browser by `isUsableFromAddress` in
+ * src/components/settings/EmailSettingsCard.tsx.
+ *
+ * A host with no dot — `no-reply@localhost` — is refused along with the rest: a
+ * provider will not accept it either, and a deployment with no provider key
+ * hands its mail to SMTP_URL without consulting this setting at all.
+ */
+const DISPLAY_NAME_ADDRESS = /^[^<>]*<([^<>]+)>$/;
+const FROM_ADDRESS_RULE =
+  'From must be an email address, optionally as "Name <address@domain>"';
+
+function isUsableFromAddress(from: string): boolean {
+  const bracketed = DISPLAY_NAME_ADDRESS.exec(from.trim());
+  const address = (bracketed ? bracketed[1] : from).trim();
+  return z.string().email().safeParse(address).success;
 }
 
 async function readEmail(organizationId: string): Promise<StoredEmailConfig> {
@@ -282,9 +376,22 @@ router.put("/email", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthR
       if (key) next.resendApiKey = key;
       else delete next.resendApiKey;
     }
-    if (typeof req.body?.from === "string") next.from = req.body.from.trim();
+    if (typeof req.body?.from === "string") {
+      const from = req.body.from.trim();
+      // An empty From clears it, which is how a deployment goes back to
+      // SMTP_URL; anything else has to be an address a provider would take.
+      if (from !== "" && !isUsableFromAddress(from)) {
+        res.status(400).json({ error: FROM_ADDRESS_RULE });
+        return;
+      }
+      next.from = from;
+    }
 
     await upsertSettings(req.organizationId!, [[EMAIL_KEY, next]]);
+    // The cached GET filters protected keys out, but the invalidation keeps
+    // the rule "a settings write drops the org's cache entry" without
+    // exceptions to remember.
+    invalidateCache(`settings:${req.organizationId!}`);
 
     // Deliberately echoes the same shape as GET: never the key itself.
     res.json({ hasResendApiKey: Boolean(next.resendApiKey), from: next.from ?? "" });

@@ -82,6 +82,44 @@ const DEFAULT_CUSTOM_FORMAT: LabelFormatConfig = {
  gap: { horizontal: 0.1, vertical: 0.1 },
 };
 
+ /**
+  * Geometry validation for the custom format.
+  *
+  * The twelve inputs below are `TextInput`s, so every one of them holds a
+  * string and the form passed them straight to the server: a saved format
+  * arrived as
+  * `{"sheet":{"width":"10","height":11},"grid":{"columns":"14","rows":"15"}}`,
+  * mixing strings and numbers, while `-5` and `0` were accepted and persisted
+  * as readily — `type="number"` only kept out non-numeric text. `useForm` had
+  * neither `validate` nor `transformValues`, although `LabelFormatConfig`
+  * declares numbers.
+  *
+  * The rules match `labelFormatSchema` in src/contexts/AuthContext.tsx and the
+  * check on `PATCH /api/auth/profile`, so the form, the write path and the
+  * reader agree: a sheet, a label and a grid must be positive, because none of
+  * them can be printed at zero; a margin or a gap may be zero but not negative.
+  */
+ const POSITIVE_MESSAGE = "Must be a number greater than 0";
+ const NON_NEGATIVE_MESSAGE = "Must be a number, 0 or more";
+
+ function toNumber(value: unknown): number {
+ if (typeof value === "number") return value;
+ const text = String(value ?? "").trim();
+ // `Number("")` is 0, so a cleared input would otherwise read as a legitimate
+ // zero, which passes the margin rule and prints a sheet nobody asked for.
+ return text === "" ? Number.NaN : Number(text);
+ }
+
+ function validatePositive(value: unknown): string | null {
+ const parsed = toNumber(value);
+ return Number.isFinite(parsed) && parsed > 0 ? null : POSITIVE_MESSAGE;
+ }
+
+ function validateNonNegative(value: unknown): string | null {
+ const parsed = toNumber(value);
+ return Number.isFinite(parsed) && parsed >= 0 ? null : NON_NEGATIVE_MESSAGE;
+ }
+
 export default function LabelFormatSettings() {
  const { profile, updateLabelFormat, isLoading } = useAuth();
  const [selectedFormatId, setSelectedFormatId] = useState<string>("5160");
@@ -89,10 +127,42 @@ export default function LabelFormatSettings() {
 
  const form = useForm<LabelFormatConfig>({
  initialValues: DEFAULT_CUSTOM_FORMAT,
+ validate: {
+ sheet: { width: validatePositive, height: validatePositive },
+ label: { width: validatePositive, height: validatePositive },
+ grid: { columns: validatePositive, rows: validatePositive },
+ margins: {
+ top: validateNonNegative,
+ bottom: validateNonNegative,
+ left: validateNonNegative,
+ right: validateNonNegative,
+ },
+ gap: { horizontal: validateNonNegative, vertical: validateNonNegative },
+ },
+ // Applied on submit, after validation has passed, so every field here is a
+ // finite number in a string's clothing.
+ transformValues: (values) => ({
+ ...values,
+ sheet: { width: toNumber(values.sheet.width), height: toNumber(values.sheet.height) },
+ label: { width: toNumber(values.label.width), height: toNumber(values.label.height) },
+ grid: { columns: toNumber(values.grid.columns), rows: toNumber(values.grid.rows) },
+ margins: {
+ top: toNumber(values.margins.top),
+ bottom: toNumber(values.margins.bottom),
+ left: toNumber(values.margins.left),
+ right: toNumber(values.margins.right),
+ },
+ gap: {
+ horizontal: toNumber(values.gap.horizontal),
+ vertical: toNumber(values.gap.vertical),
+ },
+ }),
  });
 
- const watchCols = form.getValues().grid.columns || 1;
- const watchRows = form.getValues().grid.rows || 1;
+ // Through toNumber, so a half-typed geometry reads as 1 label per sheet rather
+ // than as "NaN" in the Alert below.
+ const watchCols = toNumber(form.getValues().grid.columns) || 1;
+ const watchRows = toNumber(form.getValues().grid.rows) || 1;
 
  useEffect(() => {
  if (profile && profile.labelFormat && profile.labelFormat.id) {

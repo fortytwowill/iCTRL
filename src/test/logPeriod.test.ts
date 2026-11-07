@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { getLogPeriodBounds, parseLogDate } from '../lib/logPeriod';
+import {
+  getLogPeriodBounds,
+  getLogPeriodYearRange,
+  isLogDayWithinYears,
+  LOG_PERIOD_YEAR_PADDING,
+  parseLogDate,
+} from '../lib/logPeriod';
 
 describe('parseLogDate', () => {
   it('parses a valid YYYY-MM-DD string into local midnight', () => {
@@ -65,5 +71,47 @@ describe('getLogPeriodBounds', () => {
     const endOfDayMs = new Date('2026-01-01T23:59:59.999999Z').getTime();
     const exclusiveBound = new Date(bounds.endExclusive).getTime();
     expect(endOfDayMs).toBeLessThan(exclusiveBound);
+  });
+});
+describe('getLogPeriodYearRange', () => {
+  it('pads a single known year on both sides', () => {
+    expect(getLogPeriodYearRange([2026], 2026)).toEqual({
+      minYear: 2026 - LOG_PERIOD_YEAR_PADDING,
+      maxYear: 2026 + LOG_PERIOD_YEAR_PADDING,
+    });
+  });
+
+  it('spans the extremes of several known years', () => {
+    expect(getLogPeriodYearRange([2024, 2026, 2025], 2026)).toEqual({
+      minYear: 2024 - LOG_PERIOD_YEAR_PADDING,
+      maxYear: 2026 + LOG_PERIOD_YEAR_PADDING,
+    });
+  });
+
+  it('falls back when no year is known', () => {
+    expect(getLogPeriodYearRange([], 2030)).toEqual({
+      minYear: 2030 - LOG_PERIOD_YEAR_PADDING,
+      maxYear: 2030 + LOG_PERIOD_YEAR_PADDING,
+    });
+  });
+});
+
+describe('isLogDayWithinYears', () => {
+  const range = { minYear: 2021, maxYear: 2031 };
+
+  it('accepts the first and last day of the range', () => {
+    expect(isLogDayWithinYears('2021-01-01', range)).toBe(true);
+    expect(isLogDayWithinYears('2031-12-31', range)).toBe(true);
+  });
+
+  it('rejects days outside the range', () => {
+    expect(isLogDayWithinYears('0001-01-01', range)).toBe(false);
+    expect(isLogDayWithinYears('2020-12-31', range)).toBe(false);
+    expect(isLogDayWithinYears('2032-01-01', range)).toBe(false);
+  });
+
+  it('rejects malformed and impossible days', () => {
+    expect(isLogDayWithinYears('', range)).toBe(false);
+    expect(isLogDayWithinYears('2026-02-30', range)).toBe(false);
   });
 });

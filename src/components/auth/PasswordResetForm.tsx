@@ -1,0 +1,85 @@
+import { useState } from 'react';
+import { passwordPolicyBreach } from "@/lib/passwordPolicy";
+import { Alert, PasswordInput, Stack, Text } from '@mantine/core';
+import { useForm } from '@mantine/form';
+import { MotionButton } from '@/components/common/MotionButton';
+import { authClient } from '@/lib/authClient';
+
+/** Mirrors the floor the sign-in and sign-up forms already enforce. */
+
+interface PasswordResetFormProps {
+  /** The token better-auth put in `?token=` when it redirected the reset link. */
+  token: string;
+  /** Called once the new password is stored, so the caller can clear the token. */
+  onComplete: () => void;
+}
+
+/**
+ * The screen the emailed reset link lands on.
+ *
+ * This did not exist: the link resolved to `/login?token=<token>` and Login
+ * rendered the plain sign-in form, so there was no field to type a new
+ * password into and the token sat unused in the address bar. The endpoint
+ * behind it, POST /api/auth/reset-password, worked the whole time.
+ */
+export function PasswordResetForm({ token, onComplete }: PasswordResetFormProps) {
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const form = useForm({
+    initialValues: { newPassword: '', confirmPassword: '' },
+    validate: {
+      newPassword: (value) =>
+        passwordPolicyBreach(value),
+      // Typing a new password blind is the one place a typo locks the account
+      // out of the very credential that was being repaired.
+      confirmPassword: (value, values) =>
+        value === values.newPassword ? null : 'Passwords do not match',
+    },
+  });
+
+  const handleSubmit = async (values: typeof form.values) => {
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const res = await authClient.resetPassword({
+        newPassword: values.newPassword,
+        token,
+      });
+      if (res.error) {
+        setError(res.error.message || 'Could not set the new password');
+        return;
+      }
+      onComplete();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'An unexpected error occurred';
+      setError(message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={form.onSubmit(handleSubmit)}>
+      <Stack>
+        <Text size="sm" c="dimmed">
+          Choose a new password for your account.
+        </Text>
+        {error && <Alert color="red">{error}</Alert>}
+        <PasswordInput
+          label="New password"
+          placeholder="Your new password"
+          {...form.getInputProps('newPassword')}
+        />
+        <PasswordInput
+          label="Confirm new password"
+          placeholder="Type it again"
+          {...form.getInputProps('confirmPassword')}
+        />
+        <MotionButton type="submit" loading={isSubmitting}>
+          Set New Password
+        </MotionButton>
+      </Stack>
+    </form>
+  );
+}

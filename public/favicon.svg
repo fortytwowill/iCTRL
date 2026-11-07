@@ -1,10 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="InventoryCTRL">
-  <!-- Favicon mark: a keycap whose face is a half-stocked bin — one empty band
-       above, one filled band below. Deliberately coarser than public/logo.png:
-       solid fills only, no strokes and no 2x2 grid, so the three shapes stay
-       distinct at 16px. Vector twin of public/favicon.png. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="iCTRL">
+  <!-- Favicon mark: a keycap whose face is a 2x2 bin grid with the last cell
+       filled. Vector twin of public/favicon.png, which is generated from
+       public/logo.png, so the tab icon and the in-app brand mark are the same
+       artwork.
+
+       This replaces an earlier two-band simplification. That version was
+       deliberately coarser on the argument that a 2x2 grid muddies at 16px,
+       which is a real risk: the grid is carried here by 4px navy bars rather
+       than by thin strokes, which is the widest divider the cells can give up
+       room for and still read as four cells. If it ever does blur at 16px, the
+       fix is a wider bar, not a different mark. -->
   <rect width="64" height="64" rx="12" fill="#0E1116"/>
   <rect x="8" y="8" width="48" height="48" rx="11" fill="#2B3A67"/>
-  <rect x="14" y="13" width="36" height="17" rx="4" fill="#F5F7FA"/>
-  <rect x="14" y="34" width="36" height="17" rx="4" fill="#E8A33D"/>
+  <rect x="14" y="14" width="36" height="36" rx="7" fill="#F5F7FA"/>
+  <!-- The grid is cut out of the white face by two navy bars, so only the one
+       filled cell needs its own shape. -->
+  <rect x="30" y="18" width="4" height="28" fill="#2B3A67"/>
+  <rect x="18" y="30" width="28" height="4" fill="#2B3A67"/>
+  <rect x="34" y="34" width="12" height="12" rx="3" fill="#E8A33D"/>
 </svg>

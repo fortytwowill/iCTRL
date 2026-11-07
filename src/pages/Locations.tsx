@@ -96,7 +96,15 @@ export default function Locations() {
     if (editingLocation) {
       updateLocation.mutate({ id: editingLocation.id, ...data });
     } else {
-      createLocation.mutate({ name: data.name, address: data.address || null });
+      // is_active was collected by the form, honoured by POST /api/locations
+      // and dropped here, so a location created with the switch off was
+      // stored active and rendered the "Active" badge the user had just
+      // turned off. The edit path above always passed it; only create did not.
+      createLocation.mutate({
+        name: data.name,
+        address: data.address || null,
+        is_active: data.is_active,
+      });
     }
   };
 

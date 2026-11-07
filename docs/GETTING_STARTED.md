@@ -55,7 +55,7 @@ pnpm db:migrate    # apply it
 pnpm dev
 ```
 
-This starts both halves concurrently: Vite on port 8080 and the API on `PORT` (3000 by default). Open `http://localhost:8080`.
+This starts both halves concurrently: Vite on port 8080 and the API on `PORT` (3101 by default). Open `http://localhost:8080`.
 
 Note that `BETTER_AUTH_TRUSTED_ORIGINS` must include the origin you browse from, or auth calls will be rejected. `http://localhost:8080` is already in `.env.example`.
 

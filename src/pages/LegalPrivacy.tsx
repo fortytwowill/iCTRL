@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
-import { Package } from "lucide-react";
+import { BrandMark } from "@/components/common/BrandMark";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Card, Button, Text, Title, Group, Stack, Box, AppShell } from "@mantine/core";
+import { Card, Button, Text, Title, Group, Stack, Box } from "@mantine/core";
 import { PrivacyContent } from "@/components/legal/PrivacyContent";
 
 export default function LegalPrivacy() {
@@ -11,22 +11,9 @@ export default function LegalPrivacy() {
         <Group justify="space-between" align="center" maw={1200} mx="auto" px="md" py="md">
           <Link to="/" style={{ textDecoration: "none", color: "inherit" }}>
             <Group gap="sm">
-              <Box
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 12,
-                  backgroundColor: "var(--mantine-color-blue-filled)",
-                  color: "var(--mantine-color-white)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Package size={20} />
-              </Box>
+              <BrandMark />
               <div>
-                <Text size="sm" fw={500} c="dimmed">InventoryCTRL</Text>
+                <Text size="sm" fw={500} c="dimmed">iCTRL</Text>
                 <Text size="lg" fw={600}>Privacy Policy</Text>
               </div>
             </Group>
@@ -42,7 +29,7 @@ export default function LegalPrivacy() {
               <Text size="xs" fw={700} tt="uppercase" c="blue">Legal Policy</Text>
               <Title order={2}>Privacy Policy</Title>
               <Text size="sm" c="dimmed" maw={600}>
-                Review the current Privacy Policy for InventoryCTRL.
+                Review the current Privacy Policy for iCTRL.
               </Text>
             </Stack>
           </Card.Section>

@@ -3,20 +3,29 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 
+/**
+ * The dev server's own port, and the API it proxies to. Both are overridable
+ * so a second stack can run beside a developer's: the visual lane starts its
+ * own web and API pair, and with the ports fixed it could not run at all
+ * while `pnpm dev` held 8080 and 3101.
+ */
+const WEB_PORT = Number(process.env.VITE_WEB_PORT ?? 8080);
+const API_PROXY_TARGET = process.env.VITE_API_PROXY_TARGET ?? "http://localhost:3101";
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
  server: {
  host: "::",
  allowedHosts: ['localhost', '192.168.1.69', '192.168.1.77', '100.96.105.10'],
- port: 8080,
+ port: WEB_PORT,
  hmr: {
  overlay: false,
- clientPort: 8080,
+ clientPort: WEB_PORT,
  protocol: 'ws',
  },
  proxy: {
  '/api': {
- target: "http://localhost:3101",
+ target: API_PROXY_TARGET,
  changeOrigin: true,
  },
  },

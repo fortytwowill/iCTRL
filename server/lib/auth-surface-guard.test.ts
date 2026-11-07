@@ -90,6 +90,16 @@ describe("blockReimplementedAuthRoutes", () => {
     expect(BLOCKED_AUTH_SUBPATHS).toContain("/organization/delete");
   });
 
+  it("blocks the member and invitation reads that bypass the admin-only routes", async () => {
+    // getFullOrganization returns `members` AND `invitations`, so leaving it
+    // open handed any member — read_only included — every colleague's name and
+    // email plus every pending invitation's address, role and inviter. That is
+    // exactly what /organization/list-invitations is on this list to prevent,
+    // and what GET /api/invitations restricts to administrators.
+    expect(BLOCKED_AUTH_SUBPATHS).toContain("/organization/get-full-organization");
+    expect(BLOCKED_AUTH_SUBPATHS).toContain("/organization/list-members");
+  });
+
   it("ignores case and a trailing slash, which the matcher must not be fooled by", async () => {
     await withServer(async (call, reached) => {
       for (const variant of [
@@ -104,6 +114,42 @@ describe("blockReimplementedAuthRoutes", () => {
     });
   });
 
+  it("decodes the path, so a percent-encoded spelling cannot walk past", async () => {
+    await withServer(async (call, reached) => {
+      for (const variant of [
+        // Each is a blocked path with its hyphens percent-encoded. `req.path`
+        // is not decoded, so an exact string compare misses every one of them
+        // and the member directory's only remaining guard would be whatever
+        // better-auth's own router happens to do with that spelling.
+        "/organization/get%2Dfull%2Dorganization",
+        "/organization/list%2Dmembers",
+        "/organization/remove%2Dmember",
+        "/ORGANIZATION/LIST%2DINVITATIONS/",
+      ]) {
+        const response = await call(`/api/auth${variant}`);
+        expect(response.status, variant).toBe(404);
+      }
+      expect(reached).toEqual([]);
+    });
+  });
+
+  it("does not fall over on a malformed escape sequence", async () => {
+    await withServer(async (call, reached) => {
+      // decodeURIComponent throws on a stray '%'. The guard catches that and
+      // compares the raw path, so the request is handled rather than turned
+      // into a 500. This spelling is a different path from anything on the
+      // list — better-auth answers it 404 itself — so passing it through is
+      // the correct outcome; the point is that the guard neither throws nor
+      // stops refusing the real one.
+      const malformed = await call("/api/auth/organization/list-members%");
+      expect(malformed.status, "the guard threw on a malformed escape").not.toBe(500);
+
+      const literal = await call("/api/auth/organization/list-members");
+      expect(literal.status).toBe(404);
+      expect(reached).toEqual(["/organization/list-members%"]);
+    });
+  });
+
   it("leaves sign-in, session and the app's own auth routes untouched", async () => {
     await withServer(async (call, reached) => {
       for (const allowed of [
@@ -115,14 +161,12 @@ describe("blockReimplementedAuthRoutes", () => {
         "/admin/list-users",
         "/organization/set-active",
         "/organization/list",
-        "/organization/get-full-organization",
-        "/organization/list-members",
         "/me",
       ]) {
         const response = await call(`/api/auth${allowed}`);
         expect(response.status, allowed).toBe(200);
       }
-      expect(reached).toHaveLength(11);
+      expect(reached).toHaveLength(9);
     });
   });
 });

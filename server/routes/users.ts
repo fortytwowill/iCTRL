@@ -136,11 +136,23 @@ async function countOtherOrgAdmins(
   return rows.length;
 }
 
-router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res) => {
+/**
+ * The member directory. Administrators only, like the two routes below that
+ * consume the membership ids it hands out.
+ *
+ * It used to mount `requireAuth` and `requireOrg` alone, so any member could
+ * enumerate every colleague's membership id, name, email address and role.
+ * `UserManagement` is the only caller and is already behind `isMasterAdmin`,
+ * so nothing in the UI loses a capability here.
+ */
+router.get("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthRequest, res) => {
   try {
     const members = await selectOrgMembers()
       .where(eq(member.organizationId, req.organizationId!))
-      .orderBy(member.createdAt);
+      // Bounded by the org's own headcount, capped so no client can pull an
+      // unbounded table.
+      .orderBy(member.createdAt)
+      .limit(1000);
 
     res.json(members);
   } catch (error) {

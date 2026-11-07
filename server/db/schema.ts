@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   pgTable,
   text,
@@ -7,6 +7,7 @@ import {
   index,
   uniqueIndex,
   integer,
+  check,
 } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
@@ -244,6 +245,12 @@ export const locations = pgTable('locations', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()).notNull(),
 }, (table) => ({
+  // Same rule `categories` has always had: a name is how a location is
+  // identified everywhere it is displayed, so two of them inside one
+  // organisation cannot be told apart. The route checks first and answers 409
+  // (server/routes/locations.ts); this index is what makes the rule true even
+  // for a caller that races it.
+  orgNameIdx: uniqueIndex('locations_org_name_idx').on(table.organizationId, table.name),
   orgIdx: index('locations_org_idx').on(table.organizationId),
 }));
 
@@ -286,6 +293,15 @@ export const items = pgTable('items', {
   // organisations, which is also what the scanner lookup assumes.
   orgCodeIdx: uniqueIndex('items_org_code_idx').on(table.organizationId, table.itemCode),
   orgIdx: index('items_org_idx').on(table.organizationId),
+  // DELETE /api/locations/:id checks what still points here before refusing,
+  // and the location filter narrows by this pair.
+  orgLocationIdx: index('items_org_location_idx').on(table.organizationId, table.locationId),
+  // GET /api/inventory/categories walks the distinct category values per org.
+  orgCategoryIdx: index('items_org_category_idx').on(table.organizationId, table.category),
+  // Backstop for the application checks in server/routes/inventory.ts: no
+  // route writes a negative amount, and a bug that tried would now fail its
+  // transaction instead of storing it.
+  amountNonNegative: check('items_amount_nonnegative', sql`${table.amount} >= 0`),
 }));
 
 // Append-only ledger. Rows are never updated in place by stock movements; an
@@ -299,12 +315,24 @@ export const transactionLogs = pgTable('transaction_logs', {
   quantity: integer('quantity').notNull(),
   // 'checkout' | 'restock' — which side of the ledger the row sits on.
   transactionType: text('transaction_type').notNull(),
-  // 'added_item' | 'restock' | 'checkout' | 'return' — the finer reason.
+  // 'added_item' | 'restock' | 'checkout' | 'return' | 'adjustment_in' |
+  // 'adjustment_out' — the finer reason. The two adjustment types are written
+  // when an item's amount is corrected directly (PATCH
+  // /api/inventory/items/:code) and keep a correction from being read back as
+  // a restock or a checkout.
   entryType: text('entry_type'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => ({
   orgCreatedIdx: index('transaction_logs_org_created_idx').on(table.organizationId, table.createdAt),
   orgItemIdx: index('transaction_logs_org_item_idx').on(table.organizationId, table.itemCode),
+  // The outstanding-balance read (POST /return, PATCH /logs/:id) and the
+  // returns/allocations grouping both filter (org, item) and slice by
+  // project; this index keeps that scan to the item's own rows.
+  orgItemProjectIdx: index('transaction_logs_org_item_project_idx').on(
+    table.organizationId,
+    table.itemCode,
+    table.projectId,
+  ),
 }));
 
 // Generic per-organisation key-value store. `value` is JSON text so a setting

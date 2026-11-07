@@ -1,4 +1,7 @@
 import 'dotenv/config';
+import compression from 'compression';
+import { startTracing } from './lib/tracing.js';
+import { recordRequestDuration, startDurationLogging } from './lib/request-metrics.js';
 import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
@@ -20,6 +23,10 @@ import bugReportsRouter from './routes/bug-reports.js';
 
 const app = express();
 const PORT = process.env.PORT || 3101;
+
+// Tracing first, so the http instrumentation wraps the listen call below.
+startTracing();
+startDurationLogging();
 
 /**
  * The browser talks to this API through the Vite dev proxy (and, in
@@ -49,6 +56,21 @@ if (isProduction && allowedOrigins.length === 0) {
       'than this API.',
   );
 }
+
+// gzip/br for every text response, API included: the logs and items payloads
+// are JSON-heavy and compress several-fold, and applying it before the routes
+// means every handler inherits it. Cookies and already-compressed binaries are
+// left alone by the filter.
+app.use(compression());
+
+// Every response reports how long the whole handler chain took — routes,
+// database work and external calls alike. This is what the 60 s P95/P99 log
+// line summarises, and how a slow dependency gets noticed at all.
+app.use((_req, res, next) => {
+  const startedAt = Date.now();
+  res.on('finish', () => recordRequestDuration(Date.now() - startedAt));
+  next();
+});
 
 app.use(
   cors({
@@ -112,8 +134,22 @@ if (process.env.NODE_ENV === 'production') {
   // from. Express 5 dropped the bare '*' route pattern — it throws at startup
   // — so the SPA fallback is a middleware rather than a wildcard GET.
   const distDir = path.resolve(process.cwd(), 'dist');
-  app.use(express.static(distDir));
+  // Vite fingerprints everything under /assets, so their names change with
+  // their content: they can be cached forever, and repeat visits skip the
+  // revalidation round-trip entirely.
+  app.use(
+    '/assets',
+    express.static(path.join(distDir, 'assets'), { immutable: true, maxAge: '1y' }),
+  );
+  // index.html and anything else in dist must revalidate on every load, or a
+  // deploy would hand out HTML that references already-gone chunk names.
+  app.use(
+    express.static(distDir, {
+      setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache'),
+    }),
+  );
   app.use((_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(distDir, 'index.html'));
   });
 }

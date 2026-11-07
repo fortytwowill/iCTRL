@@ -1,17 +1,18 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
- IconPackage, IconQrcode, IconClipboardList, IconSettings,
-  IconArrowDownLeft, IconArrowUpRight, IconChevronDown, IconMenu2, IconLogout,
-  IconUser, IconMapPin, IconBox, IconCalendarClock, IconScan, IconBug,
+  IconPackage, IconClipboardList, IconSettings,
+  IconArrowDownLeft, IconArrowUpRight, IconChevronDown, IconLogout,
+  IconUser, IconMapPin, IconScan, IconBug,
 } from "@tabler/icons-react";
 import {
   AppShell, Burger, Group, UnstyledButton, Text, Menu, Divider,
   ScrollArea, NavLink as MantineNavLink, Box, Avatar,
 } from "@mantine/core";
-import { useDisclosure, useMediaQuery } from "@mantine/hooks";
+import { useDisclosure } from "@mantine/hooks";
 import { useAuth } from "@/contexts/AuthContext";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { BrandMark } from "@/components/common/BrandMark";
 import { BugReportDialog } from "@/components/bug-report/BugReportDialog";
 import motionClasses from "@/components/ui/motion.module.css";
 
@@ -40,7 +41,6 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   const { signOut, user, profile, isAdmin, isReadOnly } = useAuth();
   const [mobileOpened, { toggle: toggleMobile }] = useDisclosure();
   const [bugReportOpen, setBugReportOpen] = useState(false);
-  const isMobile = useMediaQuery("(max-width: 768px)");
 
   const isLogsActive = location.pathname.startsWith("/logs");
   const isSettingsActive = location.pathname === "/manage" || location.pathname === "/configurations";
@@ -230,9 +230,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           <Group gap="md">
             <Burger opened={mobileOpened} onClick={toggleMobile} hiddenFrom="sm" size="sm" />
             <Link to="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
- <Box style={{ height: 32, width: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--mantine-radius-lg)', backgroundColor: 'var(--mantine-color-blue-6)' }}>
-                <IconPackage size={20} color="white" />
-              </Box>
+              <BrandMark size={32} />
               <Text size="lg" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>iCTRL</Text>
             </Link>
           </Group>

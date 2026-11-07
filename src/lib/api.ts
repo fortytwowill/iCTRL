@@ -15,7 +15,17 @@ const API_BASE = import.meta.env.VITE_API_URL || '/api';
  * of being typed as present and arriving undefined.
  */
 export interface MeResponse {
- user?: { id: string; name?: string | null; email?: string | null; image?: string | null } | null;
+ user?: {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+  /**
+   * Parsed from `user.label_format` by GET /api/auth/me. Typed as unknown
+   * because the column holds free-form JSON; AuthContext validates it.
+   */
+  labelFormat?: unknown;
+ } | null;
  organization?: { id: string; name?: string | null } | null;
  membership?: { id: string; organization_id: string; user_id: string; role: string } | null;
 }
@@ -53,9 +63,17 @@ export interface InviteResult {
  invitation?: OrganizationInvitation;
 }
 
+/**
+ * Bound on every API call: a hung server or dead connection must surface as an
+ * error the UI can show, not a spinner that never ends. A caller that manages
+ * its own cancellation passes a `signal`, which then replaces this default.
+ */
+const REQUEST_TIMEOUT_MS = 15_000;
+
 async function fetchAuth<T>(url: string, options?: RequestInit): Promise<T> {
  const res = await fetch(`${API_BASE}${url}`, {
  ...options,
+ signal: options?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
  headers: {
  'Content-Type': 'application/json',
  ...options?.headers,

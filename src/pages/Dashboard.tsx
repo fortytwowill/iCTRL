@@ -1,4 +1,5 @@
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Search,
   Package,
@@ -59,11 +60,92 @@ import { LowStockBanner } from "@/components/common/LowStockBanner";
 
  const DASHBOARD_VIEWED_SESSION_KEY = "analytics_dashboard_viewed";
 
+/**
+ * The stock filter is the one filter kept in the URL, because other parts of
+ * the app link to a stocked-down dashboard: the low-stock banner's "View
+ * items" link used to point at /manage?filter=low_stock, a route that renders
+ * organisation settings and reads no such parameter, so the only call to
+ * action on that banner showed no items at all.
+ */
+export const STOCK_FILTER_PARAM = "stock";
+
+/** The values the item filter below actually implements. */
+const STOCK_FILTER_VALUES: readonly string[] = [
+  "all",
+  "ok",
+  "low",
+  "out",
+  "overstock",
+];
+
+/**
+ * A clearable Mantine Select hangs a 22px clear button in its right section.
+ * Below this width that button covers the horizontal centre of the input, so
+ * a click aimed at the middle of the control cleared the filter instead of
+ * opening the list. The ABC select was 100px wide and did exactly that.
+ */
+export const MIN_CLEARABLE_SELECT_WIDTH = 120;
+
+export const FILTER_SELECT_WIDTHS = {
+  category: 140,
+  abc: 140,
+  stock: 120,
+  location: 140,
+} as const;
+
+export interface ItemFilterState {
+  search: string;
+  categoryFilter: string;
+  abcFilter: string;
+  stockFilter: string;
+  locationFilter: string;
+}
+
+/**
+ * Whether anything is narrowing the item list, which decides between the
+ * no-match and the empty-inventory message. Both the table and the grid read
+ * it from here: they each had their own copy of the test and both omitted
+ * locationFilter, so filtering to a location with no items told the user
+ * their inventory was empty while it held thirty items.
+ *
+ * "all" is every select's own "no filter" option, so it does not count.
+ */
+export function hasActiveItemFilters({
+  search,
+  categoryFilter,
+  abcFilter,
+  stockFilter,
+  locationFilter,
+}: ItemFilterState): boolean {
+  return [categoryFilter, abcFilter, stockFilter, locationFilter].some(
+    (value) => Boolean(value) && value !== "all",
+  ) || Boolean(search.trim());
+}
+
 export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [abcFilter, setAbcFilter] = useState<string>("");
-  const [stockFilter, setStockFilter] = useState<string>("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const stockFilterParam = searchParams.get(STOCK_FILTER_PARAM) ?? "";
+  // The URL is external input. An unrecognised value would otherwise sit in
+  // the Select and match nothing, with no way for the user to see why.
+  const stockFilter = STOCK_FILTER_VALUES.includes(stockFilterParam)
+    ? stockFilterParam
+    : "";
+  const setStockFilter = useCallback(
+    (value: string) => {
+      const next = new URLSearchParams(searchParams);
+      if (value) {
+        next.set(STOCK_FILTER_PARAM, value);
+      } else {
+        next.delete(STOCK_FILTER_PARAM);
+      }
+      // replace: clearing a filter should not leave a step in the back stack.
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
   const [locationFilter, setLocationFilter] = useState<string>("");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
@@ -177,6 +259,14 @@ export default function Dashboard() {
     return { total, lowStock, outOfStock, overstock, totalValue };
   }, [items, activeThresholds]);
 
+  const filtersActive = hasActiveItemFilters({
+    search,
+    categoryFilter,
+    abcFilter,
+    stockFilter,
+    locationFilter,
+  });
+
   const totalFilteredItems = filteredItems?.length ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalFilteredItems / pageSize));
   const paginatedItems = useMemo(() => {
@@ -196,9 +286,11 @@ export default function Dashboard() {
     [paginatedItems, selectedItemCodes],
   );
 
+  // locationFilter used to be missing here, so filtering by location while on
+  // page 3 left the user on an out-of-range page of the new, shorter list.
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, categoryFilter, abcFilter, stockFilter]);
+  }, [search, categoryFilter, abcFilter, stockFilter, locationFilter]);
 
   useEffect(() => {
     const hasTrackedInSession =
@@ -673,9 +765,23 @@ export default function Dashboard() {
     { value: "overstock", label: "Overstock" },
   ];
 
+  /**
+   * `is_active` false means retired: the location stays for history but is not
+   * offered for new work (server/db/schema.ts). This filter listed retired
+   * locations as ordinary choices, which was the only place outside the
+   * Locations page where the flag had any effect at all — none.
+   *
+   * A retired location still appears while it is the current selection, so an
+   * active filter never silently widens to every location.
+   */
   const locationData = [
     { value: "all", label: "All Locations" },
-    ...(locations?.map((loc) => ({ value: loc.id, label: loc.name })) ?? []),
+    ...(locations ?? [])
+      .filter((loc) => loc.is_active || loc.id === locationFilter)
+      .map((loc) => ({
+        value: loc.id,
+        label: loc.is_active ? loc.name : `${loc.name} (retired)`,
+      })),
   ];
 
   return (
@@ -722,7 +828,9 @@ export default function Dashboard() {
           {/* Serial/Batch, Purchase Orders, Bundles and Reports used to sit
               here. None of them has a page or a server route, so every one
               dropped the user on the 404 screen. */}
-          <Button component="a" href="/locations" variant="default">
+          {/* A plain anchor here reloaded the document: auth was re-fetched,
+              the query cache dropped and every dashboard filter lost. */}
+          <Button component={Link} to="/locations" variant="default">
             Locations
           </Button>
           <PuterAIAssistant />
@@ -846,7 +954,7 @@ export default function Dashboard() {
             data={categoryData}
             placeholder="Category"
             clearable
-            style={{ width: 140 }}
+            style={{ width: FILTER_SELECT_WIDTHS.category }}
           />
           <Select
             value={abcFilter || null}
@@ -854,7 +962,7 @@ export default function Dashboard() {
             data={abcData}
             placeholder="ABC"
             clearable
-            style={{ width: 100 }}
+            style={{ width: FILTER_SELECT_WIDTHS.abc }}
           />
           <Select
             value={stockFilter || null}
@@ -862,7 +970,7 @@ export default function Dashboard() {
             data={stockData}
             placeholder="Stock"
             clearable
-            style={{ width: 120 }}
+            style={{ width: FILTER_SELECT_WIDTHS.stock }}
           />
           <Select
             value={locationFilter || null}
@@ -870,7 +978,7 @@ export default function Dashboard() {
             data={locationData}
             placeholder="Location"
             clearable
-            style={{ width: 140 }}
+            style={{ width: FILTER_SELECT_WIDTHS.location }}
           />
 
           <Group gap={0}>
@@ -1030,7 +1138,7 @@ export default function Dashboard() {
                       py="xl"
                       c="dimmed"
                     >
-                      {search || categoryFilter || abcFilter || stockFilter
+                      {filtersActive
                         ? "No items match your filters"
                         : "No items in inventory"}
                     </Table.Td>
@@ -1161,7 +1269,7 @@ export default function Dashboard() {
           ) : totalFilteredItems === 0 ? (
             <Card withBorder padding="xl" radius="md" ta="center">
               <Text c="dimmed">
-                {search || categoryFilter || abcFilter || stockFilter
+                {filtersActive
                   ? "No items match your filters"
                   : "No items in inventory"}
               </Text>

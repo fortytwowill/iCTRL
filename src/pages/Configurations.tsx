@@ -7,6 +7,49 @@ import UserManagement from "@/components/UserManagement";
 import { EmailSettingsCard } from "@/components/settings/EmailSettingsCard";
 import { useCanAdministerOrg } from "@/hooks/useCanWrite";
 
+/**
+ * The rule the three ABC thresholds have to satisfy, or null when they do.
+ *
+ * Each value is the percentage of optimal inventory at which an item of that
+ * class is flagged low (`isLowStock` in src/types/inventory.ts), so a higher
+ * percentage flags sooner. A-class lines are the few high-value ones, watched
+ * most closely and run on the smallest cushion, which is why the shipped
+ * defaults rise 10/15/20 from A to C.
+ *
+ * The inputs declared `min={1} max={100}` and nothing else, so `A=90, B=50,
+ * C=5` saved happily and every A-class item then read as low below 90% of
+ * optimal. The ordering is therefore checked here as well, and equal
+ * percentages are left alone: three of the same number is a deliberate single
+ * policy, not an inversion.
+ *
+ * `POST /api/settings/abc-thresholds` applies the same bounds and the same
+ * ordering, because a disabled button is not a validation.
+ */
+const MIN_THRESHOLD_PERCENT = 1;
+const MAX_THRESHOLD_PERCENT = 100;
+
+export function describeThresholdProblem(thresholds: ABCThresholds): string | null {
+  for (const curve of ["A", "B", "C"] as const) {
+    const value = thresholds[curve];
+    if (
+      !Number.isFinite(value) ||
+      value < MIN_THRESHOLD_PERCENT ||
+      value > MAX_THRESHOLD_PERCENT
+    ) {
+      return `Threshold ${curve} must be between ${MIN_THRESHOLD_PERCENT}% and ${MAX_THRESHOLD_PERCENT}%.`;
+    }
+  }
+
+  if (thresholds.A > thresholds.B) {
+    return `Threshold A (${thresholds.A}%) must not be higher than B (${thresholds.B}%): an A-class item runs on the tightest cushion.`;
+  }
+  if (thresholds.B > thresholds.C) {
+    return `Threshold B (${thresholds.B}%) must not be higher than C (${thresholds.C}%): a C-class item carries the widest cushion.`;
+  }
+
+  return null;
+}
+
 export default function Configurations() {
   const { canAdminister } = useCanAdministerOrg();
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
@@ -31,7 +74,10 @@ export default function Configurations() {
     }
   }, [projectLabel]);
 
+  const thresholdProblem = describeThresholdProblem(formData);
+
   const handleSaveThresholds = () => {
+    if (thresholdProblem) return;
     updateThresholds.mutate(formData);
   };
   
@@ -97,8 +143,11 @@ export default function Configurations() {
                     ))}
                   </Group>
                 )}
+                {thresholdProblem && (
+                  <Text size="sm" c="red">{thresholdProblem}</Text>
+                )}
                 <Group justify="flex-end" pt="xs">
-                  <Button onClick={handleSaveThresholds} disabled={updateThresholds.isPending || !canAdminister} size="sm" leftSection={<Save size={16} />}>
+                  <Button onClick={handleSaveThresholds} disabled={updateThresholds.isPending || !canAdminister || thresholdProblem !== null} size="sm" leftSection={<Save size={16} />}>
                     {updateThresholds.isPending ? "Saving..." : "Save Thresholds"}
                   </Button>
                 </Group>
@@ -138,7 +187,7 @@ export default function Configurations() {
                 <Building2 size={20} />
                 <Text fw={600}>Custom Settings</Text>
               </Group>
-              <Text size="sm" c="dimmed" mt={4}>Customize labels and naming used across InventoryCTRL</Text>
+              <Text size="sm" c="dimmed" mt={4}>Customize labels and naming used across iCTRL</Text>
             </Card.Section>
             <Stack gap="md" p="md">
               {isLoading ? (
