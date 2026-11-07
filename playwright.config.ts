@@ -20,8 +20,15 @@ import { defineConfig, devices } from "@playwright/test";
  * run can never touch real data or a real secret.
  */
 
-const WEB_PORT = 8080;
-const API_PORT = 3101;
+/**
+ * The lane starts its own web and API pair. The ports are overridable so a
+ * run does not collide with a developer's own `pnpm dev`, which holds 8080
+ * and 3101: Playwright refuses to start a server on a port already in use,
+ * and reusing whatever is listening would point the lane at an unknown
+ * database.
+ */
+const WEB_PORT = Number(process.env.VISUAL_WEB_PORT ?? 8080);
+const API_PORT = Number(process.env.VISUAL_API_PORT ?? 3101);
 const WEB_URL = `http://127.0.0.1:${WEB_PORT}`;
 
 /**
@@ -88,6 +95,28 @@ export default defineConfig({
       dependencies: ["setup"],
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } },
     },
+    /**
+     * Behaviour, not paint. These specs each bootstrap their own account and
+     * organisation and then write — creating locations, removing members,
+     * returning stock — so they take an empty storage state rather than the
+     * shared signed-in one, and they do not depend on the setup project.
+     *
+     * They are the committed form of the functional audit's browser checks.
+     * Everything here is a defect no unit test could reach: authorisation
+     * across two live sessions, a Mantine dropdown that jsdom renders
+     * `display: none`, and a date filter whose bug needs a real Postgres to
+     * have written a real timestamp.
+     */
+    {
+      name: "behaviour",
+      testMatch: /behaviour\/.*\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1440, height: 900 },
+        storageState: { cookies: [], origins: [] },
+        screenshot: "only-on-failure",
+      },
+    },
     // One project per width, running only the cases tagged @responsive. Running
     // the whole file at every width would multiply the light/dark matrix by
     // four as well, turning a lane that finishes into one nobody waits for.
@@ -110,12 +139,20 @@ export default defineConfig({
       env: serverEnv,
     },
     {
-      command: "pnpm exec vite",
+      // --strictPort so a port clash fails here, loudly, instead of moving the
+      // dev server to 8081 where baseURL would no longer reach it.
+      command: `pnpm exec vite --port ${WEB_PORT} --strictPort`,
       url: WEB_URL,
       reuseExistingServer: false,
       timeout: 60_000,
       stdout: "pipe",
       stderr: "pipe",
+      env: {
+        VITE_WEB_PORT: String(WEB_PORT),
+        // The browser calls /api on the web origin; this is what forwards it
+        // to the API this lane started, not to whatever holds 3101.
+        VITE_API_PROXY_TARGET: `http://localhost:${API_PORT}`,
+      },
     },
   ],
 });

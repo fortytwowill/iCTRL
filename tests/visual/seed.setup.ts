@@ -28,22 +28,30 @@ export const STATE_PATH = "test-results/visual/state.json";
  * request context does not, so the seed supplies it. It has to match an entry
  * in BETTER_AUTH_TRUSTED_ORIGINS, which playwright.config.ts sets from the
  * same base URL.
+ *
+ * Read from the baseURL fixture rather than written down here: the lane's
+ * ports are overridable (VISUAL_WEB_PORT), and a hardcoded origin fails every
+ * run on any other port with "INVALID_ORIGIN" — from the seed, before a
+ * single spec gets to say anything.
  */
-const ORIGIN = "http://127.0.0.1:8080";
-const JSON_HEADERS = { Origin: ORIGIN, "Content-Type": "application/json" };
+const FALLBACK_ORIGIN = "http://127.0.0.1:8080";
 
-function post(api: APIRequestContext, path: string, data: unknown) {
-  return api.post(path, { headers: JSON_HEADERS, data });
+function post(api: APIRequestContext, path: string, data: unknown, origin: string) {
+  return api.post(path, {
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    data,
+  });
 }
 
-setup("seed a signed-in organisation", async ({ page }) => {
+setup("seed a signed-in organisation", async ({ page, baseURL }) => {
+  const origin = baseURL ?? FALLBACK_ORIGIN;
   // The page's own request context is used rather than the bare `request`
   // fixture, so the session cookie lands in the storage state that the route
   // project reuses.
   await page.goto("/login");
   const api = page.request;
 
-  const signUp = await post(api, "/api/auth/sign-up/email", ACCOUNT);
+  const signUp = await post(api, "/api/auth/sign-up/email", ACCOUNT, origin);
   // A re-run against a database that already holds the account is fine; the
   // sign-in below is what the session actually depends on.
   expect(
@@ -51,18 +59,22 @@ setup("seed a signed-in organisation", async ({ page }) => {
     `sign-up returned ${signUp.status()}: ${await signUp.text()}`,
   ).toBe(true);
 
-  const signIn = await post(api, "/api/auth/sign-in/email", {
-    email: ACCOUNT.email,
-    password: ACCOUNT.password,
-  });
+  const signIn = await post(
+    api,
+    "/api/auth/sign-in/email",
+    { email: ACCOUNT.email, password: ACCOUNT.password },
+    origin,
+  );
   expect(signIn.status(), await signIn.text()).toBe(200);
 
   let organizations = await listOrganizations(api);
   if (organizations.length === 0) {
-    const created = await post(api, "/api/auth/organization/create", {
-      name: "Audit Depot",
-      slug: `audit-depot-${Date.now()}`,
-    });
+    const created = await post(
+      api,
+      "/api/auth/organization/create",
+      { name: "Audit Depot", slug: `audit-depot-${Date.now()}` },
+      origin,
+    );
     expect(created.status(), await created.text()).toBe(200);
     organizations = await listOrganizations(api);
   }
@@ -70,7 +82,7 @@ setup("seed a signed-in organisation", async ({ page }) => {
   const organizationId = organizations[0]?.id;
   expect(organizationId, "no organisation after create").toBeTruthy();
 
-  const active = await post(api, "/api/auth/organization/set-active", { organizationId });
+  const active = await post(api, "/api/auth/organization/set-active", { organizationId }, origin);
   expect(active.status(), await active.text()).toBe(200);
 
   // Without an active organisation every org-scoped route answers 403 and the
@@ -78,7 +90,7 @@ setup("seed a signed-in organisation", async ({ page }) => {
   const me = await api.get("/api/auth/me").then((r) => r.json());
   expect(me.organization?.id).toBe(organizationId);
 
-  await seedInventory(api);
+  await seedInventory(api, origin);
 
   await page.context().storageState({ path: STATE_PATH });
 });
@@ -89,26 +101,28 @@ async function listOrganizations(api: APIRequestContext) {
 }
 
 /** Reference data first: items and logs carry foreign keys into all of it. */
-async function seedInventory(api: APIRequestContext) {
+async function seedInventory(api: APIRequestContext, origin: string) {
   const existing = await api.get("/api/inventory").then((r) => r.json());
   if (Array.isArray(existing) && existing.length > 0) return;
 
   for (const name of ["Fasteners", "Power Tools", "Safety Gear"]) {
-    await expectOk(post(api, "/api/categories", { name }));
+    await expectOk(post(api, "/api/categories", { name }, origin));
   }
   for (const location of [
     { name: "Main Depot", address: "1200 Dundas St W, Toronto" },
     { name: "North Yard", address: "45 Steeles Ave E, Markham" },
   ]) {
-    await expectOk(post(api, "/api/locations", location));
+    await expectOk(post(api, "/api/locations", location, origin));
   }
   for (const name of ["Northline Supply", "Pacific Hardware"]) {
-    await expectOk(post(api, "/api/vendors", { name }));
+    await expectOk(post(api, "/api/vendors", { name }, origin));
   }
 
   const projects: Array<{ project_id?: string; projectId?: string }> = [];
   for (const projectName of ["Harbourfront Retrofit", "Depot Expansion"]) {
-    const created = await expectOk(post(api, "/api/projects", { project_name: projectName }));
+    const created = await expectOk(
+      post(api, "/api/projects", { project_name: projectName }, origin),
+    );
     projects.push((await created.json()) as { project_id?: string; projectId?: string });
   }
 
@@ -148,7 +162,7 @@ async function seedInventory(api: APIRequestContext) {
   ];
 
   for (const item of items) {
-    await expectOk(post(api, "/api/inventory/items", item));
+    await expectOk(post(api, "/api/inventory/items", item, origin));
   }
 
   // One checkout so the output log has rows, which is where most of the
@@ -156,13 +170,18 @@ async function seedInventory(api: APIRequestContext) {
   const projectId = projects[0]?.project_id ?? projects[0]?.projectId;
   if (projectId) {
     await expectOk(
-      post(api, "/api/inventory/checkout-batch", {
-        project_id: projectId,
-        items: [
-          { item_code: "FST-0041", quantity: 80 },
-          { item_code: "SAF-0007", quantity: 57 },
-        ],
-      }),
+      post(
+        api,
+        "/api/inventory/checkout-batch",
+        {
+          project_id: projectId,
+          items: [
+            { item_code: "FST-0041", quantity: 80 },
+            { item_code: "SAF-0007", quantity: 57 },
+          ],
+        },
+        origin,
+      ),
     );
   }
 }

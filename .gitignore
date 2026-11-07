@@ -46,6 +46,8 @@ data/
 # Tooling output (scan artifacts, knowledge graph)
 strix_runs/
 graphify-out/
+# CodeGraph index: a local SQLite database rebuilt from source on demand.
+.codegraph/
 
 # TypeScript build-mode incremental state (tsc -b)
 *.tsbuildinfo
@@ -62,3 +64,7 @@ graphify-out/
 test-results/
 playwright-report/
 blob-report/
+
+# Session handoff notes. Written for the next working session, and they quote
+# local hostnames and database state, so they are never part of the project.
+HANDOFF.md
