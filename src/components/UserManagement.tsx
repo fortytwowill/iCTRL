@@ -129,13 +129,17 @@ export default function UserManagement() {
 
  const handleRoleChange = async (userId: string, newRole: UserRole) => {
  setUpdatingId(userId);
+ const previous = users;
+ // The row flips before the request resolves; a refusal restores it with the
+ // server's reason instead of waiting for the refetch to contradict it.
+ setUsers((rows) => rows.map((row) => (row.id === userId ? { ...row, role: newRole } : row)));
  const { error } = await updateUserRole(userId, newRole);
  
  if (error) {
+ setUsers(previous);
  notifications.show({ title: "Error", message: error.message, color: "red" });
  } else {
  notifications.show({ title: "Success", message: "User role updated successfully" });
- await loadUsers();
  }
  
  setUpdatingId(null);
@@ -155,13 +159,17 @@ export default function UserManagement() {
  if (!confirmed) return;
 
  setRemovingId(orgUser.id);
+ const previous = users;
+ // The row leaves the list immediately; a refusal puts it back with the
+ // reason instead of a refetch contradicting the confirm dialog.
+ setUsers((rows) => rows.filter((row) => row.id !== orgUser.id));
  const { error } = await removeUser(orgUser.id);
 
  if (error) {
+ setUsers(previous);
  notifications.show({ title: "Error", message: error.message, color: "red" });
  } else {
  notifications.show({ title: "User removed", message: `${orgUser.email} has been removed.` });
- await loadUsers();
  }
 
  setRemovingId(null);

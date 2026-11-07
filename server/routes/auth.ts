@@ -146,41 +146,47 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
     const userId = req.user!.id;
     const orgId = req.organizationId;
 
-    const [profile] = await db
-      .select({
-        id: userTable.id,
-        name: userTable.name,
-        email: userTable.email,
-        image: userTable.image,
-        role: userTable.role,
-        label_format: userTable.labelFormat,
-      })
-      .from(userTable)
-      .where(eq(userTable.id, userId))
-      .limit(1);
-
-    // A user who has not joined or created an organisation yet is a normal
-    // state, not an error: the client routes them to accept an invitation.
-    const [currentOrg] = orgId
-      ? await db
-          .select({ id: organization.id, name: organization.name })
-          .from(organization)
-          .where(eq(organization.id, orgId))
-          .limit(1)
-      : [];
-
-    const [currentMember] = orgId
-      ? await db
-          .select({
-            id: member.id,
-            organization_id: member.organizationId,
-            user_id: member.userId,
-            role: member.role,
-          })
-          .from(member)
-          .where(and(eq(member.userId, userId), eq(member.organizationId, orgId)))
-          .limit(1)
-      : [];
+    // Three reads keyed by values already in hand, so they run together
+    // instead of stacking three round-trips on this endpoint, which the
+    // app shell calls on every load.
+    const [profileRows, orgRows, memberRows] = await Promise.all([
+      db
+        .select({
+          id: userTable.id,
+          name: userTable.name,
+          email: userTable.email,
+          image: userTable.image,
+          role: userTable.role,
+          label_format: userTable.labelFormat,
+        })
+        .from(userTable)
+        .where(eq(userTable.id, userId))
+        .limit(1),
+      // A user who has not joined or created an organisation yet is a normal
+      // state, not an error: the client routes them to accept an invitation.
+      orgId
+        ? db
+            .select({ id: organization.id, name: organization.name })
+            .from(organization)
+            .where(eq(organization.id, orgId))
+            .limit(1)
+        : Promise.resolve([]),
+      orgId
+        ? db
+            .select({
+              id: member.id,
+              organization_id: member.organizationId,
+              user_id: member.userId,
+              role: member.role,
+            })
+            .from(member)
+            .where(and(eq(member.userId, userId), eq(member.organizationId, orgId)))
+            .limit(1)
+        : Promise.resolve([]),
+    ]);
+    const [profile] = profileRows;
+    const [currentOrg] = orgRows;
+    const [currentMember] = memberRows;
 
     // A session keeps its activeOrganizationId after the membership row is
     // deleted, so a removed member was still told the name of the organisation

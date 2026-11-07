@@ -12,45 +12,103 @@ export interface PuterAIResponse {
  error?: string;
 }
 
+/** One streamed delta. Puter delivers text on `text`; other fields are noise. */
+interface PuterAIStreamPart {
+  text?: string;
+}
+
+/** The slice of the Puter SDK this app calls. Untyped upstream, so typed here. */
+interface PuterAI {
+  chat: (
+    prompt: string,
+    options?: { stream?: boolean },
+  ) => Promise<AsyncIterable<PuterAIStreamPart> | string | { message?: string }>;
+}
+
+declare global {
+  interface Window {
+    puter?: { ai?: PuterAI };
+  }
+}
+
+function isStream(
+  value: AsyncIterable<PuterAIStreamPart> | string | { message?: string },
+): value is AsyncIterable<PuterAIStreamPart> {
+  return typeof value === 'object' && value !== null && Symbol.asyncIterator in value;
+}
+
 /**
  * Sends a prompt to the Puter AI service and returns the response.
  * @param prompt The user's question or command.
  * @param context Optional context about the current page or data.
  */
 export async function askPuterAI(prompt: string, context?: string): Promise<PuterAIResponse> {
- try {
- // Check if Puter is available in the global scope
- if (typeof window === 'undefined' || !(window as any).puter) {
- return {
- message: "Puter AI is not available. Please ensure you are running this application within the Puter environment or have the script loaded.",
- success: false,
- error: "Puter not found"
- };
- }
+  // Token deltas are dropped: callers that only want the final text get the
+  // same answer as before, but the request no longer waits for a buffered
+  // completion before anything at all happens.
+  return streamPuterAI(prompt, context, () => {});
+}
 
- const puter = (window as any).puter;
- 
- // Construct the full prompt with context if provided
- let fullPrompt = prompt;
- if (context) {
- fullPrompt = `Context: ${context}\n\nQuestion: ${prompt}`;
- }
+/**
+ * Hard cap on one assistant exchange. Puter's SDK exposes no per-request
+ * timeout, so the consumption loop enforces the deadline itself and abandons
+ * the stream rather than hanging the card open forever.
+ */
+const STREAM_DEADLINE_MS = 60_000;
 
- // Use Puter's AI chat completion
- const response = await puter.ai.chat(fullPrompt);
- 
- return {
- message: typeof response === 'string' ? response : response?.message || JSON.stringify(response),
- success: true
- };
- } catch (error: any) {
- console.error("Error calling Puter AI:", error);
- return {
- message: "Sorry, I encountered an error while processing your request.",
- success: false,
- error: error.message
- };
- }
+/**
+ * Streams a Puter AI completion token by token. `onToken` fires with each
+ * delta as it arrives, so the UI renders progressively instead of after the
+ * full payload. `signal` stops consumption (the UI closing mid-answer); the
+ * deadline stops a stream that never finishes.
+ */
+export async function streamPuterAI(
+  prompt: string,
+  context: string | undefined,
+  onToken: (text: string) => void,
+  signal?: AbortSignal,
+): Promise<PuterAIResponse> {
+  const puter = typeof window === 'undefined' ? undefined : window.puter?.ai;
+  if (!puter) {
+    return {
+      message: "Puter AI is not available. Please ensure you are running this application within the Puter environment or have the script loaded.",
+      success: false,
+      error: "Puter not found"
+    };
+  }
+
+  const fullPrompt = context ? `Context: ${context}\n\nQuestion: ${prompt}` : prompt;
+  const deadline = Date.now() + STREAM_DEADLINE_MS;
+  let full = '';
+
+  try {
+    const response = await puter.chat(fullPrompt, { stream: true });
+    if (!isStream(response)) {
+      // Degraded path: a build of the SDK without stream support answers in one
+      // blob. Same result, just not progressive.
+      const message = typeof response === 'string' ? response : response?.message || '';
+      if (message) onToken(message);
+      return { message, success: true };
+    }
+    for await (const part of response) {
+      if (signal?.aborted) break;
+      if (Date.now() > deadline) throw new Error("AI response timed out");
+      const text = part?.text || '';
+      if (text) {
+        full += text;
+        onToken(text);
+      }
+    }
+    return { message: full, success: true };
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error("Error calling Puter AI:", error);
+    return {
+      message: "Sorry, I encountered an error while processing your request.",
+      success: false,
+      error: detail
+    };
+  }
 }
 
 /**

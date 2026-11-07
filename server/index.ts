@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import compression from 'compression';
 import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
@@ -49,6 +50,12 @@ if (isProduction && allowedOrigins.length === 0) {
       'than this API.',
   );
 }
+
+// gzip/br for every text response, API included: the logs and items payloads
+// are JSON-heavy and compress several-fold, and applying it before the routes
+// means every handler inherits it. Cookies and already-compressed binaries are
+// left alone by the filter.
+app.use(compression());
 
 app.use(
   cors({
@@ -112,8 +119,22 @@ if (process.env.NODE_ENV === 'production') {
   // from. Express 5 dropped the bare '*' route pattern — it throws at startup
   // — so the SPA fallback is a middleware rather than a wildcard GET.
   const distDir = path.resolve(process.cwd(), 'dist');
-  app.use(express.static(distDir));
+  // Vite fingerprints everything under /assets, so their names change with
+  // their content: they can be cached forever, and repeat visits skip the
+  // revalidation round-trip entirely.
+  app.use(
+    '/assets',
+    express.static(path.join(distDir, 'assets'), { immutable: true, maxAge: '1y' }),
+  );
+  // index.html and anything else in dist must revalidate on every load, or a
+  // deploy would hand out HTML that references already-gone chunk names.
+  app.use(
+    express.static(distDir, {
+      setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache'),
+    }),
+  );
   app.use((_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(distDir, 'index.html'));
   });
 }

@@ -364,13 +364,18 @@ router.post("/items", requireAuth, requireOrg, requireOrgWrite, async (req: Auth
     const organizationId = req.organizationId!;
 
     const vendorId = toTrimmedString(body.vendor_id);
-    if (vendorId && !(await isOwnVendor(vendorId, organizationId))) {
+    const locationId = toTrimmedString(body.location_id);
+    // Two independent ownership reads, so they go out together rather than
+    // stacking round-trips before the write even starts.
+    const [vendorOwned, locationOwned] = await Promise.all([
+      vendorId ? isOwnVendor(vendorId, organizationId) : Promise.resolve(true),
+      locationId ? isOwnLocation(locationId, organizationId) : Promise.resolve(true),
+    ]);
+    if (vendorId && !vendorOwned) {
       res.status(400).json({ error: "Unknown vendor_id" });
       return;
     }
-
-    const locationId = toTrimmedString(body.location_id);
-    if (locationId && !(await isOwnLocation(locationId, organizationId))) {
+    if (locationId && !locationOwned) {
       res.status(400).json({ error: "Unknown location_id" });
       return;
     }
@@ -448,22 +453,23 @@ router.patch("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, async
     if (body.category !== undefined) patch.category = toTrimmedString(body.category) ?? "";
     if (body.vendor_code !== undefined) patch.vendorCode = toTrimmedString(body.vendor_code);
 
-    if (body.vendor_id !== undefined) {
-      const vendorId = toTrimmedString(body.vendor_id);
-      if (vendorId && !(await isOwnVendor(vendorId, req.organizationId!))) {
+    if (body.vendor_id !== undefined || body.location_id !== undefined) {
+      const vendorId = body.vendor_id !== undefined ? toTrimmedString(body.vendor_id) : null;
+      const locationId = body.location_id !== undefined ? toTrimmedString(body.location_id) : null;
+      const [vendorOwned, locationOwned] = await Promise.all([
+        vendorId ? isOwnVendor(vendorId, req.organizationId!) : Promise.resolve(true),
+        locationId ? isOwnLocation(locationId, req.organizationId!) : Promise.resolve(true),
+      ]);
+      if (vendorId && !vendorOwned) {
         res.status(400).json({ error: "Unknown vendor_id" });
         return;
       }
-      patch.vendorId = vendorId;
-    }
-
-    if (body.location_id !== undefined) {
-      const locationId = toTrimmedString(body.location_id);
-      if (locationId && !(await isOwnLocation(locationId, req.organizationId!))) {
+      if (locationId && !locationOwned) {
         res.status(400).json({ error: "Unknown location_id" });
         return;
       }
-      patch.locationId = locationId;
+      if (body.vendor_id !== undefined) patch.vendorId = vendorId;
+      if (body.location_id !== undefined) patch.locationId = locationId;
     }
 
     if (body.abc_curve !== undefined) {

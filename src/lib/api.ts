@@ -63,9 +63,17 @@ export interface InviteResult {
  invitation?: OrganizationInvitation;
 }
 
+/**
+ * Bound on every API call: a hung server or dead connection must surface as an
+ * error the UI can show, not a spinner that never ends. A caller that manages
+ * its own cancellation passes a `signal`, which then replaces this default.
+ */
+const REQUEST_TIMEOUT_MS = 15_000;
+
 async function fetchAuth<T>(url: string, options?: RequestInit): Promise<T> {
  const res = await fetch(`${API_BASE}${url}`, {
  ...options,
+ signal: options?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
  headers: {
  'Content-Type': 'application/json',
  ...options?.headers,
