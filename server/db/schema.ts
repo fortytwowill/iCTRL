@@ -244,6 +244,12 @@ export const locations = pgTable('locations', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()).notNull(),
 }, (table) => ({
+  // Same rule `categories` has always had: a name is how a location is
+  // identified everywhere it is displayed, so two of them inside one
+  // organisation cannot be told apart. The route checks first and answers 409
+  // (server/routes/locations.ts); this index is what makes the rule true even
+  // for a caller that races it.
+  orgNameIdx: uniqueIndex('locations_org_name_idx').on(table.organizationId, table.name),
   orgIdx: index('locations_org_idx').on(table.organizationId),
 }));
 
@@ -299,7 +305,11 @@ export const transactionLogs = pgTable('transaction_logs', {
   quantity: integer('quantity').notNull(),
   // 'checkout' | 'restock' — which side of the ledger the row sits on.
   transactionType: text('transaction_type').notNull(),
-  // 'added_item' | 'restock' | 'checkout' | 'return' — the finer reason.
+  // 'added_item' | 'restock' | 'checkout' | 'return' | 'adjustment_in' |
+  // 'adjustment_out' — the finer reason. The two adjustment types are written
+  // when an item's amount is corrected directly (PATCH
+  // /api/inventory/items/:code) and keep a correction from being read back as
+  // a restock or a checkout.
   entryType: text('entry_type'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => ({

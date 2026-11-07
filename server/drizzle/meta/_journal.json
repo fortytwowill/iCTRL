@@ -15,6 +15,13 @@
       "when": 1793911089214,
       "tag": "0001_classy_colossus",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793975698383,
+      "tag": "0002_locations_org_name_unique",
+      "breakpoints": true
     }
   ]
 }
