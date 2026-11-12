@@ -30,7 +30,7 @@ Account mail — password reset and magic-link sign-in — uses the deployment's
 | `APP_URL` | the Vite dev server outside production, `BETTER_AUTH_URL` in production | The web application's own public origin. Emailed links send the browser here once the API has done its part: invitation accept links, and the magic-link callback. Set it whenever the web app and the API are on different origins, as they are in development (web `http://localhost:8080`, API `http://localhost:3101`). In a single-origin production deployment Express serves the built app from the API's origin, so the default is already right. The value is trusted as an auth origin, because `magic-link/verify` runs an origin check on the callback it redirects to. |
 | `PORT` | `3000` | Port the Express server listens on. |
 | `NODE_ENV` | `development` | Set to `production` in production; the server then serves the built `dist/`. |
-| `PUTER_AI_ENABLED` | unset | Set to exactly `true` to permit the optional Puter AI assistant. Unset, or any other value, means `js.puter.com` is never contacted and the AI panels never render. This is the deployment gate only: each organisation must still enable the assistant in Settings, and the server refuses to store that choice while this is unset. Puter is keyless and user-pays, so no provider key is stored. |
+| `TWILIO_API_BASE_URL` | `https://api.twilio.com` | Operator-only override of the Twilio API base URL, for tests or an outbound proxy. Twilio credentials themselves are entered per organisation under Configurations, not here. |
 
 ## Docker Compose only
 

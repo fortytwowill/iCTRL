@@ -258,7 +258,7 @@ All exports are styled Excel files (.xlsx) with bold headers, grey fills, and au
 
 - Change password with validation: minimum 10 characters, at least 1 uppercase, 1 lowercase, 1 digit.
 
-### 4.12 Configurations
+### 4.12 Management
 
 *Admin-only.*
 
@@ -266,7 +266,19 @@ All exports are styled Excel files (.xlsx) with bold headers, grey fills, and au
 
 - **Custom Project Label** — Rename the "Project" entity to match organizational terminology (e.g., "Job", "Work Order").
 
-- **User Management** — Invite, manage roles, and remove users (integrated into the Configurations page).
+- **User Management** — Invite, manage roles, and remove users.
+
+### 4.13 Configurations
+
+*Master admin only.*
+
+- **Outbound email** — Resend key, From address, a "Send email alerts" switch (stock alert emails only; invitations, sign-in links and password resets always send) and a list of alert email recipients, added and removed freely (up to 20).
+
+- **Outbound SMS (Twilio)** — Account SID, Auth Token, From number, an on/off switch and a list of alert recipient numbers, added and removed freely (up to 20).
+
+- **Alerts** — A grid choosing, per event (out of stock, low stock, overstock, back in stock, item added, item removed, checkout, return, restock), whether it alerts by email, SMS or both.
+
+- **AI assistant** — Endpoint, model and API key of any OpenAI-compatible provider, and an on/off switch. The assistant answers questions about the organisation's inventory and cannot change data.
 
 ## 5. Data Model Summary
 

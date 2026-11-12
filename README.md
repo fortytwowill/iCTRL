@@ -15,7 +15,8 @@ InventoryCTRL is a fully self-hosted, open-source inventory management system bu
 - **Modern Stack:** Powered by Better Auth for security and Drizzle ORM for type-safe database interactions.
 - **Mantine UI:** A clean, responsive, and accessible user interface.
 - **Advanced Workflows:** Barcode/QR scanning, project allocation, and detailed transaction logs.
-- **AI Assistant:** Optional Puter AI support for inventory queries. Off by default: it needs `PUTER_AI_ENABLED=true` and a per-organisation switch before anything is loaded from `js.puter.com`.
+- **AI Assistant:** Optional, configured per organisation by its master admin (any OpenAI-compatible endpoint, model and key). It answers questions from a read-only snapshot of the inventory and cannot change anything.
+- **Stock Alerts:** Email and Twilio SMS alerts for stock events, chosen per event type under Configurations.
 
 ## Quick Start (Docker)
 

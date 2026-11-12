@@ -63,11 +63,15 @@ Each has unit tests beside it. Invitation acceptance rejects any role that is no
 
 Password reset and magic-link sign-in use the deployment's own transport only — one of `RESEND_API_KEY` or `SMTP_URL`. They deliberately ignore any Resend key an organisation has saved in Settings, so account credentials never travel on a tenant's provider. Organisation mail, such as invitations, still prefers the organisation's own key. See `server/lib/email.ts`.
 
-## AI
+## AI, SMS and alerts
 
-Optional, and off unless two separate switches are on. The operator sets `PUTER_AI_ENABLED=true` to permit it at all; each organisation then enables it in Settings. Only then does `src/lib/puterAI.ts` fetch `js.puter.com`, on demand. Until both are on, nothing is requested from Puter and the AI panels do not render. `src/hooks/useAIAssistant.ts` is the single place that decides.
+All three are configured per organisation by its master admin under Configurations, and stored in the `settings` table (`ai_assistant`, `sms`, `alerts`; the email row also carries the alert switch and recipient list). The generic `GET /api/settings` never returns them; each has its own route in `server/routes/settings.ts`, and none returns a secret (an API key or Auth Token reports only whether one is stored).
 
-Puter is keyless and user-pays, so the deployment holds no AI provider key. Be aware that the script loads without an integrity hash and this application ships no Content-Security-Policy, so enabling the assistant grants a third party script execution inside your origin.
+**AI assistant.** Any OpenAI-compatible endpoint (`POST {endpoint}/chat/completions`, streamed). `POST /api/ai/chat` (`server/routes/ai.ts`) builds a text snapshot of the organisation's items, recent movements, open checkouts and projects inside a read-only transaction, sends it with the conversation, and streams the answer back as NDJSON. The model has no tools, so it cannot change data. Any http(s) endpoint is accepted, internal hosts included, so only a master admin may set it.
+
+**Alerts.** Every stock write (`server/routes/inventory.ts`) calls `dispatchStockAlerts` after its transaction commits (`server/lib/stock-alerts.ts`). Status transitions (out, low, over, back in stock) and movements are turned into lines by `server/lib/stock-rules.ts`, and sent by email and/or Twilio SMS as the organisation's per-event rules say. A channel sends only when its switch is on and it has recipients; each recipient gets their own message. Sends happen in the background, are logged on failure, and SMS is never retried. The email switch affects alert emails only, never invitations, sign-in links or password resets.
+
+Configurations (`/configurations`) is master-admin only and holds outbound email, SMS, alerts and the AI assistant. Management (`/manage`) holds the Projects label, ABC thresholds and Users & Roles.
 
 ## What this replaced
 

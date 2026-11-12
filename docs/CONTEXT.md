@@ -47,6 +47,8 @@ Application tables are declared in `server/db/schema.ts` on `drizzle-orm/pg-core
 | `settings` | per-organisation settings |
 | `bug_reports` | in-app bug reports |
 
+Every `transaction_logs` row has a kind (`entry_type`: `added_item`, `restock`, `checkout`, `return`, `adjustment_in`, `adjustment_out`) and a side (`transaction_type`: `restock` adds stock, `checkout` removes it). Both, and which kinds move a project's allocation, are declared once in `server/lib/entry-types.ts`; write rows with `ledgerEntry(kind)` and test kinds with `PROJECT_ENTRY_TYPES` / `movesProjectAllocation`, never by comparing strings. The client's copy with labels is `ENTRY_TYPES` in `src/types/inventory.ts`, kept in step by `src/test/entryTypes.test.ts`.
+
 better-auth owns the identity tables: `user`, `session`, `account`, `verification`, `organization`, `member`, `invitation`. Do not hand-edit them; change them through better-auth configuration in `server/src/auth/index.ts`.
 
 Migrations live in `server/drizzle/`. Edit `server/db/schema.ts`, then `pnpm db:generate` followed by `pnpm db:migrate`.
