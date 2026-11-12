@@ -1,4 +1,4 @@
-import { Loader, Center, Stack, Text } from "@mantine/core";
+import { LoadingScreen } from "@/components/common/LoadingScreen";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,24 +14,11 @@ import LandingPage from "./LandingPage";
  * leaving ProtectedRoute, AppLayout, Dashboard and LandingPage imported but
  * unused, and a later commit reduced it further to a placeholder.
  */
-function HomeLoadingScreen() {
-  return (
-    <Center h="100vh">
-      <Stack align="center" gap="md">
-        <Loader size="lg" color="blue" />
-        <Text size="sm" c="dimmed">
-          Loading iCTRL...
-        </Text>
-      </Stack>
-    </Center>
-  );
-}
-
 export default function Home() {
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
-    return <HomeLoadingScreen />;
+    return <LoadingScreen />;
   }
 
   if (!user) {

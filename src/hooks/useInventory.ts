@@ -7,7 +7,8 @@ import {
 } from "@/lib/logPeriod";
 import { useAuth } from "@/contexts/AuthContext";
 import type {
- ABCThresholds,
+  ABCThresholds,
+  AlertKind,
  BatchLot,
  Category,
  Item,
@@ -33,7 +34,7 @@ import type {
  * The fallback still applies when the body is empty or is not the `{ error }`
  * shape the API uses — an HTML error page from a proxy, for instance.
  */
-async function failWithServerReason(res: Response, fallback: string): Promise<never> {
+export async function failWithServerReason(res: Response, fallback: string): Promise<never> {
   const reason = await res
     .json()
     .then((body: unknown) =>
@@ -46,7 +47,7 @@ async function failWithServerReason(res: Response, fallback: string): Promise<ne
 }
 
 /** Every onError below reports this, whatever the mutation threw. */
-function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -771,43 +772,155 @@ export function useUpdateProjectLabel() {
 // --- Outbound email configuration ---
 
 export interface EmailSettingsView {
- /** The stored key is never returned; only whether one exists. */
- hasResendApiKey: boolean;
- from?: string;
+  /** The stored key is never returned; only whether one exists. */
+  hasResendApiKey: boolean;
+  from?: string;
+  /** Switches stock alert emails only; account mail always sends. */
+  enabled: boolean;
+  /** Every address receives every alert email. */
+  alertRecipients: string[];
 }
 
 export function useEmailSettings() {
- const { currentOrg } = useAuth();
- return useQuery({
- queryKey: ["emailSettings", currentOrg?.id],
- queryFn: async (): Promise<EmailSettingsView> => {
- const res = await fetch("/api/settings/email", { credentials: "include" });
- if (!res.ok) await failWithServerReason(res, "Failed to fetch email settings");
- return res.json();
- },
- enabled: !!currentOrg,
- });
+  const { currentOrg } = useAuth();
+  return useQuery({
+    queryKey: ["emailSettings", currentOrg?.id],
+    queryFn: async (): Promise<EmailSettingsView> => {
+      const res = await fetch("/api/settings/email", { credentials: "include" });
+      if (!res.ok) await failWithServerReason(res, "Failed to fetch email settings");
+      return res.json();
+    },
+    enabled: !!currentOrg,
+  });
 }
 
 export function useUpdateEmailSettings() {
- const queryClient = useQueryClient();
- return useMutation({
- mutationFn: async (values: { resendApiKey?: string; from?: string }) => {
- const res = await fetch("/api/settings/email", {
- method: "PUT",
- headers: { "Content-Type": "application/json" },
- credentials: "include",
- body: JSON.stringify(values),
- });
- if (!res.ok) await failWithServerReason(res, "Failed to save email settings");
- return res.json();
- },
- onSuccess: () => {
- queryClient.invalidateQueries({ queryKey: ["emailSettings"] });
- notifications.show({ title: "Saved", message: "Email settings updated", color: "green" });
- },
- onError: (e: any) => {
- notifications.show({ title: "Error", message: e.message, color: "red" });
- },
- });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: {
+      resendApiKey?: string;
+      from?: string;
+      enabled?: boolean;
+      alertRecipients?: string[];
+    }) => {
+      const res = await fetch("/api/settings/email", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(values),
+      });
+      if (!res.ok) await failWithServerReason(res, "Failed to save email settings");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["emailSettings"] });
+      // The alert grid's Email switches depend on the recipient.
+      queryClient.invalidateQueries({ queryKey: ["alertSettings"] });
+      notifications.show({ title: "Saved", message: "Email settings updated", color: "green" });
+    },
+    onError: (e: unknown) => {
+      notifications.show({ title: "Error", message: errorMessage(e), color: "red" });
+    },
+  });
+}
+
+// --- Outbound SMS (Twilio) ---
+
+export interface SmsSettingsView {
+  enabled: boolean;
+  accountSid: string;
+  fromNumber: string;
+  /** Every number receives every alert text. */
+  alertRecipients: string[];
+  /** The stored token is never returned; only whether one exists. */
+  hasAuthToken: boolean;
+}
+
+export function useSmsSettings() {
+  const { currentOrg } = useAuth();
+  return useQuery({
+    queryKey: ["smsSettings", currentOrg?.id],
+    queryFn: async (): Promise<SmsSettingsView> => {
+      const res = await fetch("/api/settings/sms", { credentials: "include" });
+      if (!res.ok) await failWithServerReason(res, "Failed to fetch SMS settings");
+      return res.json();
+    },
+    enabled: !!currentOrg,
+  });
+}
+
+export function useUpdateSmsSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: {
+      enabled?: boolean;
+      accountSid?: string;
+      authToken?: string;
+      fromNumber?: string;
+      alertRecipients?: string[];
+    }) => {
+      const res = await fetch("/api/settings/sms", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(values),
+      });
+      if (!res.ok) await failWithServerReason(res, "Failed to save SMS settings");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["smsSettings"] });
+      queryClient.invalidateQueries({ queryKey: ["alertSettings"] });
+      notifications.show({ title: "Saved", message: "SMS settings updated", color: "green" });
+    },
+    onError: (e: unknown) => {
+      notifications.show({ title: "Error", message: errorMessage(e), color: "red" });
+    },
+  });
+}
+
+// --- Stock alerts ---
+
+export interface AlertSettingsView {
+  rules: Record<AlertKind, { email: boolean; sms: boolean }>;
+  /** An alert recipient is set and a mail transport exists. */
+  emailReady: boolean;
+  /** Twilio is switched on and complete. */
+  smsReady: boolean;
+}
+
+export function useAlertSettings() {
+  const { currentOrg } = useAuth();
+  return useQuery({
+    queryKey: ["alertSettings", currentOrg?.id],
+    queryFn: async (): Promise<AlertSettingsView> => {
+      const res = await fetch("/api/settings/alerts", { credentials: "include" });
+      if (!res.ok) await failWithServerReason(res, "Failed to fetch alert settings");
+      return res.json();
+    },
+    enabled: !!currentOrg,
+  });
+}
+
+export function useUpdateAlertSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (rules: AlertSettingsView["rules"]) => {
+      const res = await fetch("/api/settings/alerts", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ rules }),
+      });
+      if (!res.ok) await failWithServerReason(res, "Failed to save alert settings");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["alertSettings"] });
+      notifications.show({ title: "Saved", message: "Alert settings updated", color: "green" });
+    },
+    onError: (e: unknown) => {
+      notifications.show({ title: "Error", message: errorMessage(e), color: "red" });
+    },
+  });
 }

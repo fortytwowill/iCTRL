@@ -18,7 +18,6 @@ export function ScannedItemsList({
     return (
       <Stack align="center" py="xl" gap="xs">
         <Text size="sm" c="dimmed">No items scanned yet</Text>
-        <Text size="xs" c="dimmed">Scan item barcodes to add them</Text>
       </Stack>
     );
   }

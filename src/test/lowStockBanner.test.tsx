@@ -57,8 +57,8 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ profile: null, user: { id: "u-1" }, isLoading: false }),
 }));
 
-vi.mock("@/components/PuterAIAssistant", () => ({
-  PuterAIAssistant: () => null,
+vi.mock("@/components/AIAssistant", () => ({
+  AIAssistant: () => null,
 }));
 vi.mock("@/components/dashboard/AskAICard", () => ({
   AskAICard: () => null,

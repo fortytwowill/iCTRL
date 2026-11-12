@@ -5,6 +5,10 @@ import { items, locations, projects, transactionLogs, user, vendors } from "../d
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { requireOrgWrite } from "../lib/org-write-guard.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
+import { OUTSTANDING_QUANTITY } from "../lib/ledger.js";
+import { PROJECT_ENTRY_TYPES, ledgerEntry, movesProjectAllocation } from "../lib/entry-types.js";
+import { dispatchStockAlerts } from "../lib/stock-alerts.js";
+import type { StockChange, StockLevels } from "../lib/stock-rules.js";
 
 const router = Router();
 
@@ -99,14 +103,12 @@ const LOG_FIELDS_WITH_RELATIONS = {
   item_location: LOCATION_FIELDS,
 };
 
-/**
- * Checked out minus returned: what is still allocated and can come back.
- * Returns count negatively instead of being filtered out, which is what makes
- * this a running balance rather than a lifetime total.
- */
-const OUTSTANDING_QUANTITY = sql<number>`coalesce(sum(case when ${transactionLogs.entryType} = 'return' then -${transactionLogs.quantity} else ${transactionLogs.quantity} end), 0)::int`;
-
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** The three columns stock status depends on, from an ITEM_FIELDS row. */
+function levelsOf(row: { amount: number; optimal_inventory: number; abc_curve: string }): StockLevels {
+  return { amount: row.amount, optimalInventory: row.optimal_inventory, abcCurve: row.abc_curve };
+}
 
 /**
  * What is still checked out of `projectId` for `itemCode`: the balance
@@ -127,7 +129,7 @@ async function outstandingFor(
         eq(transactionLogs.organizationId, organizationId),
         eq(transactionLogs.itemCode, itemCode),
         eq(transactionLogs.projectId, projectId),
-        inArray(transactionLogs.entryType, ["checkout", "return"]),
+        inArray(transactionLogs.entryType, PROJECT_ENTRY_TYPES),
       ),
     );
   return balance?.outstanding ?? 0;
@@ -426,14 +428,21 @@ router.post("/items", requireAuth, requireOrg, requireOrgWrite, async (req: Auth
           itemCode,
           userId: req.userId ?? null,
           quantity: amount,
-          transactionType: "restock",
-          entryType: "added_item",
+          ...ledgerEntry("added_item"),
         });
       }
 
       return row;
     });
 
+    dispatchStockAlerts(organizationId, [
+      {
+        itemCode: created.item_code,
+        description: created.description,
+        before: null,
+        after: levelsOf(created),
+      },
+    ]);
     res.status(201).json(created);
   } catch (error) {
     if (error instanceof ConflictError) {
@@ -573,6 +582,7 @@ router.patch("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, async
           amount: items.amount,
           restockLevel: items.restockLevel,
           optimalInventory: items.optimalInventory,
+          abcCurve: items.abcCurve,
         })
         .from(items)
         .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, currentCode)))
@@ -639,12 +649,18 @@ router.patch("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, async
           itemCode: row.item_code,
           userId: req.userId ?? null,
           quantity: Math.abs(delta),
-          transactionType: delta > 0 ? "restock" : "checkout",
-          entryType: delta > 0 ? "adjustment_in" : "adjustment_out",
+          ...ledgerEntry(delta > 0 ? "adjustment_in" : "adjustment_out"),
         });
       }
 
-      return row;
+      return {
+        row,
+        before: {
+          amount: current.amount,
+          optimalInventory: current.optimalInventory,
+          abcCurve: current.abcCurve,
+        },
+      };
     });
 
     if (!updated) {
@@ -652,7 +668,15 @@ router.patch("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, async
       return;
     }
 
-    res.json(updated);
+    dispatchStockAlerts(organizationId, [
+      {
+        itemCode: updated.row.item_code,
+        description: updated.row.description,
+        before: updated.before,
+        after: levelsOf(updated.row),
+      },
+    ]);
+    res.json(updated.row);
   } catch (error) {
     if (error instanceof RequestError) {
       res.status(400).json({ error: error.message });
@@ -721,7 +745,13 @@ router.delete("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, asyn
       const [row] = await tx
         .delete(items)
         .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, itemCode)))
-        .returning({ item_code: items.itemCode });
+        .returning({
+          item_code: items.itemCode,
+          description: items.description,
+          amount: items.amount,
+          optimal_inventory: items.optimalInventory,
+          abc_curve: items.abcCurve,
+        });
 
       if (!row) return null;
 
@@ -745,6 +775,14 @@ router.delete("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, asyn
       return;
     }
 
+    dispatchStockAlerts(organizationId, [
+      {
+        itemCode: deleted.item_code,
+        description: deleted.description,
+        before: levelsOf(deleted),
+        after: null,
+      },
+    ]);
     res.json({ message: "Deleted", item_code: deleted.item_code });
   } catch (error) {
     if (error instanceof ConflictError) {
@@ -823,14 +861,22 @@ router.post("/restock", requireAuth, requireOrg, requireOrgWrite, async (req: Au
           itemCode,
           userId: req.userId ?? null,
           quantity,
-          transactionType: "restock",
-          entryType: "restock",
+          ...ledgerEntry("restock"),
         })
         .returning(LOG_FIELDS);
 
       return { item: updated, log };
     });
 
+    dispatchStockAlerts(req.organizationId!, [
+      {
+        itemCode: result.item.item_code,
+        description: result.item.description,
+        before: { ...levelsOf(result.item), amount: result.item.amount - quantity },
+        after: levelsOf(result.item),
+        movement: { kind: "restock_received", quantity },
+      },
+    ]);
     res.status(201).json(result);
   } catch (error) {
     if (error instanceof RequestError) {
@@ -1039,7 +1085,7 @@ router.patch("/logs/:id", requireAuth, requireOrg, requireOrgWrite, async (req: 
       // between the check below and the commit. entry_type cannot change (it is
       // refused above), so reading it before the lock is safe.
       const movesBalance =
-        patch.projectId !== undefined && (log.entryType === "checkout" || log.entryType === "return");
+        patch.projectId !== undefined && movesProjectAllocation(log.entryType);
 
       let previousProjectId: string | null = null;
       if (movesBalance) {
@@ -1143,10 +1189,16 @@ router.post("/checkout-batch", requireAuth, requireOrg, requireOrgWrite, async (
     // otherwise the counts and the ledger disagree with no way to tell which.
     const result = await db.transaction(async (tx) => {
       let totalQuantity = 0;
+      const changes: StockChange[] = [];
 
       for (const line of orderedLines) {
         const [stock] = await tx
-          .select({ amount: items.amount })
+          .select({
+            amount: items.amount,
+            description: items.description,
+            optimalInventory: items.optimalInventory,
+            abcCurve: items.abcCurve,
+          })
           .from(items)
           .where(
             and(
@@ -1183,21 +1235,37 @@ router.post("/checkout-batch", requireAuth, requireOrg, requireOrgWrite, async (
           projectId,
           userId: req.userId ?? null,
           quantity: line.quantity,
-          transactionType: "checkout",
-          entryType: "checkout",
+          ...ledgerEntry("checkout"),
+        });
+
+        // Exact, not re-read: the row is locked FOR UPDATE until commit.
+        changes.push({
+          itemCode: line.itemCode,
+          description: stock.description,
+          before: { amount: stock.amount, optimalInventory: stock.optimalInventory, abcCurve: stock.abcCurve },
+          after: {
+            amount: stock.amount - line.quantity,
+            optimalInventory: stock.optimalInventory,
+            abcCurve: stock.abcCurve,
+          },
+          movement: { kind: "checkout_recorded", quantity: line.quantity },
         });
 
         totalQuantity += line.quantity;
       }
 
       return {
-        project_id: projectId,
-        total_unique_items: orderedLines.length,
-        total_quantity: totalQuantity,
+        summary: {
+          project_id: projectId,
+          total_unique_items: orderedLines.length,
+          total_quantity: totalQuantity,
+        },
+        changes,
       };
     });
 
-    res.status(201).json(result);
+    dispatchStockAlerts(organizationId, result.changes);
+    res.status(201).json(result.summary);
   } catch (error) {
     if (error instanceof RequestError) {
       res.status(400).json({ error: error.message });
@@ -1292,14 +1360,22 @@ router.post("/return", requireAuth, requireOrg, requireOrgWrite, async (req: Aut
           projectId,
           userId: req.userId ?? null,
           quantity,
-          transactionType: "restock",
-          entryType: "return",
+          ...ledgerEntry("return"),
         })
         .returning(LOG_FIELDS);
 
       return { item: updated, log };
     });
 
+    dispatchStockAlerts(organizationId, [
+      {
+        itemCode: result.item.item_code,
+        description: result.item.description,
+        before: { ...levelsOf(result.item), amount: result.item.amount - quantity },
+        after: levelsOf(result.item),
+        movement: { kind: "return_recorded", quantity },
+      },
+    ]);
     res.status(201).json(result);
   } catch (error) {
     if (error instanceof RequestError) {

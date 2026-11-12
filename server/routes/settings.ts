@@ -1,17 +1,35 @@
 import { Router, type Response } from "express";
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
 import { settings } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { cached, invalidateCache } from "../lib/cache.js";
-import { requireOrgAdmin } from "./users.js";
+import { requireOrgAdmin, requireOrgMasterAdmin } from "./users.js";
+import { ABC_THRESHOLDS_KEY, abcThresholdsSchema, readAbcThresholds } from "../lib/abc-thresholds.js";
+import { isEmailConfigured } from "../lib/email.js";
+import { asRecord, readSettingObject } from "../lib/org-settings.js";
+import { parseRecipients, stringList } from "../lib/recipients.js";
+import {
+  ACCOUNT_SID_PATTERN,
+  PHONE_PATTERN,
+  SMS_SETTINGS_KEY,
+  readSmsConfig,
+  smsReady,
+  type SmsConfig,
+} from "../lib/sms.js";
+import {
+  AI_SETTINGS_KEY,
+  aiConfigFrom,
+  aiConfigReady,
+  aiEndpointProblem,
+  readAiConfig,
+  type AiConfig,
+} from "../lib/ai-provider.js";
+import { ALERT_KINDS, ALERT_SETTINGS_KEY, alertRulesFrom, type AlertKind } from "../lib/stock-rules.js";
 
 const router = Router();
-
-const ABC_THRESHOLDS_KEY = "abcThresholds";
-const DEFAULT_ABC_THRESHOLDS = { A: 10, B: 15, C: 20 };
 
 /**
  * settings.value is JSON text so one table can hold a scalar (the Projects
@@ -56,74 +74,12 @@ async function upsertSettings(
   }
 }
 
-async function readSetting(organizationId: string, key: string): Promise<unknown> {
-  const [row] = await db
-    .select({ value: settings.value })
-    .from(settings)
-    .where(and(eq(settings.organizationId, organizationId), eq(settings.key, key)));
-  return row ? parseSettingValue(row.value) : undefined;
-}
-
-/**
- * Bounds and ordering for the ABC thresholds.
- *
- * Each value is the percentage of optimal inventory at which an item of that
- * class is flagged low (`isLowStock` in src/types/inventory.ts), so a
- * percentage outside 1..100 is not a policy at all: 0 never flags anything, and
- * 500 flags every item holding less than five times its optimal stock. The
- * numbers were only coerced, with no bound applied, so
- * `POST /api/settings/abc-thresholds` with `A=500, B=-20, C=0` answered 200.
- *
- * The ordering rule follows from how the numbers are used rather than from the
- * letters: a *higher* percentage flags an item sooner. A-class lines are the few
- * high-value ones, watched most closely and run on the smallest cushion, which
- * is why the shipped defaults rise 10/15/20 from A to C. `A=90, B=50, C=5`
- * inverts that — every A-class item then reads as low below 90% of optimal — so
- * A may not sit above B, nor B above C. Three equal percentages are a
- * deliberate single policy and stay allowed.
- */
-const MIN_THRESHOLD_PERCENT = 1;
-const MAX_THRESHOLD_PERCENT = 100;
-
-const thresholdPercent = z.coerce
-  .number({ invalid_type_error: `must be a percentage between ${MIN_THRESHOLD_PERCENT} and ${MAX_THRESHOLD_PERCENT}` })
-  .min(MIN_THRESHOLD_PERCENT, `must be at least ${MIN_THRESHOLD_PERCENT}%`)
-  .max(MAX_THRESHOLD_PERCENT, `must not exceed ${MAX_THRESHOLD_PERCENT}%`);
-
-const abcThresholdsSchema = z
-  .object({ A: thresholdPercent, B: thresholdPercent, C: thresholdPercent })
-  .superRefine((thresholds, ctx) => {
-    if (thresholds.A > thresholds.B) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `Threshold A (${thresholds.A}%) must not be higher than B (${thresholds.B}%): an A-class item runs on the tightest cushion.`,
-      });
-    }
-    if (thresholds.B > thresholds.C) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `Threshold B (${thresholds.B}%) must not be higher than C (${thresholds.C}%): a C-class item carries the widest cushion.`,
-      });
-    }
-  });
-
 /** `A: must not exceed 100%` — the class first, so the client can say which. */
 function firstIssueMessage(error: z.ZodError): string {
   const issue = error.issues[0];
   if (!issue) return "Invalid ABC thresholds";
   const path = issue.path.join(".");
   return path ? `${path}: ${issue.message}` : issue.message;
-}
-
-/**
- * A stored row may predate the rule above — the endpoint used to accept
- * `A=500, B=-20, C=0` — so a trio that breaks it is read back as the shipped
- * default rather than handed to `isLowStock`. Wholesale, not field by field:
- * the ordering rule is a property of the three together.
- */
-function readableThresholds(stored: unknown): { A: number; B: number; C: number } {
-  const parsed = abcThresholdsSchema.safeParse(stored);
-  return parsed.success ? parsed.data : DEFAULT_ABC_THRESHOLDS;
 }
 
 /**
@@ -135,32 +91,14 @@ function readableThresholds(stored: unknown): { A: number; B: number; C: number 
  * read the Projects label, which put the Resend API key in every member's
  * browser. These keys are served only by their own hardened routes.
  */
-const PROTECTED_KEYS = new Set(["email"]);
+const PROTECTED_KEYS = new Set(["email", SMS_SETTINGS_KEY, ALERT_SETTINGS_KEY, AI_SETTINGS_KEY]);
 
 /**
- * The organisation's own switch for the Puter AI integration. Absent means
- * off: the Privacy page and the environment-variable reference both describe
- * the integration as opt-in, so the stored default has to agree with them.
+ * Derived, never stored: true when the organisation's assistant is on and fully
+ * configured. Served to every member by GET /api/settings so the assistant
+ * panels know whether to render.
  */
-export const AI_ASSISTANT_KEY = "ai_assistant_enabled";
-
-/**
- * Reported by the server, never stored and never writable: whether the
- * deployment permits the integration at all.
- *
- * Two gates, because they answer to different people. The operator decides
- * whether a third-party script may run in this deployment's origin at all
- * (PUTER_AI_ENABLED, which docs/reference/environment-variables.md
- * documents); each organisation then decides whether to use it. The client
- * needs both to know what to render, and serving them from one response is
- * what lets the Settings switch say which of the two is refusing.
- */
-export const AI_ASSISTANT_AVAILABLE_KEY = "ai_assistant_available";
-
-/** Deployment-wide gate. Unset means off, matching `.env.example`. */
-export function aiAssistantAllowedByDeployment() {
-  return process.env.PUTER_AI_ENABLED === "true";
-}
+export const AI_ASSISTANT_ENABLED_FLAG = "ai_assistant_enabled";
 
 router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
   try {
@@ -174,18 +112,15 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
         .where(eq(settings.organizationId, req.organizationId!));
 
       const loaded: Record<string, unknown> = {};
+      let aiRaw: unknown;
       for (const row of rows) {
+        if (row.key === AI_SETTINGS_KEY) aiRaw = parseSettingValue(row.value);
         if (PROTECTED_KEYS.has(row.key)) continue;
         loaded[row.key] = parseSettingValue(row.value);
       }
 
-      // Both AI keys are answered here rather than left undefined, so the client
-      // never has to guess what an absent key means. Absent organisation choice
-      // is off, which is what the Privacy page promises.
-      loaded[AI_ASSISTANT_KEY] = loaded[AI_ASSISTANT_KEY] === true;
-      // Written last, so a stored row of the same name cannot shadow the
-      // deployment's answer.
-      loaded[AI_ASSISTANT_AVAILABLE_KEY] = aiAssistantAllowedByDeployment();
+      // Written last, so a legacy stored `ai_assistant_enabled` row is inert.
+      loaded[AI_ASSISTANT_ENABLED_FLAG] = aiConfigReady(aiConfigFrom(asRecord(aiRaw)));
       return loaded;
     });
 
@@ -221,26 +156,9 @@ router.put("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
       return;
     }
 
-    // The deployment gate is the operator's, not the organisation's. Storing a
-    // row of that name would be read back as the deployment's answer on the
-    // next GET if the ordering there ever changed, so it is refused outright.
-    if (entries.some(([key]) => key === AI_ASSISTANT_AVAILABLE_KEY)) {
+    if (entries.some(([key]) => key === AI_ASSISTANT_ENABLED_FLAG)) {
       res.status(403).json({
-        error: `"${AI_ASSISTANT_AVAILABLE_KEY}" is set by the deployment, not by an organization`,
-      });
-      return;
-    }
-
-    // Anything but a real boolean here would end up truthy in the client and
-    // silently switch a third-party script on.
-    const aiEntry = entries.find(([key]) => key === AI_ASSISTANT_KEY);
-    if (aiEntry && typeof aiEntry[1] !== "boolean") {
-      res.status(400).json({ error: `"${AI_ASSISTANT_KEY}" must be true or false` });
-      return;
-    }
-    if (aiEntry?.[1] === true && !aiAssistantAllowedByDeployment()) {
-      res.status(403).json({
-        error: "The AI assistant is disabled for this deployment (PUTER_AI_ENABLED)",
+        error: `"${AI_ASSISTANT_ENABLED_FLAG}" is derived from the AI assistant configuration`,
       });
       return;
     }
@@ -266,8 +184,7 @@ router.put("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
 // going through the generic map, so it is a thin wrapper over one key.
 router.get("/abc-thresholds", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
   try {
-    const stored = await readSetting(req.organizationId!, ABC_THRESHOLDS_KEY);
-    res.json(stored === undefined ? DEFAULT_ABC_THRESHOLDS : readableThresholds(stored));
+    res.json(await readAbcThresholds(req.organizationId!));
   } catch (error) {
     console.error("GET /api/settings/abc-thresholds failed", error);
     res.status(500).json({ error: "Failed to fetch ABC thresholds" });
@@ -311,6 +228,10 @@ const EMAIL_KEY = "email";
 interface StoredEmailConfig {
   resendApiKey?: string;
   from?: string;
+  /** Switches stock alert emails only; account mail is unaffected. */
+  enabled?: boolean;
+  /** Where stock alert emails go, one message per address. */
+  alertRecipients?: string[];
 }
 
 /**
@@ -338,34 +259,34 @@ function isUsableFromAddress(from: string): boolean {
 }
 
 async function readEmail(organizationId: string): Promise<StoredEmailConfig> {
-  const [row] = await db
-    .select({ value: settings.value })
-    .from(settings)
-    .where(and(eq(settings.organizationId, organizationId), eq(settings.key, EMAIL_KEY)))
-    .limit(1);
-  if (!row?.value) return {};
-  try {
-    const parsed = JSON.parse(row.value) as unknown;
-    return parsed && typeof parsed === "object" ? (parsed as StoredEmailConfig) : {};
-  } catch {
-    return {};
-  }
+  const raw = await readSettingObject(organizationId, EMAIL_KEY);
+  const config: StoredEmailConfig = {};
+  if (typeof raw.resendApiKey === "string") config.resendApiKey = raw.resendApiKey;
+  if (typeof raw.from === "string") config.from = raw.from;
+  if (raw.enabled === true) config.enabled = true;
+  if (Array.isArray(raw.alertRecipients)) config.alertRecipients = stringList(raw.alertRecipients);
+  return config;
 }
 
-router.get("/email", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthRequest, res: Response) => {
+function emailView(c: StoredEmailConfig) {
+  return {
+    hasResendApiKey: Boolean(c.resendApiKey),
+    from: c.from ?? "",
+    enabled: c.enabled === true,
+    alertRecipients: c.alertRecipients ?? [],
+  };
+}
+
+router.get("/email", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
   try {
-    const current = await readEmail(req.organizationId!);
-    res.json({
-      hasResendApiKey: Boolean(current.resendApiKey),
-      from: current.from ?? "",
-    });
+    res.json(emailView(await readEmail(req.organizationId!)));
   } catch (error) {
     console.error("GET /api/settings/email failed", error);
     res.status(500).json({ error: "Failed to fetch email settings" });
   }
 });
 
-router.put("/email", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthRequest, res: Response) => {
+router.put("/email", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
   try {
     const current = await readEmail(req.organizationId!);
     const next: StoredEmailConfig = { ...current };
@@ -386,6 +307,31 @@ router.put("/email", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthR
       }
       next.from = from;
     }
+    // Only stock alert emails are switched by `enabled`. Invitations, sign-in
+    // links and password resets must keep working whatever it says.
+    if (req.body?.enabled !== undefined) {
+      if (typeof req.body.enabled !== "boolean") {
+        res.status(400).json({ error: "enabled must be true or false" });
+        return;
+      }
+      next.enabled = req.body.enabled;
+    }
+    if (req.body?.alertRecipients !== undefined) {
+      const parsed = parseRecipients(
+        req.body.alertRecipients,
+        (entry) => z.string().email().safeParse(entry).success,
+        (entry) => `"${entry}" is not a valid email address`,
+      );
+      if (!parsed.ok) {
+        res.status(400).json({ error: parsed.error });
+        return;
+      }
+      next.alertRecipients = parsed.list;
+    }
+    if (next.enabled && (next.alertRecipients?.length ?? 0) === 0) {
+      res.status(400).json({ error: "Add at least one alert recipient before turning email alerts on" });
+      return;
+    }
 
     await upsertSettings(req.organizationId!, [[EMAIL_KEY, next]]);
     // The cached GET filters protected keys out, but the invalidation keeps
@@ -394,10 +340,243 @@ router.put("/email", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthR
     invalidateCache(`settings:${req.organizationId!}`);
 
     // Deliberately echoes the same shape as GET: never the key itself.
-    res.json({ hasResendApiKey: Boolean(next.resendApiKey), from: next.from ?? "" });
+    res.json(emailView(next));
   } catch (error) {
     console.error("PUT /api/settings/email failed", error);
     res.status(500).json({ error: "Failed to update email settings" });
+  }
+});
+
+/** `body[field]` trimmed when it is a string; undefined when absent or not a string. */
+function trimmedField(body: Record<string, unknown>, field: string): string | undefined {
+  const value = body[field];
+  return typeof value === "string" ? value.trim() : undefined;
+}
+
+function smsView(c: SmsConfig) {
+  return {
+    enabled: c.enabled,
+    accountSid: c.accountSid,
+    fromNumber: c.fromNumber,
+    alertRecipients: c.alertRecipients,
+    hasAuthToken: Boolean(c.authToken),
+  };
+}
+
+/**
+ * Outbound SMS (Twilio). Like the email routes, these never send the secret
+ * back: GET reports only whether an Auth Token is stored, and an omitted
+ * `authToken` on PUT keeps it.
+ */
+router.get("/sms", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    res.json(smsView(await readSmsConfig(req.organizationId!)));
+  } catch (error) {
+    console.error("GET /api/settings/sms failed", error);
+    res.status(500).json({ error: "Failed to fetch SMS settings" });
+  }
+});
+
+router.put("/sms", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    const org = req.organizationId!;
+    const body = asRecord(req.body);
+    const next = await readSmsConfig(org);
+
+    if (body.enabled !== undefined) {
+      if (typeof body.enabled !== "boolean") {
+        res.status(400).json({ error: "enabled must be true or false" });
+        return;
+      }
+      next.enabled = body.enabled;
+    }
+    const accountSid = trimmedField(body, "accountSid");
+    if (accountSid !== undefined) {
+      if (accountSid !== "" && !ACCOUNT_SID_PATTERN.test(accountSid)) {
+        res.status(400).json({ error: "Account SID is AC followed by 32 hexadecimal characters" });
+        return;
+      }
+      next.accountSid = accountSid;
+    }
+    const authToken = trimmedField(body, "authToken");
+    if (authToken !== undefined) {
+      if (authToken.length > 200) {
+        res.status(400).json({ error: "Auth Token is too long" });
+        return;
+      }
+      next.authToken = authToken;
+    }
+    const recipients = body.alertRecipients;
+    if (recipients !== undefined) {
+      const parsed = parseRecipients(
+        recipients,
+        (entry) => PHONE_PATTERN.test(entry),
+        () => "Phone numbers must be in international format, e.g. +15551234567",
+      );
+      if (!parsed.ok) {
+        res.status(400).json({ error: parsed.error });
+        return;
+      }
+      next.alertRecipients = parsed.list;
+    }
+    const fromNumber = trimmedField(body, "fromNumber");
+    if (fromNumber !== undefined) {
+      if (fromNumber !== "" && !PHONE_PATTERN.test(fromNumber)) {
+        res.status(400).json({ error: "Phone numbers must be in international format, e.g. +15551234567" });
+        return;
+      }
+      next.fromNumber = fromNumber;
+    }
+    if (next.enabled && !(next.accountSid && next.authToken && next.fromNumber && next.alertRecipients.length > 0)) {
+      res.status(400).json({
+        error:
+          "Fill in the Account SID, Auth Token, From number and at least one alert recipient number before turning SMS on",
+      });
+      return;
+    }
+
+    await upsertSettings(org, [[SMS_SETTINGS_KEY, next]]);
+    invalidateCache(`settings:${org}`);
+    res.json(smsView(next));
+  } catch (error) {
+    console.error("PUT /api/settings/sms failed", error);
+    res.status(500).json({ error: "Failed to update SMS settings" });
+  }
+});
+
+function isAlertKind(key: string): key is AlertKind {
+  // ALERT_KINDS is a readonly tuple of strings; widened only to ask `includes` about an arbitrary string.
+  return (ALERT_KINDS as readonly string[]).includes(key);
+}
+
+/**
+ * Whether each channel has anywhere to send: switched on, at least one
+ * recipient, and (email) a transport. The alert grid disables a channel's
+ * checkboxes when this is false, and the dispatcher applies the same rules.
+ */
+async function channelReadiness(org: string) {
+  const [email, sms] = await Promise.all([readEmail(org), readSmsConfig(org)]);
+  const emailWanted = email.enabled === true && (email.alertRecipients?.length ?? 0) > 0;
+  return {
+    emailReady: emailWanted && (await isEmailConfigured(org)),
+    smsReady: smsReady(sms),
+  };
+}
+
+/**
+ * Which stock events send an alert, by channel. `emailReady` / `smsReady` tell
+ * the page whether a channel has anywhere to send, so it can disable the
+ * switches rather than let an admin tick a box that does nothing.
+ */
+router.get("/alerts", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    const org = req.organizationId!;
+    const stored = await readSettingObject(org, ALERT_SETTINGS_KEY);
+    res.json({ rules: alertRulesFrom(stored), ...(await channelReadiness(org)) });
+  } catch (error) {
+    console.error("GET /api/settings/alerts failed", error);
+    res.status(500).json({ error: "Failed to fetch alert settings" });
+  }
+});
+
+router.put("/alerts", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    const org = req.organizationId!;
+    const incoming = asRecord(req.body).rules;
+    if (incoming === null || typeof incoming !== "object" || Array.isArray(incoming)) {
+      res.status(400).json({ error: "rules must be an object" });
+      return;
+    }
+
+    const rules = alertRulesFrom(await readSettingObject(org, ALERT_SETTINGS_KEY));
+    for (const [key, value] of Object.entries(incoming)) {
+      if (!isAlertKind(key)) {
+        res.status(400).json({ error: `Unknown alert type: ${key}` });
+        return;
+      }
+      const channels = asRecord(value);
+      if (typeof channels.email !== "boolean" || typeof channels.sms !== "boolean") {
+        res.status(400).json({ error: `Alert "${key}" needs true or false for email and sms` });
+        return;
+      }
+      rules[key] = { email: channels.email, sms: channels.sms };
+    }
+
+    await upsertSettings(org, [[ALERT_SETTINGS_KEY, rules]]);
+    invalidateCache(`settings:${org}`);
+
+    res.json({ rules, ...(await channelReadiness(org)) });
+  } catch (error) {
+    console.error("PUT /api/settings/alerts failed", error);
+    res.status(500).json({ error: "Failed to update alert settings" });
+  }
+});
+
+function aiView(c: AiConfig) {
+  return { enabled: c.enabled, endpoint: c.endpoint, model: c.model, hasApiKey: Boolean(c.apiKey) };
+}
+
+/** The AI assistant's provider settings. The API key never travels back; an omitted `apiKey` keeps it. */
+router.get("/ai-assistant", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    res.json(aiView(await readAiConfig(req.organizationId!)));
+  } catch (error) {
+    console.error("GET /api/settings/ai-assistant failed", error);
+    res.status(500).json({ error: "Failed to fetch AI assistant settings" });
+  }
+});
+
+router.put("/ai-assistant", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    const org = req.organizationId!;
+    const body = asRecord(req.body);
+    const next = await readAiConfig(org);
+
+    if (body.enabled !== undefined) {
+      if (typeof body.enabled !== "boolean") {
+        res.status(400).json({ error: "enabled must be true or false" });
+        return;
+      }
+      next.enabled = body.enabled;
+    }
+    const endpoint = trimmedField(body, "endpoint");
+    if (endpoint !== undefined) {
+      const problem = endpoint === "" ? null : aiEndpointProblem(endpoint);
+      if (problem) {
+        res.status(400).json({ error: problem });
+        return;
+      }
+      next.endpoint = endpoint.replace(/\/+$/, "");
+    }
+    const model = trimmedField(body, "model");
+    if (model !== undefined) {
+      if (model.length > 200) {
+        res.status(400).json({ error: "Model name is too long" });
+        return;
+      }
+      next.model = model;
+    }
+    const apiKey = trimmedField(body, "apiKey");
+    if (apiKey !== undefined) {
+      if (apiKey.length > 500) {
+        res.status(400).json({ error: "API key is too long" });
+        return;
+      }
+      next.apiKey = apiKey;
+    }
+    if (next.enabled && !(next.endpoint && next.model && next.apiKey)) {
+      res.status(400).json({
+        error: "Fill in the endpoint, model and API key before turning the AI assistant on",
+      });
+      return;
+    }
+
+    await upsertSettings(org, [[AI_SETTINGS_KEY, next]]);
+    invalidateCache(`settings:${org}`);
+    res.json(aiView(next));
+  } catch (error) {
+    console.error("PUT /api/settings/ai-assistant failed", error);
+    res.status(500).json({ error: "Failed to update AI assistant settings" });
   }
 });
 

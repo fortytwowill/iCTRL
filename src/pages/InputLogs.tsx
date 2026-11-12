@@ -6,7 +6,7 @@ import { notifications } from "@mantine/notifications";
 import { useTransactionLogs, useTransactionLogDateBounds, useProjectLabel } from "@/hooks/useInventory";
 import { LogPeriodPicker } from "@/components/common/LogPeriodPicker";
 import { type LogPeriod } from "@/lib/logPeriod";
-import { EntryType, TransactionLog } from "@/types/inventory";
+import { ENTRY_TYPES, EntryType, TransactionLog, entryTypeInfo } from "@/types/inventory";
 import {
   DEFAULT_PAGE_SIZE,
   PageNavigation,
@@ -20,24 +20,18 @@ import motionClasses from "@/components/ui/motion.module.css";
 
 const INPUT_LOGS_VIEWED_SESSION_KEY = "analytics_logs_viewed_input";
 
-const ENTRY_TYPES = [
+// This screen lists the restock side of the ledger, so it filters by the kinds
+// on that side: additions, restocks, returns and upward corrections.
+const ENTRY_TYPE_OPTIONS = [
   { value: "all", label: "All Types" },
-  { value: "added_item", label: "Added Item" },
-  { value: "restock", label: "Restock" },
-  { value: "return", label: "Return" },
-  // Written when an item's amount is corrected upward from the item screen.
-  { value: "adjustment_in", label: "Adjustment" },
+  ...(Object.keys(ENTRY_TYPES) as EntryType[])
+    .filter((kind) => ENTRY_TYPES[kind].side === "restock")
+    .map((kind) => ({ value: kind, label: ENTRY_TYPES[kind].label })),
 ];
 
+/** A row from before entry_type existed has none, and reads as a plain input. */
 function formatEntryType(entryType: EntryType | null): string {
-  if (!entryType) return "Input";
-  switch (entryType) {
-    case "added_item": return "Added Item";
-    case "restock": return "Restock";
-    case "return": return "Return";
-    case "adjustment_in": return "Adjustment";
-    default: return "Input";
-  }
+  return entryTypeInfo(entryType)?.label ?? "Input";
 }
 
 function entryTypeBadgeColor(entryType: EntryType | null): string {
@@ -151,7 +145,6 @@ export default function InputLogs() {
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <div style={{ minWidth: 0 }}>
           <Text size="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>Input Logs</Text>
-          <Text size="sm" c="dimmed">Restocks, returns, and new additions</Text>
         </div>
         <Button onClick={handleExport} disabled={exportDisabled} leftSection={<Download size={16} />} style={{ flexShrink: 0 }}>
           Export Excel
@@ -174,7 +167,7 @@ export default function InputLogs() {
             <Select
               value={entryType}
               onChange={(v) => setEntryType(v || "all")}
-              data={ENTRY_TYPES}
+              data={ENTRY_TYPE_OPTIONS}
               placeholder="All Types"
               allowDeselect={false}
             />

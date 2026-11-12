@@ -27,7 +27,6 @@ export type Problem = { kind: string; detail: string };
 /** Console noise that is not this application's doing. */
 const IGNORED = [
   /React Router Future Flag Warning/i,
-  /js\.puter\.com/i,
   /Scanner error: Error getting userMedia/i,
   /404 Error: User attempted to access non-existent route/i,
   /Download the React DevTools/i,

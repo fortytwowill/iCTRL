@@ -1,10 +1,10 @@
 import { Suspense, lazy } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Routes, Route, Navigate, Outlet } from "react-router-dom";
-import { Center, Loader } from "@mantine/core";
+import { LoadingScreen } from "@/components/common/LoadingScreen";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { AuthCallbackRedirector } from "@/components/AuthCallbackRedirector";
-import { ProtectedRoute, AdminRoute } from "@/components/ProtectedRoute";
+import { ProtectedRoute, AdminRoute, MasterAdminRoute } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 
@@ -31,19 +31,6 @@ const ProfileSettings = lazy(() => import("./pages/ProfileSettings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const UserManagement = lazy(() => import("@/components/UserManagement"));
 const AcceptInvitation = lazy(() => import("@/components/auth/AcceptInvitation"));
-
-/**
- * The fallback deliberately matches the loading screen pages/Home.tsx shows
- * while it resolves the session, so a cold visit reads as one continuous wait
- * rather than two different spinners swapping places.
- */
-function RouteFallback() {
-  return (
-    <Center h="100vh">
-      <Loader size="lg" color="blue" />
-    </Center>
-  );
-}
 
 /**
  * There is no QueryClientProvider anywhere else in the tree, so until the
@@ -89,7 +76,7 @@ const App = () => (
       {/* BrowserRouter lives in main.tsx; nesting a second one here would
           silently break navigation. */}
       <AuthCallbackRedirector />
-      <Suspense fallback={<RouteFallback />}>
+      <Suspense fallback={<LoadingScreen />}>
       <Routes>
         {/* Public */}
         <Route path="/" element={<Home />} />
@@ -103,8 +90,9 @@ const App = () => (
         <Route path="/legal/privacy" element={<LegalPrivacy />} />
         {/* /loading was a public route rendering a spinner for ever, with no
             links and no buttons: nothing in the app ever navigated to it, and
-            anyone who reached it directly was stuck. The in-app waits use
-            RouteFallback above and the loading state inside pages/Home.tsx. */}
+            anyone who reached it directly was stuck. The in-app waits all render
+            LoadingScreen: the Suspense fallback above, the auth guards and
+            pages/Home.tsx. */}
 
         {/* Signed in, inside the app shell */}
         <Route element={<ProtectedShell />}>
@@ -112,7 +100,7 @@ const App = () => (
           <Route path="/locations" element={<Locations />} />
           <Route path="/logs/input" element={<InputLogs />} />
           <Route path="/logs/output" element={<OutputLogs />} />
-          <Route path="/configurations" element={<Configurations />} />
+          <Route path="/configurations" element={<MasterAdminRoute><Configurations /></MasterAdminRoute>} />
           <Route path="/manage" element={<Settings />} />
           <Route path="/profile-settings" element={<ProfileSettings />} />
         </Route>

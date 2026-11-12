@@ -55,6 +55,9 @@ vi.mock("./users.js", () => ({
   requireOrgAdmin: (_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) => {
     res.status(403).json({ error: "Forbidden" });
   },
+  requireOrgMasterAdmin: (_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) => {
+    res.status(403).json({ error: "Forbidden" });
+  },
   ASSIGNABLE_ORG_ROLES: ["admin", "user", "read_only"],
   routeParam: (v: unknown) => String(v),
 }));
@@ -81,6 +84,26 @@ describe("settings endpoints and the protected email key", () => {
     rows.push(
       { key: "projectLabel", value: JSON.stringify("Jobs") },
       { key: "email", value: JSON.stringify({ resendApiKey: "re_secret_value", from: "a@b.test" }) },
+      {
+        key: "sms",
+        value: JSON.stringify({
+          enabled: true,
+          accountSid: "AC0123456789abcdef0123456789abcdef",
+          authToken: "tw_secret_value",
+          fromNumber: "+15005550006",
+          alertRecipients: ["+15551234567"],
+        }),
+      },
+      { key: "alerts", value: JSON.stringify({ out_of_stock: { email: true, sms: true } }) },
+      {
+        key: "ai_assistant",
+        value: JSON.stringify({
+          enabled: true,
+          endpoint: "http://127.0.0.1:4010/v1",
+          model: "fake-model",
+          apiKey: "sk_secret_value",
+        }),
+      },
     );
     ({ server, port } = await startServer());
   });
@@ -92,22 +115,24 @@ describe("settings endpoints and the protected email key", () => {
     }
   });
 
-  it("never returns the Resend API key from the generic settings map", async () => {
+  it("never returns any protected secret from the generic settings map", async () => {
     const res = await fetch(`http://127.0.0.1:${port}/api/settings`);
     const body = await res.text();
 
     expect(res.status).toBe(200);
     expect(body).not.toContain("re_secret_value");
     expect(body).not.toContain("resendApiKey");
+    expect(body).not.toContain("tw_secret_value");
+    expect(body).not.toContain("sk_secret_value");
+    expect(body).not.toContain("+15551234567");
     // The rest of the map still has to work; this is the call that reads the
-    // Projects label on ordinary pages. The two AI keys are always answered
-    // rather than left absent, so the client can tell "off" from "not loaded
-    // yet" — see settings.ai.test.ts. Asserted exactly, so a new key cannot
-    // reach this response without a test saying so.
+    // Projects label on ordinary pages. The AI flag is derived and always
+    // answered, so the client can tell "off" from "not loaded yet" — see
+    // settings.ai.test.ts. Asserted exactly, so a new key cannot reach this
+    // response without a test saying so.
     expect(JSON.parse(body)).toEqual({
       projectLabel: "Jobs",
-      ai_assistant_enabled: false,
-      ai_assistant_available: false,
+      ai_assistant_enabled: true,
     });
   });
 

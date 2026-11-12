@@ -125,6 +125,9 @@ vi.mock("../lib/org-write-guard.js", () => ({
   requireOrgWrite: (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
+// Alerts read settings through the same scripted db.select queue the routes use.
+vi.mock("../lib/stock-alerts.js", () => ({ dispatchStockAlerts: vi.fn() }));
+
 async function startServer() {
   const { default: inventoryRouter } = await import("./inventory.js");
   const app = express();

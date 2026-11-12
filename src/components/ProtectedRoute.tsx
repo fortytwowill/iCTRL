@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Center, Stack, Text, Loader } from "@mantine/core";
+import { LoadingScreen } from "@/components/common/LoadingScreen";
 
 interface ProtectedRouteProps {
  children: React.ReactNode;
@@ -10,23 +10,12 @@ interface RoleRouteProps {
  children: React.ReactNode;
 }
 
-function RouteLoadingScreen() {
- return (
- <Center h="100vh">
- <Stack align="center" gap="md">
- <Loader size="lg" />
- <Text c="dimmed">Loading...</Text>
- </Stack>
- </Center>
- );
-}
-
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
  const { user, isLoading, requiresInvitationCompletion, pendingInvitationToken } = useAuth();
  const location = useLocation();
 
  if (isLoading) {
- return <RouteLoadingScreen />;
+ return <LoadingScreen />;
  }
 
  if (!user) {
@@ -48,7 +37,7 @@ export function AdminRoute({ children }: RoleRouteProps) {
  const location = useLocation();
 
  if (isLoading) {
- return <RouteLoadingScreen />;
+ return <LoadingScreen />;
  }
 
  if (!user) {
@@ -62,12 +51,31 @@ export function AdminRoute({ children }: RoleRouteProps) {
  return <>{children}</>;
 }
 
+export function MasterAdminRoute({ children }: RoleRouteProps) {
+  const { user, isLoading, isMasterAdmin } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) {
+    return <LoadingScreen />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (!isMasterAdmin) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+}
+
 export function WriteAccessRoute({ children }: RoleRouteProps) {
  const { user, isLoading: isAuthLoading, isReadOnly } = useAuth();
  const location = useLocation();
 
  if (isAuthLoading) {
- return <RouteLoadingScreen />;
+ return <LoadingScreen />;
  }
 
  if (!user) {
@@ -85,11 +93,7 @@ export function PlatformAdminRoute({ children }: { children: React.ReactNode }) 
  const { isPlatformAdmin, isLoading } = useAuth();
 
  if (isLoading) {
- return (
- <Center h="100vh">
- <Loader size="lg" />
- </Center>
- );
+ return <LoadingScreen />;
  }
 
  if (!isPlatformAdmin) {

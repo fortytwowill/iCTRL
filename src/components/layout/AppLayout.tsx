@@ -38,7 +38,11 @@ const settingsSubItems = [
 
 export function AppLayout({ children }: { children?: ReactNode }) {
   const location = useLocation();
-  const { signOut, user, profile, isAdmin, isReadOnly } = useAuth();
+  const { signOut, user, profile, isAdmin, isMasterAdmin, isReadOnly } = useAuth();
+  // Configurations is master-admin only; Management stays with every admin.
+  const visibleSettingsItems = settingsSubItems.filter(
+    (item) => item.path !== "/configurations" || isMasterAdmin,
+  );
   const [mobileOpened, { toggle: toggleMobile }] = useDisclosure();
   const [bugReportOpen, setBugReportOpen] = useState(false);
 
@@ -116,7 +120,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             </UnstyledButton>
           </Menu.Target>
           <Menu.Dropdown>
-            {settingsSubItems.map((item) => {
+            {visibleSettingsItems.map((item) => {
               const Icon = item.icon;
               return (
                 <Menu.Item key={item.path} component={Link} to={item.path} leftSection={<Icon size={16} />}>
@@ -133,8 +137,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   const renderMobileNavLinks = () => (
     <ScrollArea h="calc(100vh - 80px)" type="never">
       <Box p="md">
-        <Group justify="space-between" mb="md">
-          <Text size="xs" fw={700} tt="uppercase" c="dimmed">Theme</Text>
+        <Group justify="flex-end" mb="md">
           <ThemeToggle />
         </Group>
 
@@ -172,7 +175,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           <>
             <Divider my="sm" />
             <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">Settings</Text>
-            {settingsSubItems.map((item) => (
+            {visibleSettingsItems.map((item) => (
               <MantineNavLink
                 key={item.path}
                 component={Link}

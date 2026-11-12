@@ -61,6 +61,7 @@ vi.mock("../lib/auth-middleware.js", () => ({
 
 vi.mock("./users.js", () => ({
   requireOrgAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrgMasterAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
   ASSIGNABLE_ORG_ROLES: ["admin", "user", "read_only"],
   routeParam: (v: unknown) => String(v),
 }));
@@ -225,7 +226,7 @@ describe("PUT /api/settings/email", () => {
     expect(response.status).toBe(200);
     expect(upserted).toEqual([["email", { resendApiKey: "re_k", from: "" }]]);
     // Still never echoed back to the browser.
-    expect(await response.json()).toEqual({ hasResendApiKey: true, from: "" });
+    expect(await response.json()).toEqual({ hasResendApiKey: true, from: "", enabled: false, alertRecipients: [] });
   });
 
   it("still keeps the stored key when only the From address is saved", async () => {

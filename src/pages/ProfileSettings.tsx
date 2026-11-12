@@ -95,10 +95,7 @@ export default function ProfileSettings() {
 
   return (
     <Stack gap="xl">
-      <div>
-        <Title order={2}>Profile Settings</Title>
-        <Text c="dimmed">Manage your account profile and security settings.</Text>
-      </div>
+      <Title order={2}>Profile Settings</Title>
 
       {/* A "Notification Preferences" card used to sit here with two switches,
           "Low Stock Alerts" and "Scheduled Reports". Both were
@@ -116,7 +113,6 @@ export default function ProfileSettings() {
             <Building2 size={20} />
             <Text fw={600}>Organization</Text>
           </Group>
-          <Text size="sm" c="dimmed" mt={4}>Your organization details</Text>
         </Card.Section>
         <Stack gap="md" p="md">
           {isLoading ? (
@@ -138,7 +134,6 @@ export default function ProfileSettings() {
             <UserIcon size={20} />
             <Text fw={600}>Profile</Text>
           </Group>
-          <Text size="sm" c="dimmed" mt={4}>Update your display name</Text>
         </Card.Section>
         <Stack gap="md" p="md">
           {isLoading ? (
@@ -195,12 +190,8 @@ export default function ProfileSettings() {
             placeholder="Confirm your new password"
           />
 
-          {passwordValidationMessage ? (
+          {passwordValidationMessage && (
             <Text size="sm" c="red">{passwordValidationMessage}</Text>
-          ) : (
-            <Text size="sm" c="dimmed">
-              Enter your current password before setting a new one.
-            </Text>
           )}
 
           <Group justify="flex-end">

@@ -232,10 +232,6 @@ export default function LabelFormatSettings() {
  <Settings size={20} style={{ color: "var(--mantine-color-blue-filled)" }} />
  <Text fw={600} size="lg">Label Format Settings</Text>
  </Group>
- <Text size="sm" c="dimmed">
- Select or define the sheet format used for printing product labels (QR
- code, description, and SKU).
- </Text>
  </Stack>
  <Stack gap="lg">
  {/* Predefined formats grid */}
@@ -463,8 +459,7 @@ export default function LabelFormatSettings() {
  <Stack flex={1} gap={2}>
  <Text fw={600} size="sm">Label Content Overview</Text>
  <Text size="xs" c="dimmed" w={{ base: "90%", md: "100%" }}>
- Every printed label will automatically include the item's QR code,
- SKU, and short description to optimize scanning workflows.
+ Every label includes the item's QR code, SKU and short description.
  </Text>
  </Stack>
  <Box

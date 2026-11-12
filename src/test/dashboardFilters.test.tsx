@@ -75,10 +75,10 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ profile: null, user: { id: "u-1" }, isLoading: false }),
 }));
 
-// Both of these reach outside the component tree (the Puter script tag and an
-// AI endpoint); neither is under test.
-vi.mock("@/components/PuterAIAssistant", () => ({
-  PuterAIAssistant: () => null,
+// Both of these reach outside the component tree (the AI endpoint); neither
+// is under test.
+vi.mock("@/components/AIAssistant", () => ({
+  AIAssistant: () => null,
 }));
 vi.mock("@/components/dashboard/AskAICard", () => ({
   AskAICard: () => null,

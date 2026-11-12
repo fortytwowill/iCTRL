@@ -62,9 +62,6 @@ export function PasswordResetForm({ token, onComplete }: PasswordResetFormProps)
   return (
     <form onSubmit={form.onSubmit(handleSubmit)}>
       <Stack>
-        <Text size="sm" c="dimmed">
-          Choose a new password for your account.
-        </Text>
         {error && <Alert color="red">{error}</Alert>}
         <PasswordInput
           label="New password"

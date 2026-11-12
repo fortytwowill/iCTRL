@@ -156,9 +156,9 @@ export function PrivacyContent() {
       <Table
         headers={["Integration", "Purpose", "Data Transmitted", "Your Responsibility"]}
         rows={[
-          ["SMTP / Email provider", "Transactional email (invites, password resets, scheduled reports)", "Recipient addresses, email content", "Ensure your provider complies with applicable privacy laws"],
-          ["SMS provider (Twilio, Vonage, etc.)", "Alert notifications", "Phone numbers, alert content", "Obtain consent from users before sending SMS"],
-          ["Puter AI", "Optional Ask-AI assistant on Dashboard", "Prompts you submit, conversation context", "Review Puter's privacy policy before enabling"],
+          ["SMTP / Email provider", "Transactional email (invites, password resets, scheduled reports, stock alerts)", "Recipient addresses, email content", "Ensure your provider complies with applicable privacy laws"],
+          ["Twilio (SMS)", "Stock alert text messages, when an organisation turns them on", "The alert recipients' phone numbers and alert content (item codes, descriptions, quantities)", "Obtain each recipient's consent before sending SMS"],
+          ["AI provider your organisation configures (OpenAI-compatible)", "Optional AI assistant that answers inventory questions", "Questions you ask, the conversation so far, and a snapshot of the organisation's inventory: items, stock levels, recent movements, open checkouts and projects", "Review the provider's data-use terms before enabling"],
         ]}
       />
       <P>

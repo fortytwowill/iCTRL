@@ -1,13 +1,55 @@
 import { useState, useEffect } from "react";
- import { Settings as SettingsIcon, Save, Building2, Sparkles } from "lucide-react";
- import { Button, Card, TextInput, Text, Title, Stack, Group, Skeleton, NumberInput, Switch } from "@mantine/core";
+import { Settings as SettingsIcon, Save, Building2 } from "lucide-react";
+import { Button, Card, TextInput, Text, Title, Stack, Group, Skeleton, NumberInput } from "@mantine/core";
 import { useABCThresholds, useUpdateABCThresholds, useProjectLabel, useUpdateProjectLabel } from "@/hooks/useInventory";
 import { ABCThresholds, DEFAULT_ABC_THRESHOLDS } from "@/types/inventory";
 import UserManagement from "@/components/UserManagement";
 import { useCanAdministerOrg } from "@/hooks/useCanWrite";
-import { EmailSettingsCard } from "@/components/settings/EmailSettingsCard";
-import { useAIAssistant, useUpdateAIAssistantEnabled } from "@/hooks/useAIAssistant";
 
+/**
+ * The rule the three ABC thresholds have to satisfy, or null when they do.
+ *
+ * Each value is the percentage of optimal inventory at which an item of that
+ * class is flagged low (`isLowStock` in src/types/inventory.ts), so a higher
+ * percentage flags sooner. A-class lines are the few high-value ones, watched
+ * most closely and run on the smallest cushion, which is why the shipped
+ * defaults rise 10/15/20 from A to C.
+ *
+ * The inputs declared `min={1} max={100}` and nothing else, so `A=90, B=50,
+ * C=5` saved happily and every A-class item then read as low below 90% of
+ * optimal. The ordering is therefore checked here as well, and equal
+ * percentages are left alone: three of the same number is a deliberate single
+ * policy, not an inversion.
+ *
+ * `POST /api/settings/abc-thresholds` applies the same bounds and the same
+ * ordering, because a disabled button is not a validation.
+ */
+const MIN_THRESHOLD_PERCENT = 1;
+const MAX_THRESHOLD_PERCENT = 100;
+
+export function describeThresholdProblem(thresholds: ABCThresholds): string | null {
+  for (const curve of ["A", "B", "C"] as const) {
+    const value = thresholds[curve];
+    if (
+      !Number.isFinite(value) ||
+      value < MIN_THRESHOLD_PERCENT ||
+      value > MAX_THRESHOLD_PERCENT
+    ) {
+      return `Threshold ${curve} must be between ${MIN_THRESHOLD_PERCENT}% and ${MAX_THRESHOLD_PERCENT}%.`;
+    }
+  }
+
+  if (thresholds.A > thresholds.B) {
+    return `Threshold A (${thresholds.A}%) must not be higher than B (${thresholds.B}%): an A-class item runs on the tightest cushion.`;
+  }
+  if (thresholds.B > thresholds.C) {
+    return `Threshold B (${thresholds.B}%) must not be higher than C (${thresholds.C}%): a C-class item carries the widest cushion.`;
+  }
+
+  return null;
+}
+
+/** Company setup. Platform operations (mail, SMS, alerts, AI) live on Configurations. */
 export default function Settings() {
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
   const { data: projectLabel, isLoading: labelLoading } = useProjectLabel();
@@ -32,10 +74,11 @@ export default function Settings() {
 
   // Organisation configuration is administrator-only on the server.
   const { canAdminister } = useCanAdministerOrg();
-  const aiAssistant = useAIAssistant();
-  const updateAIAssistant = useUpdateAIAssistantEnabled();
+
+  const thresholdProblem = describeThresholdProblem(formData);
 
   const handleSaveThresholds = () => {
+    if (thresholdProblem) return;
     updateThresholds.mutate(formData);
   };
   
@@ -68,10 +111,7 @@ export default function Settings() {
 
   return (
     <Stack gap="xl">
-      <div>
-        <Title order={2}>Settings</Title>
-        <Text c="dimmed">Configure system parameters and organization settings</Text>
-      </div>
+      <Title order={2}>Management</Title>
 
       {/* Custom Settings */}
       <Card withBorder>
@@ -80,9 +120,6 @@ export default function Settings() {
             <Building2 size={20} />
             <Text fw={600}>Custom Settings</Text>
           </Group>
-          <Text size="sm" c="dimmed" mt={4}>
-            Customize labels and naming used across iCTRL
-          </Text>
         </Card.Section>
         <Stack gap="md" p="md">
           {isLoading ? (
@@ -151,8 +188,15 @@ export default function Settings() {
                 </Card>
               ))}
 
+              {thresholdProblem && (
+                <Text size="sm" c="red">{thresholdProblem}</Text>
+              )}
               <Group justify="flex-end" pt="md">
-                <Button onClick={handleSaveThresholds} disabled={updateThresholds.isPending || !canAdminister} leftSection={<Save size={16} />}>
+                <Button
+                  onClick={handleSaveThresholds}
+                  disabled={updateThresholds.isPending || !canAdminister || thresholdProblem !== null}
+                  leftSection={<Save size={16} />}
+                >
                   {updateThresholds.isPending ? "Saving..." : "Save Thresholds"}
                 </Button>
               </Group>
@@ -177,40 +221,8 @@ export default function Settings() {
           </ul>
         </Stack>
       </Card>
-      {/* AI Assistant */}
-      <Card withBorder>
-        <Card.Section withBorder p="md">
-          <Group gap="xs">
-            <Sparkles size={20} />
-            <Text fw={600}>AI Assistant</Text>
-          </Group>
-          <Text size="sm" c="dimmed" mt={4}>
-            Enable or disable the Puter AI integration across the application.
-          </Text>
-        </Card.Section>
-        <Stack gap="md" p="md">
-          <Switch
-            label="Enable AI Assistant"
-            description={
-              aiAssistant.allowedByDeployment
-                ? "Loads Puter's script from js.puter.com into this app and shows the AI panels. Off by default; nothing is fetched while this is off."
-                : "Disabled for this deployment. The operator sets PUTER_AI_ENABLED=true to allow it."
-            }
-            checked={aiAssistant.enabled}
-            disabled={
-              !aiAssistant.allowedByDeployment ||
-              aiAssistant.loading ||
-              !canAdminister ||
-              updateAIAssistant.isPending
-            }
-            onChange={(event) => updateAIAssistant.mutate(event.currentTarget.checked)}
-          />
-        </Stack>
-      </Card>
 
       {/* User Management */}
-      <EmailSettingsCard />
-
       <UserManagement />
     </Stack>
   );

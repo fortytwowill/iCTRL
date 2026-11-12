@@ -2,16 +2,19 @@ import { useRef, useState } from "react";
 import { Button, Modal, TextInput, Stack, Text, ScrollArea, Box } from "@mantine/core";
 import { IconRobot, IconSend } from "@tabler/icons-react";
 import { useAIAssistant } from "@/hooks/useAIAssistant";
-import { streamPuterAI } from "@/lib/puterAI";
+import { streamAIAnswer, type AIChatMessage } from "@/lib/aiAssistant";
 
-export function PuterAIAssistant() {
+/** The server accepts at most 20 messages per question. */
+const HISTORY_LIMIT = 20;
+
+type Message = { role: "user" | "assistant"; text: string };
+
+export function AIAssistant() {
   const [opened, setOpened] = useState(false);
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<{ role: "user" | "ai"; text: string }[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
-  // Both gates, and the hook is also what fetches the script now that
-  // index.html no longer loads it for every deployment.
   const { enabled } = useAIAssistant();
 
   const handleSend = async () => {
@@ -19,31 +22,35 @@ export function PuterAIAssistant() {
 
     const userMsg = input;
     setInput("");
+    // Completed turns plus the new question; the empty assistant row below is
+    // not sent.
+    const history: AIChatMessage[] = [...messages, { role: "user" as const, text: userMsg }]
+      .map((m) => ({ role: m.role, content: m.text }))
+      .slice(-HISTORY_LIMIT);
     // The assistant row exists from the start and grows token by token, so the
     // answer appears as it is generated rather than after the full payload.
-    setMessages((prev) => [...prev, { role: "user", text: userMsg }, { role: "ai", text: "" }]);
+    setMessages((prev) => [...prev, { role: "user", text: userMsg }, { role: "assistant", text: "" }]);
     setLoading(true);
     const controller = new AbortController();
     abortRef.current = controller;
 
     try {
-      const result = await streamPuterAI(
-        userMsg,
-        undefined,
-        (token) => {
+      const result = await streamAIAnswer(
+        history,
+        (delta) => {
           setMessages((prev) => {
             const next = [...prev];
             const last = next.length - 1;
-            next[last] = { ...next[last], text: next[last].text + token };
+            next[last] = { ...next[last], text: next[last].text + delta };
             return next;
           });
         },
         controller.signal,
       );
-      if (!result.success && !controller.signal.aborted) {
+      if (result.ok === false && !controller.signal.aborted) {
         setMessages((prev) => {
           const next = [...prev];
-          next[next.length - 1] = { role: "ai", text: result.message };
+          next[next.length - 1] = { role: "assistant", text: result.error };
           return next;
         });
       }
@@ -61,7 +68,7 @@ export function PuterAIAssistant() {
   };
 
   // Nothing at all when the feature is off: a launcher that opens a panel
-  // nobody can use is the misinformation this whole change removes.
+  // nobody can use would be misleading.
   if (!enabled) return null;
 
   return (
@@ -74,7 +81,7 @@ export function PuterAIAssistant() {
         AI Assistant
       </Button>
 
-      <Modal opened={opened} onClose={handleClose} title="iCTRL AI Assistant" size="lg">
+      <Modal opened={opened} onClose={handleClose} title="AI Assistant" size="lg">
         <Stack h={400}>
           <ScrollArea flex={1} p="md" bg="var(--mantine-color-body)">
             <Stack gap="md">
@@ -90,7 +97,7 @@ export function PuterAIAssistant() {
               )}
             </Stack>
           </ScrollArea>
-          
+
           <TextInput
             placeholder="Ask about your inventory..."
             value={input}

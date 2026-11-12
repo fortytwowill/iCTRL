@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { render, screen, waitFor } from "./render";
+import { fireEvent, render, screen, waitFor } from "./render";
 import App from "@/App";
 
 /**
@@ -59,7 +59,24 @@ describe("App routing", () => {
     renderAt("/no-such-page");
 
     await waitFor(() => {
-      expect(screen.getByText("Oops! Page not found")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+    });
+    expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
+    // A cold URL has no in-app history, so there is nothing to go back to.
+    expect(screen.queryByRole("button", { name: "Go back" })).toBeNull();
+  });
+
+  it("offers Go back on the 404 when the visitor came from inside the app", async () => {
+    render(
+      <MemoryRouter initialEntries={["/login", "/no-such-page"]} initialIndex={1}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Go back" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("heading", { name: "Page not found" })).toBeNull();
     });
   });
 
@@ -67,11 +84,11 @@ describe("App routing", () => {
     renderAt("/scanner");
 
     // ProtectedRoute sends unauthenticated callers to /login, so the scanner
-    // must not render. Asserting absence of its heading keeps this honest
-    // whether the destination is the login form or the landing page.
+    // must not render. The page no longer has a heading, so assert on the two
+    // strings it always paints: the mode toggle and the scanned-items card.
     await waitFor(() => {
-      expect(screen.queryByText("Checkout Scanner")).not.toBeInTheDocument();
-      expect(screen.queryByText("Inventory Return")).not.toBeInTheDocument();
+      expect(screen.queryByText("Return Items")).not.toBeInTheDocument();
+      expect(screen.queryByText("Scanned Items")).not.toBeInTheDocument();
     });
   });
 });
