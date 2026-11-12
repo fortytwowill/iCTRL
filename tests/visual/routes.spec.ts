@@ -31,7 +31,7 @@ const RELOAD_MARKER = "__ictrlVisualAudit";
 const MIN_ROOT_LENGTH = 2000;
 
 /**
- * The 404 page is a centred block of three elements. It is legitimately tiny,
+ * The 404 page is one centred block. It is legitimately tiny,
  * so it carries its own floor: still far above the empty `#root` this
  * assertion exists to catch.
  */
@@ -81,19 +81,19 @@ const PUBLIC_ROUTES: Route[] = [
   {
     name: "not-found",
     path: "/this-route-does-not-exist",
-    expectText: "Oops! Page not found",
+    expectText: "Page not found",
     minRootLength: MIN_ROOT_LENGTH_MINIMAL,
   },
 ];
 
 const AUTHENTICATED_ROUTES: Route[] = [
   { name: "dashboard", path: "/", expectText: "Inventory Dashboard" },
-  { name: "scanner", path: "/scanner", expectText: "Scan to check out items" },
-  { name: "locations", path: "/locations", expectText: "Manage warehouses and storage locations" },
+  { name: "scanner", path: "/scanner", expectText: "Scanned Items" },
+  { name: "locations", path: "/locations", expectText: "Add Location" },
   { name: "logs-input", path: "/logs/input", expectText: "Input Logs" },
   { name: "logs-output", path: "/logs/output", expectText: "Output Logs" },
-  { name: "configurations", path: "/configurations", expectText: "ABC Curve Thresholds" },
-  { name: "settings", path: "/manage", expectText: "Configure system parameters" },
+  { name: "configurations", path: "/configurations", expectText: "Outbound SMS (Twilio)" },
+  { name: "settings", path: "/manage", expectText: "ABC Curve Thresholds" },
   { name: "profile", path: "/profile-settings", expectText: "Profile Settings" },
   { name: "admin-accounts", path: "/admin/accounts", expectText: "User Management" },
 ];
@@ -119,14 +119,11 @@ const IGNORED_CONSOLE = [
   // react-router v6 announcing its v7 defaults. Logged as a warning, but some
   // builds route it through console.error.
   /React Router Future Flag Warning/i,
-  // Puter AI is a third-party script loaded from the CDN; an offline CI runner
-  // cannot fetch it and that is not a regression in this repository.
-  /js\.puter\.com/i,
   // /scanner asks for a camera. A headless runner has none, so getUserMedia
   // rejects with NotFoundError. The page is expected to keep rendering its
   // manual-entry fallback, which the text and #root assertions still check.
   /Scanner error: Error getting userMedia/i,
-  // NotFound logs the path it was handed, on mount (src/pages/NotFound.tsx:9).
+  // NotFound logs the path it was handed, on mount (src/pages/NotFound.tsx).
   // The 404 case navigates to a non-existent path deliberately, so this log is
   // the page working, not a regression.
   /404 Error: User attempted to access non-existent route/i,

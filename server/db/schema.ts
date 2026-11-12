@@ -313,13 +313,11 @@ export const transactionLogs = pgTable('transaction_logs', {
   projectId: text('project_id').references(() => projects.projectId, { onDelete: 'set null' }),
   userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
   quantity: integer('quantity').notNull(),
-  // 'checkout' | 'restock' — which side of the ledger the row sits on.
+  // The row's kind and its side ('checkout' | 'restock') are declared together
+  // in server/lib/entry-types.ts, which also says which kinds move a project's
+  // allocation. Routes write both columns through ledgerEntry(); never set them
+  // by hand. entry_type is null only on rows that predate it.
   transactionType: text('transaction_type').notNull(),
-  // 'added_item' | 'restock' | 'checkout' | 'return' | 'adjustment_in' |
-  // 'adjustment_out' — the finer reason. The two adjustment types are written
-  // when an item's amount is corrected directly (PATCH
-  // /api/inventory/items/:code) and keep a correction from being read back as
-  // a restock or a checkout.
   entryType: text('entry_type'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => ({

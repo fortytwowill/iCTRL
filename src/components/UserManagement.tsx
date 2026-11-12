@@ -210,7 +210,7 @@ export default function UserManagement() {
  </Flex>
  <Box px="lg" pb="lg">
  <Text size="sm" c="dimmed">
- Manage users in your organization. Master Admin is reserved for the organization owner and cannot be reassigned.
+ Master Admin is reserved for the organization owner and cannot be reassigned.
  </Text>
  </Box>
  <Divider />

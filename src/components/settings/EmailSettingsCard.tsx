@@ -9,15 +9,17 @@ import {
   Group,
   PasswordInput,
   Stack,
+  Switch,
   Text,
   TextInput,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useEmailSettings, useUpdateEmailSettings } from "@/hooks/useInventory";
-import { useCanAdministerOrg } from "@/hooks/useCanWrite";
+import { RecipientListInput } from "@/components/settings/RecipientListInput";
 
 /**
- * Outbound email configuration.
+ * Outbound email configuration. Rendered only on the master-admin route
+ * (Configurations); the server enforces the role on every call.
  *
  * The key is entered here rather than baked into the deployment because a
  * self-hosted install is handed over as an image: the operator who runs it is
@@ -27,6 +29,9 @@ import { useCanAdministerOrg } from "@/hooks/useCanWrite";
  * In development nothing needs to be entered at all — SMTP_URL points at the
  * local Mailpit catcher and the server prefers a saved key only when one
  * exists.
+ *
+ * The "Send email alerts" switch controls stock alert emails only. Invitations,
+ * magic-link sign-in and password resets are never held back by it.
  */
 /**
  * The From address, in the two forms a mail provider accepts: a bare address,
@@ -44,6 +49,7 @@ import { useCanAdministerOrg } from "@/hooks/useCanWrite";
 const DISPLAY_NAME_ADDRESS = /^[^<>]*<([^<>]+)>$/;
 const FROM_ADDRESS_RULE =
   'Must be an email address, optionally as "Name <address@domain>".';
+const NO_RECIPIENT_RULE = "Add at least one alert recipient before turning email alerts on.";
 
 export function isUsableFromAddress(value: string): boolean {
   const trimmed = value.trim();
@@ -52,18 +58,26 @@ export function isUsableFromAddress(value: string): boolean {
   return z.string().email().safeParse(address).success;
 }
 
+function validateRecipient(entry: string): string | null {
+  return z.string().email().safeParse(entry).success ? null : "Must be a single email address.";
+}
+
 export function EmailSettingsCard() {
   const { data: config, isLoading } = useEmailSettings();
   const updateEmail = useUpdateEmailSettings();
-  const { canAdminister } = useCanAdministerOrg();
 
   const [apiKey, setApiKey] = useState("");
   const [from, setFrom] = useState("");
+  const [enabled, setEnabled] = useState(false);
+  const [recipients, setRecipients] = useState<string[]>([]);
+  const [recipientPending, setRecipientPending] = useState(false);
   const [touched, setTouched] = useState(false);
 
   useEffect(() => {
     if (!config || touched) return;
     setFrom(config.from ?? "");
+    setEnabled(config.enabled);
+    setRecipients(config.alertRecipients);
     // The key itself is never sent back to the browser; the server reports
     // only whether one is stored. Leave the field blank so saving without
     // touching it cannot wipe the stored key.
@@ -76,11 +90,17 @@ export function EmailSettingsCard() {
   // sends the deployment back to SMTP_URL.
   const fromProblem =
     from.trim() !== "" && !isUsableFromAddress(from) ? FROM_ADDRESS_RULE : null;
+  const recipientsProblem = enabled && recipients.length === 0 ? NO_RECIPIENT_RULE : null;
+  const blocked = fromProblem !== null || recipientsProblem !== null || recipientPending;
 
   const handleSave = () => {
-    if (fromProblem) return;
-    const payload: { from?: string; resendApiKey?: string } = {};
-    if (from.trim() !== (config?.from ?? "")) payload.from = from.trim();
+    if (blocked || !config) return;
+    const payload: { from?: string; resendApiKey?: string; enabled?: boolean; alertRecipients?: string[] } = {};
+    if (from.trim() !== (config.from ?? "")) payload.from = from.trim();
+    if (enabled !== config.enabled) payload.enabled = enabled;
+    if (JSON.stringify(recipients) !== JSON.stringify(config.alertRecipients)) {
+      payload.alertRecipients = recipients;
+    }
     if (apiKey.trim()) payload.resendApiKey = apiKey.trim();
 
     if (Object.keys(payload).length === 0) {
@@ -103,9 +123,6 @@ export function EmailSettingsCard() {
           <Mail size={18} color="var(--mantine-primary-color-filled)" />
           <Text fw={600}>Outbound email</Text>
         </Group>
-        <Text size="sm" c="dimmed" mt={4}>
-          Used for invitations, magic-link sign-in and password resets.
-        </Text>
       </Card.Section>
 
       <Stack p="md" gap="md">
@@ -116,6 +133,17 @@ export function EmailSettingsCard() {
             but will not reach a real inbox once this is deployed.
           </Alert>
         )}
+
+        <Switch
+          label="Send email alerts"
+          description="Switches stock alert emails only. Invitations, sign-in links and password resets are always sent."
+          checked={enabled}
+          onChange={(e) => {
+            setEnabled(e.currentTarget.checked);
+            setTouched(true);
+          }}
+          disabled={isLoading}
+        />
 
         <PasswordInput
           label="Resend API key"
@@ -130,7 +158,7 @@ export function EmailSettingsCard() {
             setApiKey(e.currentTarget.value);
             setTouched(true);
           }}
-          disabled={!canAdminister || isLoading}
+          disabled={isLoading}
           autoComplete="off"
         />
 
@@ -144,7 +172,22 @@ export function EmailSettingsCard() {
             setTouched(true);
           }}
           error={fromProblem}
-          disabled={!canAdminister || isLoading}
+          disabled={isLoading}
+        />
+
+        <RecipientListInput
+          label="Alert email recipients"
+          description="Every address here gets each alert email, as its own message."
+          placeholder="ops@your-company.com"
+          values={recipients}
+          onChange={(next) => {
+            setRecipients(next);
+            setTouched(true);
+          }}
+          validate={validateRecipient}
+          onPendingChange={setRecipientPending}
+          error={recipientsProblem}
+          disabled={isLoading}
         />
 
         <Group justify="space-between" align="center">
@@ -159,7 +202,7 @@ export function EmailSettingsCard() {
           <Button
             onClick={handleSave}
             loading={updateEmail.isPending}
-            disabled={!canAdminister || fromProblem !== null}
+            disabled={blocked}
             leftSection={<Save size={16} />}
           >
             Save

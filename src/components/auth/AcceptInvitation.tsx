@@ -16,6 +16,7 @@ import {
 import { useForm } from '@mantine/form';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BrandMark } from '@/components/common/BrandMark';
+import { LoadingScreen } from '@/components/common/LoadingScreen';
 import { MotionButton } from '@/components/common/MotionButton';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/contexts/AuthContext';
@@ -145,11 +146,7 @@ export default function AcceptInvitation() {
   };
 
   if (isLoading) {
-    return (
-      <Center h="100vh">
-        <Loader size="lg" />
-      </Center>
-    );
+    return <LoadingScreen />;
   }
 
   // px and mt match pages/Login.tsx: maw is wider than a 375px viewport, so
@@ -200,8 +197,7 @@ export default function AcceptInvitation() {
       ) : (
         <Stack>
           <Text size="sm" c="dimmed">
-            Sign in, or create an account with the address the invitation was sent to, and you
-            will join the organisation straight away.
+            Sign in or create an account with the address the invitation was sent to.
           </Text>
 
           {formError && <Alert color="red">{formError}</Alert>}

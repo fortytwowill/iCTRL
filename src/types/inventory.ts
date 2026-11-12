@@ -47,20 +47,37 @@ export interface Project {
 }
 
 /**
- * 'adjustment_in' and 'adjustment_out' are written when PATCH
- * /api/inventory/items/:code changes `amount`, which used to move stock with
- * nothing in the ledger. They are two types rather than one because the logs
- * screens split on entry type alone: Input Logs reads the restock side, Output
- * Logs the checkout side, and a single 'adjustment' would have shown upward
- * corrections on the outgoing screen.
+ * The ledger's row kinds and what each means for the UI. Mirrors ENTRY_TYPES
+ * in server/lib/entry-types.ts, which documents the kinds;
+ * src/test/entryTypeParity.test.ts fails if a kind, side or project flag
+ * diverges.
+ *
+ * - `side` is the row's transaction_type. The logs screens split on it: Input
+ *   Logs reads the restock side, Output Logs the checkout side plus returns.
+ * - `project`: the row moves a project's allocation, so it can be reassigned to
+ *   another project from the logs screen.
+ * - `correction`: written when PATCH /api/inventory/items/:code changes an
+ *   item's amount. A correction is not a restock or a checkout, and counting
+ *   it as one would overstate what came in or left. There are two kinds rather
+ *   than one so an upward correction never lands on the outgoing side.
  */
-export type EntryType =
-  | 'added_item'
-  | 'restock'
-  | 'checkout'
-  | 'return'
-  | 'adjustment_in'
-  | 'adjustment_out';
+export const ENTRY_TYPES = {
+  added_item: { label: 'Added Item', side: 'restock', project: false, correction: false },
+  restock: { label: 'Restock', side: 'restock', project: false, correction: false },
+  return: { label: 'Return', side: 'restock', project: true, correction: false },
+  checkout: { label: 'Checkout', side: 'checkout', project: true, correction: false },
+  adjustment_in: { label: 'Adjustment', side: 'restock', project: false, correction: true },
+  adjustment_out: { label: 'Adjustment', side: 'checkout', project: false, correction: true },
+} as const;
+
+export type EntryType = keyof typeof ENTRY_TYPES;
+
+/** The table row for a stored kind; undefined for a pre-entry_type row or an unknown value. */
+export function entryTypeInfo(entryType: string | null | undefined) {
+  return entryType && Object.prototype.hasOwnProperty.call(ENTRY_TYPES, entryType)
+    ? ENTRY_TYPES[entryType as EntryType]
+    : undefined;
+}
 
 export interface TransactionLog {
   id: string;
@@ -109,6 +126,20 @@ export interface ABCThresholds {
  * disagree about the same item until the org's saved settings loaded.
  */
 export const DEFAULT_ABC_THRESHOLDS: ABCThresholds = { A: 10, B: 15, C: 20 };
+
+/** Stock events an organisation can be alerted about. Must match ALERT_KINDS in server/lib/stock-rules.ts (src/test/stockStatusParity.test.ts checks). */
+export const ALERT_KINDS = [
+  'out_of_stock',
+  'low_stock',
+  'overstock',
+  'back_in_stock',
+  'item_added',
+  'item_removed',
+  'checkout_recorded',
+  'return_recorded',
+  'restock_received',
+] as const;
+export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export interface Settings {
   id: string;

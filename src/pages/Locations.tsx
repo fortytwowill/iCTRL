@@ -123,7 +123,6 @@ export default function Locations() {
             <MapPin size={24} color="var(--mantine-color-teal-6)" />
             Locations
           </Text>
-          <Text size="sm" c="dimmed">Manage warehouses and storage locations</Text>
         </div>
         {canWrite && (
           <Button onClick={handleCreate} leftSection={<Plus size={16} />}>
@@ -135,7 +134,6 @@ export default function Locations() {
       <Card withBorder padding="md">
         <Stack gap="md">
           <Group justify="space-between" align="center" wrap="wrap" gap="md">
-            <Text size="lg" fw={500}>All Locations</Text>
             <TextInput
               placeholder="Search locations..."
               leftSection={<Search size={16} />}

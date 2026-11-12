@@ -53,7 +53,7 @@ import {
 } from "@/components/common/ListPaginationControls";
 import { useAuth } from "@/contexts/AuthContext";
 import { PREDEFINED_FORMATS } from "@/components/profile/LabelFormatSettings";
-import { PuterAIAssistant } from "@/components/PuterAIAssistant";
+import { AIAssistant } from "@/components/AIAssistant";
 import { BRAND_GRADIENT } from "@/theme";
 import { LowStockBanner } from "@/components/common/LowStockBanner";
  import { AskAICard } from "@/components/dashboard/AskAICard";
@@ -798,9 +798,6 @@ export default function Dashboard() {
           <Text fz="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
             Inventory Dashboard
           </Text>
-          <Text c="dimmed" fz="sm">
-            Track and manage your stock levels with ABC analysis
-          </Text>
         </Box>
         <Group wrap="wrap" gap="xs">
           <Button
@@ -833,7 +830,7 @@ export default function Dashboard() {
           <Button component={Link} to="/locations" variant="default">
             Locations
           </Button>
-          <PuterAIAssistant />
+          <AIAssistant />
         </Group>
       </Flex>
       <LowStockBanner />

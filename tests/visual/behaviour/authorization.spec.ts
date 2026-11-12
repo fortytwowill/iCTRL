@@ -169,11 +169,11 @@ test("the ordinary signed-in app still works end to end", async ({ page }) => {
 
   for (const [path, text] of [
     ["/", "Inventory Dashboard"],
-    ["/locations", "Manage warehouses and storage locations"],
+    ["/locations", "Add Location"],
     ["/logs/input", "Input Logs"],
     ["/logs/output", "Output Logs"],
-    ["/configurations", "ABC Curve Thresholds"],
-    ["/manage", "Configure system parameters"],
+    ["/configurations", "Outbound SMS (Twilio)"],
+    ["/manage", "ABC Curve Thresholds"],
     ["/profile-settings", "Profile Settings"],
     ["/admin/accounts", "User Management"],
   ] as const) {

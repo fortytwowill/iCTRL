@@ -1,0 +1,99 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as SmsModule from "./sms.js";
+
+const settings: Record<string, Record<string, unknown>> = {};
+const sendEmail = vi.fn<(message: { to: string; subject: string; text: string }) => Promise<void>>();
+const sendSms = vi.fn<(config: unknown, to: string, body: string) => Promise<void>>();
+let emailConfig: Record<string, unknown> | null = null;
+
+// The readers go through org-settings, which opens the database; here they read this map.
+vi.mock("./org-settings.js", () => ({
+  readSettingObject: async (_org: string, key: string) => settings[key] ?? {},
+  asRecord: (v: unknown) => v,
+}));
+vi.mock("./email.js", () => ({
+  readEmailConfig: async () => emailConfig,
+  sendEmail: (message: { to: string; subject: string; text: string }) => sendEmail(message),
+}));
+vi.mock("./sms.js", async (importActual) => ({
+  ...(await importActual<typeof SmsModule>()),
+  sendSms: (config: unknown, to: string, body: string) => sendSms(config, to, body),
+}));
+
+import { deliverStockAlerts } from "./stock-alerts.js";
+
+const SMS = {
+  enabled: true,
+  accountSid: "AC0123456789abcdef0123456789abcdef",
+  authToken: "tok",
+  fromNumber: "+15005550006",
+  alertRecipients: ["+15551230001", "+15551230002"],
+};
+
+// An item going from 5 on hand to 0: one checkout line and one out-of-stock line.
+const CHECKOUT = [
+  {
+    itemCode: "X-1",
+    description: "Widget",
+    before: { amount: 5, optimalInventory: 10, abcCurve: "C" },
+    after: { amount: 0, optimalInventory: 10, abcCurve: "C" },
+    movement: { kind: "checkout_recorded" as const, quantity: 5 },
+  },
+];
+
+describe("deliverStockAlerts", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    for (const key of Object.keys(settings)) delete settings[key];
+    settings.alerts = {
+      out_of_stock: { email: true, sms: true },
+      checkout_recorded: { email: false, sms: true },
+    };
+    settings.sms = { ...SMS };
+    emailConfig = { enabled: true, alertRecipients: ["a@example.test", "b@example.test"] };
+    sendEmail.mockResolvedValue();
+    sendSms.mockResolvedValue();
+  });
+
+  it("sends each recipient their own message on each enabled channel", async () => {
+    await deliverStockAlerts("org-1", CHECKOUT);
+
+    expect(sendEmail.mock.calls.map(([m]) => m.to)).toEqual(["a@example.test", "b@example.test"]);
+    expect(sendEmail.mock.calls[0][0].subject).toBe("iCTRL alert: Out of stock: X-1 Widget");
+    expect(sendSms.mock.calls.map(([, to]) => to)).toEqual(["+15551230001", "+15551230002"]);
+    expect(sendSms.mock.calls[0][2]).toBe(
+      "iCTRL alert\nCheckout: 5 x X-1 Widget (0 left)\nOut of stock: X-1 Widget",
+    );
+  });
+
+  it("sends no email while email alerts are switched off, whatever recipients are stored", async () => {
+    emailConfig = { enabled: false, alertRecipients: ["a@example.test"] };
+
+    await deliverStockAlerts("org-1", CHECKOUT);
+
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(sendSms).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends no SMS while Twilio is switched off", async () => {
+    settings.sms = { ...SMS, enabled: false };
+
+    await deliverStockAlerts("org-1", CHECKOUT);
+
+    expect(sendSms).not.toHaveBeenCalled();
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps sending to the other recipients when one fails", async () => {
+    sendEmail.mockRejectedValueOnce(new Error("mailbox full"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await deliverStockAlerts("org-1", CHECKOUT);
+
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    expect(sendSms).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
+});

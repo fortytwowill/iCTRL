@@ -20,6 +20,7 @@ import settingsRouter from './routes/settings.js';
 import usersRouter from './routes/users.js';
 import invitationsRouter from './routes/invitations.js';
 import bugReportsRouter from './routes/bug-reports.js';
+import aiRouter from './routes/ai.js';
 
 const app = express();
 const PORT = process.env.PORT || 3101;
@@ -117,6 +118,7 @@ app.use('/api/settings', settingsRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/invitations', invitationsRouter);
 app.use('/api/bug-reports', bugReportsRouter);
+app.use('/api/ai', aiRouter);
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, timestamp: new Date().toISOString() });

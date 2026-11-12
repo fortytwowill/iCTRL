@@ -235,10 +235,7 @@ export function LogPeriodPicker({
           ) : !bounds ? (
             <Text size="sm" c="dimmed">No logs available for the current filters.</Text>
           ) : (
-            <Stack gap="xs">
-              <Text size="sm" c="dimmed">{availabilityLabel}</Text>
-              <Text size="xs" c="dimmed">Some dates within this span may have no logs.</Text>
-            </Stack>
+            <Text size="sm" c="dimmed">{availabilityLabel}</Text>
           )}
 
           <Group grow>

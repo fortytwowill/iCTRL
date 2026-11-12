@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { RotateCcw, CheckCircle2, User, Package, Undo2 } from "lucide-react";
+import { CheckCircle2, Package, Undo2 } from "lucide-react";
 import { Button, Card, TextInput, Select, Text, Stack, Group } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { BarcodeScanner } from "@/components/scanner/BarcodeScanner";
@@ -14,7 +14,6 @@ import {
   useItemReturnAllocations,
 } from "@/hooks/useInventory";
 import { useAuth } from "@/contexts/AuthContext";
-import { BRAND_GRADIENT } from "@/theme";
 import {
   parseQRCode,
   validateQRForStep,
@@ -34,7 +33,7 @@ export default function Scanner() {
   const lastScanRef = useRef<{ code: string; time: number } | null>(null);
   const checkoutSessionStartedAtRef = useRef<number | null>(null);
 
-  const { user, profile, isReadOnly } = useAuth();
+  const { isReadOnly } = useAuth();
   const canUseReturnMode = !isReadOnly;
   const lookupItem = useLookupItemByCode();
   const checkoutItemsBatch = useCheckoutItemsBatch();
@@ -298,149 +297,11 @@ export default function Scanner() {
     [returnAllocations]
   );
 
-  const checkoutHeader = mode === "checkout";
-  const showResetButton = mode === "checkout" ? scannedItems.length > 0 : Boolean(scannedItem);
-
   return (
     <Stack gap="md" maw={512} mx="auto">
-      <Group justify="space-between" align="flex-start" gap="sm">
-        <div>
-          <Text size="lg" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
-            {checkoutHeader ? "Checkout Scanner" : "Inventory Return"}
-          </Text>
-          <Text size="xs" c="dimmed">
-            {checkoutHeader ? "Scan to check out items" : "Scan to return items to inventory"}
-          </Text>
-        </div>
-        {showResetButton && (
-          <Button variant="default" size="compact-sm" onClick={handleReset} disabled={isProcessing} leftSection={<RotateCcw size={16} />}>
-            {mode === "checkout" ? "Clear All" : "Cancel"}
-          </Button>
-        )}
-      </Group>
-
-      <Group gap={4} p={4} style={{ borderRadius: "var(--mantine-radius-lg)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-card)" }}>
-        <Button
-          variant={mode === "checkout" ? "filled" : "subtle"}
-          size="compact-sm"
-          onClick={() => handleModeChange("checkout")}
-          style={{ flex: 1 }}
-        >
-          Checkout
-        </Button>
-        <Button
-          variant={mode === "return" ? "filled" : "subtle"}
-          size="compact-sm"
-          onClick={() => handleModeChange("return")}
-          style={{ flex: 1 }}
-          disabled={!canUseReturnMode}
-        >
-          Return Items
-        </Button>
-      </Group>
-
-      {profile && (
-        <Group gap="xs">
-          <User size={16} style={{ color: "var(--mantine-color-dimmed)" }} />
-          <Text size="sm" c="dimmed">
-            Operating as: <strong>{profile.displayName || user?.email || "You"}</strong>
-          </Text>
-        </Group>
-      )}
-
-      {mode === "checkout" ? (
-        <>
-          <Card withBorder variant="glass">
-            <Card.Section p="md" pb="xs">
-              <Text fw={600}>Scan QR Code</Text>
-            </Card.Section>
-            <Card.Section p="md" pt={0}>
-              <BarcodeScanner
-                onScan={handleScan}
-                isActive={!isProcessing}
-                placeholder="Type description or code..."
-              />
-            </Card.Section>
-          </Card>
-
-          <Card withBorder variant="glass">
-            <Card.Section p="md" pb="xs">
-              <Group gap="xs">
-                <Package size={16} style={{ color: "var(--mantine-color-blue-filled)" }} />
-                <Text fw={600}>Scanned Items</Text>
-              </Group>
-            </Card.Section>
-            <Card.Section p="md" pt={0}>
-              <ScannedItemsList
-                items={scannedItems}
-                onUpdateQuantity={updateScannedItemQuantity}
-                onRemove={removeScannedItem}
-              />
-            </Card.Section>
-          </Card>
-
-          <Card withBorder variant="glass">
-            <Card.Section p="md">
-              <Stack gap="sm">
-                <Select
-                  label={projectLabel || "Project"}
-                  placeholder={`Select ${(projectLabel || "project").toLowerCase()}...`}
-                  data={projectSelectData}
-                  value={selectedProjectId}
-                  onChange={(v) => setSelectedProjectId(v || "")}
-                  aria-label={projectLabel || "Project"}
-                />
-
-                {activeProjects.length === 0 && (
-                  <div style={{ borderRadius: "var(--mantine-radius-lg)", border: "1px solid var(--mantine-color-orange-light)", backgroundColor: "var(--mantine-color-orange-light-hover)", padding: 12 }}>
-                    <Text size="sm" c="orange">No active projects available for checkout.</Text>
-                  </div>
-                )}
-
-                <Group gap="xs" wrap="wrap">
-                  <Button
-                    variant="default"
-                    size="compact-sm"
-                    onClick={handleReset}
-                    disabled={isProcessing || scannedItems.length === 0}
-                  >
-                    Clear All
-                  </Button>
-                  <Button
-                    size="compact-sm"
-                    onClick={handleConfirmCheckout}
-                    disabled={isProcessing || scannedItems.length === 0 || !selectedProjectId}
-                    leftSection={<CheckCircle2 size={16} />}
-                    style={{ flex: 1 }}
-                  >
-                    Complete Checkout ({checkoutTotalQuantity} item{checkoutTotalQuantity === 1 ? "" : "s"})
-                  </Button>
-                </Group>
-              </Stack>
-            </Card.Section>
-          </Card>
-        </>
-      ) : !scannedItem ? (
-        <Card withBorder variant="glass">
-          <Card.Section p="md" pb="xs">
-            <Text fw={600}>Scan QR Code</Text>
-          </Card.Section>
-          <Card.Section p="md" pt={0}>
-            <BarcodeScanner
-              onScan={handleScan}
-              isActive={!isProcessing}
-              placeholder="Type description or code..."
-            />
-          </Card.Section>
-        </Card>
-      ) : (
+      {mode === "return" && scannedItem ? (
         <Stack gap="lg">
-          <div>
-            <Text size="lg" fw={600}>Return Details</Text>
-            <Text size="sm" c="dimmed">
-              Review the scanned item, choose the allocation, and confirm the quantity to return.
-            </Text>
-          </div>
+          <Text size="lg" fw={600}>Return Details</Text>
 
           <Card withBorder variant="glass">
             <Card.Section p="md" pb="xs">
@@ -531,6 +392,97 @@ export default function Scanner() {
             </Card.Section>
           </Card>
         </Stack>
+      ) : (
+        <Card withBorder variant="glass">
+          <Card.Section p="md">
+            <BarcodeScanner
+              onScan={handleScan}
+              isActive={!isProcessing}
+              placeholder="Type description or code..."
+            />
+          </Card.Section>
+        </Card>
+      )}
+
+      <Group gap={4} p={4} style={{ borderRadius: "var(--mantine-radius-lg)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-card)" }}>
+        <Button
+          variant={mode === "checkout" ? "filled" : "subtle"}
+          size="compact-sm"
+          onClick={() => handleModeChange("checkout")}
+          style={{ flex: 1 }}
+        >
+          Checkout
+        </Button>
+        <Button
+          variant={mode === "return" ? "filled" : "subtle"}
+          size="compact-sm"
+          onClick={() => handleModeChange("return")}
+          style={{ flex: 1 }}
+          disabled={!canUseReturnMode}
+        >
+          Return Items
+        </Button>
+      </Group>
+
+      {mode === "checkout" && (
+        <>
+          <Card withBorder variant="glass">
+            <Card.Section p="md" pb="xs">
+              <Group gap="xs">
+                <Package size={16} style={{ color: "var(--mantine-color-blue-filled)" }} />
+                <Text fw={600}>Scanned Items</Text>
+              </Group>
+            </Card.Section>
+            <Card.Section p="md" pt={0}>
+              <ScannedItemsList
+                items={scannedItems}
+                onUpdateQuantity={updateScannedItemQuantity}
+                onRemove={removeScannedItem}
+              />
+            </Card.Section>
+          </Card>
+
+          <Card withBorder variant="glass">
+            <Card.Section p="md">
+              <Stack gap="sm">
+                <Select
+                  label={projectLabel || "Project"}
+                  placeholder={`Select ${(projectLabel || "project").toLowerCase()}...`}
+                  data={projectSelectData}
+                  value={selectedProjectId}
+                  onChange={(v) => setSelectedProjectId(v || "")}
+                  aria-label={projectLabel || "Project"}
+                />
+
+                {activeProjects.length === 0 && (
+                  <div style={{ borderRadius: "var(--mantine-radius-lg)", border: "1px solid var(--mantine-color-orange-light)", backgroundColor: "var(--mantine-color-orange-light-hover)", padding: 12 }}>
+                    <Text size="sm" c="orange">No active projects available for checkout.</Text>
+                  </div>
+                )}
+
+                <Group gap="xs" wrap="wrap">
+                  <Button
+                    variant="default"
+                    size="compact-sm"
+                    onClick={handleReset}
+                    disabled={isProcessing || scannedItems.length === 0}
+                  >
+                    Clear All
+                  </Button>
+                  <Button
+                    size="compact-sm"
+                    onClick={handleConfirmCheckout}
+                    disabled={isProcessing || scannedItems.length === 0 || !selectedProjectId}
+                    leftSection={<CheckCircle2 size={16} />}
+                    style={{ flex: 1 }}
+                  >
+                    Complete Checkout ({checkoutTotalQuantity} item{checkoutTotalQuantity === 1 ? "" : "s"})
+                  </Button>
+                </Group>
+              </Stack>
+            </Card.Section>
+          </Card>
+        </>
       )}
     </Stack>
   );

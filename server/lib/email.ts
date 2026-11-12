@@ -27,6 +27,10 @@ export interface EmailConfig {
   provider?: "resend" | "smtp";
   resendApiKey?: string;
   from?: string;
+  /** Switches stock alert emails only; account mail is unaffected. */
+  enabled?: boolean;
+  /** Where stock alert emails go, one message per address. */
+  alertRecipients?: string[];
 }
 
 export interface OutboundMessage {

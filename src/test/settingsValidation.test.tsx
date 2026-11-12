@@ -1,11 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "./render";
-import Configurations, { describeThresholdProblem } from "@/pages/Configurations";
+import Settings, { describeThresholdProblem } from "@/pages/Settings";
 import { EmailSettingsCard, isUsableFromAddress } from "@/components/settings/EmailSettingsCard";
 import { DEFAULT_ABC_THRESHOLDS } from "@/types/inventory";
 
 /**
- * Two findings on the Configurations page.
+ * Two findings on the Management page.
  *
  *  - The ABC threshold inputs declared `min={1} max={100}` and nothing else, so
  *    `A=90, B=50, C=5` saved happily although the three numbers are the
@@ -24,7 +24,12 @@ import { DEFAULT_ABC_THRESHOLDS } from "@/types/inventory";
 const updateThresholds = { mutate: vi.fn(), isPending: false };
 const updateProjectLabel = { mutate: vi.fn(), isPending: false };
 const updateEmail = { mutate: vi.fn(), isPending: false };
-const emailConfig = { hasResendApiKey: true, from: "" };
+const emailConfig = {
+  hasResendApiKey: true,
+  from: "",
+  enabled: false,
+  alertRecipients: [] as string[],
+};
 
 vi.mock("@/hooks/useInventory", () => ({
   useABCThresholds: () => ({ data: DEFAULT_ABC_THRESHOLDS, isLoading: false }),
@@ -46,9 +51,9 @@ vi.mock("@mantine/notifications", () => ({
   notifications: { show: vi.fn() },
 }));
 
-/** The three threshold inputs, in A, B, C order. */
+/** The three threshold inputs, in A, B, C order (the Projects label is also a textbox). */
 function thresholdInputs() {
-  return screen.getAllByRole("textbox");
+  return screen.getAllByLabelText("Low Stock Threshold (%)");
 }
 
 function saveThresholdsButton() {
@@ -84,13 +89,13 @@ describe("describeThresholdProblem", () => {
   });
 });
 
-describe("ABC thresholds on the Configurations page", () => {
+describe("ABC thresholds on the Management page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it("refuses to save an inverted ordering and says so", async () => {
-    render(<Configurations />);
+    render(<Settings />);
     const [a, b, c] = thresholdInputs();
 
     fireEvent.change(a, { target: { value: "90" } });
@@ -107,7 +112,7 @@ describe("ABC thresholds on the Configurations page", () => {
   });
 
   it("still saves a valid ordering", async () => {
-    render(<Configurations />);
+    render(<Settings />);
     const [a] = thresholdInputs();
 
     fireEvent.change(a, { target: { value: "8" } });
@@ -141,7 +146,7 @@ describe("isUsableFromAddress", () => {
 describe("the From address field", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    emailConfig.from = "";
+    Object.assign(emailConfig, { from: "", enabled: false, alertRecipients: [] });
   });
 
   function fromInput() {
@@ -174,5 +179,63 @@ describe("the From address field", () => {
     expect(updateEmail.mutate.mock.calls[0][0]).toEqual({
       from: "iCTRL <no-reply@example.test>",
     });
+  });
+});
+
+describe("email alerts: the switch and the recipient list", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.assign(emailConfig, { from: "", enabled: false, alertRecipients: [] });
+  });
+
+  const saveButton = () => screen.getByRole("button", { name: /Save/ });
+  const alertsSwitch = () => screen.getByRole("switch", { name: /Send email alerts/ });
+  const recipientInput = () => screen.getByLabelText("Alert email recipients");
+  const addRecipient = (address: string) => {
+    fireEvent.change(recipientInput(), { target: { value: address } });
+    fireEvent.click(screen.getByRole("button", { name: /Add/ }));
+  };
+
+  it("will not turn alerts on while the list is empty, and says why", async () => {
+    render(<EmailSettingsCard />);
+
+    fireEvent.click(alertsSwitch());
+
+    await waitFor(() => expect(saveButton()).toBeDisabled());
+    expect(screen.getByText(/Add at least one alert recipient/)).toBeInTheDocument();
+  });
+
+  it("saves the switch together with every address added to the list", async () => {
+    render(<EmailSettingsCard />);
+
+    addRecipient("ops@example.test");
+    addRecipient("dev@example.test");
+    fireEvent.click(alertsSwitch());
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(updateEmail.mutate).toHaveBeenCalledTimes(1));
+    expect(updateEmail.mutate.mock.calls[0][0]).toEqual({
+      enabled: true,
+      alertRecipients: ["ops@example.test", "dev@example.test"],
+    });
+  });
+
+  it("holds Save while an address is typed but not yet added", async () => {
+    render(<EmailSettingsCard />);
+
+    fireEvent.change(recipientInput(), { target: { value: "ops@example.test" } });
+
+    await waitFor(() => expect(saveButton()).toBeDisabled());
+  });
+
+  it("saves the list without the address that was removed", async () => {
+    emailConfig.alertRecipients = ["ops@example.test", "dev@example.test"];
+    render(<EmailSettingsCard />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove ops@example.test" }));
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(updateEmail.mutate).toHaveBeenCalledTimes(1));
+    expect(updateEmail.mutate.mock.calls[0][0]).toEqual({ alertRecipients: ["dev@example.test"] });
   });
 });

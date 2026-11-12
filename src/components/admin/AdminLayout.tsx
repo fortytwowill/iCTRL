@@ -1,9 +1,8 @@
 import { ReactNode } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
 import { IconUsers, IconChartBar, IconLogout, IconShield } from "@tabler/icons-react";
 import {
-  AppShell, Burger, Group, Text, NavLink as MantineNavLink, Box, Button, Flex,
+  AppShell, Burger, Group, Text, NavLink as MantineNavLink, Box, Button,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -13,7 +12,6 @@ interface AdminLayoutProps {
 }
 
 export function AdminLayout({ children }: AdminLayoutProps) {
-  const { user } = useAuth();
   const location = useLocation();
   const [opened, { toggle }] = useDisclosure();
 
@@ -40,7 +38,6 @@ export function AdminLayout({ children }: AdminLayoutProps) {
 
           <Group visibleFrom="sm" gap="md">
             <ThemeToggle />
-            <Text size="sm" c="dimmed">{user?.email}</Text>
             <Button component={Link} to="/" variant="outline" size="xs">
               Exit Admin
             </Button>
@@ -80,15 +77,9 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       </AppShell.Navbar>
 
       <AppShell.Main>
-        {/* Flex, not Group: only Flex accepts a responsive object for `wrap`. */}
-        <Flex justify="space-between" mb="xl" wrap={{ base: "wrap", sm: "nowrap" }}>
-          <Text size="xl" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>
-            Platform Administration
-          </Text>
-          <Group gap="md" hiddenFrom="sm">
-            <ThemeToggle />
-          </Group>
-        </Flex>
+        <Group justify="flex-end" mb="md" hiddenFrom="sm">
+          <ThemeToggle />
+        </Group>
         {children ?? <Outlet />}
       </AppShell.Main>
     </AppShell>

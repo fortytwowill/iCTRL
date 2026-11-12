@@ -3,7 +3,7 @@
 // xlsx/SheetJS package which has unpatched HIGH + MEDIUM vulnerabilities.
 
 import ExcelJS from 'exceljs';
-import { TransactionLog, Item, PurchaseOrder, POLineItem } from '@/types/inventory';
+import { TransactionLog, Item, PurchaseOrder, POLineItem, entryTypeInfo } from '@/types/inventory';
 import { format } from 'date-fns';
 
 // ─── Public row-shape interfaces (unchanged — callers are unaffected) ─────────
@@ -103,6 +103,18 @@ function styleHeaderRow(worksheet: ExcelJS.Worksheet): void {
   headerRow.commit();
 }
 
+/**
+ * The Type column of a log export. A correction (adjustment) reads as
+ * "Adjustment", never "Output" or "Input", so a sheet summing Output does not
+ * count stock that was only recounted as consumed. A row from before
+ * entry_type existed falls back to its side.
+ */
+export function logTypeLabel(log: Pick<TransactionLog, 'entry_type' | 'transaction_type'>): string {
+  if (log.entry_type === 'return') return 'Return';
+  if (entryTypeInfo(log.entry_type)?.correction) return 'Adjustment';
+  return log.transaction_type === 'checkout' ? 'Output' : 'Input';
+}
+
 // ─── Public export functions ──────────────────────────────────────────────────
 
 /**
@@ -158,7 +170,7 @@ export async function exportLogsToExcel(
       ABCCurve:     log.items?.abc_curve ?? '',
       Person:       log.profile?.full_name ?? 'Unknown',
       Project:      log.projects?.project_name ?? 'Unknown',
-      Type:         log.entry_type === 'return' ? 'Return' : (log.transaction_type === 'checkout' ? 'Output' : 'Input'),
+      Type:         logTypeLabel(log),
     });
   }
 

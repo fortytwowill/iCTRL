@@ -155,7 +155,6 @@ export default function OutputLogs() {
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <div style={{ minWidth: 0 }}>
           <Text size="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>Output Logs</Text>
-          <Text size="sm" c="dimmed">Item withdrawals, checkouts, and returns</Text>
         </div>
         <Button onClick={handleExport} disabled={exportDisabled} leftSection={<Download size={16} />} style={{ flexShrink: 0 }}>
           Export Excel

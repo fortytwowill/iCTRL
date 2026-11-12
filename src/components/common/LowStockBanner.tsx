@@ -97,7 +97,6 @@ export function LowStockBanner() {
           {lowStockCount} item{lowStockCount > 1 ? "s" : ""} low on stock
         </Text>
         <Text size="sm" c="yellow.7">
-          Review and restock to avoid disruptions.{" "}
           <Anchor
             component={Link}
             to={LOW_STOCK_DASHBOARD_PATH}

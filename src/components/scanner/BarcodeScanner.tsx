@@ -229,18 +229,6 @@ export function BarcodeScanner({
 
   return (
     <Stack gap="md" className={className}>
-      {/* Mode Toggle */}
-      <Group gap="xs">
-        <Button variant={useCamera ? "filled" : "default"} size="compact-sm" onClick={activateCamera} style={{ flex: 1 }}>
-          <Camera size={16} style={{ marginRight: 8 }} />
-          Camera
-        </Button>
-        <Button variant={!useCamera ? "filled" : "default"} size="compact-sm" onClick={activateManual} style={{ flex: 1 }}>
-          <Keyboard size={16} style={{ marginRight: 8 }} />
-          Manual
-        </Button>
-      </Group>
-
       {/* Scanner View */}
       {useCamera && isActive && !scannerError ? (
         <ScannerContainer
@@ -326,6 +314,18 @@ export function BarcodeScanner({
           </Button>
         </Flex>
       )}
+
+      {/* Mode Toggle */}
+      <Group gap="xs">
+        <Button variant={useCamera ? "filled" : "default"} size="compact-sm" onClick={activateCamera} style={{ flex: 1 }}>
+          <Camera size={16} style={{ marginRight: 8 }} />
+          Camera
+        </Button>
+        <Button variant={!useCamera ? "filled" : "default"} size="compact-sm" onClick={activateManual} style={{ flex: 1 }}>
+          <Keyboard size={16} style={{ marginRight: 8 }} />
+          Manual
+        </Button>
+      </Group>
     </Stack>
   );
 }

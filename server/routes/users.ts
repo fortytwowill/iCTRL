@@ -61,30 +61,44 @@ function selectOrgMembers() {
 }
 
 /**
+ * Reads the caller's own membership of the active organisation and requires its
+ * role to be one of `allowed`. Mount after requireAuth and requireOrg.
+ */
+function requireOrgRoles(allowed: readonly string[], refusal: string) {
+  return async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const [caller] = await db
+        .select({ role: member.role })
+        .from(member)
+        .where(
+          and(eq(member.userId, req.userId!), eq(member.organizationId, req.organizationId!)),
+        )
+        .limit(1);
+
+      if (!caller || !allowed.includes(caller.role)) {
+        res.status(403).json({ error: refusal });
+        return;
+      }
+
+      next();
+    } catch (error) {
+      console.error("Error checking organization role:", error);
+      res.status(500).json({ error: "Failed to verify permissions" });
+    }
+  };
+}
+
+/**
  * Reads the caller's own membership of the active organisation and requires it
  * to be an administrative one. Mount after requireAuth and requireOrg.
  */
-export async function requireOrgAdmin(req: AuthRequest, res: Response, next: NextFunction) {
-  try {
-    const [caller] = await db
-      .select({ role: member.role })
-      .from(member)
-      .where(
-        and(eq(member.userId, req.userId!), eq(member.organizationId, req.organizationId!)),
-      )
-      .limit(1);
+export const requireOrgAdmin = requireOrgRoles(ORG_ADMIN_ROLES, "Organization administrators only");
 
-    if (!caller || !ORG_ADMIN_ROLES.includes(caller.role)) {
-      res.status(403).json({ error: "Organization administrators only" });
-      return;
-    }
-
-    next();
-  } catch (error) {
-    console.error("Error checking organization role:", error);
-    res.status(500).json({ error: "Failed to verify permissions" });
-  }
-}
+/** The organisation's creator only: configuration that spends money or reaches third parties. */
+export const requireOrgMasterAdmin = requireOrgRoles(
+  [ORG_CREATOR_ROLE],
+  "Only the organization's master admin can change configuration",
+);
 
 /**
  * The client holds whichever identifier its list rendered, which may be the

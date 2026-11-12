@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Save } from "lucide-react";
 import { Alert, Button, Group, Modal, Select, Stack, Text, TextInput } from "@mantine/core";
-import { TransactionLog } from "@/types/inventory";
+import { TransactionLog, entryTypeInfo } from "@/types/inventory";
 import { useProjects, useUpdateTransactionLog } from "@/hooks/useInventory";
 
 /**
@@ -36,15 +36,6 @@ function toLocalDateTimeInput(value: string): string {
   return local.toISOString().slice(0, 16);
 }
 
-const ENTRY_TYPE_LABELS: Record<string, string> = {
-  added_item: "Added Item",
-  restock: "Restock",
-  checkout: "Checkout",
-  return: "Return",
-  adjustment_in: "Adjustment",
-  adjustment_out: "Adjustment",
-};
-
 export function TransactionLogEditDialog({
   open,
   onOpenChange,
@@ -67,8 +58,9 @@ export function TransactionLogEditDialog({
   if (!log) return null;
 
   // A checkout or a return belongs to a project; a stock addition does not, so
-  // there is nothing to reassign it to.
-  const isProjectEditable = log.entry_type === "checkout" || log.entry_type === "return";
+  // there is nothing to reassign it to. Mirrors the server's own check in
+  // PATCH /api/inventory/logs/:id (movesProjectAllocation).
+  const isProjectEditable = entryTypeInfo(log.entry_type)?.project === true;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -132,7 +124,7 @@ export function TransactionLogEditDialog({
                 Entry Type
               </Text>
               <Text size="sm" fw={500}>
-                {ENTRY_TYPE_LABELS[log.entry_type] ?? log.entry_type}
+                {entryTypeInfo(log.entry_type)?.label ?? log.entry_type}
               </Text>
             </div>
           </Group>
