@@ -32,73 +32,29 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
  return <>{children}</>;
 }
 
-export function AdminRoute({ children }: RoleRouteProps) {
- const { user, isLoading, isAdmin } = useAuth();
- const location = useLocation();
-
- if (isLoading) {
- return <LoadingScreen />;
- }
-
- if (!user) {
- return <Navigate to="/login" state={{ from: location }} replace />;
- }
-
- if (!isAdmin) {
- return <Navigate to="/" replace />;
- }
-
- return <>{children}</>;
-}
-
-export function MasterAdminRoute({ children }: RoleRouteProps) {
-  const { user, isLoading, isMasterAdmin } = useAuth();
+function RoleRoute({ requires, children }: RoleRouteProps & { requires: "isAdmin" | "isMasterAdmin" }) {
+  const auth = useAuth();
   const location = useLocation();
 
-  if (isLoading) {
+  if (auth.isLoading) {
     return <LoadingScreen />;
   }
 
-  if (!user) {
+  if (!auth.user) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (!isMasterAdmin) {
+  if (!auth[requires]) {
     return <Navigate to="/" replace />;
   }
 
   return <>{children}</>;
 }
 
-export function WriteAccessRoute({ children }: RoleRouteProps) {
- const { user, isLoading: isAuthLoading, isReadOnly } = useAuth();
- const location = useLocation();
-
- if (isAuthLoading) {
- return <LoadingScreen />;
- }
-
- if (!user) {
- return <Navigate to="/login" state={{ from: location }} replace />;
- }
-
- if (isReadOnly) {
- return <Navigate to="/" replace />;
- }
-
- return <>{children}</>;
+export function AdminRoute({ children }: RoleRouteProps) {
+  return <RoleRoute requires="isAdmin">{children}</RoleRoute>;
 }
 
-export function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
- const { isPlatformAdmin, isLoading } = useAuth();
-
- if (isLoading) {
- return <LoadingScreen />;
- }
-
- if (!isPlatformAdmin) {
- return <Navigate to="/" replace />;
- }
-
- return <>{children}</>;
+export function MasterAdminRoute({ children }: RoleRouteProps) {
+  return <RoleRoute requires="isMasterAdmin">{children}</RoleRoute>;
 }

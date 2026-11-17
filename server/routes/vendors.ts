@@ -1,12 +1,13 @@
-import { Router, type Response } from "express";
+import type { Response } from "express";
 import { and, asc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
 import { vendors } from "../db/schema.js";
-import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
-import { requireOrgWrite } from "../lib/org-write-guard.js";
+import type { AuthRequest } from "../lib/auth-middleware.js";
+import { orgRouter } from "../lib/org-router.js";
+import { sendRouteError } from "../lib/route-errors.js";
 
-const router = Router();
+const router = orgRouter();
 
 // The client reads these fields verbatim off the JSON (src/types/inventory.ts),
 // so every select aliases drizzle's camelCase columns back to snake_case.
@@ -19,7 +20,7 @@ const vendorColumns = {
   updated_at: vendors.updatedAt,
 };
 
-router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.get("/", async (req: AuthRequest, res: Response) => {
   try {
     const rows = await db
       .select(vendorColumns)
@@ -30,12 +31,11 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
       .limit(1000);
     res.json(rows);
   } catch (error) {
-    console.error("GET /api/vendors failed", error);
-    res.status(500).json({ error: "Failed to fetch vendors" });
+    sendRouteError(res, error, "GET /api/vendors", "Failed to fetch vendors");
   }
 });
 
-router.post("/", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.post("/", async (req: AuthRequest, res: Response) => {
   try {
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     if (!name) {
@@ -54,12 +54,11 @@ router.post("/", requireAuth, requireOrg, requireOrgWrite, async (req: AuthReque
       .returning(vendorColumns);
     res.status(201).json(created);
   } catch (error) {
-    console.error("POST /api/vendors failed", error);
-    res.status(500).json({ error: "Failed to create vendor" });
+    sendRouteError(res, error, "POST /api/vendors", "Failed to create vendor");
   }
 });
 
-router.patch("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.patch("/:id", async (req: AuthRequest, res: Response) => {
   try {
     const updates: { name?: string; contactInfo?: string | null } = {};
     if (typeof req.body?.name === "string" && req.body.name.trim()) {
@@ -92,12 +91,11 @@ router.patch("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthR
     }
     res.json(updated);
   } catch (error) {
-    console.error("PATCH /api/vendors/:id failed", error);
-    res.status(500).json({ error: "Failed to update vendor" });
+    sendRouteError(res, error, "PATCH /api/vendors/:id", "Failed to update vendor");
   }
 });
 
-router.delete("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.delete("/:id", async (req: AuthRequest, res: Response) => {
   try {
     const [deleted] = await db
       .delete(vendors)
@@ -115,8 +113,7 @@ router.delete("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: Auth
     }
     res.json({ id: deleted.id });
   } catch (error) {
-    console.error("DELETE /api/vendors/:id failed", error);
-    res.status(500).json({ error: "Failed to delete vendor" });
+    sendRouteError(res, error, "DELETE /api/vendors/:id", "Failed to delete vendor");
   }
 });
 

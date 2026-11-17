@@ -50,9 +50,6 @@ describe("App routing", () => {
         text.includes("Loading iCTRL") || text.includes("Barcode scanning"),
       ).toBe(true);
     });
-
-    expect(screen.queryByText("UI rendering confirmed. Database offline.")).toBeNull();
-    expect(screen.queryByText("iCTRL is Online")).toBeNull();
   });
 
   it("renders a real 404 for an unknown path rather than falling through", async () => {

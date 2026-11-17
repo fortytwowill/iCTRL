@@ -9,6 +9,7 @@ import {
   type ABCThresholds,
   type Item,
 } from "@/types/inventory";
+import { dashboardStockFilterPath } from "@/lib/stockFilter";
 
 /**
  * Low stock is derived from inventory the app already loads, not from a
@@ -24,16 +25,7 @@ import {
  * "per-session" survives a reload, which component state did not.
  */
 
-/**
- * The dashboard, with its stock filter set from the URL. This link used to
- * point at /manage?filter=low_stock: /manage renders organisation settings,
- * which reads no filter parameter and lists no items, so the banner's only
- * call to action showed the user nothing.
- *
- * The literal mirrors STOCK_FILTER_PARAM in src/pages/Dashboard.tsx, which
- * imports this component and so cannot be imported back from it.
- */
-const LOW_STOCK_DASHBOARD_PATH = "/?stock=low";
+const LOW_STOCK_DASHBOARD_PATH = dashboardStockFilterPath("low");
 
 /**
  * Where the per-session dismissal is kept. It was component state, so it did

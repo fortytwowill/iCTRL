@@ -42,7 +42,6 @@ import {
   isLowStock,
   getLowStockThreshold,
   isOverstock,
-  ABCThresholds,
   Item,
   DEFAULT_ABC_THRESHOLDS,
 } from "@/types/inventory";
@@ -56,18 +55,8 @@ import { PREDEFINED_FORMATS } from "@/components/profile/LabelFormatSettings";
 import { AIAssistant } from "@/components/AIAssistant";
 import { BRAND_GRADIENT } from "@/theme";
 import { LowStockBanner } from "@/components/common/LowStockBanner";
+import { STOCK_FILTER_PARAM } from "@/lib/stockFilter";
  import { AskAICard } from "@/components/dashboard/AskAICard";
-
- const DASHBOARD_VIEWED_SESSION_KEY = "analytics_dashboard_viewed";
-
-/**
- * The stock filter is the one filter kept in the URL, because other parts of
- * the app link to a stocked-down dashboard: the low-stock banner's "View
- * items" link used to point at /manage?filter=low_stock, a route that renders
- * organisation settings and reads no such parameter, so the only call to
- * action on that banner showed no items at all.
- */
-export const STOCK_FILTER_PARAM = "stock";
 
 /** The values the item filter below actually implements. */
 const STOCK_FILTER_VALUES: readonly string[] = [
@@ -291,33 +280,6 @@ export default function Dashboard() {
   useEffect(() => {
     setCurrentPage(1);
   }, [search, categoryFilter, abcFilter, stockFilter, locationFilter]);
-
-  useEffect(() => {
-    const hasTrackedInSession =
-      window.sessionStorage.getItem(DASHBOARD_VIEWED_SESSION_KEY) === "1";
-    if (!hasTrackedInSession) {
-      window.sessionStorage.setItem(DASHBOARD_VIEWED_SESSION_KEY, "1");
-    }
-  }, [viewMode]);
-
-  useEffect(() => {
-    const trimmedQuery = search.trim();
-    if (!trimmedQuery) return;
-
-    const timeoutId = window.setTimeout(() => {
-      // analytics tracking placeholder preserved
-    }, 350);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [search, filteredItems?.length]);
-
-  useEffect(() => {
-    const activeFilterCount = [categoryFilter, abcFilter, stockFilter].filter(
-      (value) => Boolean(value) && value !== "all",
-    ).length;
-    if (activeFilterCount === 0) return;
-    // analytics tracking placeholder preserved
-  }, [categoryFilter, abcFilter, stockFilter]);
 
   useEffect(() => {
     setCurrentPage((prev) => Math.min(prev, totalPages));
@@ -612,19 +574,6 @@ export default function Dashboard() {
     subtitle?: string;
   }) => {
     const qrRef = useRef<HTMLCanvasElement>(null);
-    const [qrDataUrl, setQrDataUrl] = useState<string>("");
-
-    useEffect(() => {
-      if (qrValue && open && qrRef.current) {
-        const timer = setTimeout(() => {
-          if (qrRef.current) {
-            const dataUrl = qrRef.current.toDataURL("image/png");
-            setQrDataUrl(dataUrl);
-          }
-        }, 200);
-        return () => clearTimeout(timer);
-      }
-    }, [qrValue, open]);
 
     const handlePrint = () => {
       if (!qrValue || !title || !qrRef.current) return;
@@ -787,7 +736,6 @@ export default function Dashboard() {
   return (
     <Stack gap="lg">
  <AskAICard />
-      {/* Header */}
       <Flex
         direction={{ base: "column", sm: "row" }}
         justify="space-between"
@@ -835,7 +783,6 @@ export default function Dashboard() {
       </Flex>
       <LowStockBanner />
 
-      {/* Stats Cards */}
       <div
         style={{
           display: "grid",
@@ -919,7 +866,6 @@ export default function Dashboard() {
 
       </div>
 
-      {/* Filters */}
       <Flex
         direction={{ base: "column", sm: "row" }}
         gap="md"
@@ -999,7 +945,6 @@ export default function Dashboard() {
         </Group>
       </Flex>
 
-      {/* Results count */}
       {(!isLoading && filteredItems) || selectionMode ? (
         <Flex
           direction={{ base: "column", sm: "row" }}
@@ -1033,7 +978,6 @@ export default function Dashboard() {
         </Flex>
       ) : null}
 
-      {/* Items Display */}
       {viewMode === "table" ? (
         <Card withBorder padding={0} radius="md">
           <div style={{ overflowX: "auto" }}>
@@ -1376,7 +1320,6 @@ export default function Dashboard() {
         />
       )}
 
-      {/* QR Code Dialog */}
       <QRCodeDialog
         open={qrDialogOpen}
         onOpenChange={(open) => {

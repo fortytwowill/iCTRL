@@ -6,65 +6,24 @@ import {
  type LogPeriod,
 } from "@/lib/logPeriod";
 import { useAuth } from "@/contexts/AuthContext";
+import { queryKeys } from "@/lib/queryKeys";
+import { REQUEST_TIMEOUT_MS, errorMessage, failWithServerReason } from "@/lib/api";
 import type {
   ABCThresholds,
   AlertKind,
- BatchLot,
- Category,
- Item,
- Location,
- Project,
- PurchaseOrder,
- SerialNumber,
- TransactionLog,
- Vendor,
+  Category,
+  Item,
+  Location,
+  Project,
+  TransactionLog,
 } from "@/types/inventory";
-
-/**
- * Fails with the server's own reason rather than a generic sentence.
- *
- * Every mutation in this file used to throw a fixed string, so the message the
- * API went to the trouble of writing never reached the user. A read-only
- * member saw "Failed to create item" instead of "Your role does not allow
- * changes in this organization"; a return of more than was outstanding saw
- * "Failed to process return" instead of "Cannot return 80 of FST-0041: 50
- * outstanding"; deleting a location still assigned to inventory saw "Failed to
- * delete location" instead of the list of items in the way.
- *
- * The fallback still applies when the body is empty or is not the `{ error }`
- * shape the API uses — an HTML error page from a proxy, for instance.
- */
-export async function failWithServerReason(res: Response, fallback: string): Promise<never> {
-  const reason = await res
-    .json()
-    .then((body: unknown) =>
-      body && typeof body === "object" && typeof (body as { error?: unknown }).error === "string"
-        ? (body as { error: string }).error
-        : null,
-    )
-    .catch(() => null);
-  throw new Error(reason || fallback);
-}
-
-/** Every onError below reports this, whatever the mutation threw. */
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/**
- * Bound on every list fetch: TanStack's signal cancels the request the moment
- * its key changes or the component unmounts (a filter click abandons the
- * previous query instead of racing it), and the timeout means a hung server
- * surfaces as an error the UI can show rather than a spinner that never ends.
- */
-const QUERY_TIMEOUT_MS = 15_000;
 
 async function fetchQuery<T>(
   url: string,
   signal: AbortSignal | undefined,
   fallback: string,
 ): Promise<T> {
-  const deadline = AbortSignal.timeout(QUERY_TIMEOUT_MS);
+  const deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   const res = await fetch(url, {
     signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
     credentials: "include",
@@ -79,11 +38,10 @@ export interface ItemProjectAllocation {
  allocated_quantity: number;
 }
 
-// Items
 export function useItems() {
  const { currentOrg } = useAuth();
  return useQuery({
- queryKey: ["items", currentOrg?.id],
+ queryKey: queryKeys.items.for(currentOrg?.id),
  queryFn: ({ signal }) => {
  if (!currentOrg) return Promise.resolve([]);
  return fetchQuery<Item[]>(`/api/inventory?orgId=${currentOrg.id}`, signal, "Failed to fetch items");
@@ -92,104 +50,10 @@ export function useItems() {
  });
 }
 
-export function useCreateItem() {
- const queryClient = useQueryClient();
- const { currentOrg } = useAuth();
- return useMutation({
- mutationFn: async (item: any) => {
- if (!currentOrg) throw new Error("No organization selected");
- const res = await fetch("/api/inventory/items", {
- method: "POST",
- headers: { "Content-Type": "application/json" },
- body: JSON.stringify({ ...item, organizationId: currentOrg.id }),
- });
- if (!res.ok) await failWithServerReason(res, "Failed to create item");
- return res.json();
- },
- onSuccess: () => {
- queryClient.invalidateQueries({ queryKey: ["items"] });
- notifications.show({ title: "Success", message: "Item created", color: "green" });
- },
- onError: (e: any) => {
- notifications.show({ title: "Error", message: e.message, color: "red" });
- },
- });
-}
-
-export function useUpdateItem() {
- const queryClient = useQueryClient();
- return useMutation({
- mutationFn: async ({ item_code, updates }: { item_code: string; updates: Record<string, unknown> }) => {
- const res = await fetch(`/api/inventory/items/${encodeURIComponent(item_code)}`, {
- method: "PATCH",
- headers: { "Content-Type": "application/json" },
- body: JSON.stringify(updates),
- });
- if (!res.ok) await failWithServerReason(res, "Failed to update item");
- return res.json();
- },
- // The row is patched in place before the request resolves, so the table
- // reflects the edit immediately; a failure restores the snapshot and the
- // settled invalidate re-syncs anything the round-trip changed server-side.
- onMutate: async ({ item_code, updates }) => {
- await queryClient.cancelQueries({ queryKey: ["items"] });
- const previous = queryClient.getQueriesData({ queryKey: ["items"] });
- queryClient.setQueriesData<Array<{ item_code: string } & Record<string, unknown>>>(
- { queryKey: ["items"] },
- (old) => old?.map((row) => (row.item_code === item_code ? { ...row, ...updates } : row)),
- );
- return { previous };
- },
- onSuccess: () => {
- notifications.show({ title: "Success", message: "Item updated", color: "green" });
- },
- onError: (error: unknown, _vars, context) => {
- context?.previous.forEach(([key, value]) => queryClient.setQueryData(key, value));
- notifications.show({ title: "Error", message: errorMessage(error), color: "red" });
- },
- onSettled: () => {
- queryClient.invalidateQueries({ queryKey: ["items"] });
- },
- });
-}
-
-export function useDeleteItem() {
- const queryClient = useQueryClient();
- return useMutation({
- mutationFn: async (item_code: string) => {
- const res = await fetch(`/api/inventory/items/${encodeURIComponent(item_code)}`, { method: "DELETE" });
- if (!res.ok) await failWithServerReason(res, "Failed to delete item");
- },
- // The row leaves the table immediately; the server can still refuse (an
- // item with movement history answers 409), and the snapshot restore puts it
- // back together with the reason it stayed.
- onMutate: async (item_code) => {
- await queryClient.cancelQueries({ queryKey: ["items"] });
- const previous = queryClient.getQueriesData({ queryKey: ["items"] });
- queryClient.setQueriesData<Array<{ item_code: string } & Record<string, unknown>>>(
- { queryKey: ["items"] },
- (old) => old?.filter((row) => row.item_code !== item_code),
- );
- return { previous };
- },
- onSuccess: () => {
- notifications.show({ title: "Success", message: "Item deleted", color: "green" });
- },
- onError: (error: unknown, _item_code, context) => {
- context?.previous.forEach(([key, value]) => queryClient.setQueryData(key, value));
- notifications.show({ title: "Error", message: errorMessage(error), color: "red" });
- },
- onSettled: () => {
- queryClient.invalidateQueries({ queryKey: ["items"] });
- },
- });
-}
-
-// Projects
 export function useProjects() {
  const { currentOrg } = useAuth();
  return useQuery({
- queryKey: ["projects", currentOrg?.id],
+ queryKey: queryKeys.projects.for(currentOrg?.id),
  queryFn: ({ signal }) => {
  if (!currentOrg) return Promise.resolve([]);
  return fetchQuery<Project[]>(`/api/projects?orgId=${currentOrg.id}`, signal, "Failed to fetch projects");
@@ -198,96 +62,6 @@ export function useProjects() {
  });
 }
 
-export function useCreateProject() {
- const queryClient = useQueryClient();
- const { currentOrg } = useAuth();
- return useMutation({
- mutationFn: async (project: any) => {
- if (!currentOrg) throw new Error("No organization selected");
- const res = await fetch("/api/projects", {
- method: "POST",
- headers: { "Content-Type": "application/json" },
- body: JSON.stringify({ ...project, organizationId: currentOrg.id }),
- });
- if (!res.ok) await failWithServerReason(res, "Failed to create project");
- return res.json();
- },
- onSuccess: () => {
- queryClient.invalidateQueries({ queryKey: ["projects"] });
- notifications.show({ title: "Success", message: "Project created", color: "green" });
- },
- onError: (e: any) => {
- notifications.show({ title: "Error", message: e.message, color: "red" });
- },
- });
-}
-
-export function useUpdateProject() {
- const queryClient = useQueryClient();
- return useMutation({
- mutationFn: async ({ id, updates }: { id: string; updates: Record<string, unknown> }) => {
- const res = await fetch(`/api/projects/${id}`, {
- method: "PATCH",
- headers: { "Content-Type": "application/json" },
- body: JSON.stringify(updates),
- });
- if (!res.ok) await failWithServerReason(res, "Failed to update project");
- return res.json();
- },
- // Same shape as useUpdateItem: patch the cached list first, restore the
- // snapshot if the server refuses.
- onMutate: async ({ id, updates }) => {
- await queryClient.cancelQueries({ queryKey: ["projects"] });
- const previous = queryClient.getQueriesData({ queryKey: ["projects"] });
- queryClient.setQueriesData<Array<{ project_id: string } & Record<string, unknown>>>(
- { queryKey: ["projects"] },
- (old) => old?.map((row) => (row.project_id === id ? { ...row, ...updates } : row)),
- );
- return { previous };
- },
- onSuccess: () => {
- notifications.show({ title: "Success", message: "Project updated", color: "green" });
- },
- onError: (error: unknown, _vars, context) => {
- context?.previous.forEach(([key, value]) => queryClient.setQueryData(key, value));
- notifications.show({ title: "Error", message: errorMessage(error), color: "red" });
- },
- onSettled: () => {
- queryClient.invalidateQueries({ queryKey: ["projects"] });
- },
- });
-}
-
-export function useDeleteProject() {
- const queryClient = useQueryClient();
- return useMutation({
- mutationFn: async (id: string) => {
- const res = await fetch(`/api/projects/${id}`, { method: "DELETE" });
- if (!res.ok) await failWithServerReason(res, "Failed to delete project");
- },
- onMutate: async (id) => {
- await queryClient.cancelQueries({ queryKey: ["projects"] });
- const previous = queryClient.getQueriesData({ queryKey: ["projects"] });
- queryClient.setQueriesData<Array<{ project_id: string } & Record<string, unknown>>>(
- { queryKey: ["projects"] },
- (old) => old?.filter((row) => row.project_id !== id),
- );
- return { previous };
- },
- onSuccess: () => {
- notifications.show({ title: "Success", message: "Project deleted", color: "green" });
- },
- onError: (error: unknown, _id, context) => {
- context?.previous.forEach(([key, value]) => queryClient.setQueryData(key, value));
- notifications.show({ title: "Error", message: errorMessage(error), color: "red" });
- },
- onSettled: () => {
- queryClient.invalidateQueries({ queryKey: ["projects"] });
- },
- });
-}
-
-// Transaction Logs
 // These are the *filters* the log pages build, not the shape of a log record.
 // The snake_case names that used to live here (entry_type, item_code, …) are
 // fields of TransactionLog in types/inventory.ts — a different type — and no
@@ -307,10 +81,22 @@ export interface TransactionLogFilters {
  userId?: string;
 }
 
+/** The filters that are not a date range; the log list and its date bounds both send these. */
+function appendLogFilters(params: URLSearchParams, filters?: TransactionLogFilters) {
+  if (filters?.type) params.set("type", filters.type);
+  if (filters?.entryType) params.set("entryType", filters.entryType);
+  // Repeated key rather than a joined string so the server reads it as a list.
+  for (const entryType of filters?.entryTypes ?? []) params.append("entryType", entryType);
+  if (filters?.category) params.set("category", filters.category);
+  if (filters?.projectId) params.set("projectId", filters.projectId);
+  if (filters?.itemCode) params.set("itemCode", filters.itemCode);
+  if (filters?.userId) params.set("userId", filters.userId);
+}
+
 export function useTransactionLogs(filters?: TransactionLogFilters) {
  const { currentOrg } = useAuth();
  return useQuery({
- queryKey: ["transactionLogs", currentOrg?.id, filters],
+ queryKey: queryKeys.transactionLogs.for(currentOrg?.id, filters),
  queryFn: async ({ signal }) => {
  if (!currentOrg) return [];
  const params = new URLSearchParams({ orgId: currentOrg.id });
@@ -326,14 +112,7 @@ export function useTransactionLogs(filters?: TransactionLogFilters) {
  params.set("startDate", bounds.startDay);
  params.set("endDate", bounds.endDayExclusive);
  }
- if (filters?.type) params.set("type", filters.type);
- if (filters?.entryType) params.set("entryType", filters.entryType);
- // Repeated key rather than a joined string so the server reads it as a list.
- for (const entryType of filters?.entryTypes ?? []) params.append("entryType", entryType);
- if (filters?.category) params.set("category", filters.category);
- if (filters?.projectId) params.set("projectId", filters.projectId);
- if (filters?.itemCode) params.set("itemCode", filters.itemCode);
- if (filters?.userId) params.set("userId", filters.userId);
+ appendLogFilters(params, filters);
 
  return fetchQuery<TransactionLog[]>(`/api/inventory/logs?${params}`, signal, "Failed to fetch logs");
  },
@@ -341,11 +120,10 @@ export function useTransactionLogs(filters?: TransactionLogFilters) {
  });
 }
 
-// Settings
 export function useSettings() {
  const { currentOrg } = useAuth();
  return useQuery({
- queryKey: ["settings", currentOrg?.id],
+ queryKey: queryKeys.settings.for(currentOrg?.id),
  queryFn: async ({ signal }) => {
  if (!currentOrg) return null;
  return fetchQuery<Record<string, unknown>>(`/api/settings?orgId=${currentOrg.id}`, signal, "Failed to fetch settings");
@@ -354,11 +132,10 @@ export function useSettings() {
  });
 }
 
-// Categories
 export function useCategories() {
  const { currentOrg } = useAuth();
  return useQuery({
- queryKey: ["categories", currentOrg?.id],
+ queryKey: queryKeys.categories.for(currentOrg?.id),
  queryFn: ({ signal }) => {
  if (!currentOrg) return Promise.resolve([]);
  // The catalogue route, not /api/inventory/categories: consumers here read
@@ -370,24 +147,10 @@ export function useCategories() {
  });
 }
 
-// Vendors
-export function useVendors() {
- const { currentOrg } = useAuth();
- return useQuery({
- queryKey: ["vendors", currentOrg?.id],
- queryFn: ({ signal }) => {
- if (!currentOrg) return Promise.resolve([]);
- return fetchQuery<Vendor[]>(`/api/vendors?orgId=${currentOrg.id}`, signal, "Failed to fetch vendors");
- },
- enabled: !!currentOrg,
- });
-}
-
-// Locations
 export function useLocations() {
  const { currentOrg } = useAuth();
  return useQuery({
- queryKey: ["locations", currentOrg?.id],
+ queryKey: queryKeys.locations.for(currentOrg?.id),
  queryFn: ({ signal }) => {
  if (!currentOrg) return Promise.resolve([]);
  return fetchQuery<Location[]>(`/api/locations?orgId=${currentOrg.id}`, signal, "Failed to fetch locations");
@@ -411,7 +174,7 @@ export function useCreateLocation() {
  return res.json();
  },
  onSuccess: () => {
- queryClient.invalidateQueries({ queryKey: ["locations"] });
+ queryClient.invalidateQueries({ queryKey: queryKeys.locations.all });
  notifications.show({ title: "Success", message: "Location created", color: "green" });
  },
  onError: (e: any) => {
@@ -433,10 +196,10 @@ export function useUpdateLocation() {
  return res.json();
  },
  onMutate: async ({ id, ...updates }) => {
- await queryClient.cancelQueries({ queryKey: ["locations"] });
- const previous = queryClient.getQueriesData({ queryKey: ["locations"] });
+ await queryClient.cancelQueries({ queryKey: queryKeys.locations.all });
+ const previous = queryClient.getQueriesData({ queryKey: queryKeys.locations.all });
  queryClient.setQueriesData<Array<{ id: string } & Record<string, unknown>>>(
- { queryKey: ["locations"] },
+ { queryKey: queryKeys.locations.all },
  (old) => old?.map((row) => (row.id === id ? { ...row, ...updates } : row)),
  );
  return { previous };
@@ -449,7 +212,7 @@ export function useUpdateLocation() {
  notifications.show({ title: "Error", message: errorMessage(error), color: "red" });
  },
  onSettled: () => {
- queryClient.invalidateQueries({ queryKey: ["locations"] });
+ queryClient.invalidateQueries({ queryKey: queryKeys.locations.all });
  },
  });
 }
@@ -464,10 +227,10 @@ export function useDeleteLocation() {
  // A delete the server refuses (a location inventory still points at answers
  // 409 with the blocking items) comes back on screen with the reason.
  onMutate: async (id) => {
- await queryClient.cancelQueries({ queryKey: ["locations"] });
- const previous = queryClient.getQueriesData({ queryKey: ["locations"] });
+ await queryClient.cancelQueries({ queryKey: queryKeys.locations.all });
+ const previous = queryClient.getQueriesData({ queryKey: queryKeys.locations.all });
  queryClient.setQueriesData<Array<{ id: string } & Record<string, unknown>>>(
- { queryKey: ["locations"] },
+ { queryKey: queryKeys.locations.all },
  (old) => old?.filter((row) => row.id !== id),
  );
  return { previous };
@@ -480,63 +243,11 @@ export function useDeleteLocation() {
  notifications.show({ title: "Error", message: errorMessage(error), color: "red" });
  },
  onSettled: () => {
- queryClient.invalidateQueries({ queryKey: ["locations"] });
+ queryClient.invalidateQueries({ queryKey: queryKeys.locations.all });
  },
  });
 }
 
-// Serial Numbers
-export function useSerialNumbers() {
- const { currentOrg } = useAuth();
- return useQuery({
- queryKey: ["serials", currentOrg?.id],
- queryFn: ({ signal }) => {
- if (!currentOrg) return Promise.resolve([]);
- return fetchQuery<SerialNumber[]>(`/api/serial-batch/serials?orgId=${currentOrg.id}`, signal, "Failed to fetch serials");
- },
- enabled: !!currentOrg,
- });
-}
-
-// Batch Lots
-export function useBatchLots() {
- const { currentOrg } = useAuth();
- return useQuery({
- queryKey: ["batches", currentOrg?.id],
- queryFn: ({ signal }) => {
- if (!currentOrg) return Promise.resolve([]);
- return fetchQuery<BatchLot[]>(`/api/serial-batch/batches?orgId=${currentOrg.id}`, signal, "Failed to fetch batches");
- },
- enabled: !!currentOrg,
- });
-}
-
-// Purchase Orders
-export function usePurchaseOrders() {
- const { currentOrg } = useAuth();
- return useQuery({
- queryKey: ["purchaseOrders", currentOrg?.id],
- queryFn: ({ signal }) => {
- if (!currentOrg) return Promise.resolve([]);
- return fetchQuery<PurchaseOrder[]>(`/api/purchase-orders?orgId=${currentOrg.id}`, signal, "Failed to fetch POs");
- },
- enabled: !!currentOrg,
- });
-}
-
-// Scheduled Reports
-export function useScheduledReports() {
- const { currentOrg } = useAuth();
- return useQuery({
- queryKey: ["scheduledReports", currentOrg?.id],
- queryFn: ({ signal }) => {
- if (!currentOrg) return Promise.resolve([]);
- return fetchQuery<Array<Record<string, unknown>>>(`/api/scheduled-reports?orgId=${currentOrg.id}`, signal, "Failed to fetch reports");
- },
- enabled: !!currentOrg,
- });
-}
-// Scanner helpers
 // A scan is an imperative lookup of one code at the moment the trigger fires,
 // which is a mutation, not a query. It was written as a permanently disabled
 // query with a hand-rolled queryKey, and its only caller already awaits
@@ -580,8 +291,8 @@ export function useCheckoutItemsBatch() {
  return res.json();
  },
  onSuccess: () => {
- queryClient.invalidateQueries({ queryKey: ["items"] });
- queryClient.invalidateQueries({ queryKey: ["transactionLogs"] });
+ queryClient.invalidateQueries({ queryKey: queryKeys.items.all });
+ queryClient.invalidateQueries({ queryKey: queryKeys.transactionLogs.all });
  notifications.show({ title: "Success", message: "Items checked out", color: "green" });
  },
  onError: (e: any) => {
@@ -589,7 +300,6 @@ export function useCheckoutItemsBatch() {
  },
  });
 }
-// Returns
 export function useReturnItem() {
  const queryClient = useQueryClient();
  const { currentOrg } = useAuth();
@@ -605,8 +315,8 @@ export function useReturnItem() {
  return res.json();
  },
  onSuccess: () => {
- queryClient.invalidateQueries({ queryKey: ["items"] });
- queryClient.invalidateQueries({ queryKey: ["transactionLogs"] });
+ queryClient.invalidateQueries({ queryKey: queryKeys.items.all });
+ queryClient.invalidateQueries({ queryKey: queryKeys.transactionLogs.all });
  // A return is the one write that changes what is still outstanding, so
  // the allocation query has to be re-read. Without this the scanner kept
  // offering the pre-return quantity: returning 30 of 80 left the Select
@@ -614,7 +324,7 @@ export function useReturnItem() {
  // then refused it with "Cannot return 80 of FST-0041: 50 outstanding".
  // The panel never self-corrected, so the operator's only way out was a
  // reload.
- queryClient.invalidateQueries({ queryKey: ["returnAllocations"] });
+ queryClient.invalidateQueries({ queryKey: queryKeys.returnAllocations.all });
  notifications.show({ title: "Success", message: "Return processed", color: "green" });
  },
  onError: (e: any) => {
@@ -630,7 +340,7 @@ export function useReturnItem() {
 export function useItemReturnAllocations(itemCode?: string) {
  const { currentOrg } = useAuth();
  return useQuery({
- queryKey: ["returnAllocations", currentOrg?.id, itemCode],
+ queryKey: queryKeys.returnAllocations.for(currentOrg?.id, itemCode),
  queryFn: async ({ signal }) => {
  if (!currentOrg || !itemCode) return [];
  const params = new URLSearchParams({ orgId: currentOrg.id, itemCode });
@@ -639,7 +349,6 @@ export function useItemReturnAllocations(itemCode?: string) {
  enabled: !!currentOrg && !!itemCode,
  });
 }
-// Project helpers
 
 // The org-configurable noun for "Projects" (some sites call them Jobs, Work
 // Orders, Sites). Every caller destructures { data, isLoading }, so this is a
@@ -659,7 +368,6 @@ export function useProjectLabel() {
  data: typeof raw === "string" && raw.trim() ? raw : DEFAULT_PROJECT_LABEL,
  };
 }
-// Transaction Logs
 export function useUpdateTransactionLog() {
  const queryClient = useQueryClient();
  return useMutation({
@@ -675,7 +383,7 @@ export function useUpdateTransactionLog() {
  return res.json();
  },
  onSuccess: () => {
- queryClient.invalidateQueries({ queryKey: ["transactionLogs"] });
+ queryClient.invalidateQueries({ queryKey: queryKeys.transactionLogs.all });
  notifications.show({ title: "Success", message: "Log updated", color: "green" });
  },
  onError: (e: any) => {
@@ -683,7 +391,6 @@ export function useUpdateTransactionLog() {
  },
  });
 }
-// Transaction Log Date Bounds
 // Bounds are the earliest and latest log the *current filters* can reach, so
 // the period picker offers a range that actually contains records. Passing the
 // non-date filters is what makes that true; ignoring them would advertise
@@ -691,27 +398,20 @@ export function useUpdateTransactionLog() {
 export function useTransactionLogDateBounds(filters?: TransactionLogFilters) {
  const { currentOrg } = useAuth();
  return useQuery({
- queryKey: ["transactionLogDateBounds", currentOrg?.id, filters],
+ queryKey: queryKeys.transactionLogDateBounds.for(currentOrg?.id, filters),
  queryFn: async ({ signal }) => {
  if (!currentOrg) return null;
  const params = new URLSearchParams({ orgId: currentOrg.id });
- if (filters?.type) params.set("type", filters.type);
- if (filters?.entryType) params.set("entryType", filters.entryType);
- for (const entryType of filters?.entryTypes ?? []) params.append("entryType", entryType);
- if (filters?.category) params.set("category", filters.category);
- if (filters?.projectId) params.set("projectId", filters.projectId);
- if (filters?.itemCode) params.set("itemCode", filters.itemCode);
- if (filters?.userId) params.set("userId", filters.userId);
+ appendLogFilters(params, filters);
  return fetchQuery<LogDateBounds>(`/api/inventory/logs/date-bounds?${params}`, signal, "Failed to fetch date bounds");
  },
  enabled: !!currentOrg,
  });
 }
-// ABC Thresholds
 export function useABCThresholds() {
  const { currentOrg } = useAuth();
  return useQuery({
- queryKey: ["abcThresholds", currentOrg?.id],
+ queryKey: queryKeys.abcThresholds.for(currentOrg?.id),
  queryFn: ({ signal }) => {
  if (!currentOrg) return Promise.resolve(null);
  return fetchQuery<ABCThresholds>(`/api/settings/abc-thresholds?orgId=${currentOrg.id}`, signal, "Failed to fetch ABC thresholds");
@@ -735,7 +435,7 @@ export function useUpdateABCThresholds() {
  return res.json();
  },
  onSuccess: () => {
- queryClient.invalidateQueries({ queryKey: ["abcThresholds"] });
+ queryClient.invalidateQueries({ queryKey: queryKeys.abcThresholds.all });
  notifications.show({ title: "Success", message: "ABC thresholds updated", color: "green" });
  },
  onError: (e: any) => {
@@ -744,7 +444,6 @@ export function useUpdateABCThresholds() {
  });
 }
 
-// Project Label Update
 export function useUpdateProjectLabel() {
  const queryClient = useQueryClient();
  return useMutation({
@@ -761,7 +460,7 @@ export function useUpdateProjectLabel() {
  return res.json();
  },
  onSuccess: () => {
- queryClient.invalidateQueries({ queryKey: ["settings"] });
+ queryClient.invalidateQueries({ queryKey: queryKeys.settings.all });
  notifications.show({ title: "Success", message: "Project label updated", color: "green" });
  },
  onError: (e: any) => {
@@ -784,7 +483,7 @@ export interface EmailSettingsView {
 export function useEmailSettings() {
   const { currentOrg } = useAuth();
   return useQuery({
-    queryKey: ["emailSettings", currentOrg?.id],
+    queryKey: queryKeys.emailSettings.for(currentOrg?.id),
     queryFn: async (): Promise<EmailSettingsView> => {
       const res = await fetch("/api/settings/email", { credentials: "include" });
       if (!res.ok) await failWithServerReason(res, "Failed to fetch email settings");
@@ -813,9 +512,9 @@ export function useUpdateEmailSettings() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["emailSettings"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.emailSettings.all });
       // The alert grid's Email switches depend on the recipient.
-      queryClient.invalidateQueries({ queryKey: ["alertSettings"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.alertSettings.all });
       notifications.show({ title: "Saved", message: "Email settings updated", color: "green" });
     },
     onError: (e: unknown) => {
@@ -839,7 +538,7 @@ export interface SmsSettingsView {
 export function useSmsSettings() {
   const { currentOrg } = useAuth();
   return useQuery({
-    queryKey: ["smsSettings", currentOrg?.id],
+    queryKey: queryKeys.smsSettings.for(currentOrg?.id),
     queryFn: async (): Promise<SmsSettingsView> => {
       const res = await fetch("/api/settings/sms", { credentials: "include" });
       if (!res.ok) await failWithServerReason(res, "Failed to fetch SMS settings");
@@ -869,8 +568,8 @@ export function useUpdateSmsSettings() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["smsSettings"] });
-      queryClient.invalidateQueries({ queryKey: ["alertSettings"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.smsSettings.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.alertSettings.all });
       notifications.show({ title: "Saved", message: "SMS settings updated", color: "green" });
     },
     onError: (e: unknown) => {
@@ -892,7 +591,7 @@ export interface AlertSettingsView {
 export function useAlertSettings() {
   const { currentOrg } = useAuth();
   return useQuery({
-    queryKey: ["alertSettings", currentOrg?.id],
+    queryKey: queryKeys.alertSettings.for(currentOrg?.id),
     queryFn: async (): Promise<AlertSettingsView> => {
       const res = await fetch("/api/settings/alerts", { credentials: "include" });
       if (!res.ok) await failWithServerReason(res, "Failed to fetch alert settings");
@@ -916,7 +615,7 @@ export function useUpdateAlertSettings() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["alertSettings"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.alertSettings.all });
       notifications.show({ title: "Saved", message: "Alert settings updated", color: "green" });
     },
     onError: (e: unknown) => {

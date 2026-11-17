@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
 import { useAuth } from "@/contexts/AuthContext";
-import { errorMessage, failWithServerReason, useSettings } from "@/hooks/useInventory";
+import { errorMessage, failWithServerReason } from "@/lib/api";
+import { queryKeys } from "@/lib/queryKeys";
+import { useSettings } from "@/hooks/useInventory";
 
 /**
  * The AI assistant is configured per organisation (endpoint, model, API key,
@@ -27,7 +29,7 @@ export interface AIAssistantConfigView {
 export function useAIAssistantConfig() {
   const { currentOrg } = useAuth();
   return useQuery({
-    queryKey: ["aiAssistantConfig", currentOrg?.id],
+    queryKey: queryKeys.aiAssistantConfig.for(currentOrg?.id),
     queryFn: async (): Promise<AIAssistantConfigView> => {
       const res = await fetch("/api/settings/ai-assistant", { credentials: "include" });
       if (!res.ok) await failWithServerReason(res, "Failed to fetch AI assistant settings");
@@ -51,8 +53,8 @@ export function useUpdateAIAssistantConfig() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["aiAssistantConfig"] });
-      queryClient.invalidateQueries({ queryKey: ["settings"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.aiAssistantConfig.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.settings.all });
       notifications.show({ title: "Saved", message: "AI assistant settings updated", color: "green" });
     },
     onError: (e: unknown) => {

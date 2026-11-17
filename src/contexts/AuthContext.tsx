@@ -100,7 +100,6 @@ export interface AuthContextType {
  canWrite: boolean;
  isReadOnly: boolean;
  isAdmin: boolean;
- isPlatformAdmin: boolean;
  organizationName: string | null;
  updateProfileName: (name: string) => Promise<{ error: Error | null }>;
  changePassword: (currentPassword: string, newPassword: string) => Promise<{ error: Error | null }>;
@@ -226,7 +225,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  if (data?.session) {
  setSession(data.session);
  setUser(data.user);
- // Fetch org/user details from our API
  try {
  const me = await api.auth.me();
  setProfile(toProfile(me.user));
@@ -408,7 +406,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  const isReadOnly = !canWrite;
  const isAdmin = currentOrgUser?.role === "admin" || currentOrgUser?.role === "master_admin";
  const isMasterAdmin = currentOrgUser?.role === "master_admin";
- const isPlatformAdmin = profile?.isPlatformAdmin || false;
  const organizationName =
  typeof currentOrg?.name === "string" ? currentOrg.name : null;
  /**
@@ -445,7 +442,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  canWrite,
  isReadOnly,
  isAdmin,
- isPlatformAdmin,
  organizationName,
  updateProfileName,
  changePassword,

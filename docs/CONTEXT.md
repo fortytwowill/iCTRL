@@ -25,8 +25,9 @@ There is **no** Tailwind, shadcn/ui, Supabase, Stripe, PostHog, Vercel or server
 
 - Single-page app with `BrowserRouter`; routes in `src/App.tsx`.
 - `src/contexts/AuthContext.tsx` wraps the app over the better-auth client and supplies user, session, organisation and role.
-- Data access through hooks such as `src/hooks/useInventory.ts`, calling the Express API with TanStack Query and `queryKey` invalidation.
-- Multi-tenancy is enforced in the API, not by database row-level security. Every list and write route passes through the guards in `server/lib/` — `auth-surface-guard.ts`, `org-write-guard.ts`, `org-roles.ts`, `trusted-origins.ts` — and `server/src/auth/access-control.ts`. Add a new route and you must route it through those guards too.
+- Data access through hooks such as `src/hooks/useInventory.ts`, calling the Express API with TanStack Query. Cache keys come from `src/lib/queryKeys.ts` (`.for(orgId, ...)` in a query, `.all` to invalidate); server error bodies are decoded by `failWithServerReason` in `src/lib/api.ts`.
+- Multi-tenancy is enforced in the API, not by database row-level security. Every list and write route passes through the guards in `server/lib/` — `auth-surface-guard.ts`, `org-write-guard.ts`, `org-role-guards.ts`, `org-roles.ts`, `trusted-origins.ts` — and `server/src/auth/access-control.ts`. Build an organisation's data router with `orgRouter()` (`server/lib/org-router.ts`), which applies the sign-in, membership and write guards to every route; routes that need a role add `requireOrgAdmin` or `requireOrgMasterAdmin`.
+- A handler's `catch` ends with `sendRouteError` (`server/lib/route-errors.ts`): `RequestError` answers 400, `ConflictError` 409, anything else is logged and answered 500. Parse untyped input with `server/lib/request-values.ts`.
 
 ## API
 

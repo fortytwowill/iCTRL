@@ -229,7 +229,6 @@ export function BarcodeScanner({
 
   return (
     <Stack gap="md" className={className}>
-      {/* Scanner View */}
       {useCamera && isActive && !scannerError ? (
         <ScannerContainer
           key={scannerKey}
@@ -239,7 +238,6 @@ export function BarcodeScanner({
         />
       ) : null}
 
-      {/* Scanner Error */}
       {scannerError && useCamera && (
         <div
           style={{
@@ -315,7 +313,6 @@ export function BarcodeScanner({
         </Flex>
       )}
 
-      {/* Mode Toggle */}
       <Group gap="xs">
         <Button variant={useCamera ? "filled" : "default"} size="compact-sm" onClick={activateCamera} style={{ flex: 1 }}>
           <Camera size={16} style={{ marginRight: 8 }} />

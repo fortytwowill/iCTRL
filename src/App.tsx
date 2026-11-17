@@ -78,7 +78,6 @@ const App = () => (
       <AuthCallbackRedirector />
       <Suspense fallback={<LoadingScreen />}>
       <Routes>
-        {/* Public */}
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         {/* This rendered <Login/>, which has no notion of an invitation: the

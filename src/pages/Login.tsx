@@ -7,7 +7,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from '@mantine/form';
 import { authClient } from '@/lib/authClient';
 import { getSafeInternalPath, getSafePathFromLocation } from '@/lib/authNavigation';
-import { passwordLengthBreach } from '@/lib/passwordPolicy';
+import { passwordLengthBreach, signInPasswordBreach } from '@/lib/passwordPolicy';
 import { PasswordResetForm } from '@/components/auth/PasswordResetForm';
 
 export default function Login() {
@@ -67,7 +67,7 @@ export default function Login() {
     initialValues: { email: '', password: '' },
     validate: {
       email: (value) => (/^\S+@\S+$/.test(value) ? null : 'Invalid email'),
-      password: (value) => (value.length >= 6 ? null : 'Password must be at least 6 characters'),
+      password: (value) => signInPasswordBreach(value),
     },
   });
 

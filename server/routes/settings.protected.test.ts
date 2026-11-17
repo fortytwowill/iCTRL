@@ -51,15 +51,13 @@ vi.mock("../lib/auth-middleware.js", () => ({
 }));
 
 // An ordinary member, not an administrator.
-vi.mock("./users.js", () => ({
+vi.mock("../lib/org-role-guards.js", () => ({
   requireOrgAdmin: (_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) => {
     res.status(403).json({ error: "Forbidden" });
   },
   requireOrgMasterAdmin: (_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) => {
     res.status(403).json({ error: "Forbidden" });
   },
-  ASSIGNABLE_ORG_ROLES: ["admin", "user", "read_only"],
-  routeParam: (v: unknown) => String(v),
 }));
 
 async function startServer() {

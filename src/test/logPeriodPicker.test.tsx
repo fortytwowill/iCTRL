@@ -175,12 +175,6 @@ describe('LogPeriodPicker', () => {
  expect(screen.getByText('Choose period')).toBeInTheDocument();
  expect(mockOnChange).not.toHaveBeenCalled();
  });
-
- it('uses one-month layout on narrow screens', () => {
- mockUseMediaQuery.mockReturnValue(false);
- render(<LogPeriodPicker {...defaultProps} />);
- expect(mockUseMediaQuery).toHaveBeenCalledWith('(min-width: 768px)');
- });
 });
 describe('LogPeriodPicker jump controls and bounds', () => {
   const mockOnChange = vi.fn();

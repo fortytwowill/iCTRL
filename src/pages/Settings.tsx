@@ -113,7 +113,6 @@ export default function Settings() {
     <Stack gap="xl">
       <Title order={2}>Management</Title>
 
-      {/* Custom Settings */}
       <Card withBorder>
         <Card.Section withBorder p="md">
           <Group gap="xs">
@@ -147,7 +146,6 @@ export default function Settings() {
         </Stack>
       </Card>
 
-      {/* ABC Thresholds */}
       <Card withBorder>
         <Card.Section withBorder p="md">
           <Group gap="xs">
@@ -205,7 +203,6 @@ export default function Settings() {
         </Stack>
       </Card>
 
-      {/* Info Card */}
       <Card withBorder>
         <Card.Section withBorder p="md">
           <Text fw={600}>How ABC Analysis Works</Text>
@@ -222,7 +219,6 @@ export default function Settings() {
         </Stack>
       </Card>
 
-      {/* User Management */}
       <UserManagement />
     </Stack>
   );

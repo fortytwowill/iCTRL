@@ -234,7 +234,6 @@ export default function LabelFormatSettings() {
  </Group>
  </Stack>
  <Stack gap="lg">
- {/* Predefined formats grid */}
  <SimpleGrid cols={{ base: 2, md: 3 }} spacing="md">
  {PREDEFINED_FORMATS.map((format) => (
  <Stack
@@ -294,7 +293,6 @@ export default function LabelFormatSettings() {
  </Stack>
  ))}
 
- {/* Custom Format Option */}
  <Stack
  onClick={() => handleFormatSelect("custom")}
  align="center"
@@ -338,7 +336,6 @@ export default function LabelFormatSettings() {
  </Stack>
  </SimpleGrid>
 
- {/* Custom Format Form Extender */}
  {selectedFormatId === "custom" && (
  <Stack
  gap="md"
@@ -444,7 +441,6 @@ export default function LabelFormatSettings() {
  </Stack>
  )}
 
- {/* Read Only Visual Information */}
  <Flex
  direction={{ base: "column", md: "row" }}
  gap="md"

@@ -1,13 +1,14 @@
-import { Router, type Response } from "express";
+import type { Response } from "express";
 import { and, asc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
 import { categories } from "../db/schema.js";
-import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
-import { requireOrgWrite } from "../lib/org-write-guard.js";
+import type { AuthRequest } from "../lib/auth-middleware.js";
+import { orgRouter } from "../lib/org-router.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
+import { sendRouteError } from "../lib/route-errors.js";
 
-const router = Router();
+const router = orgRouter();
 
 const DUPLICATE_NAME_MESSAGE = "A category with that name already exists";
 
@@ -22,7 +23,7 @@ const categoryColumns = {
   updated_at: categories.updatedAt,
 };
 
-router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.get("/", async (req: AuthRequest, res: Response) => {
   try {
     const rows = await db
       .select(categoryColumns)
@@ -34,12 +35,11 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
       .limit(1000);
     res.json(rows);
   } catch (error) {
-    console.error("GET /api/categories failed", error);
-    res.status(500).json({ error: "Failed to fetch categories" });
+    sendRouteError(res, error, "GET /api/categories", "Failed to fetch categories");
   }
 });
 
-router.post("/", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.post("/", async (req: AuthRequest, res: Response) => {
   try {
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     if (!name) {
@@ -62,12 +62,11 @@ router.post("/", requireAuth, requireOrg, requireOrgWrite, async (req: AuthReque
       res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
       return;
     }
-    console.error("POST /api/categories failed", error);
-    res.status(500).json({ error: "Failed to create category" });
+    sendRouteError(res, error, "POST /api/categories", "Failed to create category");
   }
 });
 
-router.patch("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.patch("/:id", async (req: AuthRequest, res: Response) => {
   try {
     const updates: { name?: string; description?: string | null } = {};
     if (typeof req.body?.name === "string" && req.body.name.trim()) {
@@ -104,12 +103,11 @@ router.patch("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthR
       res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
       return;
     }
-    console.error("PATCH /api/categories/:id failed", error);
-    res.status(500).json({ error: "Failed to update category" });
+    sendRouteError(res, error, "PATCH /api/categories/:id", "Failed to update category");
   }
 });
 
-router.delete("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.delete("/:id", async (req: AuthRequest, res: Response) => {
   try {
     const [deleted] = await db
       .delete(categories)
@@ -127,8 +125,7 @@ router.delete("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: Auth
     }
     res.json({ id: deleted.id });
   } catch (error) {
-    console.error("DELETE /api/categories/:id failed", error);
-    res.status(500).json({ error: "Failed to delete category" });
+    sendRouteError(res, error, "DELETE /api/categories/:id", "Failed to delete category");
   }
 });
 

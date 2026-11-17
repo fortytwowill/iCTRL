@@ -78,7 +78,7 @@ Four active roles enforce access throughout the application:
 
 - `master_admin` is assigned automatically to the organization creator and **cannot be reassigned**.
 
-- Route-level guards enforce access: `ProtectedRoute` (authenticated), `AdminRoute` (admin roles only), `WriteAccessRoute` (blocks read_only users). Server-side authorization is independent of these and is the real boundary.
+- Route-level guards enforce access: `ProtectedRoute` (authenticated), `AdminRoute` (admin roles only), `MasterAdminRoute` (organization creator only). Server-side authorization is independent of these and is the real boundary.
 
 ### 4.3 User & Invitation Management
 
@@ -346,7 +346,7 @@ organizations ──┬── profiles (users)
 
 |---|---|
 
-| **Responsive design** | Mobile + desktop layouts via `use-mobile` hook and responsive Tailwind classes |
+| **Responsive design** | Mobile + desktop layouts via Mantine responsive props |
 
 | **Theme support** | Dark/light/system toggle via `next-themes` |
 

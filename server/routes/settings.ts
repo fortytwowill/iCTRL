@@ -6,7 +6,7 @@ import { db } from "../db/index.js";
 import { settings } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { cached, invalidateCache } from "../lib/cache.js";
-import { requireOrgAdmin, requireOrgMasterAdmin } from "./users.js";
+import { requireOrgAdmin, requireOrgMasterAdmin } from "../lib/org-role-guards.js";
 import { ABC_THRESHOLDS_KEY, abcThresholdsSchema, readAbcThresholds } from "../lib/abc-thresholds.js";
 import { isEmailConfigured } from "../lib/email.js";
 import { asRecord, readSettingObject } from "../lib/org-settings.js";
@@ -28,6 +28,7 @@ import {
   type AiConfig,
 } from "../lib/ai-provider.js";
 import { ALERT_KINDS, ALERT_SETTINGS_KEY, alertRulesFrom, type AlertKind } from "../lib/stock-rules.js";
+import { sendRouteError } from "../lib/route-errors.js";
 
 const router = Router();
 
@@ -126,8 +127,7 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
 
     res.json(flat);
   } catch (error) {
-    console.error("GET /api/settings failed", error);
-    res.status(500).json({ error: "Failed to fetch settings" });
+    sendRouteError(res, error, "GET /api/settings", "Failed to fetch settings");
   }
 });
 
@@ -175,8 +175,7 @@ router.put("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
     for (const [key, value] of entries) updated[key] = value;
     res.json(updated);
   } catch (error) {
-    console.error("PUT /api/settings failed", error);
-    res.status(500).json({ error: "Failed to update settings" });
+    sendRouteError(res, error, "PUT /api/settings", "Failed to update settings");
   }
 });
 
@@ -186,8 +185,7 @@ router.get("/abc-thresholds", requireAuth, requireOrg, async (req: AuthRequest, 
   try {
     res.json(await readAbcThresholds(req.organizationId!));
   } catch (error) {
-    console.error("GET /api/settings/abc-thresholds failed", error);
-    res.status(500).json({ error: "Failed to fetch ABC thresholds" });
+    sendRouteError(res, error, "GET /api/settings/abc-thresholds", "Failed to fetch ABC thresholds");
   }
 });
 
@@ -206,8 +204,7 @@ async function saveThresholds(req: AuthRequest, res: Response) {
     invalidateCache(`settings:${req.organizationId!}`);
     res.json(thresholds);
   } catch (error) {
-    console.error("Write to /api/settings/abc-thresholds failed", error);
-    res.status(500).json({ error: "Failed to update ABC thresholds" });
+    sendRouteError(res, error, "Write to /api/settings/abc-thresholds", "Failed to update ABC thresholds");
   }
 }
 
@@ -281,8 +278,7 @@ router.get("/email", requireAuth, requireOrg, requireOrgMasterAdmin, async (req:
   try {
     res.json(emailView(await readEmail(req.organizationId!)));
   } catch (error) {
-    console.error("GET /api/settings/email failed", error);
-    res.status(500).json({ error: "Failed to fetch email settings" });
+    sendRouteError(res, error, "GET /api/settings/email", "Failed to fetch email settings");
   }
 });
 
@@ -342,8 +338,7 @@ router.put("/email", requireAuth, requireOrg, requireOrgMasterAdmin, async (req:
     // Deliberately echoes the same shape as GET: never the key itself.
     res.json(emailView(next));
   } catch (error) {
-    console.error("PUT /api/settings/email failed", error);
-    res.status(500).json({ error: "Failed to update email settings" });
+    sendRouteError(res, error, "PUT /api/settings/email", "Failed to update email settings");
   }
 });
 
@@ -372,8 +367,7 @@ router.get("/sms", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: A
   try {
     res.json(smsView(await readSmsConfig(req.organizationId!)));
   } catch (error) {
-    console.error("GET /api/settings/sms failed", error);
-    res.status(500).json({ error: "Failed to fetch SMS settings" });
+    sendRouteError(res, error, "GET /api/settings/sms", "Failed to fetch SMS settings");
   }
 });
 
@@ -439,8 +433,7 @@ router.put("/sms", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: A
     invalidateCache(`settings:${org}`);
     res.json(smsView(next));
   } catch (error) {
-    console.error("PUT /api/settings/sms failed", error);
-    res.status(500).json({ error: "Failed to update SMS settings" });
+    sendRouteError(res, error, "PUT /api/settings/sms", "Failed to update SMS settings");
   }
 });
 
@@ -474,8 +467,7 @@ router.get("/alerts", requireAuth, requireOrg, requireOrgMasterAdmin, async (req
     const stored = await readSettingObject(org, ALERT_SETTINGS_KEY);
     res.json({ rules: alertRulesFrom(stored), ...(await channelReadiness(org)) });
   } catch (error) {
-    console.error("GET /api/settings/alerts failed", error);
-    res.status(500).json({ error: "Failed to fetch alert settings" });
+    sendRouteError(res, error, "GET /api/settings/alerts", "Failed to fetch alert settings");
   }
 });
 
@@ -507,8 +499,7 @@ router.put("/alerts", requireAuth, requireOrg, requireOrgMasterAdmin, async (req
 
     res.json({ rules, ...(await channelReadiness(org)) });
   } catch (error) {
-    console.error("PUT /api/settings/alerts failed", error);
-    res.status(500).json({ error: "Failed to update alert settings" });
+    sendRouteError(res, error, "PUT /api/settings/alerts", "Failed to update alert settings");
   }
 });
 
@@ -521,8 +512,7 @@ router.get("/ai-assistant", requireAuth, requireOrg, requireOrgMasterAdmin, asyn
   try {
     res.json(aiView(await readAiConfig(req.organizationId!)));
   } catch (error) {
-    console.error("GET /api/settings/ai-assistant failed", error);
-    res.status(500).json({ error: "Failed to fetch AI assistant settings" });
+    sendRouteError(res, error, "GET /api/settings/ai-assistant", "Failed to fetch AI assistant settings");
   }
 });
 
@@ -575,8 +565,7 @@ router.put("/ai-assistant", requireAuth, requireOrg, requireOrgMasterAdmin, asyn
     invalidateCache(`settings:${org}`);
     res.json(aiView(next));
   } catch (error) {
-    console.error("PUT /api/settings/ai-assistant failed", error);
-    res.status(500).json({ error: "Failed to update AI assistant settings" });
+    sendRouteError(res, error, "PUT /api/settings/ai-assistant", "Failed to update AI assistant settings");
   }
 });
 
