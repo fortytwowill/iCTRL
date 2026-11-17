@@ -180,8 +180,8 @@ index would accept it.
   one worth $0.09 stores as 0. The dashboard's Total Value is wrong for
   anything that is not a whole number of dollars. Changing it is a migration
   and a pricing decision, not a cleanup.
-- The coloured quantity badges at `src/pages/InputLogs.tsx:243` and
-  `src/pages/OutputLogs.tsx:277` still use `variant="light"`, which renders
+- The coloured quantity badges in `src/pages/InputLogs.tsx` and
+  `src/pages/OutputLogs.tsx` still use `variant="light"`, which renders
   solid rather than transparent under the Mantine v9 defaults. Their dark-mode
   contrast has never been checked, because the visual lane captures no contrast
   data. Low severity; distinct from the neutral-badge issue that is now fixed.

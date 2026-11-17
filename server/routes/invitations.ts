@@ -4,7 +4,10 @@ import { db } from "../db/index.js";
 import { invitation, member, user } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { sendEmail } from "../lib/email.js";
-import { ASSIGNABLE_ORG_ROLES, requireOrgAdmin, routeParam } from "./users.js";
+import { toRouteParam } from "../lib/request-values.js";
+import { requireOrgAdmin } from "../lib/org-role-guards.js";
+import { ASSIGNABLE_ORG_ROLES } from "../lib/org-roles.js";
+import { sendRouteError } from "../lib/route-errors.js";
 
 const router = Router();
 
@@ -95,8 +98,7 @@ router.get("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
 
     res.json(rows);
   } catch (error) {
-    console.error("Error fetching invitations:", error);
-    res.status(500).json({ error: "Failed to fetch invitations" });
+    sendRouteError(res, error, "GET /api/invitations", "Failed to fetch invitations");
   }
 });
 
@@ -198,8 +200,7 @@ router.post("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReque
 
     res.status(201).json({ invitation: created });
   } catch (error) {
-    console.error("Error creating invitation:", error);
-    res.status(500).json({ error: "Failed to create invitation" });
+    sendRouteError(res, error, "POST /api/invitations", "Failed to create invitation");
   }
 });
 
@@ -209,7 +210,7 @@ router.delete("/:id", requireAuth, requireOrg, requireOrgAdmin, async (req: Auth
       .delete(invitation)
       .where(
         and(
-          eq(invitation.id, routeParam(req.params.id)),
+          eq(invitation.id, toRouteParam(req.params.id)),
           eq(invitation.organizationId, req.organizationId!),
         ),
       )
@@ -222,8 +223,7 @@ router.delete("/:id", requireAuth, requireOrg, requireOrgAdmin, async (req: Auth
 
     res.json({ success: true });
   } catch (error) {
-    console.error("Error cancelling invitation:", error);
-    res.status(500).json({ error: "Failed to cancel invitation" });
+    sendRouteError(res, error, "DELETE /api/invitations/:id", "Failed to cancel invitation");
   }
 });
 

@@ -21,10 +21,7 @@ import { MotionButton } from '@/components/common/MotionButton';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/contexts/AuthContext';
 import { getLoginMode } from '@/lib/authNavigation';
-import { passwordLengthBreach } from '@/lib/passwordPolicy';
-
-/** Mirrors the floor pages/Login.tsx accepts on its own sign-in form. */
-const MINIMUM_PASSWORD_LENGTH = 6;
+import { passwordLengthBreach, signInPasswordBreach } from '@/lib/passwordPolicy';
 
 /**
  * Redeems an emailed invitation.
@@ -103,10 +100,7 @@ export default function AcceptInvitation() {
     initialValues: { email: '', password: '' },
     validate: {
       email: (value) => (/^\S+@\S+$/.test(value) ? null : 'Invalid email'),
-      password: (value) =>
-        value.length >= MINIMUM_PASSWORD_LENGTH
-          ? null
-          : `Password must be at least ${MINIMUM_PASSWORD_LENGTH} characters`,
+      password: (value) => signInPasswordBreach(value),
     },
   });
 

@@ -47,7 +47,7 @@ vi.mock("../lib/auth-middleware.js", () => ({
 }));
 
 async function startServer() {
-  const { requireOrgMasterAdmin } = await import("./users.js");
+  const { requireOrgMasterAdmin } = await import("../lib/org-role-guards.js");
   const app = express();
   app.get(
     "/probe",

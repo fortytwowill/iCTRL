@@ -53,3 +53,17 @@ export function passwordLengthBreach(value: string): string | null {
     ? null
     : `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
 }
+
+/**
+ * Sign-in only rejects input too short to be a stored password. It must not
+ * apply the registration policy: an account created under an older, looser
+ * rule would then be unable to sign in. The server decides whether the
+ * credentials are right.
+ */
+const SIGN_IN_MIN_LENGTH = 6;
+
+export function signInPasswordBreach(value: string): string | null {
+  return value.length >= SIGN_IN_MIN_LENGTH
+    ? null
+    : `Password must be at least ${SIGN_IN_MIN_LENGTH} characters`;
+}

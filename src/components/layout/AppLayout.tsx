@@ -286,7 +286,6 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           {children ?? <Outlet />}
         </Box>
         
-        {/* Mobile Bottom Nav */}
         <Box
           hiddenFrom="sm"
           pos="fixed"

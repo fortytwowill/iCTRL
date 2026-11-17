@@ -46,6 +46,7 @@ function parseJson(value: string | null): unknown {
  */
 export { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from '../lib/password-policy.js';
 import { passwordPolicyBreach } from '../lib/password-policy.js';
+import { sendRouteError } from "../lib/route-errors.js";
 
 /**
  * Applies the policy to the Better Auth endpoints that set a password from a
@@ -212,8 +213,7 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
       membership: currentMember ?? null,
     });
   } catch (error) {
-    console.error('GET /auth/me error:', error);
-    res.status(500).json({ error: 'Failed to fetch profile' });
+    sendRouteError(res, error, "GET /api/auth/me", "Failed to fetch profile");
   }
 });
 
@@ -266,8 +266,7 @@ router.patch('/profile', express.json(), requireAuth, async (req: AuthRequest, r
       },
     });
   } catch (error) {
-    console.error('PATCH /auth/profile error:', error);
-    res.status(500).json({ error: 'Failed to update profile' });
+    sendRouteError(res, error, "PATCH /api/auth/profile", "Failed to update profile");
   }
 });
 
@@ -373,8 +372,7 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
 
     res.json({ success: true, message: 'Invitation accepted', organizationId: invite.organizationId });
   } catch (error) {
-    console.error('POST /auth/invitations/accept error:', error);
-    res.status(500).json({ error: 'Failed to accept invitation' });
+    sendRouteError(res, error, "POST /api/auth/invitations/accept", "Failed to accept invitation");
   }
 });
 

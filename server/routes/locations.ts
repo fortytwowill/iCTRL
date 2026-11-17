@@ -1,13 +1,14 @@
-import { Router, type Response } from "express";
+import type { Response } from "express";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
 import { items, locations } from "../db/schema.js";
-import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
-import { requireOrgWrite } from "../lib/org-write-guard.js";
+import type { AuthRequest } from "../lib/auth-middleware.js";
+import { orgRouter } from "../lib/org-router.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
+import { sendRouteError } from "../lib/route-errors.js";
 
-const router = Router();
+const router = orgRouter();
 
 const DUPLICATE_NAME_MESSAGE = "A location with that name already exists";
 
@@ -56,7 +57,7 @@ const locationColumns = {
   updated_at: locations.updatedAt,
 };
 
-router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.get("/", async (req: AuthRequest, res: Response) => {
   try {
     const rows = await db
       .select(locationColumns)
@@ -68,12 +69,11 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
       .limit(1000);
     res.json(rows);
   } catch (error) {
-    console.error("GET /api/locations failed", error);
-    res.status(500).json({ error: "Failed to fetch locations" });
+    sendRouteError(res, error, "GET /api/locations", "Failed to fetch locations");
   }
 });
 
-router.post("/", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.post("/", async (req: AuthRequest, res: Response) => {
   try {
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     if (!name) {
@@ -104,12 +104,11 @@ router.post("/", requireAuth, requireOrg, requireOrgWrite, async (req: AuthReque
       res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
       return;
     }
-    console.error("POST /api/locations failed", error);
-    res.status(500).json({ error: "Failed to create location" });
+    sendRouteError(res, error, "POST /api/locations", "Failed to create location");
   }
 });
 
-router.patch("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.patch("/:id", async (req: AuthRequest, res: Response) => {
   try {
     const updates: { name?: string; address?: string | null; isActive?: boolean } = {};
     if (typeof req.body?.name === "string" && req.body.name.trim()) {
@@ -158,8 +157,7 @@ router.patch("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthR
       res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
       return;
     }
-    console.error("PATCH /api/locations/:id failed", error);
-    res.status(500).json({ error: "Failed to update location" });
+    sendRouteError(res, error, "PATCH /api/locations/:id", "Failed to update location");
   }
 });
 
@@ -182,7 +180,7 @@ const REPORTED_BLOCKING_ITEMS = 5;
  * So the route checks first, and names what is in the way. This mirrors the
  * refusal on deleting an item that has movement history.
  */
-router.delete("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.delete("/:id", async (req: AuthRequest, res: Response) => {
   try {
     const locationId = String(req.params.id);
 
@@ -230,8 +228,7 @@ router.delete("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: Auth
     }
     res.json({ id: deleted.id });
   } catch (error) {
-    console.error("DELETE /api/locations/:id failed", error);
-    res.status(500).json({ error: "Failed to delete location" });
+    sendRouteError(res, error, "DELETE /api/locations/:id", "Failed to delete location");
   }
 });
 

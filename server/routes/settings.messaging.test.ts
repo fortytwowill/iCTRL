@@ -48,11 +48,9 @@ vi.mock("../lib/auth-middleware.js", () => ({
   requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
-vi.mock("./users.js", () => ({
+vi.mock("../lib/org-role-guards.js", () => ({
   requireOrgAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
   requireOrgMasterAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
-  ASSIGNABLE_ORG_ROLES: ["admin", "user", "read_only"],
-  routeParam: (v: unknown) => String(v),
 }));
 
 const SMS = {

@@ -216,7 +216,6 @@ export default function UserManagement() {
  <Divider />
  <Stack gap="lg" p="lg">
 
- {/* Pending Invitations Section */}
  {invitations.length > 0 && (
  <Stack gap="sm">
  <Flex direction={{ base: "column", sm: "row" }} gap="sm" align={{ base: "stretch", sm: "center" }} justify="space-between">
@@ -274,7 +273,6 @@ export default function UserManagement() {
  </Stack>
  )}
  
- {/* Users List Section */}
  <Stack gap="sm">
  <Flex direction={{ base: "column", sm: "row" }} gap="sm" align={{ base: "stretch", sm: "center" }} justify="space-between">
  <Text size="sm" fw={500} c="dimmed">Organization Users</Text>

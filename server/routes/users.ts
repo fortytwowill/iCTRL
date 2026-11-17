@@ -1,26 +1,14 @@
-import { Router, type NextFunction, type Response } from "express";
+import { Router, type Response } from "express";
 import { and, eq, inArray, ne, or } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { member, user } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
-import {
-  ASSIGNABLE_ORG_ROLES,
-  ORG_ADMIN_ROLES,
-  ORG_CREATOR_ROLE,
-} from "../lib/org-roles.js";
+import { requireOrgAdmin } from "../lib/org-role-guards.js";
+import { toRouteParam } from "../lib/request-values.js";
+import { sendRouteError } from "../lib/route-errors.js";
+import { ASSIGNABLE_ORG_ROLES, ORG_ADMIN_ROLES, ORG_CREATOR_ROLE } from "../lib/org-roles.js";
 
 const router = Router();
-
-/**
- * The role lists now live in `server/lib/org-roles.ts` so that modules without
- * routes can use them; they are re-exported here because `invitations.ts` and
- * the route tests import them from this module.
- */
-export {
-  ASSIGNABLE_ORG_ROLES,
-  ORG_ADMIN_ROLES,
-  ORG_CREATOR_ROLE,
-} from "../lib/org-roles.js";
 
 /**
  * Whether the membership being acted on is the organisation creator's.
@@ -37,14 +25,6 @@ function isOrgCreator(role: string) {
   return role === ORG_CREATOR_ROLE;
 }
 
-/**
- * Express 5 types route params as `string | string[]` to cover wildcards.
- * Every param used here is a single named segment.
- */
-export function routeParam(value: string | string[] | undefined) {
-  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
-}
-
 /** Explicit snake_case projection; the client reads these keys verbatim. */
 function selectOrgMembers() {
   return db
@@ -59,46 +39,6 @@ function selectOrgMembers() {
     .from(member)
     .innerJoin(user, eq(member.userId, user.id));
 }
-
-/**
- * Reads the caller's own membership of the active organisation and requires its
- * role to be one of `allowed`. Mount after requireAuth and requireOrg.
- */
-function requireOrgRoles(allowed: readonly string[], refusal: string) {
-  return async (req: AuthRequest, res: Response, next: NextFunction) => {
-    try {
-      const [caller] = await db
-        .select({ role: member.role })
-        .from(member)
-        .where(
-          and(eq(member.userId, req.userId!), eq(member.organizationId, req.organizationId!)),
-        )
-        .limit(1);
-
-      if (!caller || !allowed.includes(caller.role)) {
-        res.status(403).json({ error: refusal });
-        return;
-      }
-
-      next();
-    } catch (error) {
-      console.error("Error checking organization role:", error);
-      res.status(500).json({ error: "Failed to verify permissions" });
-    }
-  };
-}
-
-/**
- * Reads the caller's own membership of the active organisation and requires it
- * to be an administrative one. Mount after requireAuth and requireOrg.
- */
-export const requireOrgAdmin = requireOrgRoles(ORG_ADMIN_ROLES, "Organization administrators only");
-
-/** The organisation's creator only: configuration that spends money or reaches third parties. */
-export const requireOrgMasterAdmin = requireOrgRoles(
-  [ORG_CREATOR_ROLE],
-  "Only the organization's master admin can change configuration",
-);
 
 /**
  * The client holds whichever identifier its list rendered, which may be the
@@ -170,8 +110,7 @@ router.get("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
 
     res.json(members);
   } catch (error) {
-    console.error("Error fetching organization members:", error);
-    res.status(500).json({ error: "Failed to fetch organization members" });
+    sendRouteError(res, error, "GET /api/users", "Failed to fetch organization members");
   }
 });
 
@@ -193,7 +132,7 @@ router.patch(
 
       const target = await findOrgMember(
         req.organizationId!,
-        routeParam(req.params.userId),
+        toRouteParam(req.params.userId),
       );
 
       if (!target) {
@@ -255,8 +194,7 @@ router.patch(
 
       res.json(updated);
     } catch (error) {
-      console.error("Error updating member role:", error);
-      res.status(500).json({ error: "Failed to update member role" });
+      sendRouteError(res, error, "PATCH /api/users/:userId/role", "Failed to update member role");
     }
   },
 );
@@ -270,7 +208,7 @@ router.delete(
     try {
       const target = await findOrgMember(
         req.organizationId!,
-        routeParam(req.params.userId),
+        toRouteParam(req.params.userId),
       );
 
       if (!target) {
@@ -321,8 +259,7 @@ router.delete(
 
       res.json({ success: true });
     } catch (error) {
-      console.error("Error removing organization member:", error);
-      res.status(500).json({ error: "Failed to remove member" });
+      sendRouteError(res, error, "DELETE /api/users/:userId", "Failed to remove member");
     }
   },
 );

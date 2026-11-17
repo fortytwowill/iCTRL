@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "../db/index.js";
 import { bugReports } from "../db/schema.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
+import { sendRouteError } from "../lib/route-errors.js";
 
 const router = Router();
 
@@ -50,8 +51,7 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
 
     res.status(201).json({ success: true, bug_report: created });
   } catch (error) {
-    console.error("Error creating bug report:", error);
-    res.status(500).json({ error: "Failed to submit bug report" });
+    sendRouteError(res, error, "POST /api/bug-reports", "Failed to submit bug report");
   }
 });
 

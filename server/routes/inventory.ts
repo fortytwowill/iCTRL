@@ -1,22 +1,21 @@
-import { Router, type Response } from "express";
+import type { Response } from "express";
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
-import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
-import { requireOrgWrite } from "../lib/org-write-guard.js";
+import type { AuthRequest } from "../lib/auth-middleware.js";
+import { orgRouter } from "../lib/org-router.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
 import { OUTSTANDING_QUANTITY } from "../lib/ledger.js";
 import { PROJECT_ENTRY_TYPES, ledgerEntry, movesProjectAllocation } from "../lib/entry-types.js";
 import { dispatchStockAlerts } from "../lib/stock-alerts.js";
 import type { StockChange, StockLevels } from "../lib/stock-rules.js";
+import { ConflictError, RequestError, sendRouteError } from "../lib/route-errors.js";
+import { toDate, toInt, toRouteParam, toStringList, toTrimmedString } from "../lib/request-values.js";
 
-const router = Router();
+const router = orgRouter();
 
 const ABC_CURVES = ["A", "B", "C"] as const;
 const TRANSACTION_TYPES = ["checkout", "restock"] as const;
-
-/** Every quantity column is int4, so anything larger is a caller mistake. */
-const INT4_MAX = 2147483647;
 
 const RESTOCK_LEVEL_MESSAGE = "restock_level cannot exceed optimal_inventory";
 const DUPLICATE_ITEM_CODE_MESSAGE = "An item with that item_code already exists";
@@ -135,22 +134,6 @@ async function outstandingFor(
   return balance?.outstanding ?? 0;
 }
 
-/** Thrown for caller mistakes inside a transaction so the catch can answer 400. */
-class RequestError extends Error {}
-
-/** Same idea as RequestError, for state the caller has to resolve first (409). */
-class ConflictError extends Error {}
-
-function toInt(value: unknown, { min }: { min: number }): number | null {
-  if (value === null || value === undefined || value === "") return null;
-  const parsed = typeof value === "number" ? value : Number(value);
-  if (!Number.isInteger(parsed) || parsed < min) return null;
-  // Rejected here rather than at insert time: past int4 the driver raises
-  // "integer out of range", which would answer a bad request with a 500.
-  if (parsed > INT4_MAX) return null;
-  return parsed;
-}
-
 /** A vendor id from the body is only usable if the caller's org owns it. */
 async function isOwnVendor(id: string, organizationId: string): Promise<boolean> {
   const [row] = await db
@@ -177,30 +160,6 @@ async function isOwnProject(projectId: string, organizationId: string): Promise<
     .where(and(eq(projects.organizationId, organizationId), eq(projects.projectId, projectId)))
     .limit(1);
   return Boolean(row);
-}
-
-function toDate(value: unknown): Date | null {
-  if (typeof value !== "string" && !(value instanceof Date)) return null;
-  const parsed = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function toTrimmedString(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed === "" ? null : trimmed;
-}
-
-/** Express 5 types every route param as string | string[]; ours are single. */
-function toRouteParam(value: string | string[] | undefined): string {
-  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
-}
-
-/** A repeated query param arrives as string[]; a single one as string. */
-function toStringList(value: unknown): string[] {
-  if (typeof value === "string") return value.trim() === "" ? [] : [value];
-  if (Array.isArray(value)) return value.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "");
-  return [];
 }
 
 type LogFilters = { ok: true; conditions: SQL[] } | { ok: false; message: string };
@@ -261,7 +220,7 @@ function buildLogConditions(req: AuthRequest, options: { includeDateRange: boole
   return { ok: true, conditions };
 }
 
-router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.get("/", async (req: AuthRequest, res: Response) => {
   try {
     // Same contract as GET /logs: a cap by default, explicit limit/offset for
     // clients that page, and the filtered total in a header. Stock screens
@@ -293,12 +252,11 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
     // null, which would read as a present vendor with no name on the client.
     res.json(rows.map((row) => ({ ...row, vendors: row.vendors?.id ? row.vendors : null })));
   } catch (error) {
-    console.error("GET /api/inventory failed", error);
-    res.status(500).json({ error: "Failed to fetch items" });
+    sendRouteError(res, error, "GET /api/inventory", "Failed to fetch items");
   }
 });
 
-router.get("/items/:itemCode", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.get("/items/:itemCode", async (req: AuthRequest, res: Response) => {
   try {
     const [row] = await db
       .select({ ...ITEM_FIELDS, vendors: VENDOR_FIELDS })
@@ -325,12 +283,11 @@ router.get("/items/:itemCode", requireAuth, requireOrg, async (req: AuthRequest,
 
     res.json({ ...row, vendors: row.vendors?.id ? row.vendors : null });
   } catch (error) {
-    console.error("GET /api/inventory/items/:itemCode failed", error);
-    res.status(500).json({ error: "Failed to fetch item" });
+    sendRouteError(res, error, "GET /api/inventory/items/:itemCode", "Failed to fetch item");
   }
 });
 
-router.post("/items", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.post("/items", async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
 
@@ -445,20 +402,15 @@ router.post("/items", requireAuth, requireOrg, requireOrgWrite, async (req: Auth
     ]);
     res.status(201).json(created);
   } catch (error) {
-    if (error instanceof ConflictError) {
-      res.status(409).json({ error: error.message });
-      return;
-    }
     if (isUniqueViolation(error, "items_org_code_idx")) {
       res.status(409).json({ error: DUPLICATE_ITEM_CODE_MESSAGE });
       return;
     }
-    console.error("POST /api/inventory/items failed", error);
-    res.status(500).json({ error: "Failed to create item" });
+    sendRouteError(res, error, "POST /api/inventory/items", "Failed to create item");
   }
 });
 
-router.patch("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.patch("/items/:itemCode", async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const patch: Partial<typeof items.$inferInsert> = {};
@@ -678,24 +630,15 @@ router.patch("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, async
     ]);
     res.json(updated.row);
   } catch (error) {
-    if (error instanceof RequestError) {
-      res.status(400).json({ error: error.message });
-      return;
-    }
-    if (error instanceof ConflictError) {
-      res.status(409).json({ error: error.message });
-      return;
-    }
     if (isUniqueViolation(error, "items_org_code_idx")) {
       res.status(409).json({ error: DUPLICATE_ITEM_CODE_MESSAGE });
       return;
     }
-    console.error("PATCH /api/inventory/items/:itemCode failed", error);
-    res.status(500).json({ error: "Failed to update item" });
+    sendRouteError(res, error, "PATCH /api/inventory/items/:itemCode", "Failed to update item");
   }
 });
 
-router.delete("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.delete("/items/:itemCode", async (req: AuthRequest, res: Response) => {
   try {
     const organizationId = req.organizationId!;
     const itemCode = toRouteParam(req.params.itemCode);
@@ -785,16 +728,11 @@ router.delete("/items/:itemCode", requireAuth, requireOrg, requireOrgWrite, asyn
     ]);
     res.json({ message: "Deleted", item_code: deleted.item_code });
   } catch (error) {
-    if (error instanceof ConflictError) {
-      res.status(409).json({ error: error.message });
-      return;
-    }
-    console.error("DELETE /api/inventory/items/:itemCode failed", error);
-    res.status(500).json({ error: "Failed to delete item" });
+    sendRouteError(res, error, "DELETE /api/inventory/items/:itemCode", "Failed to delete item");
   }
 });
 
-router.post("/restock", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.post("/restock", async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
 
@@ -879,16 +817,11 @@ router.post("/restock", requireAuth, requireOrg, requireOrgWrite, async (req: Au
     ]);
     res.status(201).json(result);
   } catch (error) {
-    if (error instanceof RequestError) {
-      res.status(400).json({ error: error.message });
-      return;
-    }
-    console.error("POST /api/inventory/restock failed", error);
-    res.status(500).json({ error: "Failed to restock item" });
+    sendRouteError(res, error, "POST /api/inventory/restock", "Failed to restock item");
   }
 });
 
-router.get("/logs", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.get("/logs", async (req: AuthRequest, res: Response) => {
   try {
     const filters = buildLogConditions(req, { includeDateRange: true });
     if (!filters.ok) {
@@ -965,12 +898,11 @@ router.get("/logs", requireAuth, requireOrg, async (req: AuthRequest, res: Respo
       })),
     );
   } catch (error) {
-    console.error("GET /api/inventory/logs failed", error);
-    res.status(500).json({ error: "Failed to fetch transaction logs" });
+    sendRouteError(res, error, "GET /api/inventory/logs", "Failed to fetch transaction logs");
   }
 });
 
-router.get("/logs/date-bounds", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.get("/logs/date-bounds", async (req: AuthRequest, res: Response) => {
   try {
     const filters = buildLogConditions(req, { includeDateRange: false });
     if (!filters.ok) {
@@ -1011,12 +943,11 @@ router.get("/logs/date-bounds", requireAuth, requireOrg, async (req: AuthRequest
       latest: latestRows[0].createdAt.toISOString(),
     });
   } catch (error) {
-    console.error("GET /api/inventory/logs/date-bounds failed", error);
-    res.status(500).json({ error: "Failed to fetch log date bounds" });
+    sendRouteError(res, error, "GET /api/inventory/logs/date-bounds", "Failed to fetch log date bounds");
   }
 });
 
-router.patch("/logs/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.patch("/logs/:id", async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const patch: Partial<typeof transactionLogs.$inferInsert> = {};
@@ -1129,16 +1060,11 @@ router.patch("/logs/:id", requireAuth, requireOrg, requireOrgWrite, async (req: 
 
     res.json(updated);
   } catch (error) {
-    if (error instanceof ConflictError) {
-      res.status(409).json({ error: error.message });
-      return;
-    }
-    console.error("PATCH /api/inventory/logs/:id failed", error);
-    res.status(500).json({ error: "Failed to update transaction log" });
+    sendRouteError(res, error, "PATCH /api/inventory/logs/:id", "Failed to update transaction log");
   }
 });
 
-router.post("/checkout-batch", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.post("/checkout-batch", async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
 
@@ -1267,16 +1193,11 @@ router.post("/checkout-batch", requireAuth, requireOrg, requireOrgWrite, async (
     dispatchStockAlerts(organizationId, result.changes);
     res.status(201).json(result.summary);
   } catch (error) {
-    if (error instanceof RequestError) {
-      res.status(400).json({ error: error.message });
-      return;
-    }
-    console.error("POST /api/inventory/checkout-batch failed", error);
-    res.status(500).json({ error: "Failed to check out items" });
+    sendRouteError(res, error, "POST /api/inventory/checkout-batch", "Failed to check out items");
   }
 });
 
-router.post("/return", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.post("/return", async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
 
@@ -1378,16 +1299,11 @@ router.post("/return", requireAuth, requireOrg, requireOrgWrite, async (req: Aut
     ]);
     res.status(201).json(result);
   } catch (error) {
-    if (error instanceof RequestError) {
-      res.status(400).json({ error: error.message });
-      return;
-    }
-    console.error("POST /api/inventory/return failed", error);
-    res.status(500).json({ error: "Failed to process return" });
+    sendRouteError(res, error, "POST /api/inventory/return", "Failed to process return");
   }
 });
 
-router.get("/returns/allocations", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.get("/returns/allocations", async (req: AuthRequest, res: Response) => {
   try {
     const itemCode = toTrimmedString(req.query.itemCode);
     if (!itemCode) {
@@ -1423,12 +1339,11 @@ router.get("/returns/allocations", requireAuth, requireOrg, async (req: AuthRequ
 
     res.json(rows);
   } catch (error) {
-    console.error("GET /api/inventory/returns/allocations failed", error);
-    res.status(500).json({ error: "Failed to fetch return allocations" });
+    sendRouteError(res, error, "GET /api/inventory/returns/allocations", "Failed to fetch return allocations");
   }
 });
 
-router.get("/categories", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.get("/categories", async (req: AuthRequest, res: Response) => {
   try {
     const rows = await db
       .selectDistinct({ category: items.category })
@@ -1438,8 +1353,7 @@ router.get("/categories", requireAuth, requireOrg, async (req: AuthRequest, res:
 
     res.json(rows.map((row) => row.category).filter((category) => category !== ""));
   } catch (error) {
-    console.error("GET /api/inventory/categories failed", error);
-    res.status(500).json({ error: "Failed to fetch categories" });
+    sendRouteError(res, error, "GET /api/inventory/categories", "Failed to fetch categories");
   }
 });
 

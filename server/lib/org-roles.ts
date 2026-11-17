@@ -4,8 +4,7 @@
  * These live in their own module because more than one route needs them and
  * because the modules that hold them must stay free of side effects: importing
  * a route module to borrow a constant drags in its database handles and its
- * middleware chain. `server/routes/users.ts` re-exports both lists so existing
- * importers keep working.
+ * middleware chain.
  *
  * This is a different axis from the platform role in
  * `server/src/auth/access-control.ts`: that one describes the account, this one

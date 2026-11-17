@@ -26,7 +26,7 @@
 }
 
 .successFlash {
-  animation: success-flash 0.45s ease-out;
+  animation: success-flash 250ms ease-out;
 }
 
 @keyframes success-flash {
@@ -35,66 +35,6 @@
   }
   100% {
     background-color: transparent;
-  }
-}
-
-.statusPulse {
-  animation: status-pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes status-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
-}
-
-/*
- * The amber cell of the brand mark travelling clockwise round its 2x2 grid
- * (AnimatedBrandMark, state "loading"). All four cells run the same lap, each
- * a quarter-turn behind the one before. --brand-phase is a negative offset the
- * component reads from the wall clock, so loading screens that replace each
- * other show the same frame instead of restarting.
- */
-.brandCells rect {
-  opacity: 0;
-  animation: brand-cell-lap 1600ms linear infinite;
-}
-
-.brandCells rect:nth-child(1) {
-  animation-delay: calc(var(--brand-phase, 0ms) - 1600ms);
-}
-
-.brandCells rect:nth-child(2) {
-  animation-delay: calc(var(--brand-phase, 0ms) - 1200ms);
-}
-
-.brandCells rect:nth-child(3) {
-  animation-delay: calc(var(--brand-phase, 0ms) - 800ms);
-}
-
-.brandCells rect:nth-child(4) {
-  animation-delay: calc(var(--brand-phase, 0ms) - 400ms);
-}
-
-@keyframes brand-cell-lap {
-  0% {
-    opacity: 0;
-  }
-  8% {
-    opacity: 1;
-  }
-  25% {
-    opacity: 1;
-  }
-  40% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 0;
   }
 }
 
@@ -121,21 +61,6 @@
   .pageEnter,
   .successFlash {
     animation: none;
-  }
-
-  /* An infinite pulse is the worst offender for motion sensitivity. */
-  .statusPulse {
-    animation: none;
-  }
-
-  /* The lap stops and the mark rests as the logo draws it: only the
-     bottom-right cell (third clockwise) filled. */
-  .brandCells rect {
-    animation: none;
-  }
-
-  .brandCells rect:nth-child(3) {
-    opacity: 1;
   }
 
   /* Hover still changes colour, it just stops easing. */

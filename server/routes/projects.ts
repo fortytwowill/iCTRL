@@ -1,12 +1,13 @@
-import { Router, type Response } from "express";
+import type { Response } from "express";
 import { and, asc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
 import { projects } from "../db/schema.js";
-import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
-import { requireOrgWrite } from "../lib/org-write-guard.js";
+import type { AuthRequest } from "../lib/auth-middleware.js";
+import { orgRouter } from "../lib/org-router.js";
+import { sendRouteError } from "../lib/route-errors.js";
 
-const router = Router();
+const router = orgRouter();
 
 // The client reads these fields verbatim off the JSON (src/types/inventory.ts),
 // so every select aliases drizzle's camelCase columns back to snake_case.
@@ -19,7 +20,7 @@ const projectColumns = {
   updated_at: projects.updatedAt,
 };
 
-router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.get("/", async (req: AuthRequest, res: Response) => {
   try {
     const rows = await db
       .select(projectColumns)
@@ -30,12 +31,11 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
       .limit(1000);
     res.json(rows);
   } catch (error) {
-    console.error("GET /api/projects failed", error);
-    res.status(500).json({ error: "Failed to fetch projects" });
+    sendRouteError(res, error, "GET /api/projects", "Failed to fetch projects");
   }
 });
 
-router.post("/", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.post("/", async (req: AuthRequest, res: Response) => {
   try {
     const projectName =
       typeof req.body?.project_name === "string" ? req.body.project_name.trim() : "";
@@ -55,12 +55,11 @@ router.post("/", requireAuth, requireOrg, requireOrgWrite, async (req: AuthReque
       .returning(projectColumns);
     res.status(201).json(created);
   } catch (error) {
-    console.error("POST /api/projects failed", error);
-    res.status(500).json({ error: "Failed to create project" });
+    sendRouteError(res, error, "POST /api/projects", "Failed to create project");
   }
 });
 
-router.patch("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.patch("/:id", async (req: AuthRequest, res: Response) => {
   try {
     const updates: { projectName?: string; isActive?: boolean } = {};
     if (typeof req.body?.project_name === "string" && req.body.project_name.trim()) {
@@ -92,12 +91,11 @@ router.patch("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthR
     }
     res.json(updated);
   } catch (error) {
-    console.error("PATCH /api/projects/:id failed", error);
-    res.status(500).json({ error: "Failed to update project" });
+    sendRouteError(res, error, "PATCH /api/projects/:id", "Failed to update project");
   }
 });
 
-router.delete("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: AuthRequest, res: Response) => {
+router.delete("/:id", async (req: AuthRequest, res: Response) => {
   try {
     const [deleted] = await db
       .delete(projects)
@@ -115,8 +113,7 @@ router.delete("/:id", requireAuth, requireOrg, requireOrgWrite, async (req: Auth
     }
     res.json({ project_id: deleted.project_id });
   } catch (error) {
-    console.error("DELETE /api/projects/:id failed", error);
-    res.status(500).json({ error: "Failed to delete project" });
+    sendRouteError(res, error, "DELETE /api/projects/:id", "Failed to delete project");
   }
 });
 
