@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button, Center, Code, Group, Stack, Text, Title } from "@mantine/core";
-import { AnimatedBrandMark } from "@/components/common/BrandMark";
+import { BrandStateMark } from "@/components/common/BrandMark";
 import { BRAND_GRADIENT } from "@/theme";
 import motionClasses from "@/components/ui/motion.module.css";
 
@@ -21,7 +21,7 @@ const NotFound = () => {
   return (
     <Center mih="100dvh" px="md" py="xl">
       <Stack align="center" gap="md" maw={420} ta="center" className={motionClasses.pageEnter}>
-        <AnimatedBrandMark state="empty" size={88} />
+        <BrandStateMark state="empty" size={88} />
         <Text ff="monospace" fz={56} fw={700} lh={1} variant="gradient" gradient={BRAND_GRADIENT}>
           404
         </Text>

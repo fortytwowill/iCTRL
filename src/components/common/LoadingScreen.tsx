@@ -1,5 +1,5 @@
 import { Center, Stack, Text } from "@mantine/core";
-import { AnimatedBrandMark } from "@/components/common/BrandMark";
+import { BrandStateMark } from "@/components/common/BrandMark";
 
 /**
  * The one full-screen wait. Route chunks (the Suspense fallback in App.tsx)
@@ -11,7 +11,7 @@ export function LoadingScreen() {
   return (
     <Center h="100dvh" role="status">
       <Stack align="center" gap="md">
-        <AnimatedBrandMark state="loading" />
+        <BrandStateMark state="loading" />
         <Text size="sm" c="dimmed">
           Loading iCTRL...
         </Text>

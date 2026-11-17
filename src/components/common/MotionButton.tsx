@@ -24,8 +24,7 @@ export const MotionButton = forwardRef<HTMLButtonElement, MotionButtonProps>(
     return (
       <MotionBase
         ref={ref}
-        whileHover={reduced ? undefined : { scale: 1.02 }}
-        whileTap={reduced ? undefined : { scale: 0.97 }}
+        whileTap={reduced ? undefined : { y: 1 }}
         transition={{ duration: 0.15 }}
         {...props}
       />
