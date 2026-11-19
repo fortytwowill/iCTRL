@@ -8,6 +8,7 @@ import { toRouteParam } from "../lib/request-values.js";
 import { requireOrgAdmin } from "../lib/org-role-guards.js";
 import { ASSIGNABLE_ORG_ROLES } from "../lib/org-roles.js";
 import { sendRouteError } from "../lib/route-errors.js";
+import { logError } from "../lib/error-reporting.js";
 
 const router = Router();
 
@@ -193,7 +194,7 @@ router.post("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReque
       // shows up under Pending Invitations and can still be accepted from a
       // link passed on by hand, so deleting it over a transport failure would
       // destroy valid access. The caller is told delivery failed instead.
-      console.error("Invitation saved but email delivery failed:", error);
+      logError("Invitation saved but email delivery failed:", error, req.organizationId);
       res.status(201).json({ code: "email_failed", invitation: created });
       return;
     }

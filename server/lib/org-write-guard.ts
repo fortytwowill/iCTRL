@@ -4,6 +4,7 @@ import { db } from "../db/index.js";
 import { member } from "../db/schema.js";
 import { canWriteOrgData } from "./org-roles.js";
 import type { AuthRequest } from "./auth-middleware.js";
+import { logError } from "./error-reporting.js";
 
 /**
  * Requires that the caller's membership of the active organisation may change
@@ -53,7 +54,7 @@ export async function requireOrgWrite(
     next();
   } catch (error) {
     // Fail closed: a lookup that did not answer is not permission to write.
-    console.error("Error checking organization write permission:", error);
+    logError("Error checking organization write permission:", error, req.organizationId);
     res.status(500).json({ error: "Failed to verify permissions" });
   }
 }

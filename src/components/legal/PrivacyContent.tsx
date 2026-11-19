@@ -159,6 +159,7 @@ export function PrivacyContent() {
           ["SMTP / Email provider", "Transactional email (invites, password resets, scheduled reports, stock alerts)", "Recipient addresses, email content", "Ensure your provider complies with applicable privacy laws"],
           ["Twilio (SMS)", "Stock alert text messages, when an organisation turns them on", "The alert recipients' phone numbers and alert content (item codes, descriptions, quantities)", "Obtain each recipient's consent before sending SMS"],
           ["AI provider your organisation configures (OpenAI-compatible)", "Optional AI assistant that answers inventory questions", "Questions you ask, the conversation so far, and a snapshot of the organisation's inventory: items, stock levels, recent movements, open checkouts and projects", "Review the provider's data-use terms before enabling"],
+          ["Sentry (error reporting), when an organisation turns it on", "Diagnosing application errors", "Error type, message and code location. Email addresses, phone numbers and link tokens are removed first", "Use a Sentry project you control and review its data retention"],
         ]}
       />
       <P>

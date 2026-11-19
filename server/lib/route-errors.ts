@@ -1,4 +1,6 @@
 import type { Response } from "express";
+import type { AuthRequest } from "./auth-middleware.js";
+import { logError } from "./error-reporting.js";
 
 /** A caller mistake found inside a transaction, answered 400. */
 export class RequestError extends Error {}
@@ -20,6 +22,6 @@ export function sendRouteError(res: Response, error: unknown, route: string, fal
     res.status(409).json({ error: error.message });
     return;
   }
-  console.error(`${route} failed`, error);
+  logError(`${route} failed`, error, (res.req as AuthRequest | undefined)?.organizationId);
   res.status(500).json({ error: fallback });
 }

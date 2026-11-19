@@ -3,8 +3,10 @@
  * its own 10 s bound, or anything else the caller answers without. Failures
  * are logged with the task's name and never reach the response.
  */
-export function runBackground(name: string, task: () => Promise<void>): void {
+import { logError } from "./error-reporting.js";
+
+export function runBackground(name: string, task: () => Promise<void>, organizationId?: string): void {
   task().catch((error: unknown) => {
-    console.error(`background task "${name}" failed`, error);
+    logError(`background task "${name}" failed`, error, organizationId);
   });
 }

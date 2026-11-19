@@ -29,6 +29,8 @@ import {
 } from "../lib/ai-provider.js";
 import { ALERT_KINDS, ALERT_SETTINGS_KEY, alertRulesFrom, type AlertKind } from "../lib/stock-rules.js";
 import { sendRouteError } from "../lib/route-errors.js";
+import { SENTRY_SETTINGS_KEY, rememberSentryDsn, sentryDsnFrom } from "../lib/error-reporting.js";
+import { SENTRY_DSN_RULE, isUsableSentryDsn } from "../lib/error-reporting-rules.js";
 
 const router = Router();
 
@@ -92,7 +94,7 @@ function firstIssueMessage(error: z.ZodError): string {
  * read the Projects label, which put the Resend API key in every member's
  * browser. These keys are served only by their own hardened routes.
  */
-const PROTECTED_KEYS = new Set(["email", SMS_SETTINGS_KEY, ALERT_SETTINGS_KEY, AI_SETTINGS_KEY]);
+const PROTECTED_KEYS = new Set(["email", SMS_SETTINGS_KEY, ALERT_SETTINGS_KEY, AI_SETTINGS_KEY, SENTRY_SETTINGS_KEY]);
 
 /**
  * Derived, never stored: true when the organisation's assistant is on and fully
@@ -566,6 +568,45 @@ router.put("/ai-assistant", requireAuth, requireOrg, requireOrgMasterAdmin, asyn
     res.json(aiView(next));
   } catch (error) {
     sendRouteError(res, error, "PUT /api/settings/ai-assistant", "Failed to update AI assistant settings");
+  }
+});
+
+/**
+ * Error reporting (Sentry). A DSN is public by design (it ships in browser code), so
+ * every member may read it: their browser reports its own errors with it. Only the
+ * master admin may change it. An empty `dsn` turns reporting off.
+ */
+router.get("/sentry", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+  try {
+    const org = req.organizationId!;
+    const dsn = sentryDsnFrom(await readSettingObject(org, SENTRY_SETTINGS_KEY));
+    // Keeps the server-side reporter's copy current; see rememberSentryDsn.
+    rememberSentryDsn(org, dsn);
+    res.json({ dsn });
+  } catch (error) {
+    sendRouteError(res, error, "GET /api/settings/sentry", "Failed to fetch error reporting settings");
+  }
+});
+
+router.put("/sentry", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    const org = req.organizationId!;
+    const dsn = trimmedField(asRecord(req.body), "dsn");
+    if (dsn === undefined) {
+      res.status(400).json({ error: "dsn must be a string; send an empty one to turn error reporting off" });
+      return;
+    }
+    if (dsn !== "" && !isUsableSentryDsn(dsn)) {
+      res.status(400).json({ error: SENTRY_DSN_RULE });
+      return;
+    }
+
+    await upsertSettings(org, [[SENTRY_SETTINGS_KEY, { dsn }]]);
+    invalidateCache(`settings:${org}`);
+    rememberSentryDsn(org, dsn);
+    res.json({ dsn });
+  } catch (error) {
+    sendRouteError(res, error, "PUT /api/settings/sentry", "Failed to update error reporting settings");
   }
 });
 

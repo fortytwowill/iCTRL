@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { member } from "../db/schema.js";
 import type { AuthRequest } from "./auth-middleware.js";
+import { logError } from "./error-reporting.js";
 import { ORG_ADMIN_ROLES, ORG_CREATOR_ROLE } from "./org-roles.js";
 
 /**
@@ -27,7 +28,7 @@ function requireOrgRoles(allowed: readonly string[], refusal: string) {
 
       next();
     } catch (error) {
-      console.error("Error checking organization role:", error);
+      logError("Error checking organization role:", error, req.organizationId);
       res.status(500).json({ error: "Failed to verify permissions" });
     }
   };

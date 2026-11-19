@@ -19,6 +19,7 @@ export const queryKeys = {
   locations: key("locations"),
   projects: key("projects"),
   returnAllocations: key("returnAllocations"),
+  sentrySettings: key("sentrySettings"),
   settings: key("settings"),
   smsSettings: key("smsSettings"),
   transactionLogDateBounds: key("transactionLogDateBounds"),

@@ -9,6 +9,7 @@ import { AiProviderError, aiConfigReady, readAiConfig, streamChatCompletion, typ
 import { OUTSTANDING_QUANTITY } from "../lib/ledger.js";
 import { PROJECT_ENTRY_TYPES } from "../lib/entry-types.js";
 import { stockStatus, type StockStatus } from "../lib/stock-rules.js";
+import { logError } from "../lib/error-reporting.js";
 
 const router = Router();
 
@@ -296,7 +297,7 @@ router.post("/chat", requireAuth, requireOrg, async (req: AuthRequest, res: Resp
     }
     res.end();
   } catch (error) {
-    console.error("POST /api/ai/chat failed", error);
+    logError("POST /api/ai/chat failed", error, req.organizationId);
     if (!res.headersSent) res.status(500).json({ error: "Failed to answer" });
     else res.end();
   }

@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { auth } from "../src/auth/index.js";
 import { db } from "../db/index.js";
 import { member } from "../db/schema.js";
+import { logError } from "./error-reporting.js";
 
 export interface AuthRequest extends Request {
   user?: { id: string; email: string; name: string };
@@ -102,7 +103,7 @@ export async function requireOrg(req: AuthRequest, res: Response, next: NextFunc
     next();
   } catch (error) {
     // Fail closed: a lookup that did not answer is not proof of membership.
-    console.error("Error verifying organization membership:", error);
+    logError("Error verifying organization membership:", error, req.organizationId);
     res.status(500).json({ error: "Failed to verify organization membership" });
   }
 }

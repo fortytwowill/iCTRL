@@ -1,4 +1,5 @@
 import { runBackground } from "./background.js";
+import { logError } from "./error-reporting.js";
 import { readAbcThresholds } from "./abc-thresholds.js";
 import { readEmailConfig, sendEmail } from "./email.js";
 import { readSettingObject } from "./org-settings.js";
@@ -51,7 +52,7 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
   }
 
   for (const result of await Promise.allSettled(sends)) {
-    if (result.status === "rejected") console.error("stock alert delivery failed", result.reason);
+    if (result.status === "rejected") logError("stock alert delivery failed", result.reason, organizationId);
   }
 }
 
@@ -62,5 +63,5 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
  */
 export function dispatchStockAlerts(organizationId: string, changes: StockChange[]): void {
   if (changes.length === 0) return;
-  runBackground("stock alerts", () => deliverStockAlerts(organizationId, changes));
+  runBackground("stock alerts", () => deliverStockAlerts(organizationId, changes), organizationId);
 }

@@ -1,0 +1,108 @@
+import type { ErrorEvent as SentryErrorEvent, Scope } from "@sentry/core";
+import { isUsableSentryDsn, scrubText } from "./error-reporting-rules.js";
+
+export const SENTRY_SETTINGS_KEY = "sentry";
+
+/** The stored DSN, or "" when the row is missing or does not hold a usable one. */
+export function sentryDsnFrom(raw: Record<string, unknown>): string {
+  return typeof raw.dsn === "string" && isUsableSentryDsn(raw.dsn) ? raw.dsn : "";
+}
+
+// ponytail: known DSNs live in this process's memory, refreshed by GET and PUT
+// /api/settings/sentry. Every signed-in page load calls the GET, so after a restart an
+// organisation's errors go unreported only until one of its members loads a page. Read the
+// settings table at start-up if that gap ever matters. Kept in memory on purpose: looking
+// the DSN up in the database would fail exactly when the database is what broke.
+const dsnByOrganization = new Map<string, string>();
+
+export function rememberSentryDsn(organizationId: string, dsn: string): void {
+  if (dsn) dsnByOrganization.set(organizationId, dsn);
+  else dsnByOrganization.delete(organizationId);
+}
+
+// ponytail: one client per DSN ever saved, kept until restart. Close and evict replaced
+// ones if an organisation ever cycles through many.
+const scopes = new Map<string, Promise<Scope>>();
+
+function scrubEvent(event: SentryErrorEvent): SentryErrorEvent {
+  for (const exception of event.exception?.values ?? []) {
+    if (exception.value) exception.value = scrubText(exception.value);
+  }
+  if (event.message) event.message = scrubText(event.message);
+  return event;
+}
+
+/** Loads Sentry only once an organisation has a DSN; a deployment without one never imports it. */
+async function createScope(dsn: string): Promise<Scope> {
+  // Lazy load on purpose: a deployment that never saves a DSN must never import,
+  // instrument or initialise Sentry at all — the module specifier is known, but
+  // loading it is runtime-selected by the stored DSN.
+  const core = await import("@sentry/core");
+  const { ServerRuntimeClient, nodeStackLineParser } = await import("@sentry/core/server");
+  const client = new ServerRuntimeClient({
+    dsn,
+    platform: "node",
+    environment: process.env.NODE_ENV ?? "development",
+    stackParser: core.createStackParser(nodeStackLineParser()),
+    // linkedErrors follows `error.cause`, where Drizzle keeps the database's own message.
+    integrations: [core.linkedErrorsIntegration()],
+    // No tracing is used; "static" stops the client adding its span-streaming integration.
+    traceLifecycle: "static",
+    sendClientReports: false,
+    dataCollection: { userInfo: false },
+    beforeSend: scrubEvent,
+    transport: (options) =>
+      core.createTransport(options, async (request) => {
+        const response = await fetch(options.url, {
+          method: "POST",
+          body: request.body,
+          headers: options.headers,
+          signal: AbortSignal.timeout(5_000),
+        });
+        return {
+          statusCode: response.status,
+          headers: {
+            "x-sentry-rate-limits": response.headers.get("X-Sentry-Rate-Limits"),
+            "retry-after": response.headers.get("Retry-After"),
+          },
+        };
+      }),
+  });
+  const scope = new core.Scope();
+  scope.setClient(client);
+  client.init();
+  return scope;
+}
+
+/**
+ * Sends `error` to the organisation's Sentry project when it has one. Returns at once,
+ * never throws, and does nothing without an organisation: an error that belongs to no
+ * organisation has no key to be sent under.
+ */
+export function reportError(error: unknown, where: string, organizationId: string | undefined): void {
+  const dsn = organizationId ? dsnByOrganization.get(organizationId) : undefined;
+  if (!dsn) return;
+  let pending = scopes.get(dsn);
+  if (!pending) {
+    pending = createScope(dsn);
+    scopes.set(dsn, pending);
+  }
+  // Only the type, message and stack leave: a thrown non-Error is reduced to its text.
+  const problem = error instanceof Error ? error : new Error(String(error));
+  pending
+    .then((scope) => {
+      const tagged = scope.clone();
+      tagged.setTag("where", where);
+      tagged.captureException(problem);
+    })
+    // The caller has already logged the error; a failed report must not add a second failure.
+    .catch(() => {
+      scopes.delete(dsn);
+    });
+}
+
+/** What `console.error(message, error)` did, plus the report. */
+export function logError(message: string, error: unknown, organizationId: string | undefined): void {
+  console.error(message, error);
+  reportError(error, message, organizationId);
+}

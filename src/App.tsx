@@ -4,6 +4,7 @@ import { Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { LoadingScreen } from "@/components/common/LoadingScreen";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { AuthCallbackRedirector } from "@/components/AuthCallbackRedirector";
+import { ErrorReportingBridge } from "@/components/ErrorReportingBridge";
 import { ProtectedRoute, AdminRoute, MasterAdminRoute } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { AdminLayout } from "@/components/admin/AdminLayout";
@@ -76,6 +77,7 @@ const App = () => (
       {/* BrowserRouter lives in main.tsx; nesting a second one here would
           silently break navigation. */}
       <AuthCallbackRedirector />
+      <ErrorReportingBridge />
       <Suspense fallback={<LoadingScreen />}>
       <Routes>
         <Route path="/" element={<Home />} />
