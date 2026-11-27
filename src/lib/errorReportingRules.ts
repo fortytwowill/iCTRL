@@ -1,0 +1,40 @@
+/**
+ * The two rules error reporting shares between the server and the browser: what a usable
+ * Sentry DSN looks like, and what is removed from an error message before it leaves.
+ * server/lib/error-reporting-rules.ts and src/lib/errorReportingRules.ts are copies of each
+ * other; src/test/errorReportingParity.test.ts fails when they drift. No imports, so both
+ * sides can load it.
+ */
+
+export const SENTRY_DSN_RULE =
+  "DSN must look like https://<key>@<host>/<project id>, as shown under Client Keys in your Sentry project";
+
+/**
+ * The shape Sentry's own parser accepts, minus the legacy "key:secret" form: every
+ * member's browser is sent this value, so it must not carry a secret. Any http(s) host is
+ * accepted, internal ones included: the same owner decision as aiEndpointProblem.
+ */
+const SENTRY_DSN_PATTERN = /^https?:\/\/\w+@[\w.-]+(?::\d+)?\/(?:[\w.-]+\/)*\d+$/;
+
+export function isUsableSentryDsn(value: string): boolean {
+  return value.length <= 300 && SENTRY_DSN_PATTERN.test(value);
+}
+
+const MAX_SCRUBBED_LENGTH = 2_000;
+
+// ponytail: pattern-based, so it also hides IP addresses and timestamps (as "[number]") and
+// long mixed-case identifiers (as "[token]"). Narrow a pattern if a report ever needs them.
+export function scrubText(text: string): string {
+  return (
+    text
+      // Drizzle appends the bound values of a failed query: personal data or stored secrets.
+      .replace(/\nparams:[\s\S]*$/, "")
+      .replace(/[\w.+-]+@[\w.-]+/g, "[email]")
+      // Link tokens, API keys and ids. All-lowercase snake_case names (tables, constraints) stay.
+      .replace(/[\w-]{24,}/g, (run) => (/^[a-z_]+$/.test(run) ? run : "[token]"))
+      .replace(/\+?\d[\d ().-]{7,}\d/g, "[number]")
+      // Redaction ran first, so the cut can only split a marker, never leave a partial
+      // email, phone number or token that no pattern matched.
+      .slice(0, MAX_SCRUBBED_LENGTH)
+  );
+}

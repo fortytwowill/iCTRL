@@ -3,6 +3,7 @@ import { EmailSettingsCard } from "@/components/settings/EmailSettingsCard";
 import { SmsSettingsCard } from "@/components/settings/SmsSettingsCard";
 import { AlertSettingsCard } from "@/components/settings/AlertSettingsCard";
 import { AIAssistantSettingsCard } from "@/components/settings/AIAssistantSettingsCard";
+import { SentrySettingsCard } from "@/components/settings/SentrySettingsCard";
 
 /** Master-admin only (MasterAdminRoute; the endpoints enforce it too). */
 export default function Configurations() {
@@ -16,6 +17,7 @@ export default function Configurations() {
       <SmsSettingsCard />
       <AlertSettingsCard />
       <AIAssistantSettingsCard />
+      <SentrySettingsCard />
     </Stack>
   );
 }

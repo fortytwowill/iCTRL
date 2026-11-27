@@ -5,6 +5,7 @@ import { invitation, member, organization, user as userTable } from '../db/schem
 import { requireAuth, type AuthRequest } from '../lib/auth-middleware.js';
 import { isAssignableOrgRole } from '../lib/org-roles.js';
 import { auth } from '../src/auth/index.js';
+import { logError } from '../lib/error-reporting.js';
 import { z } from 'zod';
 
 const router = Router();
@@ -367,7 +368,7 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
     } catch (error) {
       // The membership is real either way; the client can still select the
       // organisation itself, so this must not fail the acceptance.
-      console.error('Could not set the active organization after accepting:', error);
+      logError('Could not set the active organization after accepting:', error, invite.organizationId);
     }
 
     res.json({ success: true, message: 'Invitation accepted', organizationId: invite.organizationId });

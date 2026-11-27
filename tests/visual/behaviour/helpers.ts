@@ -260,6 +260,7 @@ export const ORG_SCOPED_READS = [
   "/api/vendors",
   "/api/projects",
   "/api/settings",
+  "/api/settings/sentry",
   "/api/users",
 ] as const;
 
