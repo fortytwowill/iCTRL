@@ -30,3 +30,14 @@ If you add an API route, route it through those guards and add a test for the de
 ## Supported versions
 
 This project is pre-1.0. Security fixes land on `main`; there are no maintained release branches yet.
+
+## Accepted risks
+
+### elliptic 6.6.1: CVE-2025-14505 (GHSA-848j-6mx2-7j84), medium
+
+- **Decision:** accepted. No code change.
+- **Reachability:** build-time only. Chain: `vite-plugin-node-polyfills` -> `node-stdlib-browser` -> `crypto-browserify` -> `browserify-sign` -> `elliptic`, used by the browser build for ExcelJS support (`vite.config.ts`). Strix judged it devDependency-only with no runtime path.
+- **No fix available:** `pnpm audit` names `>=6.6.2`, but that version is not published (`npm view elliptic@6.6.2` returns 404).
+- **Effect:** the Strix gate reports WARN for this finding. It is not suppressed.
+- **Revisit when:** elliptic 6.6.2 or later is published (then pin it via `overrides` in `pnpm-workspace.yaml`), or `vite-plugin-node-polyfills` is removed.
+- **Context:** recorded on PR #11 (https://github.com/fortytwowill/iCTRL/pull/11#issuecomment-7242905565).
