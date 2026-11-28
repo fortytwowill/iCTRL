@@ -229,22 +229,16 @@ recorded here rather than attempted alongside the functional-audit fixes.
      routes.
    - The lane has no contrast or accessibility assertion, and no modal, drawer or
      dialog state — it asserts top-level route paint only.
-2. Close the dependency advisories. `pnpm audit` on `4ae307a` reports 37
-   advisories: 5 critical, 13 high, 15 moderate, 4 low. The direct dependencies
-   are patched — `better-auth@1.7.15` and `drizzle-orm@0.45.4` both sit above
-   their advisory floors. Almost every critical and high reaches the tree through
-   the `@better-auth/cli` devDependency, which pulls a second, older copy of the
-   stack into the lockfile: `better-auth@1.4.22` and `drizzle-orm@0.41.0`. Those
-   carry the OAuth refresh-token replay, the `state`-as-Magic-Link bypass, the
-   stored XSS, the account-takeover and unauthorized-invitation advisories, and
-   the `drizzle-orm` SQL injection. Close it by bumping `@better-auth/cli` to a
-   release that depends on `better-auth >= 1.6.11`, dropping the CLI, or pinning
-   the transitive versions in `pnpm-workspace.yaml` `overrides:`, where the
-   lodash pin already lives. Separately, `zod` is on `^3.25.76` and the
-   memory-exhaustion advisory is patched only in `>= 4.6.6`, so the 3.x line has
-   no fix at all; closing that one is a major upgrade of an auth-adjacent
-   validator. Trivy is still not on PATH on this machine, so no dependency or
-   filesystem scan has run beyond `pnpm audit`.
+2. Dependency advisories. The 2026-11-27 Strix scan flagged duplicate,
+   older `better-auth@1.4.22` and `drizzle-orm@0.41.0` copies pulled only by
+   unused `@better-auth/cli`. Removed the CLI dependency and regenerated the
+   lockfile; the application dependencies remain on `better-auth@1.7.15` and
+   `drizzle-orm@0.45.4`. Strix marked both findings INFO because the app does
+   not load these copies, but its budget ran out before full coverage, so this
+   is not a complete security review. Separately, `zod` remains on
+   `^3.25.76`; its memory-exhaustion advisory is fixed only in `>=4.6.6`,
+   requiring a major upgrade to close. Trivy is not installed on this machine,
+   so no filesystem scan has run.
 3. Decide whether to make `fortytwowill/iCTRL` public. Still blocked, and the
    blocker is not cosmetic: `docs/runbooks/going-public.md:31` leaves the auth
    secret rotation box unchecked, and rotation is the only step that revokes the
