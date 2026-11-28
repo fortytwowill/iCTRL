@@ -1,0 +1,10 @@
+labels:
+  type: host
+skip_clone: true
+when:
+  - event: [push, manual]
+steps:
+  - name: kodus
+    image: bash
+    commands:
+      - /opt/ci-stack/gate/kodus-gate

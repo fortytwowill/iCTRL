@@ -22,6 +22,20 @@ overrides:
   # (high). The tree resolves 4.17.21 through transitive dependents, which is
   # inside that range. 4.18.1 is the first published version outside it.
   lodash: 4.18.1
+  uuid: 11.1.1
+  # GHSA-c475-qrg2-pj4r, GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr: basic-ftp
+  # <=6.2.3 (high + 2 moderate). 6.2.4 is the first published version outside all three.
+  basic-ftp: 6.2.4
+  # GHSA-gg6h-894w-4m9c: re2js <2.8.7 (high). 2.8.7 is the first patched version.
+  re2js: 2.8.7
+  # GHSA-238p-pmpm-9mq7: katex <0.18.2 (low). Stay on the 0.18 line to avoid a 0.19+ API jump.
+  katex: 0.18.11
+  # GHSA-g3hv-75wg-m249: minimatch <11.0.1 (moderate). Scoped to the typescript-estree
+  # parent: eslint's own minimatch 3.x is not in the advisory's paths.
+  "@typescript-eslint/typescript-estree>minimatch": ^11.0.1
+  esbuild: 0.25.0
+  # elliptic GHSA-848j-6mx2-7j84 has no fix yet: 6.6.2 is not published on npm, and
+  # every create-ecdh/browserify-sign release still needs elliptic ^6.6.1. Tracked as known risk.
 
 # Dropped rather than carried over, because moving them verbatim would have
 # made a silent no-op into a real change for the worse:

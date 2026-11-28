@@ -1,0 +1,10 @@
+labels:
+  type: host
+skip_clone: true
+when:
+  - event: [push, manual]
+steps:
+  - name: strix
+    image: bash
+    commands:
+      - /opt/ci-stack/gate/strix-gate

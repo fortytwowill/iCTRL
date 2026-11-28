@@ -1,0 +1,10 @@
+labels:
+  type: host
+skip_clone: true
+when:
+  - event: [push, manual]
+steps:
+  - name: static
+    image: bash
+    commands:
+      - /opt/ci-stack/gate/static-gate

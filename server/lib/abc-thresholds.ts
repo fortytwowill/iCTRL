@@ -26,7 +26,7 @@ export const MIN_THRESHOLD_PERCENT = 1;
 export const MAX_THRESHOLD_PERCENT = 100;
 
 export const thresholdPercent = z.coerce
-  .number({ invalid_type_error: `must be a percentage between ${MIN_THRESHOLD_PERCENT} and ${MAX_THRESHOLD_PERCENT}` })
+  .number({ error: `must be a percentage between ${MIN_THRESHOLD_PERCENT} and ${MAX_THRESHOLD_PERCENT}` })
   .min(MIN_THRESHOLD_PERCENT, `must be at least ${MIN_THRESHOLD_PERCENT}%`)
   .max(MAX_THRESHOLD_PERCENT, `must not exceed ${MAX_THRESHOLD_PERCENT}%`);
 
