@@ -18,7 +18,7 @@ jobs:
       # "Dependencies lock file is not found" because the repository has a
       # pnpm-lock.yaml and no package-lock.json.
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node
         uses: actions/setup-node@v5
