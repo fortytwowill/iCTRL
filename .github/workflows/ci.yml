@@ -58,7 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_USER: ictrl
           POSTGRES_PASSWORD: ictrl

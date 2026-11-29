@@ -36,7 +36,7 @@ Open `http://localhost:3000` in your browser.
 ### Prerequisites
 
 - Node.js 20+
-- PostgreSQL 16+
+- PostgreSQL 19
 - pnpm
 
 ### Setup

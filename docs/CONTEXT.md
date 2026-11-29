@@ -14,7 +14,7 @@ It is a fork of InventoryCtrl, which was a SaaS product. The fork removed every 
 - Mantine v8 (`@mantine/core`, `dates`, `form`, `hooks`, `notifications`); Tabler icons
 - TanStack Query 5, React Router 6
 - Express 5 server, better-auth for authentication, Drizzle ORM
-- PostgreSQL 16
+- PostgreSQL 19
 - ExcelJS for report export, html5-qrcode for scanning
 - Docker and Docker Compose for deployment
 - pnpm 11 as package manager

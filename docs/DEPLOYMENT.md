@@ -9,7 +9,7 @@ Deploy iCTRL on your own infrastructure. It is one Node process plus a PostgreSQ
 | Service | Image | Notes |
 | --------- | ------- | ------- |
 | `app` | built from `Dockerfile` | the Express server, serving the built SPA |
-| `db` | `postgres:16-alpine` | published on `POSTGRES_PORT` (default 5433) to avoid clashing with a local Postgres |
+| `db` | `postgres:19-alpine` | published on `POSTGRES_PORT` (default 5433) to avoid clashing with a local Postgres |
 | `mailpit` | `axllent/mailpit:latest` | catches outbound mail; drop it in production and point `SMTP_URL` or `RESEND_API_KEY` at a real transport |
 
 `POSTGRES_USER` and `POSTGRES_PASSWORD` have no defaults — compose fails fast if they are unset, by design.
@@ -62,3 +62,29 @@ pnpm db:migrate
 ```
 
 Then restart the process, or `docker compose up -d --build`.
+
+### Moving to a new PostgreSQL major version
+
+A new PostgreSQL major version cannot read the data directory of an older one, so a release that changes the `db` image from one major to another (16 to 19, for example) needs a dump and a restore. If you skip this, nothing is lost: started on a volume that still holds an older major's data, `db` exits with `Error: in 18+, these Docker images are configured to store database data in a format which is compatible with "pg_ctlcluster"` instead of starting with an empty database.
+
+Take the dump while the old version is still running, before `git pull`:
+
+```bash
+# 1. Dump the database with the old server.
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > ictrl-dump.sql
+grep -c 'PostgreSQL database dump complete' ictrl-dump.sql   # must print 1
+
+# 2. Stop the stack and delete the old data volume. From here on the dump is the only copy.
+docker compose down -v
+
+# 3. Update, start the new PostgreSQL on its own, wait until it really accepts connections, and load the dump.
+git pull
+docker compose up -d --wait db
+docker compose exec -T db sh -c 'until pg_isready -q -h 127.0.0.1; do sleep 1; done'
+docker compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < ictrl-dump.sql
+
+# 4. Start everything else.
+docker compose up -d --build
+```
+
+If you already updated and `db` is refusing to start, check out the commit you were running before, run `docker compose up -d db`, and start from step 1.

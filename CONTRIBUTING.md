@@ -4,7 +4,7 @@ Thanks for considering a contribution. iCTRL is MIT-licensed and self-hosted; th
 
 ## Setup
 
-See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). Short version: Node 20+, pnpm 11, PostgreSQL 16+, then `pnpm install`, `cp .env.example .env`, `pnpm db:migrate`, `pnpm dev`.
+See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). Short version: Node 20+, pnpm 11, PostgreSQL 19, then `pnpm install`, `cp .env.example .env`, `pnpm db:migrate`, `pnpm dev`.
 
 ## Before opening a pull request
 
