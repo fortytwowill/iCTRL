@@ -2,6 +2,7 @@
 // Uses ExcelJS (actively maintained, no known CVEs) instead of the abandoned
 // xlsx/SheetJS package which has unpatched HIGH + MEDIUM vulnerabilities.
 
+import '@/lib/buffer-shim';
 import ExcelJS from 'exceljs';
 import { TransactionLog, Item, entryTypeInfo } from '@/types/inventory';
 import { format } from 'date-fns';

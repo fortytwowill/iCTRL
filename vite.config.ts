@@ -1,7 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
-import { nodePolyfills } from "vite-plugin-node-polyfills";
 
 /**
  * The dev server's own port, and the API it proxies to. Both are overridable
@@ -31,14 +30,10 @@ export default defineConfig(({ mode }) => ({
  },
 },
  plugins: [
-   // Polyfill Node.js built-ins (Buffer, stream, zlib, etc.) required by ExcelJS
-   // ExcelJS is a Node-first library; this plugin makes it work in the browser.
-   nodePolyfills({
-     globals: {
-       Buffer: true,
-       process: true,
-     },
-   }),
+   // exceljs gets its Buffer global from src/lib/buffer-shim.ts, imported
+   // before ExcelJS in exportExcel.ts. The old vite-plugin-node-polyfills was
+   // dropped: its crypto polyfill chain (crypto-browserify) is the only path
+   // to elliptic, which carries the unfixed GHSA-848j-6mx2-7j84 advisory.
    react(),
  ].filter(Boolean),
  resolve: {

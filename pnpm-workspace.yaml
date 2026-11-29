@@ -34,8 +34,6 @@ overrides:
   # parent: eslint's own minimatch 3.x is not in the advisory's paths.
   "@typescript-eslint/typescript-estree>minimatch": ^11.0.1
   esbuild: 0.25.0
-  # elliptic GHSA-848j-6mx2-7j84 has no fix yet: 6.6.2 is not published on npm, and
-  # every create-ecdh/browserify-sign release still needs elliptic ^6.6.1. Tracked as known risk.
 
 # Dropped rather than carried over, because moving them verbatim would have
 # made a silent no-op into a real change for the worse:
