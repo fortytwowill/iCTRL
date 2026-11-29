@@ -24,7 +24,7 @@
     "visual:report": "playwright show-report"
   },
   "dependencies": {
-    "@better-auth/core": "^1.7.15",
+    "@better-auth/core": "^1.7.28",
     "@mantine/core": "^9.8.2",
     "@mantine/dates": "^9.8.2",
     "@mantine/form": "^9.8.2",
