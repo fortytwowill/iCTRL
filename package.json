@@ -31,7 +31,7 @@
     "@mantine/hooks": "^9.8.2",
     "@mantine/notifications": "^9.8.2",
     "@opentelemetry/api": "^1.10.0",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.301.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
     "@opentelemetry/instrumentation-express": "^0.73.0",
     "@opentelemetry/instrumentation-http": "^0.301.0",
     "@opentelemetry/instrumentation-pg": "^0.78.0",
