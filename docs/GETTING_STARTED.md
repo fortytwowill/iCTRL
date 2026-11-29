@@ -6,7 +6,7 @@ Run iCTRL locally for development.
 
 - Node.js 20 or newer
 - pnpm 11 (the repository pins `pnpm@11.8.0` via `packageManager`)
-- PostgreSQL 16 or newer, reachable from your machine
+- PostgreSQL 19, reachable from your machine (the version Docker Compose and CI run; older majors are untested)
 - An SMTP server or a Resend API key, if you want password reset and magic-link sign-in to deliver mail. For local work, a catcher such as Mailpit on `smtp://localhost:1025` is enough.
 
 Docker is an alternative to installing Postgres yourself — see [DEPLOYMENT.md](DEPLOYMENT.md).

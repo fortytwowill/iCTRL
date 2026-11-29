@@ -20,7 +20,7 @@ services:
     restart: unless-stopped
 
   db:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     # Published on 5433 by default: a Homebrew postgres already owns
     # 127.0.0.1:5432 on this machine, and loopback wins over Docker's
     # wildcard bind, so publishing 5432 here silently routes the app to the
@@ -32,7 +32,13 @@ services:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       - POSTGRES_DB=${POSTGRES_DB:-ictl}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # Mounted on the parent directory, not on .../data: since major 18 the
+      # image keeps each major version in its own subdirectory (here
+      # /var/lib/postgresql/19/docker). A volume that still holds an older
+      # major's data makes this service exit with "Error: in 18+ ..." rather
+      # than start with an empty database; docs/DEPLOYMENT.md has the dump and
+      # restore steps.
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-ictl}"]
       interval: 5s
