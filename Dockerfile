@@ -28,6 +28,9 @@ RUN npm install -g pnpm && pnpm install --prod --frozen-lockfile
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server ./server
 
+# Run as non-root user (trivy DS-0002)
+USER node
+
 # Expose port
 EXPOSE 3000
 
