@@ -1,0 +1,11 @@
+labels:
+  type: container
+when:
+  - event: [push, manual]
+steps:
+  - name: clone
+    image: woodpeckerci/plugin-git:2.11.0
+  - name: trivy
+    image: aquasec/trivy:latest
+    commands:
+      - trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 .
