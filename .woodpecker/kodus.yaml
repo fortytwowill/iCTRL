@@ -6,7 +6,5 @@ when:
 steps:
   - name: kodus
     image: bash
-    environment:
-      KODUS_PASSES: 4
     commands:
       - /opt/ci-stack/gate/kodus-gate
