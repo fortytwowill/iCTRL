@@ -6,6 +6,6 @@ steps:
   - name: clone
     image: woodpeckerci/plugin-git:2.11.0
   - name: trivy
-    image: aquasec/trivy:latest
+    image: aquasec/trivy:0.77.0
     commands:
       - trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 .
