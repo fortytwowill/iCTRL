@@ -6,7 +6,7 @@ import path from "path";
  * The dev server's own port, and the API it proxies to. Both are overridable
  * so a second stack can run beside a developer's: the visual lane starts its
  * own web and API pair, and with the ports fixed it could not run at all
- * while `pnpm dev` held 8080 and 3101.
+ * while `bun run dev` held 8080 and 3101.
  */
 const WEB_PORT = Number(process.env.VITE_WEB_PORT ?? 8080);
 const API_PROXY_TARGET = process.env.VITE_API_PROXY_TARGET ?? "http://localhost:3101";
@@ -43,7 +43,7 @@ export default defineConfig(({ mode }) => ({
    // Without this, dev-mode pre-bundling can hand some dependencies their own
    // copy of React while the app source gets another, and every hook call
    // throws "Invalid hook call". The production build dedupes on its own, so
-   // this only shows up under `pnpm dev`.
+   // this only shows up under `bun run dev`.
    dedupe: ["react", "react-dom"],
  },
  // Dev-mode dependency pre-bundling, and the reason this block exists.
@@ -63,10 +63,10 @@ export default defineConfig(({ mode }) => ({
  // against a named list rather than silently.
  //
  // Verify after adding a dependency to any lazy route: delete
- // node_modules/.vite, run `pnpm dev`, visit every route, and confirm the dev
+ // node_modules/.vite, run `bun run dev`, visit every route, and confirm the dev
  // server never logs "new dependencies optimized".
  //
- // None of this affects `pnpm build`, which crawls the whole graph anyway.
+ // None of this affects `bun run build`, which crawls the whole graph anyway.
  optimizeDeps: {
    entries: ["index.html", "src/**/*.{ts,tsx}"],
    include: ["@mantine/form", "motion/react", "qrcode.react"],

@@ -13,39 +13,43 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      # Third-party action, so pinned to a commit rather than a tag that can move.
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
 
-      - name: Setup Node
+      # Vitest's module mocking does not work on the Bun runtime in this
+      # repository, so the unit suite alone runs on Node. Every other step is Bun.
+      - name: Setup Node (Vitest only)
         uses: actions/setup-node@v7
         with:
           node-version: "24"
-          cache: "pnpm"
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       # Each step runs even if an earlier one failed, so a single CI run
       # reports every problem rather than only the first.
       - name: Typecheck (frontend)
         if: ${{ !cancelled() }}
-        run: pnpm typecheck
+        run: bun run typecheck
 
       - name: Typecheck (server)
         if: ${{ !cancelled() }}
-        run: pnpm typecheck:server
+        run: bun run typecheck:server
 
       - name: Lint
         if: ${{ !cancelled() }}
-        run: pnpm lint
+        run: bun run lint
 
       - name: Test
         if: ${{ !cancelled() }}
-        run: pnpm test
+        run: bun run test
 
       - name: Build
         if: ${{ !cancelled() }}
-        run: pnpm build
+        run: bun run build
 
   # Renders every route in a real browser. This lane exists because typecheck,
   # the unit suite and the build all passed green through two separate
@@ -76,26 +80,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node
-        uses: actions/setup-node@v7
+      # Third-party action, so pinned to a commit rather than a tag that can move.
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: "24"
-          cache: "pnpm"
+          bun-version-file: package.json
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       # Chromium only. The lane checks that pages render and stay quiet, not
       # that they are pixel-identical across engines, so three browsers would
       # cost minutes and catch nothing extra.
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: bun --bun playwright install --with-deps chromium
 
       - name: Apply migrations to an empty database
-        run: pnpm exec drizzle-kit migrate
+        run: bun --bun drizzle-kit migrate
         env:
           DATABASE_URL: ${{ env.VISUAL_DATABASE_URL }}
 
@@ -104,7 +105,7 @@ jobs:
       # creates one. The secret is per-run and never leaves the job.
       - name: Visual audit
         run: |
-          VISUAL_AUTH_SECRET="$(openssl rand -base64 32)" pnpm exec playwright test
+          VISUAL_AUTH_SECRET="$(openssl rand -base64 32)" bun --bun playwright test
 
       - name: Upload screenshots and report
         if: ${{ !cancelled() }}

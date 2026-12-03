@@ -4,8 +4,8 @@
 
 ## Validation
 
-- [ ] `npm test`
-- [ ] `npm run docs:check` (if docs changed)
+- [ ] `bun run test`
+- [ ] `bun run docs:check` (if docs changed)
 
 ## Docs and Config Impact
 

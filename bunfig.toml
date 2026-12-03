@@ -1,0 +1,10 @@
+# Bun does not read .env by itself here. server/index.ts and drizzle.config.ts
+# load it through dotenv, and neither the unit suite nor the visual audit may
+# pick up a developer's real DATABASE_URL.
+env = false
+
+[install]
+# Strict layout: a package can import only what it declares.
+linker = "isolated"
+# A newly published version waits one day before it can be installed.
+minimumReleaseAge = 86400

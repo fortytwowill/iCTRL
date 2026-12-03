@@ -13,29 +13,29 @@ bad() { echo "FAIL: $1"; FAIL=1; }
 step "1. Dependency Check"
 if [ ! -d "node_modules" ]; then
   echo "Installing dependencies..."
-  npm install --legacy-peer-deps && ok "install" || bad "install"
+  bun install --frozen-lockfile && ok "install" || bad "install"
 else
   ok "node_modules present"
 fi
 
 step "2. Lint"
-npm run lint && ok "lint" || bad "lint"
+bun run lint && ok "lint" || bad "lint"
 
 step "3. Typecheck"
-npm run typecheck && ok "typecheck" || bad "typecheck"
+bun run typecheck && ok "typecheck" || bad "typecheck"
 
 step "4. Unit Tests"
-npm test && ok "tests" || bad "tests"
+bun run test && ok "tests" || bad "tests"
 
 step "5. Build"
-npm run build && ok "build" || bad "build"
+bun run build && ok "build" || bad "build"
 
 step "6. Database Push"
-npx drizzle-kit push && ok "drizzle push" || bad "drizzle push"
+bun --bun drizzle-kit push && ok "drizzle push" || bad "drizzle push"
 
 step "7. Server Smoke Test"
 PORT=${PORT:-3001}
-npx tsx server/index.ts &
+bun server/index.ts &
 SRV_PID=$!
 sleep 3
 if curl -sf "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then

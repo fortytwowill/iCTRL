@@ -17,7 +17,7 @@ It is a fork of InventoryCtrl, which was a SaaS product. The fork removed every 
 - PostgreSQL 19
 - ExcelJS for report export, html5-qrcode for scanning
 - Docker and Docker Compose for deployment
-- pnpm 11 as package manager
+- Bun 1.4 as runtime and package manager
 
 There is **no** Tailwind, shadcn/ui, Supabase, Stripe, PostHog, Vercel or serverless function anywhere in the codebase. If a comment or document suggests otherwise it is stale.
 
@@ -52,11 +52,11 @@ Every `transaction_logs` row has a kind (`entry_type`: `added_item`, `restock`, 
 
 better-auth owns the identity tables: `user`, `session`, `account`, `verification`, `organization`, `member`, `invitation`. Do not hand-edit them; change them through better-auth configuration in `server/src/auth/index.ts`.
 
-Migrations live in `server/drizzle/`. Edit `server/db/schema.ts`, then `pnpm db:generate` followed by `pnpm db:migrate`.
+Migrations live in `server/drizzle/`. Edit `server/db/schema.ts`, then `bun run db:generate` followed by `bun run db:migrate`.
 
 ## House rules
 
-- Both type-checks must pass: `pnpm typecheck` and `pnpm typecheck:server`.
+- Both type-checks must pass: `bun run typecheck` and `bun run typecheck:server`.
 - Tests are Vitest; add tests beside new modules, as the guards do.
 - Secrets come from the environment. Never hardcode or commit one, and never print one.
-- Documentation changes must survive `pnpm docs:check`.
+- Documentation changes must survive `bun run docs:check`.

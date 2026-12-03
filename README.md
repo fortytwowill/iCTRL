@@ -37,16 +37,15 @@ Open `http://localhost:3101` in your browser.
 
 ### Prerequisites
 
-- Node.js 20+
+- Bun 1.4.5+
 - PostgreSQL 19
-- pnpm
 
 ### Setup
 
 1. **Install dependencies:**
 
    ```bash
-   pnpm install
+   bun install
    ```
 
 2. **Configure environment:**
@@ -55,13 +54,15 @@ Open `http://localhost:3101` in your browser.
 3. **Run database migrations:**
 
    ```bash
-   pnpm db:migrate
+   bun run db:migrate
    ```
 
 4. **Start the development server:**
 
    ```bash
-   pnpm dev
+   bun run dev
+
+   If the database is empty, apply migrations first: `docker compose exec app bun run db:migrate`.
    ```
 
    Web: <http://localhost:8080> · API: <http://localhost:3101> · Mailpit: <http://localhost:8025>

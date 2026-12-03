@@ -4,8 +4,8 @@ Run iCTRL locally for development.
 
 ## Prerequisites
 
-- Node.js 20 or newer
-- pnpm 11 (the repository pins `pnpm@11.8.0` via `packageManager`)
+- Bun 1.4.5 or newer (the repository pins `bun@1.4.5` via `packageManager`)
+- Node.js 24 or newer, for `bun run test` only: Vitest's module mocking does not work on the Bun runtime
 - PostgreSQL 19, reachable from your machine (the version Docker Compose and CI run; older majors are untested)
 - An SMTP server or a Resend API key, if you want password reset and magic-link sign-in to deliver mail. For local work, a catcher such as Mailpit on `smtp://localhost:1025` is enough.
 
@@ -14,7 +14,7 @@ Docker is an alternative to installing Postgres yourself — see [DEPLOYMENT.md]
 ## Install
 
 ```bash
-pnpm install
+bun install
 ```
 
 ## Configure
@@ -37,7 +37,7 @@ This secret signs sessions. Treat it like a password, never commit it, and use a
 ## Create the schema
 
 ```bash
-pnpm db:migrate
+bun run db:migrate
 ```
 
 This runs `drizzle-kit migrate`, which reads `drizzle.config.ts` and applies the migrations in `server/drizzle/` to the database named by `DATABASE_URL`.
@@ -45,14 +45,14 @@ This runs `drizzle-kit migrate`, which reads `drizzle.config.ts` and applies the
 To change the schema, edit `server/db/schema.ts`, then:
 
 ```bash
-pnpm db:generate   # write a new migration
-pnpm db:migrate    # apply it
+bun run db:generate   # write a new migration
+bun run db:migrate    # apply it
 ```
 
 ## Run
 
 ```bash
-pnpm dev
+bun run dev
 ```
 
 This starts both halves concurrently: Vite on port 8080 and the API on `PORT` (3101 by default). Open `http://localhost:8080`.
@@ -62,21 +62,21 @@ Note that `BETTER_AUTH_TRUSTED_ORIGINS` must include the origin you browse from,
 ## Checks
 
 ```bash
-pnpm typecheck         # frontend and shared types
-pnpm typecheck:server  # server
-pnpm test              # vitest
-pnpm lint              # eslint
-pnpm build             # production build
-pnpm docs:check        # markdown lint and link check
-pnpm visual            # render every route in a browser
+bun run typecheck         # frontend and shared types
+bun run typecheck:server  # server
+bun run test              # vitest
+bun run lint              # eslint
+bun run build             # production build
+bun run docs:check        # markdown lint and link check
+bun run visual            # render every route in a browser
 ```
 
 Run all of them before opening a pull request. CI runs the same set, and
-`pnpm visual` is the one that cannot be replaced by reading the diff.
+`bun run visual` is the one that cannot be replaced by reading the diff.
 
 ### The visual audit
 
-`pnpm visual` loads every route in headless Chromium and fails if a page comes
+`bun run visual` loads every route in headless Chromium and fails if a page comes
 up blank, logs a console error, throws, or reloads itself after first paint.
 
 It exists because none of the checks above ever paints a page. Two separate
@@ -96,8 +96,8 @@ Applying the migrations is itself part of the check: if `server/drizzle/` has
 drifted from `server/db/schema.ts`, sign-up fails and the audit stops there
 rather than letting a self-hoster find it.
 
-Screenshots and traces land in `test-results/`, and `pnpm visual:report` opens
-the HTML report. `KEEP_DB=1 pnpm visual` leaves the database behind to inspect.
+Screenshots and traces land in `test-results/`, and `bun run visual:report` opens
+the HTML report. `KEEP_DB=1 bun run visual` leaves the database behind to inspect.
 There is deliberately no pixel-diff baseline: font rendering differs between a
 contributor's machine and the CI runner, and a lane that cries wolf gets
 switched off.
