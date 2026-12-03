@@ -11,22 +11,23 @@ InventoryCTRL is a fully self-hosted, open-source inventory management system bu
 ## Features
 
 - **Unlimited Scale:** No restrictions on users, items, or organizations.
-- **Self-Hosted:** Deploy on your own infrastructure using Docker.
+- **Self-Hosted:** Deploy on your own infrastructure with [Kiri](https://runkiri.com).
 - **Modern Stack:** Powered by Better Auth for security and Drizzle ORM for type-safe database interactions.
 - **Mantine UI:** A clean, responsive, and accessible user interface.
 - **Advanced Workflows:** Barcode/QR scanning, project allocation, and detailed transaction logs.
 - **AI Assistant:** Optional, configured per organisation by its master admin (any OpenAI-compatible endpoint, model and key). It answers questions from a read-only snapshot of the inventory and cannot change anything.
 - **Stock Alerts:** Email and Twilio SMS alerts for stock events, chosen per event type under Configurations.
 
-## Quick Start (Docker)
+## Quick Start (Kiri)
 
-The easiest way to run iCTRL is using Docker Compose:
+The easiest way to run iCTRL is with [Kiri](https://runkiri.com), a free container runtime for Mac, Windows and Linux. [Install Kiri](https://runkiri.com/download/), then:
 
 ```bash
 git clone https://github.com/fortytwowill/iCTRL.git
 cd iCTRL
 cp .env.example .env
-docker compose up -d
+kiri compose up -d
+kiri compose exec app bun run db:migrate
 ```
 
 Then set `POSTGRES_USER` and `POSTGRES_PASSWORD` in `.env` (compose builds its own `DATABASE_URL` from them and refuses to start without them).
@@ -61,8 +62,6 @@ Open `http://localhost:3101` in your browser.
 
    ```bash
    bun run dev
-
-   If the database is empty, apply migrations first: `docker compose exec app bun run db:migrate`.
    ```
 
    Web: <http://localhost:8080> · API: <http://localhost:3101> · Mailpit: <http://localhost:8025>

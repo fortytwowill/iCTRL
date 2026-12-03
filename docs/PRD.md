@@ -356,7 +356,7 @@ organizations ──┬── profiles (users)
 
 | **Caching** | React Query: 2-minute stale time, 10-minute garbage collection, refetch-on-focus disabled |
 
-| **Deployment** | Self-hosted: one Express process serving the built SPA, plus PostgreSQL. Docker Compose provided. |
+| **Deployment** | Self-hosted: one Express process serving the built SPA, plus PostgreSQL. A Compose file is provided, run with Kiri. |
 
 | **Testing** | Vitest + Testing Library for unit tests |
 

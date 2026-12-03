@@ -39,7 +39,7 @@ startDurationLogging();
  *
  * This previously fell back to `origin: true` — the reflect-anything case the
  * paragraph above rejects — whenever BETTER_AUTH_TRUSTED_ORIGINS was unset,
- * which is the shipped docker-compose configuration. It now fails closed:
+ * which is the shipped Compose configuration. It now fails closed:
  * resolveCorsOrigins only ever returns a list. An empty list in production
  * refuses cross-origin callers and leaves the same-origin SPA unaffected,
  * because same-origin requests never consult CORS.
