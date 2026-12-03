@@ -11,8 +11,8 @@
 # migrations to an empty database is itself part of what is being checked:
 # a schema that drifts from server/db/schema.ts fails this lane at sign-up.
 #
-# Usage:  pnpm visual            (drops and recreates the database)
-#         KEEP_DB=1 pnpm visual  (leaves it behind to inspect afterwards)
+# Usage:  bun run visual            (drops and recreates the database)
+#         KEEP_DB=1 bun run visual  (leaves it behind to inspect afterwards)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -52,11 +52,11 @@ export VISUAL_DATABASE_URL
 # The migration run is a check, not just setup: if the committed migrations
 # cannot build a schema the application can query, everything after this is
 # noise and the failure belongs here where it is readable.
-DATABASE_URL="$VISUAL_DATABASE_URL" pnpm exec drizzle-kit migrate
+DATABASE_URL="$VISUAL_DATABASE_URL" bun --bun drizzle-kit migrate
 
 # Generated per run and never written to disk, so no audit run can be signed
 # with, or leak, a real secret.
 VISUAL_AUTH_SECRET="$(openssl rand -base64 32)"
 export VISUAL_AUTH_SECRET
 
-exec pnpm exec playwright test "$@"
+exec bun --bun playwright test "$@"

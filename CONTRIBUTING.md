@@ -4,19 +4,19 @@ Thanks for considering a contribution. iCTRL is MIT-licensed and self-hosted; th
 
 ## Setup
 
-See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). Short version: Node 20+, pnpm 11, PostgreSQL 19, then `pnpm install`, `cp .env.example .env`, `pnpm db:migrate`, `pnpm dev`.
+See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). Short version: Bun 1.4.5+, PostgreSQL 19, then `bun install`, `cp .env.example .env`, `bun run db:migrate`, `bun run dev`.
 
 ## Before opening a pull request
 
 All of these must pass. CI runs them too, and runs each step even when an earlier one fails, so one run shows you everything.
 
 ```bash
-pnpm typecheck
-pnpm typecheck:server
-pnpm lint
-pnpm test
-pnpm build
-pnpm docs:check
+bun run typecheck
+bun run typecheck:server
+bun run lint
+bun run test
+bun run build
+bun run docs:check
 ```
 
 ## Conventions

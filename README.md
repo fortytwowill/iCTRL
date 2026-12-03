@@ -2,7 +2,7 @@
 
 ![React](https://img.shields.io/badge/React-19.3-blue)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue)
-![Vite](https://img.shields.io/badge/Vite-6.4-blue)
+![Vite](https://img.shields.io/badge/Vite-8.3-purple)
 ![License](https://img.shields.io/badge/License-MIT-green)
 ![Status](https://img.shields.io/badge/Status-Active-green)
 
@@ -29,22 +29,23 @@ cp .env.example .env
 docker compose up -d
 ```
 
-Open `http://localhost:3000` in your browser.
+Then set `POSTGRES_USER` and `POSTGRES_PASSWORD` in `.env` (compose builds its own `DATABASE_URL` from them and refuses to start without them).
+
+Open `http://localhost:3101` in your browser.
 
 ## Local Development
 
 ### Prerequisites
 
-- Node.js 20+
+- Bun 1.4.5+
 - PostgreSQL 19
-- pnpm
 
 ### Setup
 
 1. **Install dependencies:**
 
    ```bash
-   pnpm install
+   bun install
    ```
 
 2. **Configure environment:**
@@ -53,14 +54,18 @@ Open `http://localhost:3000` in your browser.
 3. **Run database migrations:**
 
    ```bash
-   pnpm db:migrate
+   bun run db:migrate
    ```
 
 4. **Start the development server:**
 
    ```bash
-   pnpm dev
+   bun run dev
+
+   If the database is empty, apply migrations first: `docker compose exec app bun run db:migrate`.
    ```
+
+   Web: <http://localhost:8080> · API: <http://localhost:3101> · Mailpit: <http://localhost:8025>
 
 ## Project Structure
 
@@ -68,7 +73,7 @@ Open `http://localhost:3000` in your browser.
 iCTRL/
   src/                   # Frontend application (React + Mantine)
   server/                # Backend API (Express + Better Auth)
-  drizzle/               # Database schema and migrations
+  server/drizzle/        # Database schema and migrations
   docs/                  # Documentation
 ```
 

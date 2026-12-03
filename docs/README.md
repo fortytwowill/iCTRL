@@ -6,7 +6,7 @@
 
 ## How-to
 
-- [DEPLOYMENT.md](DEPLOYMENT.md) — deploy with Docker Compose or as a plain Node process.
+- [DEPLOYMENT.md](DEPLOYMENT.md) — deploy with Docker Compose or as a plain Bun process.
 
 ## Explanation
 

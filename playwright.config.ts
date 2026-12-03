@@ -4,17 +4,17 @@ import { defineConfig, devices } from "@playwright/test";
  * Visual audit: render every route in a real browser and fail if one comes up
  * blank or noisy.
  *
- * This exists because the type checker, the unit suite and `pnpm build` all
+ * This exists because the type checker, the unit suite and `bun run build` all
  * passed green through two separate blank-page regressions. Both came from
  * Vite handing the app two copies of React in dev, and neither is visible to
  * anything that does not actually paint a page. `tests/visual/` is the lane
  * that would have caught them.
  *
  * It drives the dev server on purpose. The production build dedupes
- * dependencies by itself, so the failures only ever appear under `pnpm dev`,
+ * dependencies by itself, so the failures only ever appear under `bun run dev`,
  * which is what every contributor runs.
  *
- * The servers below need a database. `pnpm visual` creates and migrates a
+ * The servers below need a database. `bun run visual` creates and migrates a
  * throwaway one; see scripts/visual-audit-db.sh. Nothing here reads .env: the
  * database URL and the auth secret are supplied by that script or by CI, so a
  * run can never touch real data or a real secret.
@@ -22,7 +22,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * The lane starts its own web and API pair. The ports are overridable so a
- * run does not collide with a developer's own `pnpm dev`, which holds 8080
+ * run does not collide with a developer's own `bun run dev`, which holds 8080
  * and 3101: Playwright refuses to start a server on a port already in use,
  * and reusing whatever is listening would point the lane at an unknown
  * database.
@@ -42,7 +42,7 @@ const authSecret = process.env.VISUAL_AUTH_SECRET;
 
 if (!databaseUrl || !authSecret) {
   throw new Error(
-    "VISUAL_DATABASE_URL and VISUAL_AUTH_SECRET must be set. Run `pnpm visual`, " +
+    "VISUAL_DATABASE_URL and VISUAL_AUTH_SECRET must be set. Run `bun run visual`, " +
       "which provisions a throwaway database and a per-run secret.",
   );
 }
@@ -130,7 +130,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "pnpm exec tsx server/index.ts",
+      command: "bun server/index.ts",
       url: `http://127.0.0.1:${API_PORT}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,
@@ -141,7 +141,7 @@ export default defineConfig({
     {
       // --strictPort so a port clash fails here, loudly, instead of moving the
       // dev server to 8081 where baseURL would no longer reach it.
-      command: `pnpm exec vite --port ${WEB_PORT} --strictPort`,
+      command: `bun --bun vite --port ${WEB_PORT} --strictPort`,
       url: WEB_URL,
       reuseExistingServer: false,
       timeout: 60_000,

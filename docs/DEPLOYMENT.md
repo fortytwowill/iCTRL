@@ -1,6 +1,6 @@
 # Deployment
 
-Deploy iCTRL on your own infrastructure. It is one Node process plus a PostgreSQL database; there is no managed backend to provision and no vendor account to create.
+Deploy iCTRL on your own infrastructure. It is one Bun process plus a PostgreSQL database; there is no managed backend to provision and no vendor account to create.
 
 ## With Docker Compose
 
@@ -18,20 +18,20 @@ Deploy iCTRL on your own infrastructure. It is one Node process plus a PostgreSQ
 cp .env.example .env
 # set POSTGRES_USER, POSTGRES_PASSWORD, and a fresh BETTER_AUTH_SECRET
 docker compose up -d
-docker compose exec app pnpm db:migrate
+docker compose exec app bun run db:migrate
 ```
 
 The database keeps its data in a named volume, so `docker compose down` does not destroy it. `docker compose down -v` does.
 
 ## Without Docker
 
-The image is a two-stage build: Node 20 Alpine compiles the frontend and server, then a slim runtime stage exposes port 3000 and runs `node server/index.js`. To do the same by hand:
+The image is a two-stage build on `oven/bun:1.4.5-alpine`: the first stage builds the frontend, the second installs production dependencies, sets `NODE_ENV=production`, exposes port 3101 and runs `bun server/index.ts`. Bun executes the TypeScript server directly, so there is no server compile step. To do the same by hand:
 
 ```bash
-pnpm install --frozen-lockfile
-pnpm build
-pnpm db:migrate
-NODE_ENV=production node server/index.js
+bun install --frozen-lockfile
+bun run build
+bun run db:migrate
+NODE_ENV=production bun server/index.ts
 ```
 
 In production the server serves `dist/` itself, so no separate web server is required. Put a reverse proxy in front of it for TLS.
@@ -50,15 +50,15 @@ Keep secrets out of the repository. `.env` is gitignored; supply it through your
 
 ## Migrations
 
-`pnpm db:migrate` runs `drizzle-kit migrate` against `DATABASE_URL`. Run it on every deploy that carries a new file in `server/drizzle/`. Take a database backup first; the command applies forward migrations and has no rollback.
+`bun run db:migrate` runs `drizzle-kit migrate` against `DATABASE_URL`. Run it on every deploy that carries a new file in `server/drizzle/`. Take a database backup first; the command applies forward migrations and has no rollback.
 
 ## Upgrades
 
 ```bash
 git pull
-pnpm install --frozen-lockfile
-pnpm build
-pnpm db:migrate
+bun install --frozen-lockfile
+bun run build
+bun run db:migrate
 ```
 
 Then restart the process, or `docker compose up -d --build`.

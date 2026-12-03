@@ -1,38 +1,34 @@
-# Build stage
-FROM node:26-alpine AS builder
+# Build stage: every dependency, then the SPA into dist/.
+FROM oven/bun:1.4.5-alpine AS builder
 
 WORKDIR /app
 
-# Copy package files
-COPY package.json pnpm-lock.yaml ./
+COPY package.json bun.lock bunfig.toml ./
+RUN bun install --frozen-lockfile
 
-# Install dependencies
-RUN npm install -g pnpm && pnpm install --frozen-lockfile
-
-# Copy source code
 COPY . .
+RUN bun run build
 
-# Build the application
-RUN pnpm run build
-
-# Production stage
-FROM node:26-alpine
+# Runtime stage: production dependencies, the built SPA and the server source.
+# Bun runs the TypeScript server directly, so there is no server compile step.
+FROM oven/bun:1.4.5-alpine
 
 WORKDIR /app
 
-# Copy package files and install production dependencies only
-COPY package.json pnpm-lock.yaml ./
-RUN npm install -g pnpm && pnpm install --prod --frozen-lockfile
+# server/index.ts serves dist/ only when NODE_ENV is production.
+ENV NODE_ENV=production
 
-# Copy built assets from builder
+COPY package.json bun.lock bunfig.toml ./
+RUN bun install --frozen-lockfile --production
+
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server ./server
+# drizzle-kit reads this for `bun run db:migrate` inside the container.
+COPY drizzle.config.ts ./
 
 # Run as non-root user (trivy DS-0002)
-USER node
+USER bun
 
-# Expose port
-EXPOSE 3000
+EXPOSE 3101
 
-# Start the server
-CMD ["node", "server/index.js"]
+CMD ["bun", "server/index.ts"]

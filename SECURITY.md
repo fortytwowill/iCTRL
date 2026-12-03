@@ -19,7 +19,7 @@ These are the deployment mistakes most likely to matter:
 - **`BETTER_AUTH_TRUSTED_ORIGINS`** should list only origins you control. It is the CORS boundary for the auth API.
 - **Do not expose PostgreSQL publicly.** The Compose file publishes it on the host for convenience in development.
 - **Keep `.env` out of version control.** It is gitignored; check before you commit, and prefer your orchestrator's secret store over a file.
-- **Back up before migrating.** `pnpm db:migrate` applies forward migrations and has no rollback.
+- **Back up before migrating.** `bun run db:migrate` applies forward migrations and has no rollback.
 
 ## How authorization works
 
@@ -39,5 +39,22 @@ This project is pre-1.0. Security fixes land on `main`; there are no maintained 
 - **Reachability:** build-time only. Chain: `vite-plugin-node-polyfills` -> `node-stdlib-browser` -> `crypto-browserify` -> `browserify-sign` -> `elliptic`, used by the browser build for ExcelJS support (`vite.config.ts`). Strix judged it devDependency-only with no runtime path.
 - **No fix available:** `pnpm audit` names `>=6.6.2`, but that version is not published (`npm view elliptic@6.6.2` returns 404).
 - **Effect:** the Strix gate reports WARN for this finding. It is not suppressed.
-- **Revisit when:** elliptic 6.6.2 or later is published (then pin it via `overrides` in `pnpm-workspace.yaml`), or `vite-plugin-node-polyfills` is removed.
+- **Revisit when:** elliptic 6.6.2 or later is published (then pin it via `overrides` in `package.json`), or `vite-plugin-node-polyfills` is removed.
 - **Context:** recorded on PR #11 (https://github.com/fortytwowill/iCTRL/pull/11#issuecomment-7242905565).
+
+## Dependency pins
+
+`package.json` cannot carry comments, so the reason for each entry in its `overrides` is recorded here. Re-verify a pin before changing it: `bun audit` names the vulnerable range, and the pin has to sit outside it and be a version the registry actually publishes.
+
+| Override | Pin | Why |
+| --- | --- | --- |
+| `lodash` | `4.18.1` | Code injection via `_.template`, vulnerable `>=4.0.0 <=4.17.23` (high). The tree resolved 4.17.21 through transitive dependents; 4.18.1 is the first published version outside the range. |
+| `uuid` | `11.1.1` | No reason was recorded when this pin was introduced. |
+| `basic-ftp` | `6.2.4` | GHSA-c475-qrg2-pj4r, GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr: `<=6.2.3` (high and two moderate). 6.2.4 is the first published version outside all three. |
+| `re2js` | `2.8.7` | GHSA-gg6h-894w-4m9c: `<2.8.7` (high). |
+| `katex` | `0.18.11` | GHSA-238p-pmpm-9mq7: `<0.18.2` (low). Stays on the 0.18 line to avoid the 0.19 API jump. |
+| `@typescript-eslint/typescript-estree>minimatch` | `^11.0.1` | GHSA-g3hv-75wg-m249: `<11.0.1` (moderate). Scoped to that parent because eslint's own minimatch 3.x is not in the advisory's paths. |
+| `esbuild` | `0.25.0` | No reason was recorded when this pin was introduced. |
+| `cross-spawn` | `^7.1.0` | GHSA-ghv9-86vm-4v8m: `>=7.0.0 <7.1.0` (critical, command injection on Windows when spawning batch files). Reached only through eslint. |
+
+`trustedDependencies` is empty on purpose: no dependency runs an install script.
