@@ -55,5 +55,6 @@ This project is pre-1.0. Security fixes land on `main`; there are no maintained 
 | `katex` | `0.18.11` | GHSA-238p-pmpm-9mq7: `<0.18.2` (low). Stays on the 0.18 line to avoid the 0.19 API jump. |
 | `@typescript-eslint/typescript-estree>minimatch` | `^11.0.1` | GHSA-g3hv-75wg-m249: `<11.0.1` (moderate). Scoped to that parent because eslint's own minimatch 3.x is not in the advisory's paths. |
 | `esbuild` | `0.25.0` | No reason was recorded when this pin was introduced. |
+| `cross-spawn` | `^7.1.0` | GHSA-ghv9-86vm-4v8m: `>=7.0.0 <7.1.0` (critical, command injection on Windows when spawning batch files). Reached only through eslint. |
 
 `trustedDependencies` is empty on purpose: no dependency runs an install script.
