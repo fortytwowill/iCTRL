@@ -8,6 +8,16 @@
 
 InventoryCTRL is a fully self-hosted, open-source inventory management system built with React, TypeScript, Better Auth, Drizzle ORM, and Mantine UI. It replaces proprietary SaaS dependencies with a transparent, unlimited-use architecture.
 
+## Screenshots
+
+| Dashboard | Dashboard, dark mode |
+| --- | --- |
+| ![Inventory dashboard: stock warnings, totals and the item table](docs/screenshots/dashboard-light.png) | ![The same dashboard in dark mode](docs/screenshots/dashboard-dark.png) |
+| **Output logs** | **Locations** |
+| ![Output logs: checkout transactions with their project and category](docs/screenshots/logs-output.png) | ![Locations list with three active locations](docs/screenshots/locations.png) |
+| **Configurations** | **Landing page** |
+| ![Configurations: outbound email and SMS alert settings](docs/screenshots/configurations.png) | ![Public landing page](docs/screenshots/landing.png) |
+
 ## Features
 
 - **Unlimited Scale:** No restrictions on users, items, or organizations.
