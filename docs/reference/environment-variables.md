@@ -32,9 +32,9 @@ Account mail — password reset and magic-link sign-in — uses the deployment's
 | `NODE_ENV` | `development` | Set to `production` in production; the server then serves the built `dist/`. |
 | `TWILIO_API_BASE_URL` | `https://api.twilio.com` | Operator-only override of the Twilio API base URL, for tests or an outbound proxy. Twilio credentials themselves are entered per organisation under Configurations, not here. |
 
-## Docker Compose only
+## Compose file only
 
-Read by `docker-compose.yml`, not by the application.
+Read by `compose.yaml`, not by the application.
 
 | Variable | Default | Purpose |
 | ---------- | --------- | --------- |
