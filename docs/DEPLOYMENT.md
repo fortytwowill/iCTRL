@@ -2,9 +2,19 @@
 
 Deploy iCTRL on your own infrastructure. It is one Bun process plus a PostgreSQL database; there is no managed backend to provision and no vendor account to create.
 
-## With Docker Compose
+## With Kiri
 
-`docker-compose.yml` defines three services:
+[Kiri](https://runkiri.com) is a free container runtime for Mac, Windows and Linux. It builds from the `Dockerfile` and runs the Compose file as they are, and it brings its own Compose, so there is nothing else to install. On a Linux server it is a `.deb` or `.rpm` package and runs under systemd.
+
+```bash
+curl -fsSL https://runkiri.com/install.sh | bash
+```
+
+That script covers Mac and Linux. On a Mac, `brew install --cask libracoder/kiri/kiri` does the same, and the Windows installer is on the [download page](https://runkiri.com/download/).
+
+Kiri is still in beta. The `Dockerfile` and `compose.yaml` are standard files, so any Docker-compatible engine runs the same subcommands if you need a fallback.
+
+`compose.yaml` defines three services:
 
 | Service | Image | Notes |
 | --------- | ------- | ------- |
@@ -17,13 +27,13 @@ Deploy iCTRL on your own infrastructure. It is one Bun process plus a PostgreSQL
 ```bash
 cp .env.example .env
 # set POSTGRES_USER, POSTGRES_PASSWORD, and a fresh BETTER_AUTH_SECRET
-docker compose up -d
-docker compose exec app bun run db:migrate
+kiri compose up -d
+kiri compose exec app bun run db:migrate
 ```
 
-The database keeps its data in a named volume, so `docker compose down` does not destroy it. `docker compose down -v` does.
+The database keeps its data in a named volume, so `kiri compose down` does not destroy it. `kiri compose down -v` does.
 
-## Without Docker
+## Without containers
 
 The image is a two-stage build on `oven/bun:1.4.5-alpine`: the first stage builds the frontend, the second installs production dependencies, sets `NODE_ENV=production`, exposes port 3101 and runs `bun server/index.ts`. Bun executes the TypeScript server directly, so there is no server compile step. To do the same by hand:
 
@@ -61,7 +71,9 @@ bun run build
 bun run db:migrate
 ```
 
-Then restart the process, or `docker compose up -d --build`.
+Then restart the process, or `kiri compose up -d --build`.
+
+The Compose file is named `compose.yaml`; it was `docker-compose.yml` in earlier releases. `kiri compose` finds it by itself, so drop any `-f docker-compose.yml` from your own scripts.
 
 ### Moving to a new PostgreSQL major version
 
@@ -71,20 +83,20 @@ Take the dump while the old version is still running, before `git pull`:
 
 ```bash
 # 1. Dump the database with the old server.
-docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > ictrl-dump.sql
+kiri compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > ictrl-dump.sql
 grep -c 'PostgreSQL database dump complete' ictrl-dump.sql   # must print 1
 
 # 2. Stop the stack and delete the old data volume. From here on the dump is the only copy.
-docker compose down -v
+kiri compose down -v
 
 # 3. Update, start the new PostgreSQL on its own, wait until it really accepts connections, and load the dump.
 git pull
-docker compose up -d --wait db
-docker compose exec -T db sh -c 'until pg_isready -q -h 127.0.0.1; do sleep 1; done'
-docker compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < ictrl-dump.sql
+kiri compose up -d --wait db
+kiri compose exec -T db sh -c 'until pg_isready -q -h 127.0.0.1; do sleep 1; done'
+kiri compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < ictrl-dump.sql
 
 # 4. Start everything else.
-docker compose up -d --build
+kiri compose up -d --build
 ```
 
-If you already updated and `db` is refusing to start, check out the commit you were running before, run `docker compose up -d db`, and start from step 1.
+If you already updated and `db` is refusing to start, check out the commit you were running before, run `kiri compose up -d db`, and start from step 1.

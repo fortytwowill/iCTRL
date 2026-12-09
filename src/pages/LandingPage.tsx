@@ -94,7 +94,7 @@ const faqs = [
   },
   {
     question: "How difficult is it to set up?",
-    answer: "If you are familiar with Docker, you can have iCTRL running in minutes using our provided docker-compose configuration.",
+    answer: "If you are familiar with containers, you can have iCTRL running in minutes with Kiri and the provided Compose file.",
   },
 ];
 

@@ -178,7 +178,7 @@ export function PrivacyContent() {
           <>deploying behind a reverse proxy with TLS termination (HTTPS),</>,
           <>restricting database access to the application container only,</>,
           <>using strong, unique passwords and rotating the <Bold>BETTER_AUTH_SECRET</Bold> environment variable periodically,</>,
-          <>keeping your Docker images and dependencies up to date,</>,
+          <>keeping your container images and dependencies up to date,</>,
           <>maintaining regular database backups via <code>pg_dump</code>.</>,
         ]}
       />

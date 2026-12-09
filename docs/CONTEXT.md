@@ -16,7 +16,7 @@ It is a fork of InventoryCtrl, which was a SaaS product. The fork removed every 
 - Express 5 server, better-auth for authentication, Drizzle ORM
 - PostgreSQL 19
 - ExcelJS for report export, html5-qrcode for scanning
-- Docker and Docker Compose for deployment
+- Kiri for container deployment: `Dockerfile` and `compose.yaml`, run with `kiri compose`
 - Bun 1.4 as runtime and package manager
 
 There is **no** Tailwind, shadcn/ui, Supabase, Stripe, PostHog, Vercel or serverless function anywhere in the codebase. If a comment or document suggests otherwise it is stale.
