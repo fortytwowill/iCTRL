@@ -8,11 +8,11 @@ skip_clone: true
 when:
   - event: [push, manual]
 steps:
-  - name: kodus
+  - name: mira
     image: bash
     depends_on: []
     commands:
-      - /opt/ci-stack/gate/kodus-gate
+      - /opt/ci-stack/gate/mira-gate
   - name: strix
     image: bash
     depends_on: []
