@@ -52,7 +52,11 @@ export async function streamAIAnswer(
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages }),
+      // The snapshot's days have to match the days these screens show.
+      body: JSON.stringify({
+        messages,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]),
     });
     if (!res.ok) return { ok: false, error: await failureReason(res) };

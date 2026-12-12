@@ -9,6 +9,7 @@ import { AiProviderError, aiConfigReady, readAiConfig, streamChatCompletion, typ
 import { OUTSTANDING_QUANTITY } from "../lib/ledger.js";
 import { PROJECT_ENTRY_TYPES } from "../lib/entry-types.js";
 import { stockStatus, type StockStatus } from "../lib/stock-rules.js";
+import { resolveSnapshotTimeZone, snapshotTimestamp } from "../lib/snapshot-time.js";
 import { logError } from "../lib/error-reporting.js";
 
 const router = Router();
@@ -48,8 +49,11 @@ function section(title: string, header: string | null, rows: string[]): string {
  * Everything the model may know, as text. Read inside a read-only transaction,
  * so Postgres itself refuses a write; the model is given no tools either.
  */
-async function buildInventorySnapshot(organizationId: string): Promise<string> {
+async function buildInventorySnapshot(organizationId: string, timeZone: string): Promise<string> {
   const thresholds = await readAbcThresholds(organizationId);
+  // Every timestamp in the snapshot is read in the asker's zone: the model
+  // answers "today" and "yesterday" from these values.
+  const stamp = snapshotTimestamp(timeZone);
 
   const data = await db.transaction(
     async (tx) => {
@@ -135,7 +139,7 @@ async function buildInventorySnapshot(organizationId: string): Promise<string> {
     ")";
 
   return [
-    `Inventory snapshot for this organisation, taken ${new Date().toISOString()}.`,
+    `Inventory snapshot for this organisation, taken ${stamp(new Date())} (${timeZone} time; every time below is in this zone).`,
     `Low-stock levels follow the ABC thresholds: A ${thresholds.A}%, B ${thresholds.B}%, C ${thresholds.C}% of optimal.`,
     section(
       itemsTitle,
@@ -164,7 +168,7 @@ async function buildInventorySnapshot(organizationId: string): Promise<string> {
       "RECENT MOVEMENTS (newest first)",
       "when | item | quantity | type | project | by",
       data.movements.map((m) =>
-        row(m.createdAt.toISOString(), m.itemCode, m.quantity, m.entryType ?? m.transactionType, m.project, m.by),
+        row(stamp(m.createdAt), m.itemCode, m.quantity, m.entryType ?? m.transactionType, m.project, m.by),
       ),
     ),
     section(
@@ -190,6 +194,8 @@ const chatBody = z.object({
     )
     .min(1)
     .max(20),
+  // The viewer's zone, so the snapshot's days match the days its screens show.
+  timeZone: z.string().trim().max(64).optional(),
 });
 
 function providerFailure(error: unknown): { status: number; message: string } {
@@ -225,6 +231,7 @@ router.post("/chat", requireAuth, requireOrg, async (req: AuthRequest, res: Resp
       return;
     }
     const { messages } = parsed.data;
+    const timeZone = resolveSnapshotTimeZone(parsed.data.timeZone);
     if (messages[messages.length - 1].role !== "user") {
       res.status(400).json({ error: "The last message must be the user's question" });
       return;
@@ -246,7 +253,7 @@ router.post("/chat", requireAuth, requireOrg, async (req: AuthRequest, res: Resp
     });
     const signal = AbortSignal.any([client.signal, AbortSignal.timeout(AI_DEADLINE_MS)]);
 
-    const snapshot = await buildInventorySnapshot(organizationId);
+    const snapshot = await buildInventorySnapshot(organizationId, timeZone);
     const prompt: AiMessage[] = [{ role: "system", content: `${SYSTEM_PROMPT}\n\n${snapshot}` }, ...messages];
 
     // The first chunk is awaited before any header goes out, so a provider
