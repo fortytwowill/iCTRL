@@ -125,6 +125,8 @@ export async function exportLogsToExcel(
     const unitValue = log.items?.unit_value ?? 0;
     worksheet.addRow({
       TransactionID: log.id,
+      // `created_at` is an instant and date-fns formats in the local zone, so
+      // these match the day and time the log cards show the same row.
       Date:         format(new Date(log.created_at), 'yyyy-MM-dd'),
       Time:         format(new Date(log.created_at), 'HH:mm:ss'),
       ItemCode:     log.item_code,
