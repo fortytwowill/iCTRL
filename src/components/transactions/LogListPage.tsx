@@ -88,6 +88,9 @@ export function LogListPage({
 
   const handleExport = async () => {
     if (!logs || logs.length === 0 || isExporting) return;
+    // Named by the calendar days the user picked, not by the instants sent to
+    // the API: the filename should read in the same days the picker showed,
+    // while the query itself uses local-midnight instants (getLogPeriodBounds).
     const filename = period
       ? `${kind}_logs_${period.startDate}_to_${period.endDate}`
       : `${kind}_logs`;
