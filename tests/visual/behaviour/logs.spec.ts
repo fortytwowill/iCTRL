@@ -4,9 +4,10 @@ import { bootstrapAccount, drain, gotoApp, seedInventory, watch } from "./helper
 /**
  * The log date range and the period picker that builds it.
  *
- * A period of today..today returned nothing at all: the server read the bare
- * end day as an instant and compared it inclusively, so the end landed on
- * 00:00 of the end day itself and excluded every row in it.
+ * A period of today..today once returned nothing at all: the server read the
+ * bare end day as an instant and compared it inclusively, so the end landed
+ * on 00:00 of the end day itself and excluded every row in it. `created_at`
+ * is `timestamptz` since migration 0005, so the bounds are now real instants.
  */
 
 function localDay(date: Date): string {
@@ -31,10 +32,10 @@ test("a period of today..today returns today's rows", async ({ page }) => {
   await gotoApp(page, "/logs/output");
   const sameDay = await page.evaluate(async (day) => {
     const module = await import("/src/lib/logPeriod.ts");
-    const bounds = module.getLogPeriodDayBounds({ startDate: day, endDate: day });
+    const bounds = module.getLogPeriodBounds({ startDate: day, endDate: day });
     const params = new URLSearchParams({
-      startDate: bounds.startDay,
-      endDate: bounds.endDayExclusive,
+      startDate: bounds.startInclusive,
+      endDate: bounds.endExclusive,
     });
     const response = await fetch(`/api/inventory/logs?${params}`, { credentials: "include" });
     const rows = await response.json();
@@ -48,10 +49,10 @@ test("a period of today..today returns today's rows", async ({ page }) => {
   const yesterday = localDay(new Date(Date.now() - 86_400_000));
   const pastOnly = await page.evaluate(async ([start, end]) => {
     const module = await import("/src/lib/logPeriod.ts");
-    const bounds = module.getLogPeriodDayBounds({ startDate: start, endDate: end });
+    const bounds = module.getLogPeriodBounds({ startDate: start, endDate: end });
     const params = new URLSearchParams({
-      startDate: bounds.startDay,
-      endDate: bounds.endDayExclusive,
+      startDate: bounds.startInclusive,
+      endDate: bounds.endExclusive,
     });
     const rows = await fetch(`/api/inventory/logs?${params}`, { credentials: "include" }).then(
       (response) => response.json(),

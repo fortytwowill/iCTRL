@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
 import {
- getLogPeriodDayBounds,
+ getLogPeriodBounds,
  type LogDateBounds,
  type LogPeriod,
 } from "@/lib/logPeriod";
@@ -101,16 +101,17 @@ export function useTransactionLogs(filters?: TransactionLogFilters) {
  if (!currentOrg) return [];
  const params = new URLSearchParams({ orgId: currentOrg.id });
  if (filters?.period) {
- // A LogPeriod is a pair of inclusive calendar days, and the end has to
- // be made exclusive for the server to include it: comparing lte against
+ // A LogPeriod is a pair of inclusive local calendar days, and the end has
+ // to be made exclusive for the server to include it: comparing lte against
  // the end day's own 00:00 excluded all of that day, so today..today
  // returned nothing at all.
  //
- // Day strings rather than instants, deliberately — see
- // getLogPeriodDayBounds for why the stored timestamps are not instants.
- const bounds = getLogPeriodDayBounds(filters.period);
- params.set("startDate", bounds.startDay);
- params.set("endDate", bounds.endDayExclusive);
+ // True instants, because `created_at` is `timestamptz` (migration 0005):
+ // the browser's local midnight and the stored instants are then the same
+ // kind of value, so a row shown as 6 PM on the 11th filters under the 11th.
+ const bounds = getLogPeriodBounds(filters.period);
+ params.set("startDate", bounds.startInclusive);
+ params.set("endDate", bounds.endExclusive);
  }
  appendLogFilters(params, filters);
 

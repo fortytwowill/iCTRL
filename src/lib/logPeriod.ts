@@ -47,9 +47,9 @@ export function getLogPeriodYearRange(
 /**
  * Whether a YYYY-MM-DD day is a real date inside an inclusive year range.
  *
- * Compares the year alone, since a range always spans whole years, so no
- * instant is converted to a local day here and the naive-timestamp defect
- * recorded in MIGRATION_PLAN.md cannot shift the answer.
+ * Compares the year alone, since a range always spans whole years. No
+ * instant is converted to a local day here, so the answer cannot shift by a
+ * timezone.
  */
 export function isLogDayWithinYears(day: string, range: LogYearRange): boolean {
   if (!parseLogDate(day)) return false;
@@ -76,50 +76,15 @@ export function parseLogDate(value: string): Date | undefined {
 }
 
 /**
- * Convert an inclusive local-day period into ISO timestamps suitable for
- * PostgREST filtering. endExclusive is local midnight AFTER the end date,
- * so queries should use gte(startInclusive) and lt(endExclusive).
- * Same-day ranges are valid. Throws on missing/malformed/reversed dates.
+ * Convert an inclusive local-day period into the instants a `timestamptz`
+ * query compares: `gte(startInclusive)` and `lt(endExclusive)`.
+ *
+ * endExclusive is local midnight AFTER the end date, so the end day is
+ * included whole — `lte` against the end day's own 00:00 excluded every
+ * record of that day, and a period of today..today returned nothing.
+ * Same-day ranges are valid. Throws on missing, malformed or reversed dates.
  * Uses calendar-day addition to handle 23/25-hour DST days correctly.
  */
-/**
- * The exclusive end of an inclusive local-day period, as a calendar day.
- *
- * This exists instead of `getLogPeriodBounds` for the log queries because
- * `transaction_logs.created_at` is `timestamp without time zone` and is
- * written by `defaultNow()`, so it holds the DATABASE server's local wall
- * clock with no offset — and the API then serialises it with a trailing `Z`.
- * Comparing a true UTC instant against those values is therefore wrong by the
- * server's offset. Day strings compared as-is are not: both sides are the same
- * naive wall clock.
- *
- * Returning the day AFTER the end day, with the server comparing exclusively,
- * is what makes an inclusive end inclusive. `lte` against the end day's own
- * 00:00 excluded every record of that day, so a period of today..today
- * returned nothing.
- *
- * The underlying column type is the real defect; see
- * MIGRATION_PLAN.md. Once those columns are `timestamptz`, this should become
- * `getLogPeriodBounds` and the naive comparison can go.
- */
-export function getLogPeriodDayBounds(period: LogPeriod): {
-  startDay: string;
-  endDayExclusive: string;
-} {
-  const start = parseLogDate(period.startDate);
-  const end = parseLogDate(period.endDate);
-  if (!start || !end) {
-    throw new Error('Select a valid start and end date.');
-  }
-  if (end < start) {
-    throw new Error('End date must be on or after start date.');
-  }
-  return {
-    startDay: period.startDate,
-    endDayExclusive: format(addDays(startOfDay(end), 1), LOG_DATE_FORMAT),
-  };
-}
-
 export function getLogPeriodBounds(period: LogPeriod): {
   startInclusive: string;
   endExclusive: string;
