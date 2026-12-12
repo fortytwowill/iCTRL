@@ -301,7 +301,12 @@ export function LogPeriodPicker({
             minDate={minDate}
             maxDate={maxDate}
             numberOfColumns={wide ? 2 : 1}
-            size="md"
+            // Without this a second tap on the start day is read as "clear the
+            // range", so a one-day period could not be picked from the calendar.
+            allowSingleDateInRange
+            // A month grid at `md` is 335 px wide, wider than a 320 px phone:
+            // the popover then pushed the page into horizontal scrolling.
+            size={wide ? 'md' : 'sm'}
           />
 
           <VisuallyHidden aria-live="polite">

@@ -5,12 +5,18 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from '@mantine/form';
+import { useAuth } from '@/contexts/AuthContext';
 import { authClient } from '@/lib/authClient';
 import { getSafeInternalPath, getSafePathFromLocation } from '@/lib/authNavigation';
 import { passwordLengthBreach, signInPasswordBreach } from '@/lib/passwordPolicy';
 import { PasswordResetForm } from '@/components/auth/PasswordResetForm';
 
 export default function Login() {
+  // Sign in through the context, not `authClient` directly: the context's
+  // signIn reloads the session, and a direct call left the app holding an
+  // anonymous state, so a successful sign-in landed on the landing page until
+  // the next reload.
+  const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -87,12 +93,9 @@ export default function Login() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await authClient.signIn.email({
-        email: values.email,
-        password: values.password,
-      });
-      if (res.error) {
-        setError(res.error.message || 'Sign in failed');
+      const { error } = await signIn(values.email, values.password);
+      if (error) {
+        setError(error.message || 'Sign in failed');
       } else {
         navigate(destination, { replace: true });
       }
@@ -156,13 +159,9 @@ export default function Login() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await authClient.signUp.email({
-        email: values.email,
-        password: values.password,
-        name: values.name,
-      });
-      if (res.error) {
-        setError(res.error.message || 'Sign up failed');
+      const { error } = await signUp(values.email, values.password, values.name);
+      if (error) {
+        setError(error.message || 'Sign up failed');
       } else {
         navigate(destination, { replace: true });
       }

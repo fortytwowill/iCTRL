@@ -21,6 +21,26 @@ import Login from "@/pages/Login";
 const signInEmail = vi.fn();
 const signUpEmail = vi.fn();
 
+/**
+ * Login signs in through the context, which reloads the session; a direct
+ * `authClient` call left the app anonymous until a reload. These tests drive
+ * the same client underneath, so the redirect assertions still hold.
+ */
+vi.mock("@/contexts/AuthContext", async () => {
+  const { authClient } = await import("@/lib/authClient");
+  const viaClient = async (run: Promise<{ error?: { message?: string } | null }>) => {
+    const res = await run;
+    return { error: res?.error ? new Error(res.error.message ?? "failed") : null };
+  };
+  return {
+    useAuth: () => ({
+      signIn: (email: string, password: string) => viaClient(authClient.signIn.email({ email, password })),
+      signUp: (email: string, password: string, name: string) =>
+        viaClient(authClient.signUp.email({ email, password, name })),
+    }),
+  };
+});
+
 vi.mock("@/lib/authClient", () => ({
   authClient: {
     getSession: vi.fn().mockResolvedValue({ data: null }),
