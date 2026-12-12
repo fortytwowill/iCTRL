@@ -103,7 +103,17 @@ export default function LandingPage() {
 
   return (
     <Box style={{ minHeight: "100vh" }}>
-      <header style={{ position: "sticky", top: 0, zIndex: 50, borderBottom: "1px solid var(--mantine-color-border)" }}>
+      {/* Sticky with no background let the hero text scroll through the logo and
+          the theme buttons; the page background is opaque behind it instead. */}
+      <header
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 50,
+          background: "var(--mantine-color-body)",
+          borderBottom: "1px solid var(--mantine-color-border)",
+        }}
+      >
         <Container size="xl" px="md">
           <Flex h={64} align="center" justify="space-between">
             <Group gap="xs">
