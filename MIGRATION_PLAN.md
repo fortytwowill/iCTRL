@@ -186,35 +186,34 @@ index would accept it.
   contrast has never been checked, because the visual lane captures no contrast
   data. Low severity; distinct from the neutral-badge issue that is now fixed.
 
-## Open defect: timestamps are stored without a time zone
+## Resolved: timestamps now carry a time zone
 
-Every `created_at` / `updated_at` column in `server/db/schema.ts` is
-`timestamp` (`timestamp without time zone`) and is written by `defaultNow()`.
-Postgres therefore stores the **database server's local wall clock** with the
-offset discarded, and the API serialises the value with a trailing `Z`. A row
-written at 06:31 MST comes back to the browser as `2026-11-06T06:31:32.830Z`,
-which is 7 hours earlier than the instant it describes.
+Until migration `0005_petite_morph`, every `created_at` / `updated_at` column
+in `server/db/schema.ts` was `timestamp` (`timestamp without time zone`),
+written by `defaultNow()`. Postgres stored the database server's wall clock
+with the offset discarded, and the API serialised that wall clock with a
+trailing `Z`, which claims it is an instant. When server and viewer sit in
+different zones the value names a different instant: with the cluster on UTC
+and the viewer at UTC−6, a movement made at 18:30 local on 11 December was
+stored as `2026-12-12 00:30` and came back as `2026-12-12T00:30Z`. The card
+rendered it as 18:30 on the 11th, while the day filter — comparing the stored
+wall clock — returned it only under the 12th, and the picker could advertise
+"Available records: Dec 11 – Dec 11" for a day that filtered to nothing.
 
-Observed consequences:
+`0005_petite_morph` converts all 31 columns to `timestamp with time zone`, and
+the schema declares `{ withTimezone: true }`. Each conversion carries an
+explicit `USING <column> AT TIME ZONE current_setting('TimeZone')`: the stored
+wall clock is reinterpreted in the zone the session runs under, the same
+convention `defaultNow()` wrote it with. The cast default does the same thing,
+but naming the zone keeps the dependency visible in the SQL. Either way it
+holds only while the database server's time zone has not changed since the rows
+were written — true here, where the cluster runs `TimeZone = UTC`. A cluster
+whose zone changed mid-life must convert its older rows against the zone they
+were written in.
 
-- Every timestamp rendered in the input and output logs is wrong by the
-  server's UTC offset.
-- `LogPeriodPicker` converts the `GET /api/inventory/logs/date-bounds`
-  instants to local days with `parseISO` (`src/components/common/LogPeriodPicker.tsx:62-72`),
-  which is correct code given correct data. Fed a naive timestamp labelled
-  `Z`, it shifts the whole selectable span back a day in any timezone behind
-  UTC: for logs written on 6 November it reported "Available records: Nov 5 –
-  Nov 5" and rendered 6 November disabled.
-- The log date filter cannot use true instants, so
-  `getLogPeriodDayBounds` (`src/lib/logPeriod.ts`) deliberately compares bare
-  calendar days instead — both sides are then the same naive wall clock. The
-  comment there points back here.
-
-The fix is a migration changing these columns to `timestamptz`, plus a decision
-about existing rows: they must be reinterpreted in the timezone the database
-server ran in when they were written, which is only knowable by convention.
-It touches every table in the schema, so it is not a surgical change and is
-recorded here rather than attempted alongside the functional-audit fixes.
+The client now sends real instants (`getLogPeriodBounds`: local midnight at
+each end of the period), the picker's bounds are true instants, and
+`getLogPeriodDayBounds` is deleted.
 
 ## Next actions
 

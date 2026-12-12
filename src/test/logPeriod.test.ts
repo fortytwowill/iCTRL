@@ -65,6 +65,15 @@ describe('getLogPeriodBounds', () => {
     expect(bounds.endExclusive).toMatch(/^2026-01-04T/);
   });
 
+  it('anchors both ends at the viewer\'s local midnight', () => {
+    // `created_at` is timestamptz, so the bounds must be instants of local
+    // midnight: a UTC-midnight bound drops or adds rows for any viewer whose
+    // day starts at a different instant.
+    const bounds = getLogPeriodBounds({ startDate: '2026-06-15', endDate: '2026-06-15' });
+    expect(new Date(bounds.startInclusive).getHours()).toBe(0);
+    expect(new Date(bounds.endExclusive).getHours()).toBe(0);
+  });
+
   it('ensures fractional-second records at end of day are included', () => {
     // The plan requires that 23:59:59.999999 on the end date is < endExclusive
     const bounds = getLogPeriodBounds({ startDate: '2026-01-01', endDate: '2026-01-01' });
