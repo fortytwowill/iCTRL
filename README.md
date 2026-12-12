@@ -6,7 +6,7 @@
 ![License](https://img.shields.io/badge/License-MIT-green)
 ![Status](https://img.shields.io/badge/Status-Active-green)
 
-InventoryCTRL is a fully self-hosted, open-source inventory management system built with React, TypeScript, Better Auth, Drizzle ORM, and Mantine UI. It replaces proprietary SaaS dependencies with a transparent, unlimited-use architecture.
+iCTRL is a fully self-hosted, open-source inventory management system built with React, TypeScript, Better Auth, Drizzle ORM, and Mantine UI. It replaces proprietary SaaS dependencies with a transparent, unlimited-use architecture.
 
 ## Features
 
