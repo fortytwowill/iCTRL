@@ -426,6 +426,16 @@ export default function Dashboard() {
     iframe.style.right = "0";
     iframe.style.bottom = "0";
     document.body.appendChild(iframe);
+    // Attached before the document is written: write() and close() fire the
+    // iframe's load event, and a handler attached afterwards never runs,
+    // leaving the hidden iframe in the DOM for the life of the page.
+    iframe.onload = () => {
+      setTimeout(() => {
+        if (iframe.parentNode) {
+          iframe.parentNode.removeChild(iframe);
+        }
+      }, 1200);
+    };
 
     const iframeDoc = iframe.contentWindow?.document;
     if (!iframeDoc) {
@@ -540,14 +550,6 @@ export default function Dashboard() {
       </html>
     `);
     iframeDoc.close();
-
-    iframe.onload = () => {
-      setTimeout(() => {
-        if (iframe.parentNode) {
-          iframe.parentNode.removeChild(iframe);
-        }
-      }, 1200);
-    };
   };
 
   const ABCBadge = ({ curve }: { curve: string }) => {
@@ -587,6 +589,13 @@ export default function Dashboard() {
         iframe.style.right = "0";
         iframe.style.bottom = "0";
         document.body.appendChild(iframe);
+        iframe.onload = () => {
+          setTimeout(() => {
+            if (iframe.parentNode) {
+              iframe.parentNode.removeChild(iframe);
+            }
+          }, 1000);
+        };
 
         const iframeDoc = iframe.contentWindow?.document;
         if (!iframeDoc) {
@@ -638,12 +647,6 @@ export default function Dashboard() {
           </html>
         `);
         iframeDoc.close();
-
-        iframe.onload = () => {
-          setTimeout(() => {
-            document.body.removeChild(iframe);
-          }, 1000);
-        };
       } catch (error) {
         console.error("Print error:", error);
       }
