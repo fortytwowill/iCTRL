@@ -49,6 +49,14 @@ bun run db:generate   # write a new migration
 bun run db:migrate    # apply it
 ```
 
+## Seed development categories
+
+```bash
+bun run db:seed
+```
+
+Writes the category list (`Adapters, Cables, Consumables, Docks, Peripherals, Storage`) into every organisation. The dashboard's Category filter reads the `categories` table rather than the free-text category on items, so a migrated database with no rows there offers nothing but "All Categories". Safe to re-run: existing names are left alone. Run it after `db:migrate` and after at least one sign-in has created an organisation.
+
 ## Run
 
 ```bash

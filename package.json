@@ -10,6 +10,7 @@
     "dev:server": "bun --watch server/index.ts",
     "db:generate": "bun --bun drizzle-kit generate",
     "db:migrate": "bun --bun drizzle-kit migrate",
+    "db:seed": "bun --bun scripts/seed-dev-categories.ts",
     "dev": "bun --bun concurrently -n web,api -c blue,green \"bun --bun vite\" \"bun run dev:server\"",
     "build": "bun --bun vite build",
     "build:dev": "bun --bun vite build --mode development",
