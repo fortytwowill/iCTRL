@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_ABC_THRESHOLDS,
   alertLines,
+  emailSubject,
   smsBody,
   type StockChange,
   type StockLevels,
@@ -71,6 +72,41 @@ describe("alertLines", () => {
   it("shortens a long description to 80 characters", () => {
     const [l] = alertLines(change(null, lv(1), { description: "d".repeat(200) }), DEFAULT_ABC_THRESHOLDS);
     expect(l.line).toBe(`Item added: X-1 ${"d".repeat(77)}... (1 on hand)`);
+  });
+
+  it("cuts a long description between code points, never inside an emoji", () => {
+    const [l] = alertLines(
+      change(null, lv(1), { description: "🧰".repeat(100) }),
+      DEFAULT_ABC_THRESHOLDS,
+    );
+    expect(l.line).toBe(`Item added: X-1 ${"🧰".repeat(77)}... (1 on hand)`);
+  });
+});
+
+describe("emailSubject", () => {
+  it("names the one event", () => {
+    expect(emailSubject(["Low stock: X-1 Widget (1 on hand)"])).toBe(
+      "iCTRL alert: Low stock: X-1 Widget (1 on hand)",
+    );
+  });
+
+  it("counts events instead of joining them", () => {
+    expect(emailSubject(["a", "b", "c"])).toBe("iCTRL alert: 3 inventory events");
+  });
+
+  it("keeps a single subject under the header-line limit", () => {
+    // Nodemailer folds only at whitespace, so an unbroken 1100-character item
+    // code reached the SMTP server as one 1102-octet Subject line.
+    const subject = emailSubject([`Item added: ${"Z".repeat(1100)} (1 on hand)`]);
+    expect(Array.from(subject).length).toBe(120);
+    expect(subject.endsWith("...")).toBe(true);
+    expect(Buffer.byteLength(subject, "utf8")).toBeLessThan(998);
+  });
+
+  it("does not cut an emoji in half", () => {
+    const subject = emailSubject([`Item added: ${"🧰".repeat(100)}`]);
+    expect(subject.endsWith("...")).toBe(true);
+    expect(/[\uD800-\uDBFF]$/.test(subject.slice(0, -3))).toBe(false);
   });
 });
 
