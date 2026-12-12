@@ -875,8 +875,19 @@ router.get("/logs", async (req: AuthRequest, res: Response) => {
         .orderBy(desc(transactionLogs.createdAt))
         .limit(limit)
         .offset(offset),
-      // Same predicate as the page query, so the header is the page's total.
-      db.select({ total: count() }).from(transactionLogs).where(and(...filters.conditions)),
+      // Same predicate as the page query, so the header is the page's total —
+      // and the same items join, because the category filter lives there.
+      db
+        .select({ total: count() })
+        .from(transactionLogs)
+        .leftJoin(
+          items,
+          and(
+            eq(items.organizationId, req.organizationId!),
+            eq(items.itemCode, transactionLogs.itemCode),
+          ),
+        )
+        .where(and(...filters.conditions)),
     ]);
     res.setHeader("X-Total-Count", String(totals[0]?.total ?? 0));
 
