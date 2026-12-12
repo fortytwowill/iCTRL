@@ -993,14 +993,28 @@ export default function Dashboard() {
         ) : (
         <Card withBorder padding={0} radius="md">
           <div style={{ overflowX: "auto" }}>
-            <Table withTableBorder miw={1100}>
+            {/* The selection column is pinned too, so its width is the Code
+                column's sticky offset. One variable keeps them in step: the
+                table algorithm re-sizes columns, so a hard-coded offset drifts. */}
+            <Table
+              withTableBorder
+              miw={1100}
+              style={{ "--select-col-w": "46px" } as React.CSSProperties}
+            >
               <Table.Thead>
                 <Table.Tr>
                   {selectionMode && (
                     <Table.Th
                       w={46}
                       ta="center"
-                      style={{ position: "sticky", left: 0, zIndex: 3, background: "var(--mantine-color-body)" }}
+                      style={{
+                        width: "var(--select-col-w)",
+                        minWidth: "var(--select-col-w)",
+                        position: "sticky",
+                        left: 0,
+                        zIndex: 3,
+                        background: "var(--mantine-color-body)",
+                      }}
                     >
                       <Checkbox
                         checked={allVisibleSelected}
@@ -1019,7 +1033,7 @@ export default function Dashboard() {
                     fw={700}
                     style={{
                       position: "sticky",
-                      left: selectionMode ? 46 : 0,
+                      left: selectionMode ? "var(--select-col-w)" : 0,
                       zIndex: 2,
                       background: "var(--mantine-color-body)",
                     }}
@@ -1115,7 +1129,14 @@ export default function Dashboard() {
                         {selectionMode && (
                           <Table.Td
                             ta="center"
-                            style={{ position: "sticky", left: 0, zIndex: 2, background: "var(--mantine-color-body)" }}
+                            style={{
+                              width: "var(--select-col-w)",
+                              minWidth: "var(--select-col-w)",
+                              position: "sticky",
+                              left: 0,
+                              zIndex: 2,
+                              background: "var(--mantine-color-body)",
+                            }}
                           >
                             <Checkbox
                               checked={selectedItemCodes.includes(
@@ -1134,7 +1155,7 @@ export default function Dashboard() {
                         <Table.Td
                           style={{
                             position: "sticky",
-                            left: selectionMode ? 46 : 0,
+                            left: selectionMode ? "var(--select-col-w)" : 0,
                             zIndex: 1,
                             background: "var(--mantine-color-body)",
                             borderRight: "1px solid var(--mantine-color-border)",
