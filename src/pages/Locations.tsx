@@ -176,10 +176,19 @@ export default function Locations() {
                     {canWrite && (
                       <Table.Td style={{ textAlign: "right" }}>
                         <Group gap="xs" justify="flex-end">
-                          <ActionIcon variant="subtle" onClick={() => handleEdit(loc)}>
+                          <ActionIcon
+                            variant="subtle"
+                            aria-label={`Edit ${loc.name}`}
+                            onClick={() => handleEdit(loc)}
+                          >
                             <Pencil size={16} />
                           </ActionIcon>
-                          <ActionIcon variant="subtle" color="red" onClick={() => setDeleteTarget(loc)}>
+                          <ActionIcon
+                            variant="subtle"
+                            color="red"
+                            aria-label={`Delete ${loc.name}`}
+                            onClick={() => setDeleteTarget(loc)}
+                          >
                             <Trash2 size={16} />
                           </ActionIcon>
                         </Group>
