@@ -982,13 +982,26 @@ export default function Dashboard() {
       ) : null}
 
       {viewMode === "table" ? (
+        !isLoading && totalFilteredItems === 0 ? (
+          // The message used to be a full-width row inside the 1100 px table,
+          // which put it off-screen: a search with no matches looked blank.
+          <Card withBorder padding="xl" radius="md" ta="center">
+            <Text c="dimmed">
+              {filtersActive ? "No items match your filters" : "No items in inventory"}
+            </Text>
+          </Card>
+        ) : (
         <Card withBorder padding={0} radius="md">
           <div style={{ overflowX: "auto" }}>
             <Table withTableBorder miw={1100}>
               <Table.Thead>
                 <Table.Tr>
                   {selectionMode && (
-                    <Table.Th w={46} ta="center">
+                    <Table.Th
+                      w={46}
+                      ta="center"
+                      style={{ position: "sticky", left: 0, zIndex: 3, background: "var(--mantine-color-body)" }}
+                    >
                       <Checkbox
                         checked={allVisibleSelected}
                         onChange={(e) =>
@@ -998,7 +1011,19 @@ export default function Dashboard() {
                       />
                     </Table.Th>
                   )}
-                  <Table.Th w={140} fw={700}>
+                  {/* The table is 1100 px wide inside a 320 px screen, so the
+                      item's identity has to stay put while the other columns
+                      scroll under it. */}
+                  <Table.Th
+                    w={140}
+                    fw={700}
+                    style={{
+                      position: "sticky",
+                      left: selectionMode ? 46 : 0,
+                      zIndex: 2,
+                      background: "var(--mantine-color-body)",
+                    }}
+                  >
                     Code
                   </Table.Th>
                   <Table.Th w={80} fw={700}>
@@ -1074,19 +1099,6 @@ export default function Dashboard() {
                       </Table.Td>
                     </Table.Tr>
                   ))
-                ) : totalFilteredItems === 0 ? (
-                  <Table.Tr>
-                    <Table.Td
-                      colSpan={selectionMode ? 11 : 10}
-                      ta="center"
-                      py="xl"
-                      c="dimmed"
-                    >
-                      {filtersActive
-                        ? "No items match your filters"
-                        : "No items in inventory"}
-                    </Table.Td>
-                  </Table.Tr>
                 ) : (
                   paginatedItems.map((item) => {
                     const status = getStockStatus(item);
@@ -1101,7 +1113,10 @@ export default function Dashboard() {
                     return (
                       <Table.Tr key={item.item_code}>
                         {selectionMode && (
-                          <Table.Td ta="center">
+                          <Table.Td
+                            ta="center"
+                            style={{ position: "sticky", left: 0, zIndex: 2, background: "var(--mantine-color-body)" }}
+                          >
                             <Checkbox
                               checked={selectedItemCodes.includes(
                                 item.item_code,
@@ -1116,7 +1131,15 @@ export default function Dashboard() {
                             />
                           </Table.Td>
                         )}
-                        <Table.Td>
+                        <Table.Td
+                          style={{
+                            position: "sticky",
+                            left: selectionMode ? 46 : 0,
+                            zIndex: 1,
+                            background: "var(--mantine-color-body)",
+                            borderRight: "1px solid var(--mantine-color-border)",
+                          }}
+                        >
                           <Group gap="xs" wrap="nowrap">
                             <ActionIcon
                               variant="subtle"
@@ -1194,7 +1217,13 @@ export default function Dashboard() {
               </Table.Tbody>
             </Table>
           </div>
+          <Box hiddenFrom="sm">
+            <Text size="xs" c="dimmed" ta="center" py={4}>
+              Scroll the table sideways to see more columns
+            </Text>
+          </Box>
         </Card>
+        )
       ) : (
         <div
           style={{
