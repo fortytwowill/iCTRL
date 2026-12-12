@@ -144,7 +144,8 @@ export function TransactionLogEditDialog({
           />
 
           <Select
-            label={`${projectLabel || "Project"}${isProjectEditable ? " *" : ""}`}
+            // `required` renders the asterisk; adding one here printed "Projects * *".
+            label={projectLabel || "Project"}
             value={projectId || null}
             onChange={(v) => setProjectId(v || "")}
             data={projects?.map((p) => ({ value: p.project_id, label: p.project_name })) || []}

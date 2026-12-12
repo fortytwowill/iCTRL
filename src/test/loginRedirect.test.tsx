@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { fireEvent, render, screen, waitFor } from "./render";
 import Login from "@/pages/Login";
+import { AuthProvider } from "@/contexts/AuthContext";
 
 /**
  * Where the login form sends a user who just authenticated.
@@ -20,10 +21,11 @@ import Login from "@/pages/Login";
 
 const signInEmail = vi.fn();
 const signUpEmail = vi.fn();
+const getSession = vi.fn().mockResolvedValue({ data: null });
 
 vi.mock("@/lib/authClient", () => ({
   authClient: {
-    getSession: vi.fn().mockResolvedValue({ data: null }),
+    getSession: (...args: unknown[]) => getSession(...args),
     signOut: vi.fn().mockResolvedValue(undefined),
     signIn: {
       email: (...args: unknown[]) => signInEmail(...args),
@@ -39,7 +41,8 @@ type Entry = string | { pathname: string; search?: string; state?: unknown };
 
 function renderLogin(entry: Entry) {
   return render(
-    <MemoryRouter initialEntries={[entry as never]}>
+    <AuthProvider>
+      <MemoryRouter initialEntries={[entry as never]}>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<div>ROOT SENTINEL</div>} />
@@ -47,7 +50,8 @@ function renderLogin(entry: Entry) {
         <Route path="/logs/input" element={<div>INPUT LOGS SENTINEL</div>} />
         <Route path="*" element={<div>NOT FOUND SENTINEL</div>} />
       </Routes>
-    </MemoryRouter>,
+      </MemoryRouter>
+    </AuthProvider>,
   );
 }
 
@@ -112,6 +116,20 @@ describe("where the login form lands after authenticating", () => {
       expect(screen.getByText("ROOT SENTINEL")).toBeInTheDocument();
     });
     expect(screen.queryByText("NOT FOUND SENTINEL")).toBeNull();
+  });
+
+  it("reloads the session after a successful sign-in", async () => {
+    // The form used to call `authClient.signIn.email` itself, so the provider
+    // kept the anonymous session it read at mount: the session existed on the
+    // server and every screen still rendered signed out until a reload.
+    renderLogin("/login");
+    await waitFor(() => expect(getSession).toHaveBeenCalled());
+    const atMount = getSession.mock.calls.length;
+
+    await signIn();
+
+    await waitFor(() => expect(screen.getByText("ROOT SENTINEL")).toBeInTheDocument());
+    expect(getSession.mock.calls.length).toBeGreaterThan(atMount);
   });
 
   it("sends a signed-up user to the application root, not /dashboard", async () => {

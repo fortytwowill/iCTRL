@@ -301,7 +301,16 @@ export function LogPeriodPicker({
             minDate={minDate}
             maxDate={maxDate}
             numberOfColumns={wide ? 2 : 1}
+            // Without this a second tap on the start day is read as "clear the
+            // range", so a one-day period could not be picked from the calendar.
+            allowSingleDateInRange
+            // At 320 px a spaced `md` month grid is 335 px wide and pushed the
+            // page into horizontal scrolling; tight spacing and 4 px of popover
+            // padding bring it to 304 px with 42 px day cells (the widest that
+            // still fits seven columns at that width). Desktop keeps spacing.
             size="md"
+            withCellSpacing={wide}
+            popoverProps={{ styles: { dropdown: { padding: wide ? undefined : 4 } } }}
           />
 
           <VisuallyHidden aria-live="polite">
