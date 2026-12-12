@@ -47,11 +47,17 @@ export function TransactionLogEditDialog({
 
   const [projectId, setProjectId] = useState("");
   const [createdAtLocal, setCreatedAtLocal] = useState("");
+  // The input holds minutes, the stored instant has seconds: sending it back
+  // unchanged rewrote created_at to :00, so a project-only edit moved the
+  // timestamp by up to a minute. Only a value the user actually typed is sent.
+  const [initialCreatedAt, setInitialCreatedAt] = useState("");
 
   useEffect(() => {
     if (log && open) {
       setProjectId(log.project_id || "");
-      setCreatedAtLocal(toLocalDateTimeInput(log.created_at));
+      const local = toLocalDateTimeInput(log.created_at);
+      setCreatedAtLocal(local);
+      setInitialCreatedAt(local);
     }
   }, [log, open]);
 
@@ -74,7 +80,7 @@ export function TransactionLogEditDialog({
     await updateTransactionLog.mutateAsync({
       id: log.id,
       project_id: projectId || null,
-      created_at: createdAt.toISOString(),
+      ...(createdAtLocal === initialCreatedAt ? {} : { created_at: createdAt.toISOString() }),
     });
 
     onOpenChange(false);
