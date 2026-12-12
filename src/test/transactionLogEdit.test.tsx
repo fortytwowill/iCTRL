@@ -53,10 +53,21 @@ describe("the transaction log edit dialog", () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
 
     const payload = mutateAsync.mock.calls[0][0];
-    expect(Object.keys(payload).sort()).toEqual(["created_at", "id", "project_id"]);
+    expect(Object.keys(payload).sort()).toEqual(["id", "project_id"]);
     expect(payload).not.toHaveProperty("quantity");
     expect(payload).not.toHaveProperty("item_code");
     expect(payload).not.toHaveProperty("entry_type");
+  });
+
+  it("leaves the stored instant alone when the timestamp was not edited", async () => {
+    // The input holds minutes, the row holds seconds (…:22.000Z): echoing the
+    // field back rewrote created_at to :00 on every project-only edit.
+    renderDialog();
+
+    fireEvent.submit(screen.getByRole("button", { name: /Save Changes/i }).closest("form")!);
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty("created_at");
   });
 
   it("shows the immutable fields as context rather than inputs", () => {
