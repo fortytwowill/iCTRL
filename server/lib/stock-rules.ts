@@ -90,11 +90,23 @@ export function alertRulesFrom(raw: Record<string, unknown>): AlertRules {
 
 const LABEL_MAX = 80;
 
+/**
+ * A subject is a header line, and RFC 5322 caps a line at 998 octets; strict
+ * SMTP servers reject anything longer, dropping the alert. Nodemailer only
+ * folds at whitespace, so an unbroken long item code stays on one line.
+ * 120 code points is at most 480 octets and stays readable in a client.
+ */
+const SUBJECT_MAX = 120;
+
+/** Cuts to `max` code points, so a surrogate pair (an emoji) is never halved. */
+function truncate(value: string, max: number): string {
+  const points = Array.from(value);
+  return points.length <= max ? value : `${points.slice(0, max - 3).join("")}...`;
+}
+
 export function alertLines(change: StockChange, thresholds: AbcThresholds): AlertLine[] {
   const { itemCode, description, before, after, movement } = change;
-  const label = description
-    ? `${itemCode} ${description.length > LABEL_MAX ? `${description.slice(0, LABEL_MAX - 3)}...` : description}`
-    : itemCode;
+  const label = description ? `${itemCode} ${truncate(description, LABEL_MAX)}` : itemCode;
   const lines: AlertLine[] = [];
 
   if (before === null && after) {
@@ -154,7 +166,9 @@ export function smsBody(lines: string[]): string {
 }
 
 export function emailSubject(lines: string[]): string {
-  return lines.length === 1 ? `iCTRL alert: ${lines[0]}` : `iCTRL alert: ${lines.length} inventory events`;
+  return lines.length === 1
+    ? truncate(`iCTRL alert: ${lines[0]}`, SUBJECT_MAX)
+    : `iCTRL alert: ${lines.length} inventory events`;
 }
 
 export function emailText(lines: string[]): string {
