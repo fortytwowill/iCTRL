@@ -9,6 +9,7 @@ import { authClient } from '@/lib/authClient';
 import { getSafeInternalPath, getSafePathFromLocation } from '@/lib/authNavigation';
 import { passwordLengthBreach, signInPasswordBreach } from '@/lib/passwordPolicy';
 import { PasswordResetForm } from '@/components/auth/PasswordResetForm';
+import { PasswordRules } from '@/components/auth/PasswordRules';
 
 export default function Login() {
   // Sign in through the context, not `authClient` directly: the context's
@@ -285,6 +286,8 @@ export default function Login() {
                 label="Password"
                 placeholder="Create a password"
                 {...signUpForm.getInputProps('password')}
+                description={<PasswordRules value={signUpForm.values.password} lengthOnly />}
+                inputWrapperOrder={["label", "input", "description", "error"]}
               />
               <Button type="submit" loading={isLoading}>Create Account</Button>
             </Stack>

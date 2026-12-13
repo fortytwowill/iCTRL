@@ -18,6 +18,7 @@ import { useForm } from '@mantine/form';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BrandMark } from '@/components/common/BrandMark';
 import { LoadingScreen } from '@/components/common/LoadingScreen';
+import { PasswordRules } from '@/components/auth/PasswordRules';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/contexts/AuthContext';
 import { getLoginMode } from '@/lib/authNavigation';
@@ -246,6 +247,8 @@ export default function AcceptInvitation() {
                     label="Password"
                     placeholder="Create a password"
                     {...signUpForm.getInputProps('password')}
+                    description={<PasswordRules value={signUpForm.values.password} lengthOnly />}
+                    inputWrapperOrder={["label", "input", "description", "error"]}
                   />
                   <Button type="submit" loading={isSubmitting}>
                     Create Account and Join
