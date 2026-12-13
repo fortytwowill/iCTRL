@@ -277,8 +277,6 @@ export default function Dashboard() {
     [paginatedItems, selectedItemCodes],
   );
 
-  // locationFilter used to be missing here, so filtering by location while on
-  // page 3 left the user on an out-of-range page of the new, shorter list.
   // The table is min 1100 px wide, so it overflows even at 1024. The cue has to
   // follow the real overflow rather than a breakpoint, and sit above the table
   // where a user meets the clipped edge.
@@ -294,6 +292,9 @@ export default function Dashboard() {
     observer.observe(el);
     return () => observer.disconnect();
   }, [viewMode, paginatedItems, pageSize, selectionMode]);
+
+  // locationFilter used to be missing here, so filtering by location while on
+  // page 3 left the user on an out-of-range page of the new, shorter list.
 
   useEffect(() => {
     setCurrentPage(1);
