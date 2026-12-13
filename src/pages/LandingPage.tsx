@@ -158,7 +158,6 @@ export default function LandingPage() {
           position="right"
           size={256}
           padding="md"
-          withCloseButton={false}
         >
           <Stack gap="sm" mt="md">
             <Flex align="center" justify="space-between" px="sm" pb="xs">

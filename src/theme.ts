@@ -1,4 +1,4 @@
-import { Card, Modal, createTheme } from '@mantine/core';
+import { Card, Drawer, Modal, createTheme } from '@mantine/core';
 import surfaces from './components/ui/surfaces.module.css';
 
 /**
@@ -39,11 +39,14 @@ export const theme = createTheme({
  },
  // An icon-only close button has no text, and Mantine ships no default
  // aria-label; set it once here instead of on every one of the app's modals.
- Modal: {
- defaultProps: {
- closeButtonProps: { 'aria-label': 'Close' },
- },
- },
+ Modal: Modal.extend({
+ defaultProps: { closeButtonProps: { 'aria-label': 'Close' } },
+ }),
+ // The landing drawer is the only Drawer; it keeps its close button so the
+ // open drawer has a named, focusable way out besides Escape.
+ Drawer: Drawer.extend({
+ defaultProps: { closeButtonProps: { 'aria-label': 'Close' } },
+ }),
  Card: Card.extend({
  defaultProps: {
  radius: 'md',
