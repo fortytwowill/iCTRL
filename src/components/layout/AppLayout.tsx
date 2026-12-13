@@ -229,7 +229,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   return (
     <AppShell
       header={{ height: 60 }}
-      navbar={{ width: 300, breakpoint: "sm", collapsed: { desktop: true, mobile: !mobileOpened } }}
+      navbar={{ width: 300, breakpoint: "md", collapsed: { desktop: true, mobile: !mobileOpened } }}
       padding="md"
     >
       <AppShell.Header>
@@ -238,7 +238,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             <Burger
               opened={mobileOpened}
               onClick={toggleMobile}
-              hiddenFrom="sm"
+              hiddenFrom="md"
               size="sm"
               aria-label={mobileOpened ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={mobileOpened}
@@ -249,7 +249,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             </Link>
           </Group>
 
-          <Group visibleFrom="sm" gap="xs">
+          <Group visibleFrom="md" gap="xs">
             {renderDesktopNav()}
             <ThemeToggle />
             
@@ -293,12 +293,12 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       </AppShell.Navbar>
 
       <AppShell.Main>
-        <Box key={location.pathname} className={motionClasses.pageEnter} pb={{ base: 80, sm: 0 }}>
+        <Box key={location.pathname} className={motionClasses.pageEnter} pb={{ base: 80, md: 0 }}>
           {children ?? <Outlet />}
         </Box>
         
         <Box
-          hiddenFrom="sm"
+          hiddenFrom="md"
           pos="fixed"
           bottom={0}
           left={0}

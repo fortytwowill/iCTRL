@@ -28,6 +28,7 @@ import {
   Group,
   Stack,
   Flex,
+  SimpleGrid,
   ActionIcon,
   Box,
 } from "@mantine/core";
@@ -821,13 +822,7 @@ export default function Dashboard() {
       </Flex>
       <LowStockBanner />
 
-      <div
-        style={{
-          display: "grid",
-          gap: "var(--mantine-spacing-md)",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-        }}
-      >
+      <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md">
         <Card withBorder padding="md" radius="md">
           <Group justify="space-between" mb="xs">
             <Text fz="sm" fw={500} c="dimmed">
@@ -912,12 +907,12 @@ export default function Dashboard() {
           </Skeleton>
         </Card>
 
-      </div>
+      </SimpleGrid>
 
       <Flex
-        direction={{ base: "column", sm: "row" }}
+        direction={{ base: "column", md: "row" }}
         gap="md"
-        align={{ base: "stretch", sm: "center" }}
+        align={{ base: "stretch", md: "center" }}
       >
         <TextInput
           placeholder="Search by item code, vendor name/code, description, category, ABC, quantity..."
