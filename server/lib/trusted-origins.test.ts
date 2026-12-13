@@ -11,7 +11,7 @@ import {
  * with `credentials: true`, tells the browser the response may be read. On a
  * cookie-authenticated API that lets another site drive it as the signed-in
  * user. The previous configuration fell back to exactly that whenever
- * BETTER_AUTH_TRUSTED_ORIGINS was unset, which is the shipped docker-compose
+ * BETTER_AUTH_TRUSTED_ORIGINS was unset, which is the shipped Compose
  * case, and the comment above it described the opposite intent.
  *
  * The resolver must therefore never be able to produce a reflect-anything

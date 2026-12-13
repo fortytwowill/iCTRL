@@ -6,10 +6,10 @@ Run iCTRL locally for development.
 
 - Bun 1.4.5 or newer (the repository pins `bun@1.4.5` via `packageManager`)
 - Node.js 24 or newer, for `bun run test` only: Vitest's module mocking does not work on the Bun runtime
-- PostgreSQL 19, reachable from your machine (the version Docker Compose and CI run; older majors are untested)
+- PostgreSQL 19, reachable from your machine (the version the Compose file and CI run; older majors are untested)
 - An SMTP server or a Resend API key, if you want password reset and magic-link sign-in to deliver mail. For local work, a catcher such as Mailpit on `smtp://localhost:1025` is enough.
 
-Docker is an alternative to installing Postgres yourself — see [DEPLOYMENT.md](DEPLOYMENT.md).
+[Kiri](https://runkiri.com) is an alternative to installing Postgres yourself — see [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Install
 
