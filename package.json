@@ -25,7 +25,7 @@
     "visual:report": "bun --bun playwright show-report"
   },
   "dependencies": {
-    "@better-auth/core": "^1.7.28",
+    "@better-auth/core": "^1.7.30",
     "@mantine/core": "^9.9.1",
     "@mantine/dates": "^9.9.1",
     "@mantine/form": "^9.9.1",
