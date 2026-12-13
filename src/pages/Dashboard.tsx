@@ -847,7 +847,7 @@ export default function Dashboard() {
           </Skeleton>
         </Card>
 
-        <Card withBorder padding="md" radius="md">
+        <Card withBorder padding="md" radius="md" className={statsStyles.wide}>
           <Group justify="space-between" mb="xs">
             <Text fz="sm" fw={500} c="dimmed">
               Stock Warnings

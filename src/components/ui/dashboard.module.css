@@ -1,6 +1,7 @@
 /*
  * Stat strip above the table. Below the `xs` breakpoint (36em) a stacked grid
- * cost ~450 px of a phone screen; a single scrollable row keeps it under 120.
+ * cost ~450 px of a phone screen and hid the lower cards, so narrow screens
+ * get a compact two-column grid with the two-part warnings card full width.
  */
 
 .stats {
@@ -11,15 +12,15 @@
 
 @media (max-width: 35.99em) {
   .stats {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    -webkit-overflow-scrolling: touch;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .stats > * {
-    flex: 0 0 220px;
-    scroll-snap-align: start;
+    padding: var(--mantine-spacing-sm);
+  }
+
+  .wide {
+    grid-column: 1 / -1;
   }
 }
 
