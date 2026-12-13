@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, lazy, useEffect, useRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Routes, Route, Navigate, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { LoadingScreen } from "@/components/common/LoadingScreen";
@@ -58,8 +58,14 @@ const queryClient = new QueryClient({
 function ScrollToTop() {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
+  const previousPath = useRef(pathname);
   useEffect(() => {
-    if (navigationType !== "POP") window.scrollTo(0, 0);
+    // Only a new page resets: the dashboard writes its stock filter into the
+    // query string with replace, and jumping to the top there would lose the
+    // row the user was looking at.
+    const pathChanged = previousPath.current !== pathname;
+    previousPath.current = pathname;
+    if (pathChanged && navigationType !== "POP") window.scrollTo(0, 0);
   }, [pathname, navigationType]);
   return null;
 }
