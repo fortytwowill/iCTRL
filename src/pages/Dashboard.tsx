@@ -901,7 +901,7 @@ export default function Dashboard() {
             search ? (
               <ActionIcon
                 variant="subtle"
-                size="sm"
+                size="md"
                 onClick={() => setSearch("")}
                 aria-label="Clear search"
               >
@@ -919,6 +919,7 @@ export default function Dashboard() {
             data={categoryData}
             placeholder="Category"
             clearable
+            clearButtonProps={{ size: "md" }}
             style={{ width: FILTER_SELECT_WIDTHS.category }}
           />
           <Select
@@ -927,6 +928,7 @@ export default function Dashboard() {
             data={abcData}
             placeholder="ABC"
             clearable
+            clearButtonProps={{ size: "md" }}
             style={{ width: FILTER_SELECT_WIDTHS.abc }}
           />
           <Select
@@ -935,6 +937,7 @@ export default function Dashboard() {
             data={stockData}
             placeholder="Stock"
             clearable
+            clearButtonProps={{ size: "md" }}
             style={{ width: FILTER_SELECT_WIDTHS.stock }}
           />
           <Select
@@ -943,6 +946,7 @@ export default function Dashboard() {
             data={locationData}
             placeholder="Location"
             clearable
+            clearButtonProps={{ size: "md" }}
             style={{ width: FILTER_SELECT_WIDTHS.location }}
           />
 

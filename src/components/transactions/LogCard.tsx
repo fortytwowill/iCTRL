@@ -51,7 +51,7 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
                   {format(new Date(log.created_at), "MMM d, yyyy h:mm a")}
                 </Text>
                 {onEdit && (
-                  <Button variant="default" size="compact-xs" onClick={onEdit} leftSection={<Pencil size={14} />}>
+                  <Button variant="default" size="compact-sm" onClick={onEdit} leftSection={<Pencil size={14} />}>
                     Edit
                   </Button>
                 )}

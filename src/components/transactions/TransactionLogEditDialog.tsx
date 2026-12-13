@@ -151,6 +151,7 @@ export function TransactionLogEditDialog({
             data={projects?.map((p) => ({ value: p.project_id, label: p.project_name })) || []}
             searchable
             clearable
+            clearButtonProps={{ size: "md" }}
             required={isProjectEditable}
             disabled={!isProjectEditable}
             description={
