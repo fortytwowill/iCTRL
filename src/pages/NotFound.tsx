@@ -4,8 +4,10 @@ import { Button, Center, Code, Group, Stack, Text, Title } from "@mantine/core";
 import { BrandStateMark } from "@/components/common/BrandMark";
 import { BRAND_GRADIENT } from "@/theme";
 import motionClasses from "@/components/ui/motion.module.css";
+import { useTranslation } from "react-i18next";
 
 const NotFound = () => {
+  const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -26,20 +28,19 @@ const NotFound = () => {
           404
         </Text>
         <Title order={1} size="h3">
-          Page not found
+          {t("notFound.title")}
         </Title>
         <Text c="dimmed">
-          Nothing is stored at <Code style={{ wordBreak: "break-all" }}>{location.pathname}</Code>. The link
-          may be out of date, or the page may have moved.
+          {t("notFound.messageBefore")} <Code style={{ wordBreak: "break-all" }}>{location.pathname}</Code>{t("notFound.messageAfter")}
         </Text>
         <Group justify="center" gap="sm" mt="xs">
           {canGoBack && (
             <Button variant="default" size="md" onClick={() => navigate(-1)}>
-              Go back
+              {t("notFound.goBack")}
             </Button>
           )}
           <Button component={Link} to="/" size="md">
-            Back to home
+            {t("notFound.backToHome")}
           </Button>
         </Group>
       </Stack>

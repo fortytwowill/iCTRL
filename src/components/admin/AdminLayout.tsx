@@ -5,6 +5,7 @@ import {
   AppShell, Burger, Group, Text, NavLink as MantineNavLink, Box, Button,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
+import { useTranslation } from "react-i18next";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BRAND_GRADIENT } from "@/theme";
 
@@ -13,13 +14,14 @@ interface AdminLayoutProps {
 }
 
 export function AdminLayout({ children }: AdminLayoutProps) {
+  const { t } = useTranslation();
   const location = useLocation();
   const [opened, { toggle }] = useDisclosure();
 
   // Statistics and Admins were listed here but src/pages/admin/ is empty, so
   // both links led to the 404 screen. They return when the pages do.
   const navItems = [
-    { label: "Accounts", href: "/admin/accounts", icon: Users },
+    { label: t("nav.accounts"), href: "/admin/accounts", icon: Users },
   ];
 
   return (
@@ -36,18 +38,18 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               onClick={toggle}
               hiddenFrom="sm"
               size="sm"
-              aria-label={opened ? "Close navigation menu" : "Open navigation menu"}
+              aria-label={opened ? t("nav.closeNav") : t("nav.openNav")}
               aria-expanded={opened}
             />
             <Text size="lg" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
-              Admin Panel
+              {t("nav.adminPanel")}
             </Text>
           </Group>
 
           <Group visibleFrom="sm" gap="md">
             <ThemeToggle />
             <Button component={Link} to="/" variant="outline" size="xs">
-              Exit Admin
+              {t("nav.exitAdmin")}
             </Button>
           </Group>
         </Group>
@@ -76,7 +78,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           <MantineNavLink
             component={Link}
             to="/"
-            label="Back to App"
+            label={t("nav.backToApp")}
             leftSection={<LogOut size={18} />}
             color="red"
             variant="light"

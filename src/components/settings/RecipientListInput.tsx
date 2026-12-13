@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Plus, X } from "lucide-react";
 import { ActionIcon, Button, Group, Stack, Text, TextInput } from "@mantine/core";
 import surfaces from "@/components/ui/surfaces.module.css";
@@ -36,6 +37,7 @@ export function RecipientListInput({
   error,
   disabled,
 }: RecipientListInputProps) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState("");
   const [draftError, setDraftError] = useState<string | null>(null);
 
@@ -50,8 +52,12 @@ export function RecipientListInput({
     if (!entry) return;
     const problem =
       validate(entry) ??
-      (values.some((v) => v.toLowerCase() === entry.toLowerCase()) ? "Already added." : null) ??
-      (values.length >= MAX_ALERT_RECIPIENTS ? `At most ${MAX_ALERT_RECIPIENTS} recipients.` : null);
+      (values.some((v) => v.toLowerCase() === entry.toLowerCase())
+        ? t("configuration.recipients.alreadyAdded")
+        : null) ??
+      (values.length >= MAX_ALERT_RECIPIENTS
+        ? t("configuration.recipients.atMostRecipients", { max: MAX_ALERT_RECIPIENTS })
+        : null);
     if (problem) {
       setDraftError(problem);
       return;
@@ -87,18 +93,18 @@ export function RecipientListInput({
             disabled={disabled || draft.trim() === ""}
             leftSection={<Plus size={14} />}
           >
-            Add
+            {t("configuration.recipients.add")}
           </Button>
         }
       />
       {draft.trim() !== "" && !draftError && (
         <Text size="xs" c="dimmed">
-          Press Add to include it in the list.
+          {t("configuration.recipients.pressAddHint")}
         </Text>
       )}
 
       {values.length === 0 ? (
-        <Text size="xs" c="dimmed">None added.</Text>
+        <Text size="xs" c="dimmed">{t("configuration.recipients.noneAdded")}</Text>
       ) : (
         <Stack gap={4} role="list">
           {values.map((entry) => (
@@ -108,7 +114,7 @@ export function RecipientListInput({
                 variant="subtle"
                 color="gray"
                 size="sm"
-                aria-label={`Remove ${entry}`}
+                aria-label={t("configuration.recipients.removeEntry", { entry })}
                 onClick={() => remove(entry)}
                 className={surfaces.touchTarget}
                 disabled={disabled}

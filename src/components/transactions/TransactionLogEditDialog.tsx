@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Save } from "lucide-react";
 import { Alert, Button, Group, Modal, Select, Stack, Text, TextInput } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 import { TransactionLog, entryTypeInfo } from "@/types/inventory";
 import { useProjects, useUpdateTransactionLog } from "@/hooks/useInventory";
 
@@ -42,6 +43,7 @@ export function TransactionLogEditDialog({
   log,
   projectLabel,
 }: TransactionLogEditDialogProps) {
+  const { t } = useTranslation();
   const { data: projects } = useProjects();
   const updateTransactionLog = useUpdateTransactionLog();
 
@@ -86,20 +88,27 @@ export function TransactionLogEditDialog({
     onOpenChange(false);
   };
 
+  const entryTypeLabel: Record<string, string> = {
+    added_item: t("logs.entryTypes.added_item"),
+    restock: t("logs.entryTypes.restock"),
+    return: t("logs.entryTypes.return"),
+    checkout: t("logs.entryTypes.checkout"),
+    adjustment_in: t("logs.entryTypes.adjustment_in"),
+    adjustment_out: t("logs.entryTypes.adjustment_out"),
+  };
+
   return (
-    <Modal opened={open} onClose={() => onOpenChange(false)} title="Edit Transaction Log" size="lg">
+    <Modal opened={open} onClose={() => onOpenChange(false)} title={t("logs.editTransactionLog")} size="lg">
       <form onSubmit={handleSubmit}>
         <Stack gap="md">
           <Alert color="blue" variant="light">
-            The quantity, item and entry type of a recorded movement cannot be
-            changed: stock on hand is calculated from this log. To correct a
-            quantity, record a compensating movement — a return or a restock.
+            {t("logs.editLogNotice")}
           </Alert>
 
           <Group grow align="flex-start">
             <div>
               <Text size="xs" c="dimmed">
-                Item
+                {t("logs.item")}
               </Text>
               <Text size="sm" fw={500}>
                 {log.item_code}
@@ -108,7 +117,7 @@ export function TransactionLogEditDialog({
             </div>
             <div>
               <Text size="xs" c="dimmed">
-                Category
+                {t("logs.category")}
               </Text>
               <Text size="sm" fw={500}>
                 {log.items?.category || "—"}
@@ -119,7 +128,7 @@ export function TransactionLogEditDialog({
           <Group grow align="flex-start">
             <div>
               <Text size="xs" c="dimmed">
-                Quantity
+                {t("logs.quantity")}
               </Text>
               <Text size="sm" fw={500}>
                 {log.quantity}
@@ -127,16 +136,16 @@ export function TransactionLogEditDialog({
             </div>
             <div>
               <Text size="xs" c="dimmed">
-                Entry Type
+                {t("logs.entryType")}
               </Text>
               <Text size="sm" fw={500}>
-                {entryTypeInfo(log.entry_type)?.label ?? log.entry_type}
+                {entryTypeLabel[log.entry_type] ?? log.entry_type}
               </Text>
             </div>
           </Group>
 
           <TextInput
-            label="Created At"
+            label={t("logs.createdAt")}
             type="datetime-local"
             value={createdAtLocal}
             onChange={(e) => setCreatedAtLocal(e.target.value)}
@@ -145,7 +154,7 @@ export function TransactionLogEditDialog({
 
           <Select
             // `required` renders the asterisk; adding one here printed "Projects * *".
-            label={projectLabel || "Project"}
+            label={projectLabel || t("logs.projectFallback")}
             value={projectId || null}
             onChange={(v) => setProjectId(v || "")}
             data={projects?.map((p) => ({ value: p.project_id, label: p.project_name })) || []}
@@ -157,16 +166,16 @@ export function TransactionLogEditDialog({
             description={
               isProjectEditable
                 ? undefined
-                : "Only a checkout or a return is assigned to a project."
+                : t("logs.onlyCheckoutReturnProject")
             }
           />
 
           <Group justify="flex-end" gap="sm" mt="md">
             <Button variant="default" type="button" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" loading={updateTransactionLog.isPending} leftSection={<Save size={16} />}>
-              Save Changes
+              {t("logs.saveChanges")}
             </Button>
           </Group>
         </Stack>

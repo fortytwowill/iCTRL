@@ -1,12 +1,13 @@
 import * as React from 'react';
+import { useTranslation } from 'react-i18next';
 import { format, parseISO, setMonth, setYear } from 'date-fns';
+import { de, fr } from 'date-fns/locale';
 import { CalendarIcon } from 'lucide-react';
 
  import { Button, Select, Modal, TextInput, Stack, Group, Text, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import surfaces from '@/components/ui/surfaces.module.css';
 import {
-  formatLogDayRange,
   getLogPeriodYearRange,
   isLogDayWithinYears,
   LogDateBounds,
@@ -15,10 +16,10 @@ import {
 } from '@/lib/logPeriod';
  import { DatePickerInput } from '@mantine/dates';
 
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
+const MONTH_KEYS = [
+  'january', 'february', 'march', 'april', 'may', 'june',
+  'july', 'august', 'september', 'october', 'november', 'december',
+] as const;
 
 type LogPeriodPickerProps = {
   value: LogPeriod | undefined;
@@ -37,6 +38,13 @@ export function LogPeriodPicker({
   error,
   onRetry,
 }: LogPeriodPickerProps) {
+  const { t, i18n } = useTranslation();
+  const dateLocale = i18n.language.startsWith('fr') ? fr : i18n.language.startsWith('de') ? de : undefined;
+  const formatDayRange = (startDate: string, endDate: string) => {
+    const start = format(parseISO(startDate), 'MMM d, yyyy', { locale: dateLocale });
+    if (startDate === endDate) return start;
+    return `${start} – ${format(parseISO(endDate), 'MMM d, yyyy', { locale: dateLocale })}`;
+  };
   const [open, setOpen] = React.useState(false);
   const [draftStart, setDraftStart] = React.useState<string>('');
   const [draftEnd, setDraftEnd] = React.useState<string>('');
@@ -168,11 +176,11 @@ export function LogPeriodPicker({
     const start = parseLogDate(draftStart);
     const end = parseLogDate(draftEnd);
     if (!start || !end) {
-      setApplyError('Select a valid start and end date.');
+      setApplyError(t('logs.selectValidDates'));
       return;
     }
     if (end < start) {
-      setApplyError('End date must be on or after start date.');
+      setApplyError(t('logs.endBeforeStart'));
       return;
     }
     if (!isLogDayWithinYears(draftStart, yearRange) || !isLogDayWithinYears(draftEnd, yearRange)) {
@@ -189,14 +197,16 @@ export function LogPeriodPicker({
   };
 
   const triggerLabel = value
-    ? `Period: ${formatLogDayRange(value.startDate, value.endDate)}`
-    : 'Period: All dates';
+    ? t('logs.periodRange', { range: formatDayRange(value.startDate, value.endDate) })
+    : t('logs.periodAllDates');
 
   const availabilityLabel = bounds
-    ? `Available records: ${formatLogDayRange(
-        format(parseISO(bounds.earliest), 'yyyy-MM-dd'),
-        format(parseISO(bounds.latest), 'yyyy-MM-dd'),
-      )}`
+    ? t('logs.availableRecords', {
+        range: formatDayRange(
+          format(parseISO(bounds.earliest), 'yyyy-MM-dd'),
+          format(parseISO(bounds.latest), 'yyyy-MM-dd'),
+        ),
+      })
     : null;
 
   const startValid = parseLogDate(draftStart);
@@ -208,13 +218,18 @@ export function LogPeriodPicker({
   // the message on the same render. The text inputs used to validate the date
   // FORMAT only, so a date outside the declared min/max — 0001-01-01, say —
   // was accepted and left Apply enabled.
-  const outOfRangeMessage = `Dates must be between ${format(parseISO(minSelectableDay), 'MMM d, yyyy')} and ${format(parseISO(maxSelectableDay), 'MMM d, yyyy')}.`;
+  const outOfRangeMessage = t('logs.datesBetween', {
+    start: format(parseISO(minSelectableDay), 'MMM d, yyyy', { locale: dateLocale }),
+    end: format(parseISO(maxSelectableDay), 'MMM d, yyyy', { locale: dateLocale }),
+  });
   const validationError =
     startOutOfRange || endOutOfRange
       ? outOfRangeMessage
       : startValid && endValid && endValid < startValid
-      ? 'End date must be on or after start date.'
+      ? t('logs.endBeforeStart')
       : null;
+
+  const monthNames = MONTH_KEYS.map((key) => t(`logs.months.${key}`));
 
   const shownError = validationError ?? applyError;
   const isApplyDisabled =
@@ -238,26 +253,26 @@ export function LogPeriodPicker({
         <CalendarIcon size={16} style={{ marginRight: 8 }} />
         {triggerLabel}
       </Button>
-      <Modal opened={open} onClose={() => setOpen(false)} title="Choose period" size={wide ? "xl" : "md"}>
+      <Modal opened={open} onClose={() => setOpen(false)} title={t('logs.choosePeriod')} size={wide ? "xl" : "md"}>
         <Stack gap="md">
           {isLoading ? (
-            <Text size="sm" c="dimmed">Loading available dates…</Text>
+            <Text size="sm" c="dimmed">{t('logs.loadingAvailableDates')}</Text>
           ) : error ? (
             <Stack gap="xs">
-              <Text size="sm" c="red">Couldn't load available dates.</Text>
+              <Text size="sm" c="red">{t('logs.loadDatesFailed')}</Text>
               <Button variant="default" size="xs" onClick={onRetry} className={surfaces.touchTarget}>
-                Retry
+                {t('logs.retry')}
               </Button>
             </Stack>
           ) : !bounds ? (
-            <Text size="sm" c="dimmed">No logs available for the current filters.</Text>
+            <Text size="sm" c="dimmed">{t('logs.noLogsAvailable')}</Text>
           ) : (
             <Text size="sm" c="dimmed">{availabilityLabel}</Text>
           )}
 
           <Group grow>
             <TextInput
-              label="Start date"
+              label={t('logs.startDate')}
               type="date"
               value={draftStart}
               onChange={handleStartChange}
@@ -267,7 +282,7 @@ export function LogPeriodPicker({
               error={(!!applyError && !draftStart) || startOutOfRange}
             />
             <TextInput
-              label="End date"
+              label={t('logs.endDate')}
               type="date"
               value={draftEnd}
               onChange={handleEndChange}
@@ -290,16 +305,16 @@ export function LogPeriodPicker({
               to move until then. */}
           <Group grow>
             <Select
-              label="Jump to month"
-              placeholder="Month"
+              label={t('logs.jumpToMonth')}
+              placeholder={t('logs.month')}
               disabled={!draftMonth}
               value={draftMonth ? String(draftMonth.getMonth()) : null}
               onChange={handleMonthJump}
-              data={MONTH_NAMES.map((name, index) => ({ value: String(index), label: name }))}
+              data={monthNames.map((name, index) => ({ value: String(index), label: name }))}
             />
             <Select
-              label="Jump to year"
-              placeholder="Year"
+              label={t('logs.jumpToYear')}
+              placeholder={t('logs.year')}
               disabled={!draftMonth}
               value={draftMonth ? String(draftMonth.getFullYear()) : null}
               onChange={handleYearJump}
@@ -309,8 +324,8 @@ export function LogPeriodPicker({
 
           <DatePickerInput
             type="range"
-            label="Calendar"
-            placeholder="Pick dates range"
+            label={t('logs.calendar')}
+            placeholder={t('logs.pickDatesRange')}
             value={draftRange}
             onChange={(val) => handleRangeChange([toDate(val[0]), toDate(val[1])])}
             date={draftMonth}
@@ -322,14 +337,14 @@ export function LogPeriodPicker({
             // range", so a one-day period could not be picked from the calendar.
             allowSingleDateInRange
             ariaLabels={{
-              previousMonth: 'Previous month',
-              nextMonth: 'Next month',
-              previousYear: 'Previous year',
-              nextYear: 'Next year',
-              previousDecade: 'Previous decade',
-              nextDecade: 'Next decade',
-              monthLevelControl: 'Change to year view',
-              yearLevelControl: 'Change to decade view',
+              previousMonth: t('logs.previousMonth'),
+              nextMonth: t('logs.nextMonth'),
+              previousYear: t('logs.previousYear'),
+              nextYear: t('logs.nextYear'),
+              previousDecade: t('logs.previousDecade'),
+              nextDecade: t('logs.nextDecade'),
+              monthLevelControl: t('logs.monthLevelControl'),
+              yearLevelControl: t('logs.yearLevelControl'),
             }}
             // At 320 px a spaced `md` month grid is 335 px wide and pushed the
             // page into horizontal scrolling; tight spacing and 4 px of popover
@@ -342,21 +357,26 @@ export function LogPeriodPicker({
 
           <VisuallyHidden aria-live="polite">
             {draftRange[0] && draftRange[1]
-              ? `Selected period: ${format(draftRange[0], 'MMM d, yyyy')} to ${format(draftRange[1], 'MMM d, yyyy')}`
+              ? t('logs.selectedPeriod', {
+                  start: format(draftRange[0], 'MMM d, yyyy', { locale: dateLocale }),
+                  end: format(draftRange[1], 'MMM d, yyyy', { locale: dateLocale }),
+                })
               : draftRange[0]
-              ? `Start date selected: ${format(draftRange[0], 'MMM d, yyyy')}. Select end date.`
-              : 'No dates selected.'}
+              ? t('logs.startDateSelected', {
+                  date: format(draftRange[0], 'MMM d, yyyy', { locale: dateLocale }),
+                })
+              : t('logs.noDatesSelected')}
           </VisuallyHidden>
 
           <Group justify="flex-end" gap="xs" mt="md">
             <Button variant="default" onClick={handleAllDates}>
-              All dates
+              {t('logs.allDates')}
             </Button>
             <Button variant="default" onClick={() => setOpen(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button onClick={handleApply} disabled={isApplyDisabled}>
-              Apply period
+              {t('logs.applyPeriod')}
             </Button>
           </Group>
         </Stack>

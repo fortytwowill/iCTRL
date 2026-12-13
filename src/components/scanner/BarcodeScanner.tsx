@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Camera, CameraOff, Keyboard } from "lucide-react";
 import { Button, TextInput, Text, Stack, Group, Flex, Combobox, useCombobox } from "@mantine/core";
@@ -33,6 +34,7 @@ function ScannerContainer({
   onError: (error: string) => void;
   onStarted?: () => void;
 }) {
+  const { t: translate } = useTranslation();
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const targetIdRef = useRef(makeScannerId());
   const [isScanning, setIsScanning] = useState(false);
@@ -87,7 +89,7 @@ function ScannerContainer({
         }
       } catch (error) {
         console.error("Scanner error:", error);
-        if (alive) onErrorRef.current("Camera access denied or unavailable");
+        if (alive) onErrorRef.current(translate("scanner.cameraAccessDenied"));
       }
     };
 
@@ -144,7 +146,7 @@ function ScannerContainer({
         <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "var(--mantine-color-gray-light-hover)" }}>
           <div style={{ textAlign: "center" }}>
             <Camera size={48} style={{ margin: "0 auto 8px", color: "var(--mantine-color-dimmed)" }} />
-            <Text size="sm" c="dimmed">Starting camera...</Text>
+            <Text size="sm" c="dimmed">{translate("scanner.startingCamera")}</Text>
           </div>
         </div>
       )}
@@ -160,9 +162,11 @@ export function BarcodeScanner({
   onScan,
   isActive,
   onCameraActivated,
-  placeholder = "Scan or enter code...",
+  placeholder,
   className,
 }: BarcodeScannerProps) {
+  const { t } = useTranslation();
+  const placeholderText = placeholder ?? t("scanner.scanOrEnterCode");
   const [useCamera, setUseCamera] = useState(true);
   const [manualCode, setManualCode] = useState("");
   const [scannerError, setScannerError] = useState<string | null>(null);
@@ -254,7 +258,7 @@ export function BarcodeScanner({
               <CameraOff size={48} style={{ margin: "0 auto 8px", color: "var(--mantine-color-red-filled)" }} />
               <Text size="sm" c="red">{scannerError}</Text>
               <Button variant="default" size="compact-sm" onClick={activateManual} mt="md" className={surfaces.touchTarget}>
-                Use Manual Entry
+                {t("scanner.useManualEntry")}
               </Button>
             </div>
           </div>
@@ -283,7 +287,7 @@ export function BarcodeScanner({
                 }}
                 onFocus={() => combobox.openDropdown()}
                 onBlur={() => combobox.closeDropdown()}
-                placeholder={placeholder}
+                placeholder={placeholderText}
                 style={{ flex: 1 }}
                 autoFocus
               />
@@ -304,12 +308,12 @@ export function BarcodeScanner({
                     <div style={{ fontSize: 12, color: "var(--mantine-color-dimmed)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</div>
                   </Combobox.Option>
                 ))}
-                {filteredItems.length === 0 && <Combobox.Empty>No items found</Combobox.Empty>}
+                {filteredItems.length === 0 && <Combobox.Empty>{t("scanner.noItemsFound")}</Combobox.Empty>}
               </Combobox.Options>
             </Combobox.Dropdown>
           </Combobox>
           <Button type="submit" disabled={!manualCode.trim()}>
-            Enter
+            {t("scanner.enter")}
           </Button>
         </Flex>
       )}
@@ -317,11 +321,11 @@ export function BarcodeScanner({
       <Group gap="xs">
         <Button variant={useCamera ? "filled" : "default"} size="compact-sm" onClick={activateCamera} className={surfaces.touchTarget} style={{ flex: 1 }}>
           <Camera size={16} style={{ marginRight: 8 }} />
-          Camera
+          {t("scanner.camera")}
         </Button>
         <Button variant={!useCamera ? "filled" : "default"} size="compact-sm" onClick={activateManual} className={surfaces.touchTarget} style={{ flex: 1 }}>
           <Keyboard size={16} style={{ marginRight: 8 }} />
-          Manual
+          {t("scanner.manual")}
         </Button>
       </Group>
     </Stack>

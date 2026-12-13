@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Button, Modal, TextInput, Stack, Text, ScrollArea, Box } from "@mantine/core";
 import { Bot, Send } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useAIAssistant } from "@/hooks/useAIAssistant";
 import { streamAIAnswer, type AIChatMessage } from "@/lib/aiAssistant";
 
@@ -10,6 +11,7 @@ const HISTORY_LIMIT = 20;
 type Message = { role: "user" | "assistant"; text: string };
 
 export function AIAssistant() {
+  const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -78,28 +80,28 @@ export function AIAssistant() {
         onClick={() => setOpened(true)}
         variant="light"
       >
-        AI Assistant
+        {t("misc.aiAssistant")}
       </Button>
 
-      <Modal opened={opened} onClose={handleClose} title="AI Assistant" size="lg">
+      <Modal opened={opened} onClose={handleClose} title={t("misc.aiAssistant")} size="lg">
         <Stack h={400}>
           <ScrollArea flex={1} p="md" bg="var(--mantine-color-body)">
             <Stack gap="md">
               {messages.map((m, i) => (
                 <Box key={i} p="xs" bg={m.role === "user" ? "var(--mantine-primary-color-light)" : "var(--mantine-color-default-hover)"} style={{ borderRadius: "var(--mantine-radius-md)" }}>
                   <Text size="sm" fw={m.role === "user" ? 600 : 400}>
-                    {m.role === "user" ? "You" : "AI"}: {m.text}
+                    {m.role === "user" ? t("misc.you") : t("misc.ai")}: {m.text}
                   </Text>
                 </Box>
               ))}
               {loading && (
-                <Text size="sm" c="dimmed">Thinking…</Text>
+                <Text size="sm" c="dimmed">{t("misc.thinking")}</Text>
               )}
             </Stack>
           </ScrollArea>
 
           <TextInput
-            placeholder="Ask about your inventory..."
+            placeholder={t("misc.askAboutInventory")}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             rightSection={

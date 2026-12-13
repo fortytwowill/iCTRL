@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Building2, Lock, Save, User as UserIcon } from "lucide-react";
 import { Card, Button, TextInput, Text, Title, Stack, Group, Skeleton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
@@ -8,6 +9,7 @@ import { PasswordRules } from "@/components/auth/PasswordRules";
 import LabelFormatSettings from "@/components/profile/LabelFormatSettings";
 
 export default function ProfileSettings() {
+  const { t } = useTranslation();
   const {
     profile,
     organizationName,
@@ -37,13 +39,13 @@ export default function ProfileSettings() {
   const passwordValidationMessage = useMemo(() => {
     if (!newPassword) return "";
     if (currentPassword && currentPassword === newPassword) {
-      return "New password must be different from current password.";
+      return t("profile.passwordsDifferent");
     }
     if (confirmPassword && confirmPassword !== newPassword) {
-      return "Passwords do not match.";
+      return t("profile.passwordsDoNotMatch");
     }
     return "";
-  }, [confirmPassword, currentPassword, newPassword]);
+  }, [confirmPassword, currentPassword, newPassword, t]);
 
   const canChangePassword =
     !isChangingPassword &&
@@ -61,10 +63,10 @@ export default function ProfileSettings() {
     try {
       const { error } = await updateProfileName(trimmedName);
       if (error) {
-        notifications.show({ color: "red", title: "Error", message: error.message });
+        notifications.show({ color: "red", title: t("nav.error"), message: error.message });
         return;
       }
-      notifications.show({ color: "green", title: "Success", message: "Profile updated successfully." });
+      notifications.show({ color: "green", title: t("nav.success"), message: t("profile.profileUpdated") });
     } finally {
       setIsSavingName(false);
     }
@@ -77,14 +79,14 @@ export default function ProfileSettings() {
     try {
       const { error } = await changePassword(currentPassword, newPassword);
       if (error) {
-        notifications.show({ color: "red", title: "Error", message: error.message });
+        notifications.show({ color: "red", title: t("nav.error"), message: error.message });
         return;
       }
 
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      notifications.show({ color: "green", title: "Success", message: "Password updated successfully." });
+      notifications.show({ color: "green", title: t("nav.success"), message: t("profile.passwordUpdated") });
     } finally {
       setIsChangingPassword(false);
     }
@@ -92,7 +94,7 @@ export default function ProfileSettings() {
 
   return (
     <Stack gap="xl">
-      <Title order={2}>Profile Settings</Title>
+      <Title order={2}>{t("profile.title")}</Title>
 
       {/* A "Notification Preferences" card used to sit here with two switches,
           "Low Stock Alerts" and "Scheduled Reports". Both were
@@ -108,7 +110,7 @@ export default function ProfileSettings() {
         <Card.Section withBorder p="md">
           <Group gap="xs">
             <Building2 size={20} />
-            <Text fw={600}>Organization</Text>
+            <Text fw={600}>{t("profile.organization")}</Text>
           </Group>
         </Card.Section>
         <Stack gap="md" p="md">
@@ -116,8 +118,8 @@ export default function ProfileSettings() {
             <Skeleton height={36} />
           ) : (
             <TextInput
-              label="Organization Name"
-              value={organizationName || "No organization assigned"}
+              label={t("profile.organizationName")}
+              value={organizationName || t("profile.noOrganization")}
               readOnly
               disabled
             />
@@ -129,7 +131,7 @@ export default function ProfileSettings() {
         <Card.Section withBorder p="md">
           <Group gap="xs">
             <UserIcon size={20} />
-            <Text fw={600}>Profile</Text>
+            <Text fw={600}>{t("profile.sectionProfile")}</Text>
           </Group>
         </Card.Section>
         <Stack gap="md" p="md">
@@ -138,14 +140,14 @@ export default function ProfileSettings() {
           ) : (
             <>
               <TextInput
-                label="User Name"
+                label={t("profile.userName")}
                 value={nameValue}
                 onChange={(event) => setNameValue(event.currentTarget.value)}
-                placeholder="Your name"
+                placeholder={t("profile.yourName")}
               />
               <Group justify="flex-end">
                 <Button onClick={handleSaveName} loading={isSavingName} disabled={!canSaveName} leftSection={<Save size={16} />}>
-                  Save Changes
+                  {t("profile.saveChanges")}
                 </Button>
               </Group>
             </>
@@ -157,32 +159,32 @@ export default function ProfileSettings() {
         <Card.Section withBorder p="md">
           <Group gap="xs">
             <Lock size={20} />
-            <Text fw={600}>Security</Text>
+            <Text fw={600}>{t("profile.security")}</Text>
           </Group>
         </Card.Section>
         <Stack gap="md" p="md">
           <TextInput
-            label="Current Password"
+            label={t("profile.currentPassword")}
             type="password"
             value={currentPassword}
             onChange={(event) => setCurrentPassword(event.currentTarget.value)}
-            placeholder="Enter your current password"
+            placeholder={t("profile.enterCurrentPassword")}
           />
           <TextInput
-            label="New Password"
+            label={t("profile.newPassword")}
             type="password"
             value={newPassword}
             onChange={(event) => setNewPassword(event.currentTarget.value)}
-            placeholder="Enter a new password"
+            placeholder={t("profile.enterNewPassword")}
             description={<PasswordRules value={newPassword} />}
             inputWrapperOrder={["label", "input", "description", "error"]}
           />
           <TextInput
-            label="Confirm New Password"
+            label={t("profile.confirmNewPassword")}
             type="password"
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.currentTarget.value)}
-            placeholder="Confirm your new password"
+            placeholder={t("profile.confirmYourNewPassword")}
           />
 
           {passwordValidationMessage && (
@@ -191,7 +193,7 @@ export default function ProfileSettings() {
 
           <Group justify="flex-end">
             <Button onClick={handleChangePassword} loading={isChangingPassword} disabled={!canChangePassword} leftSection={<Lock size={16} />}>
-              Update Password
+              {t("profile.updatePassword")}
             </Button>
           </Group>
         </Stack>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MessageSquare, Save } from "lucide-react";
 import { Button, Card, Group, PasswordInput, Stack, Switch, Text, TextInput } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
+import { useTranslation } from "react-i18next";
 import { useSmsSettings, useUpdateSmsSettings } from "@/hooks/useInventory";
 import { RecipientListInput } from "@/components/settings/RecipientListInput";
 
@@ -14,11 +15,9 @@ import { RecipientListInput } from "@/components/settings/RecipientListInput";
  */
 const ACCOUNT_SID_PATTERN = /^AC[0-9a-fA-F]{32}$/;
 const PHONE_PATTERN = /^\+[1-9]\d{6,14}$/;
-const SID_RULE = "Account SID is AC followed by 32 hexadecimal characters";
-const PHONE_RULE = "Phone numbers must be in international format, e.g. +15551234567";
-const NO_RECIPIENT_RULE = "Add at least one alert recipient number before turning SMS on.";
 
 export function SmsSettingsCard() {
+  const { t } = useTranslation();
   const { data: config, isLoading } = useSmsSettings();
   const updateSms = useUpdateSmsSettings();
 
@@ -44,9 +43,16 @@ export function SmsSettingsCard() {
 
   // An empty field is not an error to report: it clears the stored value (the
   // server refuses to leave SMS switched on without all of them).
-  const sidProblem = accountSid.trim() !== "" && !ACCOUNT_SID_PATTERN.test(accountSid.trim()) ? SID_RULE : null;
-  const fromProblem = fromNumber.trim() !== "" && !PHONE_PATTERN.test(fromNumber.trim()) ? PHONE_RULE : null;
-  const recipientsProblem = enabled && recipients.length === 0 ? NO_RECIPIENT_RULE : null;
+  const sidProblem =
+    accountSid.trim() !== "" && !ACCOUNT_SID_PATTERN.test(accountSid.trim())
+      ? t("configuration.sms.sidRule")
+      : null;
+  const fromProblem =
+    fromNumber.trim() !== "" && !PHONE_PATTERN.test(fromNumber.trim())
+      ? t("configuration.sms.phoneRule")
+      : null;
+  const recipientsProblem =
+    enabled && recipients.length === 0 ? t("configuration.sms.noRecipientRule") : null;
   const blocked =
     sidProblem !== null || fromProblem !== null || recipientsProblem !== null || recipientPending;
 
@@ -68,7 +74,7 @@ export function SmsSettingsCard() {
     if (authToken.trim()) payload.authToken = authToken.trim();
 
     if (Object.keys(payload).length === 0) {
-      notifications.show({ message: "Nothing to save.", color: "gray" });
+      notifications.show({ message: t("misc.nothingToSave"), color: "gray" });
       return;
     }
 
@@ -90,20 +96,20 @@ export function SmsSettingsCard() {
       <Card.Section withBorder p="md">
         <Group gap="xs">
           <MessageSquare size={18} color="var(--mantine-primary-color-filled)" />
-          <Text fw={600}>Outbound SMS (Twilio)</Text>
+          <Text fw={600}>{t("configuration.sms.title")}</Text>
         </Group>
       </Card.Section>
 
       <Stack p="md" gap="md">
         <Switch
-          label="Send SMS alerts"
+          label={t("configuration.sms.sendSmsAlerts")}
           checked={enabled}
           onChange={(e) => edit(setEnabled)(e.currentTarget.checked)}
           disabled={isLoading}
         />
 
         <TextInput
-          label="Account SID"
+          label={t("configuration.sms.accountSid")}
           placeholder="AC..."
           value={accountSid}
           onChange={(e) => edit(setAccountSid)(e.currentTarget.value)}
@@ -113,11 +119,11 @@ export function SmsSettingsCard() {
         />
 
         <PasswordInput
-          label="Auth Token"
+          label={t("configuration.sms.authToken")}
           description={
             hasStoredToken
-              ? "A token is saved. Leave blank to keep it, or paste a new one to replace it."
-              : "Shown next to the Account SID in the Twilio Console."
+              ? t("configuration.sms.tokenSaved")
+              : t("configuration.sms.tokenShownInConsole")
           }
           placeholder={hasStoredToken ? "••••••••••••••••" : undefined}
           value={authToken}
@@ -127,8 +133,8 @@ export function SmsSettingsCard() {
         />
 
         <TextInput
-          label="From number"
-          description="A Twilio number you own, in international format."
+          label={t("configuration.sms.fromNumber")}
+          description={t("configuration.sms.fromNumberDescription")}
           placeholder="+15551234567"
           value={fromNumber}
           onChange={(e) => edit(setFromNumber)(e.currentTarget.value)}
@@ -137,12 +143,12 @@ export function SmsSettingsCard() {
         />
 
         <RecipientListInput
-          label="Alert recipient numbers"
-          description="Every number here gets each alert text message."
+          label={t("configuration.sms.alertRecipientNumbers")}
+          description={t("configuration.sms.alertRecipientNumbersDescription")}
           placeholder="+15557654321"
           values={recipients}
           onChange={(next) => edit(setRecipients)(next)}
-          validate={(entry) => (PHONE_PATTERN.test(entry) ? null : PHONE_RULE)}
+          validate={(entry) => (PHONE_PATTERN.test(entry) ? null : t("configuration.sms.phoneRule"))}
           onPendingChange={setRecipientPending}
           error={recipientsProblem}
           disabled={isLoading}
@@ -150,7 +156,7 @@ export function SmsSettingsCard() {
 
         <Group justify="space-between" align="center">
           <Text size="xs" c="dimmed">
-            The Auth Token is stored against this organisation and never sent back to the browser.
+            {t("configuration.sms.tokenStorageNote")}
           </Text>
           <Button
             onClick={handleSave}
@@ -158,7 +164,7 @@ export function SmsSettingsCard() {
             disabled={blocked}
             leftSection={<Save size={16} />}
           >
-            Save
+            {t("misc.save")}
           </Button>
         </Group>
       </Stack>

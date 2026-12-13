@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Search,
@@ -131,6 +132,7 @@ export function hasActiveItemFilters({
 }
 
 export default function Dashboard() {
+  const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const [isExporting, setIsExporting] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string>("");
@@ -185,12 +187,12 @@ export default function Dashboard() {
         const searchWords = search.trim().toLowerCase().split(/\s+/);
         const statusText =
           item.amount === 0
-            ? "out of stock"
+            ? t("dashboard.outOfStock")
             : isLowStock(item, activeThresholds)
-              ? "low stock"
+              ? t("dashboard.lowStock")
               : isOverstock(item)
-                ? "overstock"
-                : "in stock";
+                ? t("dashboard.overstock")
+                : t("dashboard.inStock");
         const searchableText = [
           item.item_code,
           item.vendors?.name || "",
@@ -254,6 +256,7 @@ export default function Dashboard() {
     stockFilter,
     activeThresholds,
     locationFilter,
+    t,
   ]);
 
   const stats = useMemo(() => {
@@ -344,18 +347,18 @@ export default function Dashboard() {
 
   const getStockStatus = (item: (typeof filteredItems)[number]) => {
     if (item.amount === 0)
-      return { label: "Out of Stock", color: "red", variant: "filled" as const };
+      return { label: t("dashboard.outOfStock"), color: "red", variant: "filled" as const };
     if (isLowStock(item, activeThresholds)) {
       const threshold = getLowStockThreshold(item, activeThresholds);
       return {
-        label: `Low Stock (≤${threshold})`,
+        label: t("dashboard.lowStockThreshold", { threshold }),
         color: "orange",
         variant: "outline" as const,
       };
     }
     if (isOverstock(item))
-      return { label: "Overstock", color: "orange", variant: "outline" as const };
-    return { label: "In Stock", color: "green", variant: "filled" as const };
+      return { label: t("dashboard.overstock"), color: "orange", variant: "outline" as const };
+    return { label: t("dashboard.inStock"), color: "green", variant: "filled" as const };
   };
 
   const handleExport = async () => {
@@ -372,7 +375,7 @@ export default function Dashboard() {
         "inventory_dashboard",
       );
     } catch {
-      notifications.show({ title: "Export failed", message: "Couldn't export inventory. Please try again.", color: "red" });
+      notifications.show({ title: t("dashboard.exportFailedTitle"), message: t("dashboard.exportFailedMessage"), color: "red" });
     } finally {
       setIsExporting(false);
     }
@@ -457,8 +460,8 @@ export default function Dashboard() {
 
     if (payload.length === 0) {
       notifications.show({
-        title: "Error",
-        message: "QR codes are still rendering. Please try again.",
+        title: t("nav.error"),
+        message: t("dashboard.qrStillRendering"),
         color: "red",
       });
       return;
@@ -506,7 +509,7 @@ export default function Dashboard() {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Print QR Codes</title>
+          <title>${escapeHtml(t("dashboard.printQrCodesDoc"))}</title>
           <style>
             * { box-sizing: border-box; }
             body {
@@ -652,7 +655,7 @@ export default function Dashboard() {
           <!DOCTYPE html>
           <html>
             <head>
-              <title>Print QR Code - ${escapeHtml(title)}</title>
+              <title>${escapeHtml(t("dashboard.printQrCodeDoc", { title }))}</title>
               <style>
                 * { margin: 0; padding: 0; box-sizing: border-box; }
                 body {
@@ -677,7 +680,7 @@ export default function Dashboard() {
             </head>
             <body>
               <div class="qr-container">
-                <div class="qr-code"><img src="${dataUrl}" alt="QR Code" /></div>
+                <div class="qr-code"><img src="${dataUrl}" alt="${escapeHtml(t("dashboard.qrCode"))}" /></div>
                 <div class="item-code">${escapeHtml(title)}</div>
                 ${subtitle ? `<div class="item-desc">${escapeHtml(subtitle)}</div>` : ""}
               </div>
@@ -700,7 +703,7 @@ export default function Dashboard() {
       <Modal
         opened={open}
         onClose={() => onOpenChange(false)}
-        title="QR Code"
+        title={t("dashboard.qrCode")}
         size="md"
         centered
         variant="sheet"
@@ -734,7 +737,7 @@ export default function Dashboard() {
               )}
             </div>
             <Button onClick={handlePrint} fullWidth leftSection={<QrCode size={16} />}>
-              Print QR Code
+              {t("dashboard.printQrCode")}
             </Button>
           </Stack>
         )}
@@ -743,23 +746,23 @@ export default function Dashboard() {
   };
 
   const categoryData = [
-    { value: "all", label: "All Categories" },
+    { value: "all", label: t("dashboard.allCategories") },
     ...(categories?.map((cat) => ({ value: cat.name, label: cat.name })) ?? []),
   ];
 
   const abcData = [
-    { value: "all", label: "All ABC" },
+    { value: "all", label: t("dashboard.allAbc") },
     { value: "A", label: "A" },
     { value: "B", label: "B" },
     { value: "C", label: "C" },
   ];
 
   const stockData = [
-    { value: "all", label: "All Stock" },
-    { value: "ok", label: "In Stock" },
-    { value: "low", label: "Low Stock" },
-    { value: "out", label: "Out of Stock" },
-    { value: "overstock", label: "Overstock" },
+    { value: "all", label: t("dashboard.allStock") },
+    { value: "ok", label: t("dashboard.inStock") },
+    { value: "low", label: t("dashboard.lowStock") },
+    { value: "out", label: t("dashboard.outOfStock") },
+    { value: "overstock", label: t("dashboard.overstock") },
   ];
 
   /**
@@ -772,12 +775,12 @@ export default function Dashboard() {
    * active filter never silently widens to every location.
    */
   const locationData = [
-    { value: "all", label: "All Locations" },
+    { value: "all", label: t("dashboard.allLocations") },
     ...(locations ?? [])
       .filter((loc) => loc.is_active || loc.id === locationFilter)
       .map((loc) => ({
         value: loc.id,
-        label: loc.is_active ? loc.name : `${loc.name} (retired)`,
+        label: loc.is_active ? loc.name : t("dashboard.retiredLabel", { name: loc.name }),
       })),
   ];
 
@@ -792,7 +795,7 @@ export default function Dashboard() {
       >
         <Box style={{ minWidth: 0 }}>
           <Text fz="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
-            Inventory Dashboard
+            {t("dashboard.title")}
           </Text>
         </Box>
         <Group wrap="wrap" gap="xs">
@@ -801,14 +804,14 @@ export default function Dashboard() {
             variant={selectionMode ? "light" : "default"}
             leftSection={<CheckSquare size={16} />}
           >
-            {selectionMode ? "Exit Selection" : "Bulk QR Print"}
+            {selectionMode ? t("dashboard.exitSelection") : t("dashboard.bulkQrPrint")}
           </Button>
           {selectionMode && selectedItems.length > 0 && (
             <Button
               onClick={handlePrintSelectedQRCodes}
               leftSection={<Printer size={16} />}
             >
-              Print QR Codes ({selectedItems.length})
+              {t("dashboard.printQrCodes", { count: selectedItems.length })}
             </Button>
           )}
           <Button
@@ -817,7 +820,7 @@ export default function Dashboard() {
             variant="default"
             leftSection={<Download size={16} />}
           >
-            Export
+            {t("dashboard.exportBtn")}
           </Button>
           {/* Serial/Batch, Purchase Orders, Bundles and Reports used to sit
               here. None of them has a page or a server route, so every one
@@ -825,7 +828,7 @@ export default function Dashboard() {
           {/* A plain anchor here reloaded the document: auth was re-fetched,
               the query cache dropped and every dashboard filter lost. */}
           <Button component={Link} to="/locations" variant="default">
-            Locations
+            {t("nav.locations")}
           </Button>
           <AIAssistant />
         </Group>
@@ -836,7 +839,7 @@ export default function Dashboard() {
         <Card withBorder padding="md" radius="md">
           <Group justify="space-between" mb="xs">
             <Text fz="sm" fw={500} c="dimmed">
-              Total Items
+              {t("dashboard.totalItems")}
             </Text>
             <Package size={16} color="var(--mantine-color-blue-filled)" />
           </Group>
@@ -850,14 +853,14 @@ export default function Dashboard() {
         <Card withBorder padding="md" radius="md" className={statsStyles.wide}>
           <Group justify="space-between" mb="xs">
             <Text fz="sm" fw={500} c="dimmed">
-              Stock Warnings
+              {t("dashboard.stockWarnings")}
             </Text>
             <TrendingDown size={16} color="var(--mantine-color-orange-filled)" />
           </Group>
           <Group gap="xl">
             <div>
               <Text fz="xs" c="dimmed" mb={2}>
-                Low Stock
+                {t("dashboard.lowStock")}
               </Text>
               <Skeleton visible={isLoading} w="fit-content" miw={48}>
                 <Text fz="xl" fw={700} c="orange">
@@ -874,7 +877,7 @@ export default function Dashboard() {
             />
             <div>
               <Text fz="xs" c="dimmed" mb={2}>
-                Overstock
+                {t("dashboard.overstock")}
               </Text>
               <Skeleton visible={isLoading} w="fit-content" miw={48}>
                 <Text fz="xl" fw={700} c="orange">
@@ -888,7 +891,7 @@ export default function Dashboard() {
         <Card withBorder padding="md" radius="md">
           <Group justify="space-between" mb="xs">
             <Text fz="sm" fw={500} c="dimmed">
-              Out of Stock
+              {t("dashboard.outOfStock")}
             </Text>
             <AlertTriangle size={16} color="var(--mantine-color-red-filled)" />
           </Group>
@@ -902,7 +905,7 @@ export default function Dashboard() {
         <Card withBorder padding="md" radius="md">
           <Group justify="space-between" mb="xs">
             <Text fz="sm" fw={500} c="dimmed">
-              Total Value
+              {t("dashboard.totalValue")}
             </Text>
             <Package size={16} color="var(--mantine-color-green-filled)" />
           </Group>
@@ -921,7 +924,7 @@ export default function Dashboard() {
         align={{ base: "stretch", md: "center" }}
       >
         <TextInput
-          placeholder="Search by item code, vendor name/code, description, category, ABC, quantity..."
+          placeholder={t("dashboard.searchPlaceholder")}
           value={search}
           onChange={(e) => setSearch(e.currentTarget.value)}
           leftSection={<Search size={16} />}
@@ -931,7 +934,7 @@ export default function Dashboard() {
                 variant="subtle"
                 size="md"
                 onClick={() => setSearch("")}
-                aria-label="Clear search"
+                aria-label={t("dashboard.clearSearch")}
               >
                 <X size={14} />
               </ActionIcon>
@@ -945,7 +948,7 @@ export default function Dashboard() {
             value={categoryFilter || null}
             onChange={(val) => setCategoryFilter(val ?? "")}
             data={categoryData}
-            placeholder="Category"
+            placeholder={t("dashboard.category")}
             clearable
             clearButtonProps={{ size: "md" }}
             style={{ width: FILTER_SELECT_WIDTHS.category }}
@@ -954,7 +957,7 @@ export default function Dashboard() {
             value={abcFilter || null}
             onChange={(val) => setAbcFilter(val ?? "")}
             data={abcData}
-            placeholder="ABC"
+            placeholder={t("dashboard.abc")}
             clearable
             clearButtonProps={{ size: "md" }}
             style={{ width: FILTER_SELECT_WIDTHS.abc }}
@@ -963,7 +966,7 @@ export default function Dashboard() {
             value={stockFilter || null}
             onChange={(val) => setStockFilter(val ?? "")}
             data={stockData}
-            placeholder="Stock"
+            placeholder={t("dashboard.stock")}
             clearable
             clearButtonProps={{ size: "md" }}
             style={{ width: FILTER_SELECT_WIDTHS.stock }}
@@ -972,7 +975,7 @@ export default function Dashboard() {
             value={locationFilter || null}
             onChange={(val) => setLocationFilter(val ?? "")}
             data={locationData}
-            placeholder="Location"
+            placeholder={t("dashboard.location")}
             clearable
             clearButtonProps={{ size: "md" }}
             style={{ width: FILTER_SELECT_WIDTHS.location }}
@@ -983,7 +986,7 @@ export default function Dashboard() {
               variant={viewMode === "table" ? "light" : "default"}
               size="compact-sm"
               onClick={() => setViewMode("table")}
-              aria-label="Table view"
+              aria-label={t("dashboard.tableView")}
               aria-pressed={viewMode === "table"}
               className={surfaces.touchTarget}
               style={{ borderRadius: "var(--mantine-radius-sm) 0 0 var(--mantine-radius-sm)" }}
@@ -994,7 +997,7 @@ export default function Dashboard() {
               variant={viewMode === "grid" ? "light" : "default"}
               size="compact-sm"
               onClick={() => setViewMode("grid")}
-              aria-label="Grid view"
+              aria-label={t("dashboard.gridView")}
               aria-pressed={viewMode === "grid"}
               className={surfaces.touchTarget}
               style={{ borderRadius: "0 var(--mantine-radius-sm) var(--mantine-radius-sm) 0" }}
@@ -1015,13 +1018,12 @@ export default function Dashboard() {
           <Stack gap={2}>
             {!isLoading && filteredItems && (
               <Text fz="sm" c="dimmed">
-                Showing {filteredItems.length} of {items?.length ?? 0} items
+                {t("dashboard.showing", { shown: filteredItems.length, total: items?.length ?? 0 })}
               </Text>
             )}
             {selectionMode && (
               <Text fz="sm" c="dimmed">
-                Selected {selectedItems.length} item
-                {selectedItems.length === 1 ? "" : "s"} for bulk QR printing
+                {t("dashboard.selectedForBulk", { count: selectedItems.length })}
               </Text>
             )}
           </Stack>
@@ -1043,13 +1045,13 @@ export default function Dashboard() {
           // The message used to be a full-width row inside the 1100 px table,
           // which put it off-screen: a search with no matches looked blank.
           <Card withBorder padding="md" radius="md" ta="center">
-            <EmptyState message={filtersActive ? "No items match your filters" : "No items in inventory"} action={filtersActive ? <Button variant="default" onClick={clearFilters}>Clear filters</Button> : undefined} />
+            <EmptyState message={filtersActive ? t("dashboard.noItemsMatch") : t("dashboard.noItemsInInventory")} action={filtersActive ? <Button variant="default" onClick={clearFilters}>{t("dashboard.clearFilters")}</Button> : undefined} />
           </Card>
         ) : (
         <Card withBorder padding={0} radius="md">
           {tableOverflows && (
             <Text size="xs" c="dimmed" ta="center" py={4}>
-              Scroll the table sideways to see more columns
+              {t("dashboard.scrollSideways")}
             </Text>
           )}
           <div ref={tableScrollRef} style={{ overflowX: "auto" }}>
@@ -1082,7 +1084,7 @@ export default function Dashboard() {
                         onChange={(e) =>
                           toggleVisibleSelection(e.currentTarget.checked)
                         }
-                        aria-label="Select visible items"
+                        aria-label={t("dashboard.selectVisible")}
                       />
                     </Table.Th>
                   )}
@@ -1099,34 +1101,34 @@ export default function Dashboard() {
                       background: "var(--mantine-color-default)",
                     }}
                   >
-                    Code
+                    {t("dashboard.colCode")}
                   </Table.Th>
                   <Table.Th w={80} fw={700}>
-                    Vendor Code
+                    {t("dashboard.colVendorCode")}
                   </Table.Th>
                   <Table.Th miw={340} fw={700}>
-                    Description
+                    {t("dashboard.colDescription")}
                   </Table.Th>
                   <Table.Th w={110} fw={700}>
-                    Category
+                    {t("dashboard.category")}
                   </Table.Th>
                   <Table.Th w={90} fw={700}>
-                    Vendor
+                    {t("dashboard.colVendor")}
                   </Table.Th>
                   <Table.Th w={40} ta="center" fw={700}>
-                    ABC
+                    {t("dashboard.abc")}
                   </Table.Th>
                   <Table.Th w={50} ta="right" fw={700}>
-                    Qty
+                    {t("dashboard.colQty")}
                   </Table.Th>
                   <Table.Th w={55} ta="right" fw={700}>
-                    Optimal
+                    {t("dashboard.colOptimal")}
                   </Table.Th>
                   <Table.Th w={85} ta="right" fw={700}>
-                    Total Value
+                    {t("dashboard.totalValue")}
                   </Table.Th>
                   <Table.Th w={190} ta="center" fw={700}>
-                    Status
+                    {t("dashboard.colStatus")}
                   </Table.Th>
                 </Table.Tr>
               </Table.Thead>
@@ -1209,7 +1211,7 @@ export default function Dashboard() {
                                   e.currentTarget.checked,
                                 )
                               }
-                              aria-label={`Select ${item.item_code}`}
+                              aria-label={t("dashboard.selectItem", { code: item.item_code })}
                             />
                           </Table.Td>
                         )}
@@ -1230,8 +1232,8 @@ export default function Dashboard() {
                                 setQrItem(item);
                                 setQrDialogOpen(true);
                               }}
-                              title="Generate QR Code"
-                              aria-label={`Generate QR code for ${item.item_code}`}
+                              title={t("dashboard.generateQrCode")}
+                              aria-label={t("dashboard.generateQrCodeFor", { code: item.item_code })}
                             >
                               <QrCode size={16} />
                             </ActionIcon>
@@ -1319,7 +1321,7 @@ export default function Dashboard() {
             ))
           ) : totalFilteredItems === 0 ? (
             <Card withBorder padding="md" radius="md" ta="center" style={{ gridColumn: "1 / -1" }}>
-              <EmptyState message={filtersActive ? "No items match your filters" : "No items in inventory"} action={filtersActive ? <Button variant="default" onClick={clearFilters}>Clear filters</Button> : undefined} />
+              <EmptyState message={filtersActive ? t("dashboard.noItemsMatch") : t("dashboard.noItemsInInventory")} action={filtersActive ? <Button variant="default" onClick={clearFilters}>{t("dashboard.clearFilters")}</Button> : undefined} />
             </Card>
           ) : (
             paginatedItems.map((item, index) => {
@@ -1351,7 +1353,7 @@ export default function Dashboard() {
                             e.currentTarget.checked,
                           )
                         }
-                        aria-label={`Select ${item.item_code}`}
+                        aria-label={t("dashboard.selectItem", { code: item.item_code })}
                       />
                     </div>
                   )}
@@ -1364,7 +1366,7 @@ export default function Dashboard() {
                         {item.description}
                       </Text>
                       <Text fz="xs" c="dimmed" mt={4}>
-                        Vendor: {item.vendors?.name || "-"}
+                        {t("dashboard.vendorWithName", { name: item.vendors?.name || "-" })}
                       </Text>
                     </div>
                     <Group gap={4}>
@@ -1376,8 +1378,8 @@ export default function Dashboard() {
                           setQrItem(item);
                           setQrDialogOpen(true);
                         }}
-                        title="Generate QR Code"
-                        aria-label={`Generate QR code for ${item.item_code}`}
+                        title={t("dashboard.generateQrCode")}
+                        aria-label={t("dashboard.generateQrCodeFor", { code: item.item_code })}
                         className={surfaces.touchTarget}
                       >
                         <QrCode size={16} />
@@ -1397,7 +1399,7 @@ export default function Dashboard() {
 
                   <Group justify="space-between" mb="sm">
                     <Text fz="xs" c="dimmed">
-                      Optimal: {item.optimal_inventory}
+                      {t("dashboard.optimalWithValue", { value: item.optimal_inventory })}
                     </Text>
                     <Text fz="xs" c="dimmed">
                       {formatMoney(item.amount * item.unit_value)}
@@ -1425,7 +1427,7 @@ export default function Dashboard() {
           page={currentPage}
           pageSize={pageSize}
           onPageChange={setCurrentPage}
-          itemLabel="items"
+          itemLabel={t("dashboard.itemsLabel")}
         />
       )}
 

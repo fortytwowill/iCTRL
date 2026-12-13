@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
+import { de, fr } from "date-fns/locale";
 import { Package, Pencil, User, FolderKanban } from "lucide-react";
 import { Badge, Button, Card, Group, Stack, Text } from "@mantine/core";
 import type { TransactionLog } from "@/types/inventory";
@@ -24,6 +26,8 @@ interface LogCardProps {
 }
 
 export function LogCard({ log, tone, icon, badges, userFallback, projectFallback, onEdit }: LogCardProps) {
+  const { t, i18n } = useTranslation();
+  const dateLocale = i18n.language.startsWith("fr") ? fr : i18n.language.startsWith("de") ? de : undefined;
   const projectName = log.projects?.project_name || projectFallback;
   return (
     <Card withBorder padding="md" className={motionClasses.hoverCard}>
@@ -49,11 +53,11 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
               </Group>
               <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
                 <Text size="xs" c="dimmed">
-                  {format(new Date(log.created_at), "MMM d, yyyy h:mm a")}
+                  {format(new Date(log.created_at), "MMM d, yyyy h:mm a", { locale: dateLocale })}
                 </Text>
                 {onEdit && (
                   <Button variant="default" size="compact-sm" onClick={onEdit} leftSection={<Pencil size={14} />} className={surfaces.touchTarget}>
-                    Edit
+                    {t("logs.edit")}
                   </Button>
                 )}
               </Group>
@@ -61,7 +65,7 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
 
             <Group gap="md" wrap="wrap">
               <Text size="xs" ff="monospace" c="dimmed">
-                Transaction ID: {log.id}
+                {t("logs.transactionId")} {log.id}
               </Text>
               <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
                 <User size={12} style={{ flexShrink: 0 }} />

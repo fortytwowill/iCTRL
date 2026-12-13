@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 /**
  * The browser half of the password policy.
  *
@@ -23,13 +24,13 @@ export const MIN_PASSWORD_LENGTH = 10;
  */
 export function passwordPolicyBreach(value: string): string | null {
   if (value === "") {
-    return "A new password is required.";
+    return i18n.t("auth.newPasswordRequired");
   }
   if (value.length < MIN_PASSWORD_LENGTH) {
-    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+    return i18n.t("auth.passwordTooShort", { count: MIN_PASSWORD_LENGTH });
   }
   if (!/[a-z]/.test(value) || !/[A-Z]/.test(value) || !/\d/.test(value)) {
-    return "Password must include an uppercase letter, a lowercase letter and a number";
+    return i18n.t("auth.passwordComplexity");
   }
   return null;
 }
@@ -45,10 +46,10 @@ export function meetsPasswordPolicy(value: string): boolean {
  * messages above: both can be on screen at once.
  */
 export const PASSWORD_RULES = [
-  { label: `${MIN_PASSWORD_LENGTH} or more characters`, met: (value: string) => value.length >= MIN_PASSWORD_LENGTH },
-  { label: "A lowercase letter", met: (value: string) => /[a-z]/.test(value) },
-  { label: "An uppercase letter", met: (value: string) => /[A-Z]/.test(value) },
-  { label: "A number", met: (value: string) => /\d/.test(value) },
+  { id: "length", label: `${MIN_PASSWORD_LENGTH} or more characters`, met: (value: string) => value.length >= MIN_PASSWORD_LENGTH },
+  { id: "lowercase", label: "A lowercase letter", met: (value: string) => /[a-z]/.test(value) },
+  { id: "uppercase", label: "An uppercase letter", met: (value: string) => /[A-Z]/.test(value) },
+  { id: "number", label: "A number", met: (value: string) => /\d/.test(value) },
 ] as const;
 
 /**
@@ -63,7 +64,7 @@ export const PASSWORD_RULES = [
 export function passwordLengthBreach(value: string): string | null {
   return value.length >= MIN_PASSWORD_LENGTH
     ? null
-    : `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+    : i18n.t("auth.passwordTooShort", { count: MIN_PASSWORD_LENGTH });
 }
 
 /**
@@ -77,5 +78,5 @@ const SIGN_IN_MIN_LENGTH = 6;
 export function signInPasswordBreach(value: string): string | null {
   return value.length >= SIGN_IN_MIN_LENGTH
     ? null
-    : `Password must be at least ${SIGN_IN_MIN_LENGTH} characters`;
+    : i18n.t("auth.passwordTooShort", { count: SIGN_IN_MIN_LENGTH });
 }

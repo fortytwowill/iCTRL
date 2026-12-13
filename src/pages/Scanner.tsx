@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { CheckCircle2, Package, Undo2 } from "lucide-react";
 import { Button, Card, TextInput, Select, Text, Stack, Group } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
@@ -25,7 +26,7 @@ const SCAN_COOLDOWN_MS = 1500;
 type ScannerMode = "checkout" | "return";
 
 /** A toast with an Undo button, for removals that have no confirm step. */
-function offerUndo(label: string, undo: () => void) {
+function offerUndo(label: string, undoLabel: string, undo: () => void) {
   // show() returns the id it generated. crypto.randomUUID is not used: it
   // does not exist on the plain-HTTP LAN origins phones reach this page from.
   const id = notifications.show({
@@ -42,7 +43,7 @@ function offerUndo(label: string, undo: () => void) {
             notifications.hide(id);
           }}
         >
-          Undo
+          {undoLabel}
         </Button>
       </Group>
     ),
@@ -50,6 +51,7 @@ function offerUndo(label: string, undo: () => void) {
 }
 
 export default function Scanner() {
+  const { t } = useTranslation();
   const [mode, setMode] = useState<ScannerMode>("checkout");
   const [scannedItems, setScannedItems] = useState<ScannedCheckoutItem[]>([]);
   const [scannedItem, setScannedItem] = useState<Item | null>(null);
@@ -106,7 +108,7 @@ export default function Scanner() {
       startedAt: checkoutSessionStartedAtRef.current,
     };
     handleReset();
-    offerUndo(`Cleared ${snapshot.items.length} item${snapshot.items.length === 1 ? "" : "s"}`, () => {
+    offerUndo(t("scanner.cleared", { count: snapshot.items.length }), t("scanner.undo"), () => {
       // Only into an empty list: anything scanned since the clear stays.
       setScannedItems((prev) => (prev.length === 0 ? snapshot.items : prev));
       setSelectedProjectId((prev) => prev || snapshot.projectId);
@@ -151,12 +153,12 @@ export default function Scanner() {
 
     if (incrementBlocked) {
       playErrorBeep();
-      notifications.show({ color: "red", message: `Maximum available quantity reached for ${item.item_code}.` });
+      notifications.show({ color: "red", message: t("scanner.maxQuantityReached", { code: item.item_code }) });
       return false;
     }
 
     return true;
-  }, []);
+  }, [t]);
 
   const updateScannedItemQuantity = useCallback((itemCode: string, delta: number) => {
     setScannedItems((prev) =>
@@ -173,10 +175,10 @@ export default function Scanner() {
     if (index === -1) return;
     const removed = scannedItems[index];
     setScannedItems((prev) => prev.filter((entry) => entry.item.item_code !== itemCode));
-    offerUndo(`Removed ${itemCode}`, () =>
+    offerUndo(t("scanner.removedItem", { code: itemCode }), t("scanner.undo"), () =>
       setScannedItems((prev) => restoreScannedItem(prev, removed, index)),
     );
-  }, [scannedItems]);
+  }, [scannedItems, t]);
 
   const handleModeChange = (nextMode: ScannerMode) => {
     if (nextMode === "return" && !canUseReturnMode) return;
@@ -257,7 +259,7 @@ export default function Scanner() {
         if (mode === "checkout") {
           if (item.amount <= 0) {
             playErrorBeep();
-            notifications.show({ color: "red", message: "Item out of stock!" });
+            notifications.show({ color: "red", message: t("scanner.outOfStockBang") });
             return;
           }
 
@@ -269,18 +271,18 @@ export default function Scanner() {
         }
 
         playSuccessBeep();
-        notifications.show({ color: "green", message: `Item found: ${item.description}` });
+        notifications.show({ color: "green", message: t("scanner.itemFound", { description: item.description }) });
       } catch {
         playErrorBeep();
         notifications.show({
           color: "red",
-          message: `Code ${lookupValue} not found in the registry. Please check if the item is registered.`,
+          message: t("scanner.codeNotFound", { code: lookupValue }),
         });
       } finally {
         setIsProcessing(false);
       }
     },
-    [lookupItem, mode, addOrIncrementScannedItem]
+    [lookupItem, mode, addOrIncrementScannedItem, t]
   );
 
   const handleConfirmCheckout = async () => {
@@ -298,7 +300,7 @@ export default function Scanner() {
 
       notifications.show({
         color: "green",
-        message: `Checkout complete: ${result.total_unique_items} item${result.total_unique_items === 1 ? "" : "s"}, ${result.total_quantity} total.`,
+        message: t("scanner.checkoutComplete", { count: result.total_unique_items, items: result.total_unique_items, total: result.total_quantity }),
       });
 
       handleReset();
@@ -312,7 +314,7 @@ export default function Scanner() {
 
     const safeQuantity = Math.min(quantity, selectedReturnAllocation.allocated_quantity);
     if (safeQuantity <= 0) {
-      notifications.show({ color: "red", message: "Return quantity must be greater than zero." });
+      notifications.show({ color: "red", message: t("scanner.returnQuantityGreaterZero") });
       return;
     }
 
@@ -323,7 +325,7 @@ export default function Scanner() {
         item_code: scannedItem.item_code,
         quantity: safeQuantity,
       });
-      notifications.show({ color: "green", message: "Inventory return complete!" });
+      notifications.show({ color: "green", message: t("scanner.returnComplete") });
       handleReset();
     } finally {
       setIsProcessing(false);
@@ -339,22 +341,22 @@ export default function Scanner() {
     () =>
       (returnAllocations || []).map((a) => ({
         value: a.project_id,
-        label: `${a.project_name} (${a.allocated_quantity} allocated)`,
+        label: t("scanner.allocatedOption", { name: a.project_name, quantity: a.allocated_quantity }),
       })),
-    [returnAllocations]
+    [returnAllocations, t]
   );
 
   return (
     <Stack gap="md" maw={512} mx="auto">
       {mode === "return" && scannedItem ? (
         <Stack gap="lg">
-          <Text size="lg" fw={600}>Return Details</Text>
+          <Text size="lg" fw={600}>{t("scanner.returnDetails")}</Text>
 
           <Card withBorder variant="glass">
             <Card.Section p="md" pb="xs">
               <Group gap="xs">
                 <Package size={16} style={{ color: "var(--mantine-color-blue-filled)" }} />
-                <Text fw={600}>Item Summary</Text>
+                <Text fw={600}>{t("scanner.itemSummary")}</Text>
               </Group>
             </Card.Section>
             <Card.Section p="md" pt={0}>
@@ -362,10 +364,10 @@ export default function Scanner() {
                 <Text fw={600}>{scannedItem.description}</Text>
                 <Text size="sm" c="dimmed" ff="monospace" mt={4}>{scannedItem.item_code}</Text>
                 <Text size="sm" c="dimmed" mt="sm">
-                  Current inventory: <strong>{scannedItem.amount}</strong> units
+                  {t("scanner.currentInventory")} <strong>{scannedItem.amount}</strong> {t("scanner.units")}
                 </Text>
                 <Text size="xs" fw={600} tt="uppercase" c="blue" mt={4}>
-                  Ready to return
+                  {t("scanner.readyToReturn")}
                 </Text>
               </div>
             </Card.Section>
@@ -375,28 +377,28 @@ export default function Scanner() {
             <Card.Section p="md" pb="xs">
               <Group gap="xs">
                 <Undo2 size={16} style={{ color: "var(--mantine-color-blue-filled)" }} />
-                <Text fw={600}>Return Setup</Text>
+                <Text fw={600}>{t("scanner.returnSetup")}</Text>
               </Group>
             </Card.Section>
             <Card.Section p="md" pt={0}>
               {allocationsLoading ? (
-                <Text size="sm" c="dimmed">Loading allocated projects...</Text>
+                <Text size="sm" c="dimmed">{t("scanner.loadingAllocated")}</Text>
               ) : !returnAllocations || returnAllocations.length === 0 ? (
                 <div style={{ borderRadius: "var(--mantine-radius-xl)", border: "1px solid var(--mantine-color-orange-light)", backgroundColor: "var(--mantine-color-orange-light-hover)", padding: 16 }}>
-                  <Text size="sm" c="orange">No active allocations found for this item. It cannot be returned yet.</Text>
+                  <Text size="sm" c="orange">{t("scanner.noActiveAllocations")}</Text>
                 </div>
               ) : (
                 <Stack gap="md">
                   <Select
-                    label={`${projectLabel || "Project"} *`}
-                    placeholder={`Select ${(projectLabel || "project").toLowerCase()} allocation...`}
+                    label={`${projectLabel || t("scanner.project")} *`}
+                    placeholder={t("scanner.selectAllocation", { project: (projectLabel || t("scanner.projectLower")).toLowerCase() })}
                     data={returnAllocationsSelectData}
                     value={selectedProjectId}
                     onChange={(v) => setSelectedProjectId(v || "")}
                   />
 
                   <TextInput
-                    label="Return Quantity"
+                    label={t("scanner.returnQuantity")}
                     type="number"
                     min={1}
                     max={selectedReturnAllocation?.allocated_quantity || 1}
@@ -407,7 +409,7 @@ export default function Scanner() {
                     }}
                     description={
                       selectedReturnAllocation
-                        ? `Allocated to this ${projectLabel || "project"}: ${selectedReturnAllocation.allocated_quantity}`
+                        ? t("scanner.allocatedToThis", { project: projectLabel || t("scanner.projectLower"), quantity: selectedReturnAllocation.allocated_quantity })
                         : undefined
                     }
                   />
@@ -420,7 +422,7 @@ export default function Scanner() {
             <Card.Section p="md" pt="lg">
               <Group gap="xs" grow>
                 <Button variant="default" onClick={handleReset} disabled={isProcessing}>
-                  Cancel
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   onClick={handleConfirmReturn}
@@ -434,7 +436,7 @@ export default function Scanner() {
                     quantity > selectedReturnAllocation.allocated_quantity
                   }
                 >
-                  Confirm Return
+                  {t("scanner.confirmReturn")}
                 </Button>
               </Group>
             </Card.Section>
@@ -446,7 +448,7 @@ export default function Scanner() {
             <BarcodeScanner
               onScan={handleScan}
               isActive={!isProcessing}
-              placeholder="Type description or code..."
+              placeholder={t("scanner.manualPlaceholder")}
             />
           </Card.Section>
         </Card>
@@ -460,7 +462,7 @@ export default function Scanner() {
           className={surfaces.touchTarget}
           style={{ flex: 1 }}
         >
-          Checkout
+          {t("scanner.checkout")}
         </Button>
         <Button
           variant={mode === "return" ? "filled" : "subtle"}
@@ -470,7 +472,7 @@ export default function Scanner() {
           style={{ flex: 1 }}
           disabled={!canUseReturnMode}
         >
-          Return Items
+          {t("scanner.returnItems")}
         </Button>
       </Group>
 
@@ -480,7 +482,7 @@ export default function Scanner() {
             <Card.Section p="md" pb="xs">
               <Group gap="xs">
                 <Package size={16} style={{ color: "var(--mantine-color-blue-filled)" }} />
-                <Text fw={600}>Scanned Items</Text>
+                <Text fw={600}>{t("scanner.scannedItems")}</Text>
               </Group>
             </Card.Section>
             <Card.Section p="md" pt={0}>
@@ -496,17 +498,17 @@ export default function Scanner() {
             <Card.Section p="md">
               <Stack gap="sm">
                 <Select
-                  label={projectLabel || "Project"}
-                  placeholder={`Select ${(projectLabel || "project").toLowerCase()}...`}
+                  label={projectLabel || t("scanner.project")}
+                  placeholder={t("scanner.selectProject", { project: (projectLabel || t("scanner.projectLower")).toLowerCase() })}
                   data={projectSelectData}
                   value={selectedProjectId}
                   onChange={(v) => setSelectedProjectId(v || "")}
-                  aria-label={projectLabel || "Project"}
+                  aria-label={projectLabel || t("scanner.project")}
                 />
 
                 {activeProjects.length === 0 && (
                   <div style={{ borderRadius: "var(--mantine-radius-lg)", border: "1px solid var(--mantine-color-orange-light)", backgroundColor: "var(--mantine-color-orange-light-hover)", padding: 12 }}>
-                    <Text size="sm" c="orange">No active projects available for checkout.</Text>
+                    <Text size="sm" c="orange">{t("scanner.noActiveProjects")}</Text>
                   </div>
                 )}
 
@@ -518,7 +520,7 @@ export default function Scanner() {
                     className={surfaces.touchTarget}
                     disabled={isProcessing || scannedItems.length === 0}
                   >
-                    Clear All
+                    {t("scanner.clearAll")}
                   </Button>
                   <Button
                     size="compact-sm"
@@ -529,7 +531,7 @@ export default function Scanner() {
                     leftSection={<CheckCircle2 size={16} />}
                     style={{ flex: 1 }}
                   >
-                    Complete Checkout ({checkoutTotalQuantity} item{checkoutTotalQuantity === 1 ? "" : "s"})
+                    {t("scanner.completeCheckout", { count: checkoutTotalQuantity })}
                   </Button>
                 </Group>
               </Stack>

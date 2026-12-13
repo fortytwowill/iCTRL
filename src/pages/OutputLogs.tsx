@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowDownLeft, Undo2 } from "lucide-react";
 import { Badge, Select } from "@mantine/core";
 import { useTransactionLogs, useTransactionLogDateBounds, useCategories, useProjects, useProjectLabel } from "@/hooks/useInventory";
@@ -6,15 +7,20 @@ import { LogCard } from "@/components/transactions/LogCard";
 import { LogListPage } from "@/components/transactions/LogListPage";
 import { type LogPeriod } from "@/lib/logPeriod";
 
-const ENTRY_TYPE_FILTER = [
-  { value: "all", label: "All Types" },
-  { value: "checkout", label: "Checkouts" },
-  { value: "return", label: "Returns" },
-  // Written when an item's amount is corrected downward from the item screen.
-  { value: "adjustment_out", label: "Adjustments" },
-];
+function useEntryTypeFilter() {
+  const { t } = useTranslation();
+  return [
+    { value: "all", label: t("logs.allTypes") },
+    { value: "checkout", label: t("logs.checkoutsPlural") },
+    { value: "return", label: t("logs.returnsPlural") },
+    // Written when an item's amount is corrected downward from the item screen.
+    { value: "adjustment_out", label: t("logs.adjustmentsPlural") },
+  ];
+}
 
 export default function OutputLogs() {
+  const { t } = useTranslation();
+  const ENTRY_TYPE_FILTER = useEntryTypeFilter();
   const [category, setCategory] = useState<string>("");
   const [projectId, setProjectId] = useState<string>("");
   const [period, setPeriod] = useState<LogPeriod | undefined>(undefined);
@@ -50,9 +56,9 @@ export default function OutputLogs() {
 
   return (
     <LogListPage
-      title="Output Logs"
+      title={t("logs.outputTitle")}
       kind="output"
-      noun={{ one: "transaction", many: "transactions" }}
+      noun={{ one: t("logs.transactionOne"), many: t("logs.transactionMany") }}
       filterMinWidth={180}
       filters={
         <>
@@ -60,23 +66,23 @@ export default function OutputLogs() {
             value={entryTypeFilter}
             onChange={(v) => setEntryTypeFilter(v || "all")}
             data={ENTRY_TYPE_FILTER}
-            placeholder="All Types"
+            placeholder={t("logs.allTypes")}
             allowDeselect={false}
           />
 
           <Select
             value={category || "all"}
             onChange={(value) => setCategory(value === "all" ? "" : (value || ""))}
-            data={[{ value: "all", label: "All Categories" }, ...(categories?.map((cat) => ({ value: cat.name, label: cat.name })) || [])]}
-            placeholder="All Categories"
+            data={[{ value: "all", label: t("logs.allCategories") }, ...(categories?.map((cat) => ({ value: cat.name, label: cat.name })) || [])]}
+            placeholder={t("logs.allCategories")}
             allowDeselect={false}
           />
 
           <Select
             value={projectId || "all"}
             onChange={(value) => setProjectId(value === "all" ? "" : (value || ""))}
-            data={[{ value: "all", label: `All ${projectLabel || "Projects"}` }, ...(projects?.map((proj) => ({ value: proj.project_id, label: proj.project_name })) || [])]}
-            placeholder={`All ${projectLabel || "Projects"}`}
+            data={[{ value: "all", label: t("logs.allProjects", { label: projectLabel || t("logs.projects") }) }, ...(projects?.map((proj) => ({ value: proj.project_id, label: proj.project_name })) || [])]}
+            placeholder={t("logs.allProjects", { label: projectLabel || t("logs.projects") })}
             allowDeselect={false}
           />
         </>
@@ -110,24 +116,24 @@ export default function OutputLogs() {
             badges={
               <>
                 <Badge color={isReturn ? "green" : "gray"} variant="light">
-                  {isReturn ? `+${log.quantity} returned` : `x${log.quantity}`}
+                  {isReturn ? t("logs.returned", { count: log.quantity }) : `x${log.quantity}`}
                 </Badge>
                 {isReturn && (
                   <Badge color="green" variant="outline" leftSection={<Undo2 size={12} />}>
-                    Return
+                    {t("logs.entryTypes.return")}
                   </Badge>
                 )}
                 {/* A correction is not a checkout, and reading it as one would
                     overstate what left the warehouse. */}
                 {isAdjustment && (
                   <Badge color="grape" variant="outline">
-                    Adjustment
+                    {t("logs.entryTypes.adjustment_out")}
                   </Badge>
                 )}
               </>
             }
-            userFallback="Unknown"
-            projectFallback="Unknown"
+            userFallback={t("logs.unknown")}
+            projectFallback={t("logs.unknown")}
             onEdit={onEdit}
           />
         );

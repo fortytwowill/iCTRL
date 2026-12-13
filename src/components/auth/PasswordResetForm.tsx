@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { passwordPolicyBreach } from "@/lib/passwordPolicy";
 import { Alert, Button, PasswordInput, Stack, Text } from '@mantine/core';
 import { useForm } from '@mantine/form';
@@ -23,6 +24,7 @@ interface PasswordResetFormProps {
  * behind it, POST /api/auth/reset-password, worked the whole time.
  */
 export function PasswordResetForm({ token, onComplete }: PasswordResetFormProps) {
+  const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -34,7 +36,7 @@ export function PasswordResetForm({ token, onComplete }: PasswordResetFormProps)
       // Typing a new password blind is the one place a typo locks the account
       // out of the very credential that was being repaired.
       confirmPassword: (value, values) =>
-        value === values.newPassword ? null : 'Passwords do not match',
+        value === values.newPassword ? null : t('auth.passwordsDontMatch'),
     },
   });
 
@@ -47,12 +49,12 @@ export function PasswordResetForm({ token, onComplete }: PasswordResetFormProps)
         token,
       });
       if (res.error) {
-        setError(res.error.message || 'Could not set the new password');
+        setError(res.error.message || t('auth.resetFailed'));
         return;
       }
       onComplete();
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'An unexpected error occurred';
+      const message = e instanceof Error ? e.message : t('auth.unexpectedError');
       setError(message);
     } finally {
       setIsSubmitting(false);
@@ -64,19 +66,19 @@ export function PasswordResetForm({ token, onComplete }: PasswordResetFormProps)
       <Stack>
         {error && <Alert color="red">{error}</Alert>}
         <PasswordInput
-          label="New password"
-          placeholder="Your new password"
+          label={t("auth.newPasswordLabel")}
+          placeholder={t("auth.newPasswordPlaceholder")}
           {...form.getInputProps('newPassword')}
           description={<PasswordRules value={form.values.newPassword} />}
           inputWrapperOrder={["label", "input", "description", "error"]}
         />
         <PasswordInput
-          label="Confirm new password"
-          placeholder="Type it again"
+          label={t("auth.confirmPasswordLabel")}
+          placeholder={t("auth.confirmPasswordPlaceholder")}
           {...form.getInputProps('confirmPassword')}
         />
         <Button type="submit" loading={isSubmitting}>
-          Set New Password
+          {t("auth.resetTitle")}
         </Button>
       </Stack>
     </form>

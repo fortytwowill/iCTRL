@@ -9,19 +9,21 @@ import {
  PageNavigation,
  PageSizeSelector,
 } from "@/components/common/ListPaginationControls";
+import { useTranslation } from "react-i18next";
 import { useCanWrite } from "@/hooks/useCanWrite";
 import surfaces from "@/components/ui/surfaces.module.css";
 
-const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color: string }> = {
- master_admin: { label: "Master Admin", icon: <Crown size={12} />, color: "yellow" },
- admin: { label: "Admin", icon: <Shield size={12} />, color: "blue" },
- user: { label: "User", icon: <User size={12} />, color: "green" },
- read_only: { label: "Read Only", icon: <Clock size={12} />, color: "gray" },
+const roleLabels: Record<UserRole, { labelKey: string; icon: React.ReactNode; color: string }> = {
+ master_admin: { labelKey: "users.roleMasterAdmin", icon: <Crown size={12} />, color: "yellow" },
+ admin: { labelKey: "users.roleAdmin", icon: <Shield size={12} />, color: "blue" },
+ user: { labelKey: "users.roleUser", icon: <User size={12} />, color: "green" },
+ read_only: { labelKey: "users.roleReadOnly", icon: <Clock size={12} />, color: "gray" },
 };
 
 const editableRoles: UserRole[] = ["admin", "user", "read_only"];
 
 export default function UserManagement() {
+ const { t, i18n } = useTranslation();
  const { fetchOrganizationUsers, updateUserRole, removeUser, user, isMasterAdmin, inviteUser, fetchOrganizationInvitations, deleteInvitation } = useAuth();
  const { canWrite } = useCanWrite();
  const [users, setUsers] = useState<OrganizationMember[]>([]);
@@ -96,7 +98,7 @@ export default function UserManagement() {
 
  const handleInvite = async () => {
  if (!inviteEmail.trim()) {
- notifications.show({ title: "Error", message: "Please enter an email address", color: "red" });
+ notifications.show({ title: t("users.errorTitle"), message: t("users.enterEmail"), color: "red" });
  return;
  }
 
@@ -104,19 +106,19 @@ export default function UserManagement() {
  const { error, code } = await inviteUser(inviteEmail, inviteRole);
  
  if (code === "already_pending") {
- notifications.show({ title: "Invitation Already Pending", message: `An invitation is already pending for ${inviteEmail}.` });
+ notifications.show({ title: t("users.invitationAlreadyPendingTitle"), message: t("users.invitationAlreadyPendingMessage", { email: inviteEmail }) });
  setInviteDialogOpen(false);
  await loadInvitations();
  } else if (code === "email_failed") {
- notifications.show({ title: "Invitation Saved — Email Delivery Failed", message: `The invitation for ${inviteEmail} was saved but the email could not be sent. It will appear in Pending Invitations.` });
+ notifications.show({ title: t("users.invitationEmailFailedTitle"), message: t("users.invitationEmailFailedMessage", { email: inviteEmail }) });
  setInviteEmail("");
  setInviteRole("read_only");
  setInviteDialogOpen(false);
  await loadInvitations();
  } else if (error) {
- notifications.show({ title: "Error", message: error.message, color: "red" });
+ notifications.show({ title: t("users.errorTitle"), message: error.message, color: "red" });
  } else {
- notifications.show({ title: "Invitation Sent", message: `Invitation email sent to ${inviteEmail}.` });
+ notifications.show({ title: t("users.invitationSentTitle"), message: t("users.invitationSentMessage", { email: inviteEmail }) });
  setInviteEmail("");
  setInviteRole("read_only");
  setInviteDialogOpen(false);
@@ -130,9 +132,9 @@ export default function UserManagement() {
  const { error } = await deleteInvitation(invitationId);
  
  if (error) {
- notifications.show({ title: "Error", message: error.message, color: "red" });
+ notifications.show({ title: t("users.errorTitle"), message: error.message, color: "red" });
  } else {
- notifications.show({ title: "Success", message: "Invitation cancelled successfully" });
+ notifications.show({ title: t("users.successTitle"), message: t("users.invitationCancelled") });
  await loadInvitations();
  }
  };
@@ -147,9 +149,9 @@ export default function UserManagement() {
  
  if (error) {
  setUsers(previous);
- notifications.show({ title: "Error", message: error.message, color: "red" });
+ notifications.show({ title: t("users.errorTitle"), message: error.message, color: "red" });
  } else {
- notifications.show({ title: "Success", message: "User role updated successfully" });
+ notifications.show({ title: t("users.successTitle"), message: t("users.roleUpdated") });
  }
  
  setUpdatingId(null);
@@ -165,9 +167,9 @@ export default function UserManagement() {
 
  if (error) {
  setUsers(previous);
- notifications.show({ title: "Error", message: error.message, color: "red" });
+ notifications.show({ title: t("users.errorTitle"), message: error.message, color: "red" });
  } else {
- notifications.show({ title: "User removed", message: `${orgUser.email} has been removed.` });
+ notifications.show({ title: t("users.userRemovedTitle"), message: t("users.userRemovedMessage", { email: orgUser.email }) });
  }
 
  setRemovingId(null);
@@ -177,20 +179,20 @@ export default function UserManagement() {
  // `id` is the membership row, not the person. Comparing it to the signed-in
  // user's id never matched, so this guard never fired.
  if (orgUser.user_id === user?.id) {
- notifications.show({ title: "Action blocked", message: "You cannot remove your own account.", color: "red" });
+ notifications.show({ title: t("users.actionBlockedTitle"), message: t("users.cannotRemoveSelf"), color: "red" });
  return;
  }
 
  askConfirm({
- title: "Remove user",
- message: `Remove ${orgUser.full_name || orgUser.email} from the organization? This permanently deletes their access account.`,
- confirmLabel: "Remove",
+ title: t("users.removeUserTitle"),
+ message: t("users.removeUserMessage", { name: orgUser.full_name || orgUser.email }),
+ confirmLabel: t("users.remove"),
  run: () => void removeUserNow(orgUser),
  });
  };
 
  const formatDate = (dateString: string) => {
- return new Date(dateString).toLocaleDateString("en-US", {
+ return new Date(dateString).toLocaleDateString(i18n.language, {
  year: "numeric",
  month: "short",
  day: "numeric",
@@ -203,7 +205,7 @@ export default function UserManagement() {
  <Group gap="xs" p="md" bg="var(--mantine-color-default-hover)" style={{ borderRadius: "var(--mantine-radius-md)" }}>
  <AlertCircle size={20} color="var(--mantine-color-dimmed)" />
  <Text size="sm" c="dimmed">
- You need to be a Master Admin to manage user roles.
+ {t("users.masterAdminOnly")}
  </Text>
  </Group>
  </Card>
@@ -215,16 +217,16 @@ export default function UserManagement() {
  <Flex direction={{ base: "column", sm: "row" }} gap="sm" align={{ base: "stretch", sm: "center" }} justify="space-between" p="lg" pb={0}>
  <Group gap="xs">
  <Users size={20} color="var(--mantine-primary-color-filled)" />
- <Text fw={700} size="lg">User Management</Text>
+ <Text fw={700} size="lg">{t("users.title")}</Text>
  </Group>
  <Button size="sm" w={{ base: "100%", sm: "auto" }} disabled={!canWrite} onClick={() => setInviteDialogOpen(true)}>
  <Mail size={16} style={{ marginRight: 8 }} />
- Invite User
+ {t("users.inviteUser")}
  </Button>
  </Flex>
  <Box px="lg" pb="lg">
  <Text size="sm" c="dimmed">
- Master Admin is reserved for the organization owner and cannot be reassigned.
+ {t("users.masterAdminNotice")}
  </Text>
  </Box>
  <Divider />
@@ -233,7 +235,7 @@ export default function UserManagement() {
  {invitations.length > 0 && (
  <Stack gap="sm">
  <Flex direction={{ base: "column", sm: "row" }} gap="sm" align={{ base: "stretch", sm: "center" }} justify="space-between">
- <Text size="sm" fw={500} c="dimmed">Pending Invitations</Text>
+ <Text size="sm" fw={500} c="dimmed">{t("users.pendingInvitations")}</Text>
  <PageSizeSelector
  justify="flex-end"
  pageSize={invitationsPageSize}
@@ -261,8 +263,8 @@ export default function UserManagement() {
  <Box miw={0}>
  <Text fw={500} size="sm" style={{ wordBreak: "break-all" }}>{invitation.email}</Text>
  <Text size="xs" c="dimmed">
- Role: {roleLabels[invitation.role as UserRole]?.label || invitation.role} • 
- Expires: {formatDate(invitation.expires_at)}
+ {t("users.role")}: {roleLabels[invitation.role as UserRole] ? t(roleLabels[invitation.role as UserRole].labelKey) : invitation.role} •{" "}
+ {t("users.expires")}: {formatDate(invitation.expires_at)}
  </Text>
  </Box>
  </Group>
@@ -270,13 +272,13 @@ export default function UserManagement() {
  variant="subtle"
  color="gray"
  onClick={() => askConfirm({
- title: "Cancel invitation",
- message: `Cancel the invitation for ${invitation.email}? The link they were sent stops working.`,
- confirmLabel: "Cancel invitation",
+ title: t("users.cancelInvitationTitle"),
+ message: t("users.cancelInvitationMessage", { email: invitation.email }),
+ confirmLabel: t("users.cancelInvitationTitle"),
  run: () => void handleCancelInvitation(invitation.id),
  })}
- title="Cancel invitation"
- aria-label={`Cancel invitation for ${invitation.email}`}
+ title={t("users.cancelInvitationTitle")}
+ aria-label={t("users.cancelInvitationFor", { email: invitation.email })}
  className={surfaces.touchTarget}
  disabled={!canWrite}
  >
@@ -289,14 +291,14 @@ export default function UserManagement() {
  page={invitationsPage}
  pageSize={invitationsPageSize}
  onPageChange={setInvitationsPage}
- itemLabel="invitations"
+ itemLabel={t("users.invitations")}
  />
  </Stack>
  )}
- 
+
  <Stack gap="sm">
  <Flex direction={{ base: "column", sm: "row" }} gap="sm" align={{ base: "stretch", sm: "center" }} justify="space-between">
- <Text size="sm" fw={500} c="dimmed">Organization Users</Text>
+ <Text size="sm" fw={500} c="dimmed">{t("users.organizationUsers")}</Text>
  <PageSizeSelector
  justify="flex-end"
  pageSize={usersPageSize}
@@ -314,7 +316,7 @@ export default function UserManagement() {
  </Stack>
  ) : users.length === 0 ? (
  <Text ta="center" py="xl" c="dimmed">
- No users found in your organization.
+ {t("users.noUsersFound")}
  </Text>
  ) : (
  <Stack gap="sm">
@@ -342,11 +344,11 @@ export default function UserManagement() {
  <Box miw={0}>
  <Group gap="xs">
  <Text fw={500} style={{ wordBreak: "break-word" }}>
- {orgUser.full_name || "Unknown"}
+ {orgUser.full_name || t("users.unknown")}
  </Text>
  {isCurrentUser && (
  <Badge variant="outline" size="xs">
- You
+ {t("users.you")}
  </Badge>
  )}
  </Group>
@@ -354,7 +356,7 @@ export default function UserManagement() {
  {orgUser.email}
  </Text>
  <Text size="xs" c="dimmed">
- Joined {formatDate(orgUser.created_at)}
+ {t("users.joined")} {formatDate(orgUser.created_at)}
  </Text>
  </Box>
  </Group>
@@ -362,7 +364,7 @@ export default function UserManagement() {
  <Flex direction={{ base: "column", sm: "row" }} gap="xs" align={{ base: "stretch", sm: "center" }} w={{ base: "100%", sm: "auto" }}>
  <Badge color={roleInfo.color} w="fit-content">
  {roleInfo.icon}
- <span style={{ marginLeft: 4 }}>{roleInfo.label}</span>
+ <span style={{ marginLeft: 4 }}>{t(roleInfo.labelKey)}</span>
  </Badge>
  
  {canEditRole && (
@@ -378,7 +380,7 @@ export default function UserManagement() {
  w={{ base: "100%", sm: 128 }}
  data={editableRoles.map((role) => ({
  value: role,
- label: roleLabels[role].label,
+ label: t(roleLabels[role].labelKey),
  }))}
  />
  <Button
@@ -395,7 +397,7 @@ export default function UserManagement() {
  ) : (
  <Trash2 size={16} />
  )}
- Remove
+ {t("users.remove")}
  </Button>
  </>
  )}
@@ -408,24 +410,24 @@ export default function UserManagement() {
  page={usersPage}
  pageSize={usersPageSize}
  onPageChange={setUsersPage}
- itemLabel="users"
+ itemLabel={t("users.usersCount")}
  />
  </Stack>
  )}
  </Stack>
  </Stack>
  
- <Modal opened={inviteDialogOpen} onClose={() => setInviteDialogOpen(false)} title="Invite New User">
+ <Modal opened={inviteDialogOpen} onClose={() => setInviteDialogOpen(false)} title={t("users.inviteNewUserTitle")}>
  <Stack gap="md">
  <TextInput
- label="Email Address"
+ label={t("users.emailAddress")}
  placeholder="user@example.com"
  value={inviteEmail}
  onChange={(e) => setInviteEmail(e.target.value)}
  disabled={isInviting}
  />
  <Stack gap="xs">
- <Text size="sm" fw={500}>Initial Role</Text>
+ <Text size="sm" fw={500}>{t("users.initialRole")}</Text>
  <Select
  value={inviteRole}
  // Without this, clicking the highlighted default option cleared the
@@ -436,21 +438,21 @@ export default function UserManagement() {
  onChange={(value) => setInviteRole(value as UserRole)}
  disabled={isInviting}
  data={[
- { value: "read_only", label: "Read Only (can view only)" },
- { value: "user", label: "User (can checkout items)" },
- { value: "admin", label: "Admin" },
+ { value: "read_only", label: t("users.inviteRoleReadOnly") },
+ { value: "user", label: t("users.inviteRoleUser") },
+ { value: "admin", label: t("users.inviteRoleAdmin") },
  ]}
  />
  <Text size="xs" c="dimmed">
- The selected role will be applied automatically when the invited user completes signup.
+ {t("users.inviteRoleNote")}
  </Text>
  </Stack>
  <Group justify="end">
  <Button variant="default" onClick={() => setInviteDialogOpen(false)} disabled={isInviting}>
- Cancel
+ {t("common.cancel")}
  </Button>
  <Button onClick={handleInvite} loading={isInviting}>
- Send Invitation
+ {t("users.sendInvitation")}
  </Button>
  </Group>
  </Stack>
@@ -460,7 +462,7 @@ export default function UserManagement() {
  <Stack gap="md">
  <Text>{pendingConfirm?.message}</Text>
  <Group justify="flex-end" gap="sm">
- <Button variant="default" onClick={() => setConfirmOpen(false)}>Go back</Button>
+ <Button variant="default" onClick={() => setConfirmOpen(false)}>{t("users.goBack")}</Button>
  <Button color="red" onClick={() => { pendingConfirm?.run(); setConfirmOpen(false); }}>
  {pendingConfirm?.confirmLabel}
  </Button>

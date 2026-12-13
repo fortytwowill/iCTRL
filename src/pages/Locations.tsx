@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { MapPin, Plus, Pencil, Trash2, Search } from "lucide-react";
 import { Button, Card, TextInput, Switch, Table, Badge, Skeleton, Modal, Text, Group, Stack, ActionIcon } from "@mantine/core";
 import {
@@ -21,6 +22,7 @@ function LocationForm({
   onSubmit: (data: { name: string; address: string; is_active: boolean }) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const [name, setName] = useState(location?.name ?? "");
   const [address, setAddress] = useState(location?.address ?? "");
   const [isActive, setIsActive] = useState(location?.is_active ?? true);
@@ -36,29 +38,29 @@ function LocationForm({
     <form onSubmit={handleSubmit}>
       <Stack gap="md">
         <TextInput
-          label="Name"
+          label={t("locations.name")}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. Main Warehouse"
+          placeholder={t("locations.namePlaceholder")}
           required
         />
         <TextInput
-          label="Address"
+          label={t("locations.address")}
           value={address}
           onChange={(e) => setAddress(e.target.value)}
-          placeholder="e.g. 123 Industrial Blvd"
+          placeholder={t("locations.addressPlaceholder")}
         />
         <Switch
-          label="Active"
+          label={t("locations.active")}
           checked={isActive}
           onChange={(e) => setIsActive(e.currentTarget.checked)}
         />
         <Group justify="flex-end" gap="sm" mt="md">
           <Button variant="default" type="button" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button type="submit" disabled={!name.trim()}>
-            {location ? "Update" : "Create"}
+            {location ? t("locations.update") : t("locations.create")}
           </Button>
         </Group>
       </Stack>
@@ -67,6 +69,7 @@ function LocationForm({
 }
 
 export default function Locations() {
+  const { t } = useTranslation();
   const { data: locations, isLoading } = useLocations();
   const createLocation = useCreateLocation();
   const updateLocation = useUpdateLocation();
@@ -123,12 +126,12 @@ export default function Locations() {
         <div>
           <Text size="xl" fw={700} style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <MapPin size={24} color="var(--mantine-color-teal-6)" />
-            Locations
+            {t("locations.title")}
           </Text>
         </div>
         {canWrite && (
           <Button onClick={handleCreate} leftSection={<Plus size={16} />}>
-            Add Location
+            {t("locations.addLocation")}
           </Button>
         )}
       </Group>
@@ -137,7 +140,7 @@ export default function Locations() {
         <Stack gap="md">
           <Group justify="space-between" align="center" wrap="wrap" gap="md">
             <TextInput
-              placeholder="Search locations..."
+              placeholder={t("locations.searchPlaceholder")}
               leftSection={<Search size={16} />}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -152,15 +155,15 @@ export default function Locations() {
               ))}
             </Stack>
           ) : filtered.length === 0 ? (
-            <EmptyState message={search ? "No locations match your search." : "No locations yet. Add one to get started."} />
+            <EmptyState message={search ? t("locations.noMatches") : t("locations.noneYet")} />
           ) : (
             <Table>
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>Address</Table.Th>
-                  <Table.Th>Status</Table.Th>
-                  {canWrite && <Table.Th style={{ textAlign: "right" }}>Actions</Table.Th>}
+                  <Table.Th>{t("locations.name")}</Table.Th>
+                  <Table.Th>{t("locations.address")}</Table.Th>
+                  <Table.Th>{t("locations.status")}</Table.Th>
+                  {canWrite && <Table.Th style={{ textAlign: "right" }}>{t("locations.actions")}</Table.Th>}
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -170,7 +173,7 @@ export default function Locations() {
                     <Table.Td>{loc.address || "—"}</Table.Td>
                     <Table.Td>
                       <Badge color={loc.is_active ? "teal" : "gray"}>
-                        {loc.is_active ? "Active" : "Inactive"}
+                        {loc.is_active ? t("locations.active") : t("locations.inactive")}
                       </Badge>
                     </Table.Td>
                     {canWrite && (
@@ -178,7 +181,7 @@ export default function Locations() {
                         <Group gap="xs" justify="flex-end">
                           <ActionIcon
                             variant="subtle"
-                            aria-label={`Edit ${loc.name}`}
+                            aria-label={t("locations.editFor", { name: loc.name })}
                             onClick={() => handleEdit(loc)}
                             className={surfaces.touchTarget}
                           >
@@ -187,7 +190,7 @@ export default function Locations() {
                           <ActionIcon
                             variant="subtle"
                             color="red"
-                            aria-label={`Delete ${loc.name}`}
+                            aria-label={t("locations.deleteFor", { name: loc.name })}
                             onClick={() => setDeleteTarget(loc)}
                             className={surfaces.touchTarget}
                           >
@@ -204,7 +207,7 @@ export default function Locations() {
         </Stack>
       </Card>
 
-      <Modal opened={dialogOpen} onClose={() => setDialogOpen(false)} title={editingLocation ? "Edit Location" : "Add Location"}>
+      <Modal opened={dialogOpen} onClose={() => setDialogOpen(false)} title={editingLocation ? t("locations.editLocation") : t("locations.addLocation")}>
         <LocationForm
           location={editingLocation}
           onSubmit={handleSubmit}
@@ -212,14 +215,14 @@ export default function Locations() {
         />
       </Modal>
 
-      <Modal opened={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Delete Location" variant="sheet">
+      <Modal opened={!!deleteTarget} onClose={() => setDeleteTarget(null)} title={t("locations.deleteLocation")} variant="sheet">
         <Stack gap="md">
           <Text>
-            Are you sure you want to delete "{deleteTarget?.name}"? This action cannot be undone.
+            {t("locations.deleteConfirm", { name: deleteTarget?.name ?? "" })}
           </Text>
           <Group justify="flex-end" gap="sm">
-            <Button variant="default" onClick={() => setDeleteTarget(null)}>Cancel</Button>
-            <Button color="red" onClick={confirmDelete}>Delete</Button>
+            <Button variant="default" onClick={() => setDeleteTarget(null)}>{t("common.cancel")}</Button>
+            <Button color="red" onClick={confirmDelete}>{t("locations.deleteBtn")}</Button>
           </Group>
         </Stack>
       </Modal>

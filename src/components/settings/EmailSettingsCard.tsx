@@ -14,6 +14,7 @@ import {
   TextInput,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
+import { useTranslation } from "react-i18next";
 import { useEmailSettings, useUpdateEmailSettings } from "@/hooks/useInventory";
 import { RecipientListInput } from "@/components/settings/RecipientListInput";
 
@@ -47,9 +48,6 @@ import { RecipientListInput } from "@/components/settings/RecipientListInput";
  * hands its mail to SMTP_URL without consulting this setting at all.
  */
 const DISPLAY_NAME_ADDRESS = /^[^<>]*<([^<>]+)>$/;
-const FROM_ADDRESS_RULE =
-  'Must be an email address, optionally as "Name <address@domain>".';
-const NO_RECIPIENT_RULE = "Add at least one alert recipient before turning email alerts on.";
 
 export function isUsableFromAddress(value: string): boolean {
   const trimmed = value.trim();
@@ -58,12 +56,10 @@ export function isUsableFromAddress(value: string): boolean {
   return z.string().email().safeParse(address).success;
 }
 
-function validateRecipient(entry: string): string | null {
-  return z.string().email().safeParse(entry).success ? null : "Must be a single email address.";
-}
-
 export function EmailSettingsCard() {
+  const { t } = useTranslation();
   const { data: config, isLoading } = useEmailSettings();
+
   const updateEmail = useUpdateEmailSettings();
 
   const [apiKey, setApiKey] = useState("");
@@ -89,8 +85,9 @@ export function EmailSettingsCard() {
   // An empty field is not a problem to report: it clears the stored address and
   // sends the deployment back to SMTP_URL.
   const fromProblem =
-    from.trim() !== "" && !isUsableFromAddress(from) ? FROM_ADDRESS_RULE : null;
-  const recipientsProblem = enabled && recipients.length === 0 ? NO_RECIPIENT_RULE : null;
+    from.trim() !== "" && !isUsableFromAddress(from) ? t("configuration.email.fromAddressRule") : null;
+  const recipientsProblem =
+    enabled && recipients.length === 0 ? t("configuration.email.noRecipientRule") : null;
   const blocked = fromProblem !== null || recipientsProblem !== null || recipientPending;
 
   const handleSave = () => {
@@ -104,7 +101,7 @@ export function EmailSettingsCard() {
     if (apiKey.trim()) payload.resendApiKey = apiKey.trim();
 
     if (Object.keys(payload).length === 0) {
-      notifications.show({ message: "Nothing to save.", color: "gray" });
+      notifications.show({ message: t("misc.nothingToSave"), color: "gray" });
       return;
     }
 
@@ -121,22 +118,21 @@ export function EmailSettingsCard() {
       <Card.Section withBorder p="md">
         <Group gap="xs">
           <Mail size={18} color="var(--mantine-primary-color-filled)" />
-          <Text fw={600}>Outbound email</Text>
+          <Text fw={600}>{t("configuration.email.title")}</Text>
         </Group>
       </Card.Section>
 
       <Stack p="md" gap="md">
         {!isLoading && !hasStoredKey && (
           <Alert color="blue" variant="light">
-            No provider key is saved. Mail is being handed to the local SMTP
-            server named by <code>SMTP_URL</code>, which is right for development
-            but will not reach a real inbox once this is deployed.
+            {t("configuration.email.noProviderKeyBefore")} <code>SMTP_URL</code>
+            {t("configuration.email.noProviderKeyAfter")}
           </Alert>
         )}
 
         <Switch
-          label="Send email alerts"
-          description="Switches stock alert emails only. Invitations, sign-in links and password resets are always sent."
+          label={t("configuration.email.sendEmailAlerts")}
+          description={t("configuration.email.sendEmailAlertsDescription")}
           checked={enabled}
           onChange={(e) => {
             setEnabled(e.currentTarget.checked);
@@ -146,11 +142,11 @@ export function EmailSettingsCard() {
         />
 
         <PasswordInput
-          label="Resend API key"
+          label={t("configuration.email.resendApiKey")}
           description={
             hasStoredKey
-              ? "A key is saved. Leave blank to keep it, or paste a new one to replace it."
-              : "Create one at resend.com, then paste it here."
+              ? t("configuration.email.apiKeySaved")
+              : t("configuration.email.apiKeyCreate")
           }
           placeholder={hasStoredKey ? "••••••••••••••••" : "re_..."}
           value={apiKey}
@@ -163,9 +159,9 @@ export function EmailSettingsCard() {
         />
 
         <TextInput
-          label="From address"
-          description="Must be on a domain you have verified with the provider."
-          placeholder="iCTRL <no-reply@your-domain.com>"
+          label={t("configuration.email.fromAddress")}
+          description={t("configuration.email.fromAddressDescription")}
+          placeholder={t("configuration.email.fromAddressPlaceholder")}
           value={from}
           onChange={(e) => {
             setFrom(e.currentTarget.value);
@@ -176,15 +172,19 @@ export function EmailSettingsCard() {
         />
 
         <RecipientListInput
-          label="Alert email recipients"
-          description="Every address here gets each alert email, as its own message."
+          label={t("configuration.email.alertEmailRecipients")}
+          description={t("configuration.email.alertEmailRecipientsDescription")}
           placeholder="ops@your-company.com"
           values={recipients}
           onChange={(next) => {
             setRecipients(next);
             setTouched(true);
           }}
-          validate={validateRecipient}
+          validate={(entry) =>
+            z.string().email().safeParse(entry).success
+              ? null
+              : t("configuration.email.recipientRule")
+          }
           onPendingChange={setRecipientPending}
           error={recipientsProblem}
           disabled={isLoading}
@@ -192,10 +192,9 @@ export function EmailSettingsCard() {
 
         <Group justify="space-between" align="center">
           <Text size="xs" c="dimmed">
-            Keys are stored against this organisation and never sent back to the
-            browser. See{" "}
+            {t("configuration.email.keysNoteBefore")}{" "}
             <Anchor href="https://resend.com/docs" target="_blank" rel="noreferrer">
-              Resend's documentation
+              {t("configuration.email.resendDocs")}
             </Anchor>
             .
           </Text>
@@ -205,7 +204,7 @@ export function EmailSettingsCard() {
             disabled={blocked}
             leftSection={<Save size={16} />}
           >
-            Save
+            {t("misc.save")}
           </Button>
         </Group>
       </Stack>

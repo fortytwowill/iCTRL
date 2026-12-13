@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { BrandMark } from "@/components/common/BrandMark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, Button, Text, Title, Group, Stack, Box } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 
 interface LegalDocumentPageProps {
   title: string;
@@ -15,6 +16,7 @@ interface LegalDocumentPageProps {
 }
 
 export function LegalDocumentPage({ title, kicker, summary, contactLine, children }: LegalDocumentPageProps) {
+  const { t } = useTranslation();
   return (
     <Box style={{ minHeight: "100vh" }}>
       <Box component="header" style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}>
@@ -58,10 +60,10 @@ export function LegalDocumentPage({ title, kicker, summary, contactLine, childre
       >
         <Group justify="space-between" align="center" wrap="wrap" gap="sm">
           <Text size="xs" c="dimmed">
-            This page is read-only. {contactLine}
+            {t("legal.readOnly")} {contactLine}
           </Text>
           <Button variant="outline" component={Link} to="/login?mode=signin">
-            Back to Sign In
+            {t("legal.backToSignIn")}
           </Button>
         </Group>
       </Box>

@@ -31,75 +31,32 @@ import {
 } from "@mantine/core";
 import { BrandMark } from "@/components/common/BrandMark";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LanguageSwitcher } from "@/components/common/LanguageSwitcher";
 import { buildLoginHref } from "@/lib/authNavigation";
-
-const implementedFeatures = [
-  {
-    title: "Real-time tracking",
-    description: "Monitor inventory levels and movements as they happen.",
-    icon: ScanLine,
-  },
-  {
-    title: "Project allocation",
-    description: "Tie every item to a specific job or project for accurate costing.",
-    icon: Users,
-  },
-  {
-    title: "Detailed logs",
-    description: "Complete audit trail of every check-in and check-out.",
-    icon: FileText,
-  },
-  {
-    title: "Barcode scanning",
-    description: "Fast workflows using standard barcode scanners or mobile cameras.",
-    icon: CheckCircle2,
-  },
-];
-
-const showcaseFeatures = [
-  {
-    title: "Open Source",
-    description: "Fully self-hosted with no subscription fees or hidden limits.",
-    icon: ShieldCheck,
-  },
-  {
-    title: "Unlimited Scale",
-    description: "Track as many items and users as your infrastructure can handle.",
-    icon: BarChart3,
-  },
-  {
-    title: "Flexible Workflows",
-    description: "Adapt the system to your unique operational processes.",
-    icon: ClipboardList,
-  },
-  {
-    title: "Data Ownership",
-    description: "Your data stays on your servers, ensuring complete privacy and control.",
-    icon: Package,
-  },
-];
-
-const faqs = [
-  {
-    question: "Is iCTRL really free?",
-    answer: "Yes. iCTRL is open-source software released under the MIT license. You can deploy it on your own infrastructure without any licensing fees.",
-  },
-  {
-    question: "Do I need special hardware?",
-    answer: "No. iCTRL works with any standard USB barcode scanner. You can also use a smartphone camera for scanning via the web interface.",
-  },
-  {
-    question: "Can I migrate from my current spreadsheet?",
-    answer: "Absolutely. We provide import tools to help you move your existing inventory data into iCTRL quickly and accurately.",
-  },
-  {
-    question: "How difficult is it to set up?",
-    answer: "If you are familiar with Docker, you can have iCTRL running in minutes using our provided docker-compose configuration.",
-  },
-];
+import { useTranslation } from "react-i18next";
 
 export default function LandingPage() {
+  const { t } = useTranslation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const implementedFeatures = [
+    { title: t("landing.impl1Title"), description: t("landing.impl1Desc"), icon: ScanLine },
+    { title: t("landing.impl2Title"), description: t("landing.impl2Desc"), icon: Users },
+    { title: t("landing.impl3Title"), description: t("landing.impl3Desc"), icon: FileText },
+    { title: t("landing.impl4Title"), description: t("landing.impl4Desc"), icon: CheckCircle2 },
+  ];
+  const showcaseFeatures = [
+    { title: t("landing.showcase1Title"), description: t("landing.showcase1Desc"), icon: ShieldCheck },
+    { title: t("landing.showcase2Title"), description: t("landing.showcase2Desc"), icon: BarChart3 },
+    { title: t("landing.showcase3Title"), description: t("landing.showcase3Desc"), icon: ClipboardList },
+    { title: t("landing.showcase4Title"), description: t("landing.showcase4Desc"), icon: Package },
+  ];
+  const faqs = [
+    { question: t("landing.faq1Q"), answer: t("landing.faq1A") },
+    { question: t("landing.faq2Q"), answer: t("landing.faq2A") },
+    { question: t("landing.faq3Q"), answer: t("landing.faq3A") },
+    { question: t("landing.faq4Q"), answer: t("landing.faq4A") },
+  ];
 
   return (
     <Box style={{ minHeight: "100vh" }}>
@@ -126,16 +83,17 @@ export default function LandingPage() {
             </Group>
 
             <Group gap="md" visibleFrom="md">
-              <Anchor href="#features" underline="never" c="dimmed" fw={500}>Features</Anchor>
-              <Anchor href="#faq" underline="never" c="dimmed" fw={500}>FAQ</Anchor>
+              <Anchor href="#features" underline="never" c="dimmed" fw={500}>{t("landing.navFeatures")}</Anchor>
+              <Anchor href="#faq" underline="never" c="dimmed" fw={500}>{t("landing.navFaq")}</Anchor>
               <Anchor href="https://github.com/fortytwowill/iCTRL" target="_blank" rel="noreferrer" underline="never" c="dimmed" fw={500}>GitHub</Anchor>
             </Group>
 
             <Group gap="xs">
+              <LanguageSwitcher />
               <ThemeToggle />
               <Group gap="xs" visibleFrom="lg">
-                <Button component={Link} to={buildLoginHref({ mode: "signin" })} variant="subtle">Sign In</Button>
-                <Button component={Link} to={buildLoginHref({ mode: "signup" })}>Self-host free</Button>
+                <Button component={Link} to={buildLoginHref({ mode: "signin" })} variant="subtle">{t("common.signIn")}</Button>
+                <Button component={Link} to={buildLoginHref({ mode: "signup" })}>{t("landing.selfHostFree")}</Button>
               </Group>
 
               <ActionIcon
@@ -143,7 +101,7 @@ export default function LandingPage() {
                 size="lg"
                 hiddenFrom="lg"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+                aria-label={mobileMenuOpen ? t("landing.closeNavMenu") : t("landing.openNavMenu")}
                 aria-expanded={mobileMenuOpen}
               >
                 <Menu size={20} />
@@ -161,18 +119,19 @@ export default function LandingPage() {
         >
           <Stack gap="sm" mt="md">
             <Flex align="center" justify="space-between" px="sm" pb="xs">
-              <Text size="xs" fw={600} tt="uppercase" c="dimmed">Theme</Text>
+              <Text size="xs" fw={600} tt="uppercase" c="dimmed">{t("landing.themeLabel")}</Text>
+              <LanguageSwitcher />
               <ThemeToggle />
             </Flex>
 
-            <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm">Navigation</Text>
-            <Anchor href="#features" onClick={() => setMobileMenuOpen(false)} underline="never" c="dimmed" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>Features</Anchor>
-            <Anchor href="#faq" onClick={() => setMobileMenuOpen(false)} underline="never" c="dimmed" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>FAQ</Anchor>
+            <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm">{t("landing.navigationLabel")}</Text>
+            <Anchor href="#features" onClick={() => setMobileMenuOpen(false)} underline="never" c="dimmed" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>{t("landing.navFeatures")}</Anchor>
+            <Anchor href="#faq" onClick={() => setMobileMenuOpen(false)} underline="never" c="dimmed" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>{t("landing.navFaq")}</Anchor>
 
             <Divider my="xs" />
-            <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm">Account</Text>
-            <Anchor component={Link} to={buildLoginHref({ mode: "signin" })} onClick={() => setMobileMenuOpen(false)} underline="never" c="dimmed" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>Sign In</Anchor>
-            <Anchor component={Link} to={buildLoginHref({ mode: "signup" })} onClick={() => setMobileMenuOpen(false)} underline="never" c="var(--mantine-color-primary-filled)" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>Self-host free</Anchor>
+            <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm">{t("landing.accountLabel")}</Text>
+            <Anchor component={Link} to={buildLoginHref({ mode: "signin" })} onClick={() => setMobileMenuOpen(false)} underline="never" c="dimmed" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>{t("common.signIn")}</Anchor>
+            <Anchor component={Link} to={buildLoginHref({ mode: "signup" })} onClick={() => setMobileMenuOpen(false)} underline="never" c="var(--mantine-color-primary-filled)" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>{t("landing.selfHostFree")}</Anchor>
           </Stack>
         </Drawer>
       </header>
@@ -183,24 +142,24 @@ export default function LandingPage() {
             <Stack gap="xl" align="center">
               <Stack gap="md" align="center">
                 <Title order={1} ta="center" style={{ fontSize: "clamp(2rem, 5vw, 3.5rem)", lineHeight: 1.1 }}>
-                  Track every item leaving the warehouse and tie it back to the work that used it.
+                  {t("landing.heroTitle")}
                 </Title>
                 <Text size="lg" c="dimmed" ta="center" maw={600}>
-                  iCTRL gives operations teams a clean dashboard, fast scanning workflows, and detailed logs — fully self-hosted, open source, no subscriptions.
+                  {t("landing.heroSubtitle")}
                 </Text>
               </Stack>
 
               <Group gap="sm">
                 <Button component={Link} to={buildLoginHref({ mode: "signup" })} size="lg" rightSection={<ArrowRight size={16} />}>
-                  Self-host free
+                  {t("landing.selfHostFree")}
                 </Button>
                 <Button component="a" href="https://github.com/fortytwowill/iCTRL" target="_blank" rel="noreferrer" size="lg" variant="outline">
-                  View on GitHub
+                  {t("landing.viewOnGitHub")}
                 </Button>
               </Group>
 
               <Text size="sm" c="dimmed">
-                Unlimited users and items. MIT licensed. Deploy on your own infrastructure.
+                {t("landing.heroNote")}
               </Text>
             </Stack>
           </Container>
@@ -210,7 +169,7 @@ export default function LandingPage() {
           <Container size="xl" px="md" py={80}>
             <Stack gap="xl">
               <Title order={2} ta="center" maw={600} mx="auto">
-                Inventory built for the way jobs actually run.
+                {t("landing.showcaseTitle")}
               </Title>
 
               <SimpleGrid cols={{ base: 1, md: 2, xl: 4 }} spacing="lg">
@@ -250,7 +209,7 @@ export default function LandingPage() {
           <Container size="xl" px="md" py={80}>
             <Stack gap="xl">
               <Title order={2} ta="center" maw={600} mx="auto">
-                Match the software to the way your team actually moves materials.
+                {t("landing.implementedTitle")}
               </Title>
 
               <SimpleGrid cols={{ base: 1, md: 2, xl: 4 }} spacing="lg">
@@ -290,7 +249,7 @@ export default function LandingPage() {
           <Container size="lg" px="md" py={80}>
             <Stack gap="xl">
               <Title order={2} ta="center" maw={600} mx="auto">
-                Questions teams ask before switching from spreadsheets and paper logs.
+                {t("landing.faqTitle")}
               </Title>
 
               <Accordion variant="separated">
@@ -314,12 +273,12 @@ export default function LandingPage() {
         <Container size="xl" px="md" py="md">
           <Flex direction={{ base: "column", md: "row" }} justify="space-between" align="center" gap="md">
             <Group gap="md">
-              <Text size="sm" c="dimmed">&copy; 2026 Capybara Corporation. MIT License.</Text>
-              <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>Terms</Anchor>
+              <Text size="sm" c="dimmed">{t("landing.footerCopyright")}</Text>
+              <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>{t("common.terms")}</Anchor>
               <span aria-hidden="true">&middot;</span>
-              <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>Privacy</Anchor>
+              <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>{t("common.privacy")}</Anchor>
               <span aria-hidden="true">&middot;</span>
-              <Anchor href="mailto:contact@capyco.ca" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>Contact</Anchor>
+              <Anchor href="mailto:contact@capyco.ca" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>{t("common.contact")}</Anchor>
             </Group>
             <Group gap="xs">
               <ActionIcon component="a" href="https://github.com/fortytwowill/iCTRL" target="_blank" rel="noreferrer" variant="subtle" aria-label="GitHub">

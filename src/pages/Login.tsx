@@ -10,6 +10,7 @@ import { getSafeInternalPath, getSafePathFromLocation } from '@/lib/authNavigati
 import { passwordLengthBreach, signInPasswordBreach } from '@/lib/passwordPolicy';
 import { PasswordResetForm } from '@/components/auth/PasswordResetForm';
 import { PasswordRules } from '@/components/auth/PasswordRules';
+import { useTranslation } from 'react-i18next';
 
 const LAST_METHOD_KEY = "ictrl:last-sign-in-method";
 type SignInMethod = "password" | "magic-link";
@@ -32,6 +33,7 @@ function rememberMethod(method: SignInMethod) {
 }
 
 export default function Login() {
+  const { t } = useTranslation();
   // Sign in through the context, not `authClient` directly: the context's
   // signIn reloads the session, and a direct call left the app holding an
   // anonymous state, so a successful sign-in landed on the landing page until
@@ -93,7 +95,7 @@ export default function Login() {
   const signInForm = useForm({
     initialValues: { email: '', password: '' },
     validate: {
-      email: (value) => (/^\S+@\S+$/.test(value) ? null : 'Invalid email'),
+      email: (value) => (/^\S+@\S+$/.test(value) ? null : t('auth.invalidEmail')),
       password: (value) => signInPasswordBreach(value),
     },
   });
@@ -101,8 +103,8 @@ export default function Login() {
   const signUpForm = useForm({
     initialValues: { name: '', email: '', password: '' },
     validate: {
-      name: (value) => (value.length > 0 ? null : 'Name is required'),
-      email: (value) => (/^\S+@\S+$/.test(value) ? null : 'Invalid email'),
+      name: (value) => (value.length > 0 ? null : t('auth.nameRequired')),
+      email: (value) => (/^\S+@\S+$/.test(value) ? null : t('auth.invalidEmail')),
       // Agrees with emailAndPassword.minPasswordLength on the server, which
       // refuses a shorter password at registration. The complexity half of the
       // policy is not applied here; see src/lib/passwordPolicy.ts.
@@ -117,13 +119,13 @@ export default function Login() {
     try {
       const { error } = await signIn(values.email, values.password);
       if (error) {
-        setError(error.message || 'Sign in failed');
+        setError(error.message || t('auth.signInFailed'));
       } else {
         rememberMethod("password");
         navigate(destination, { replace: true });
       }
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'An unexpected error occurred';
+      const message = e instanceof Error ? e.message : t('auth.unexpectedError');
       setError(message);
     } finally {
       setIsLoading(false);
@@ -141,13 +143,13 @@ export default function Login() {
       // handleSignIn above. See src/test/loginMagicLink.test.tsx.
       const res = await authClient.signIn.magicLink({ email });
       if (res.error) {
-        setError(res.error.message || 'Failed to send magic link');
+        setError(res.error.message || t('auth.magicLinkFailed'));
       } else {
         rememberMethod("magic-link");
         setMagicLinkSent(true);
       }
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Failed to send magic link';
+      const message = e instanceof Error ? e.message : t('auth.magicLinkFailed');
       setError(message);
     } finally {
       setIsLoading(false);
@@ -161,9 +163,9 @@ export default function Login() {
     setNotice(null);
     try {
       await authClient.requestPasswordReset({ email, redirectTo: `${window.location.origin}/login` });
-      setNotice('If an account exists, a reset link has been sent.');
+      setNotice(t('auth.resetLinkSent'));
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Failed to send reset link';
+      const message = e instanceof Error ? e.message : t('auth.resetLinkFailed');
       setError(message);
     } finally {
       setIsLoading(false);
@@ -190,13 +192,13 @@ export default function Login() {
     try {
       const { error } = await signUp(values.email, values.password, values.name);
       if (error) {
-        setError(error.message || 'Sign up failed');
+        setError(error.message || t('auth.signUpFailed'));
       } else {
         rememberMethod("password");
         navigate(destination, { replace: true });
       }
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'An unexpected error occurred';
+      const message = e instanceof Error ? e.message : t('auth.unexpectedError');
       setError(message);
     } finally {
       setIsLoading(false);
@@ -214,11 +216,11 @@ export default function Login() {
       </Group>
       <Stack align="center" gap="sm" mb="lg">
         <BrandMark size={48} />
-        <Title order={2} ta="center">Welcome to iCTRL</Title>
+        <Title order={2} ta="center">{t('auth.welcomeTitle')}</Title>
       </Stack>
       
       {passwordWasReset && (
-        <Alert color="green" mb="md">Your password has been changed. Sign in with it below.</Alert>
+        <Alert color="green" mb="md">{t('auth.passwordChanged')}</Alert>
       )}
 
       {resetToken ? (
@@ -226,11 +228,10 @@ export default function Login() {
       ) : resetLinkError ? (
         <Stack>
           <Alert color="red">
-            This password reset link has expired or has already been used. Ask for a new one
-            below.
+            {t('auth.resetLinkExpired')}
           </Alert>
           <Anchor size="sm" component="button" type="button" ta="start" onClick={() => navigate('/login', { replace: true })}>
-            Back to sign in
+            {t('auth.backToSignIn')}
           </Anchor>
         </Stack>
       ) : (
@@ -244,8 +245,8 @@ export default function Login() {
         keepMounted={false}
       >
         <Tabs.List grow mb="md">
-          <Tabs.Tab value="signin">Sign In</Tabs.Tab>
-          <Tabs.Tab value="signup">Sign Up</Tabs.Tab>
+          <Tabs.Tab value="signin">{t('common.signIn')}</Tabs.Tab>
+          <Tabs.Tab value="signup">{t('common.signUp')}</Tabs.Tab>
         </Tabs.List>
 
         {error && (
@@ -261,18 +262,18 @@ export default function Login() {
             <form onSubmit={(e) => { e.preventDefault(); handleMagicLink(signInForm.values.email); }}>
               <Stack>
                 <TextInput
-                  label="Email"
-                  placeholder="you@example.com"
+                  label={t('auth.emailLabel')}
+                  placeholder={t('auth.emailPlaceholder')}
                   {...signInForm.getInputProps('email')}
                   disabled={magicLinkSent}
                 />
                 {magicLinkSent ? (
-                  <Alert color="green">Check your email for the magic link!</Alert>
+                  <Alert color="green">{t('auth.checkEmailMagicLink')}</Alert>
                 ) : (
-                  <Button type="submit" loading={isLoading}>Send Magic Link</Button>
+                  <Button type="submit" loading={isLoading}>{t('auth.sendMagicLink')}</Button>
                 )}
                 <Anchor size="sm" component="button" type="button" ta="start" onClick={() => { setShowMagicLink(false); setMagicLinkSent(false); }}>
-                  Back to password sign in
+                  {t('auth.backToPasswordSignIn')}
                 </Anchor>
               </Stack>
             </form>
@@ -280,22 +281,22 @@ export default function Login() {
             <form onSubmit={signInForm.onSubmit(handleSignIn)}>
               <Stack>
                 <TextInput
-                  label="Email"
-                  placeholder="you@example.com"
+                  label={t('auth.emailLabel')}
+                  placeholder={t('auth.emailPlaceholder')}
                   {...signInForm.getInputProps('email')}
                 />
                 <PasswordInput
-                  label="Password"
-                  placeholder="Your password"
+                  label={t('auth.passwordLabel')}
+                  placeholder={t('auth.passwordPlaceholder')}
                   {...signInForm.getInputProps('password')}
                 />
-                <Button type="submit" loading={isLoading}>Sign In</Button>
+                <Button type="submit" loading={isLoading}>{t('common.signIn')}</Button>
                 <Group justify="space-between" mt="xs">
                   <Anchor size="sm" component="button" type="button" onClick={() => setShowMagicLink(true)}>
-                    Sign in with Magic Link
+                    {t('auth.signInWithMagicLink')}
                   </Anchor>
                   <Anchor size="sm" component="button" type="button" onClick={() => handleForgotPassword(signInForm.values.email)}>
-                    Forgot password?
+                    {t('auth.forgotPassword')}
                   </Anchor>
                 </Group>
               </Stack>
@@ -307,23 +308,23 @@ export default function Login() {
           <form onSubmit={signUpForm.onSubmit(handleSignUp)}>
             <Stack>
               <TextInput
-                label="Name"
-                placeholder="Rosalind Achebe"
+                label={t('auth.nameLabel')}
+                placeholder={t('auth.namePlaceholder')}
                 {...signUpForm.getInputProps('name')}
               />
               <TextInput
-                label="Email"
-                placeholder="you@example.com"
+                label={t('auth.emailLabel')}
+                placeholder={t('auth.emailPlaceholder')}
                 {...signUpForm.getInputProps('email')}
               />
               <PasswordInput
-                label="Password"
-                placeholder="Create a password"
+                label={t('auth.passwordLabel')}
+                placeholder={t('auth.createPasswordPlaceholder')}
                 {...signUpForm.getInputProps('password')}
                 description={<PasswordRules value={signUpForm.values.password} lengthOnly />}
                 inputWrapperOrder={["label", "input", "description", "error"]}
               />
-              <Button type="submit" loading={isLoading}>Create Account</Button>
+              <Button type="submit" loading={isLoading}>{t('auth.createAccount')}</Button>
             </Stack>
           </form>
         </Tabs.Panel>
@@ -331,9 +332,9 @@ export default function Login() {
       )}
 
       <Group justify="center" gap={0} mt="lg">
-        <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" p="xs">Terms</Anchor>
+        <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" p="xs">{t('common.terms')}</Anchor>
         <Text size="sm" c="dimmed" aria-hidden="true">·</Text>
-        <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" p="xs">Privacy</Anchor>
+        <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" p="xs">{t('common.privacy')}</Anchor>
       </Group>
     </Box>
   );

@@ -4,8 +4,10 @@ import { Sparkles } from 'lucide-react';
 import { streamAIAnswer } from '@/lib/aiAssistant';
 import { useAIAssistant } from '@/hooks/useAIAssistant';
 import { notifications } from '@mantine/notifications';
+import { useTranslation } from 'react-i18next';
 
 export function AskAICard() {
+  const { t } = useTranslation();
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export function AskAICard() {
         controller.signal,
       );
       if (result.ok === false) {
-        notifications.show({ title: 'Error', message: result.error, color: 'red' });
+        notifications.show({ title: t('misc.error'), message: result.error, color: 'red' });
         setResponse(null);
       }
     } finally {
@@ -49,14 +51,14 @@ export function AskAICard() {
         <form onSubmit={handleSubmit}>
           <Stack gap="xs">
             <Textarea
-              placeholder="Ask about your inventory, trends, or how to optimize..."
+              placeholder={t("misc.askAIPlaceholder")}
               value={prompt}
               onChange={(e) => setPrompt(e.currentTarget.value)}
               disabled={loading}
               minRows={2}
             />
             <Button type="submit" loading={loading} fullWidth rightSection={!loading && <Sparkles size={14} />}>
-              Ask AI
+              {t('misc.askAI')}
             </Button>
           </Stack>
         </form>

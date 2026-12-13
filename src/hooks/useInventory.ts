@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import i18n from "@/i18n";
 import { notifications } from "@mantine/notifications";
 import {
  getLogPeriodBounds,
@@ -165,7 +166,7 @@ export function useCreateLocation() {
  const { currentOrg } = useAuth();
  return useMutation({
  mutationFn: async (location: any) => {
- if (!currentOrg) throw new Error("No organization selected");
+ if (!currentOrg) throw new Error(i18n.t("misc.noOrganization"));
  const res = await fetch("/api/locations", {
  method: "POST",
  headers: { "Content-Type": "application/json" },
@@ -176,10 +177,10 @@ export function useCreateLocation() {
  },
  onSuccess: () => {
  queryClient.invalidateQueries({ queryKey: queryKeys.locations.all });
- notifications.show({ title: "Success", message: "Location created", color: "green" });
+ notifications.show({ title: i18n.t("misc.success"), message: i18n.t("misc.locationCreated"), color: "green" });
  },
  onError: (e: any) => {
- notifications.show({ title: "Error", message: e.message, color: "red" });
+ notifications.show({ title: i18n.t("misc.error"), message: e.message, color: "red" });
  },
  });
 }
@@ -206,11 +207,11 @@ export function useUpdateLocation() {
  return { previous };
  },
  onSuccess: () => {
- notifications.show({ title: "Success", message: "Location updated", color: "green" });
+ notifications.show({ title: i18n.t("misc.success"), message: i18n.t("misc.locationUpdated"), color: "green" });
  },
  onError: (error: unknown, _vars, context) => {
  context?.previous.forEach(([key, value]) => queryClient.setQueryData(key, value));
- notifications.show({ title: "Error", message: errorMessage(error), color: "red" });
+ notifications.show({ title: i18n.t("misc.error"), message: errorMessage(error), color: "red" });
  },
  onSettled: () => {
  queryClient.invalidateQueries({ queryKey: queryKeys.locations.all });
@@ -237,11 +238,11 @@ export function useDeleteLocation() {
  return { previous };
  },
  onSuccess: () => {
- notifications.show({ title: "Success", message: "Location deleted", color: "green" });
+ notifications.show({ title: i18n.t("misc.success"), message: i18n.t("misc.locationDeleted"), color: "green" });
  },
  onError: (error: unknown, _id, context) => {
  context?.previous.forEach(([key, value]) => queryClient.setQueryData(key, value));
- notifications.show({ title: "Error", message: errorMessage(error), color: "red" });
+ notifications.show({ title: i18n.t("misc.error"), message: errorMessage(error), color: "red" });
  },
  onSettled: () => {
  queryClient.invalidateQueries({ queryKey: queryKeys.locations.all });
@@ -282,7 +283,7 @@ export function useCheckoutItemsBatch() {
  project_id: string;
  items: { item_code: string; quantity: number }[];
  }) => {
- if (!currentOrg) throw new Error("No organization selected");
+ if (!currentOrg) throw new Error(i18n.t("misc.noOrganization"));
  const res = await fetch("/api/inventory/checkout-batch", {
  method: "POST",
  headers: { "Content-Type": "application/json" },
@@ -296,7 +297,7 @@ export function useCheckoutItemsBatch() {
  queryClient.invalidateQueries({ queryKey: queryKeys.transactionLogs.all });
  },
  onError: (e: any) => {
- notifications.show({ title: "Error", message: e.message, color: "red" });
+ notifications.show({ title: i18n.t("misc.error"), message: e.message, color: "red" });
  },
  });
 }
@@ -305,7 +306,7 @@ export function useReturnItem() {
  const { currentOrg } = useAuth();
  return useMutation({
  mutationFn: async (data: any) => {
- if (!currentOrg) throw new Error("No organization selected");
+ if (!currentOrg) throw new Error(i18n.t("misc.noOrganization"));
  const res = await fetch("/api/inventory/return", {
  method: "POST",
  headers: { "Content-Type": "application/json" },
@@ -327,7 +328,7 @@ export function useReturnItem() {
  queryClient.invalidateQueries({ queryKey: queryKeys.returnAllocations.all });
  },
  onError: (e: any) => {
- notifications.show({ title: "Error", message: e.message, color: "red" });
+ notifications.show({ title: i18n.t("misc.error"), message: e.message, color: "red" });
  },
  });
 }
@@ -383,10 +384,10 @@ export function useUpdateTransactionLog() {
  },
  onSuccess: () => {
  queryClient.invalidateQueries({ queryKey: queryKeys.transactionLogs.all });
- notifications.show({ title: "Success", message: "Log updated", color: "green" });
+ notifications.show({ title: i18n.t("misc.success"), message: i18n.t("misc.logUpdated"), color: "green" });
  },
  onError: (e: any) => {
- notifications.show({ title: "Error", message: e.message, color: "red" });
+ notifications.show({ title: i18n.t("misc.error"), message: e.message, color: "red" });
  },
  });
 }
@@ -424,7 +425,7 @@ export function useUpdateABCThresholds() {
  const { currentOrg } = useAuth();
  return useMutation({
  mutationFn: async (thresholds: any) => {
- if (!currentOrg) throw new Error("No organization selected");
+ if (!currentOrg) throw new Error(i18n.t("misc.noOrganization"));
  const res = await fetch("/api/settings/abc-thresholds", {
  method: "POST",
  headers: { "Content-Type": "application/json" },
@@ -435,10 +436,10 @@ export function useUpdateABCThresholds() {
  },
  onSuccess: () => {
  queryClient.invalidateQueries({ queryKey: queryKeys.abcThresholds.all });
- notifications.show({ title: "Success", message: "ABC thresholds updated", color: "green" });
+ notifications.show({ title: i18n.t("misc.success"), message: i18n.t("misc.abcUpdated"), color: "green" });
  },
  onError: (e: any) => {
- notifications.show({ title: "Error", message: e.message, color: "red" });
+ notifications.show({ title: i18n.t("misc.error"), message: e.message, color: "red" });
  },
  });
 }
@@ -460,10 +461,10 @@ export function useUpdateProjectLabel() {
  },
  onSuccess: () => {
  queryClient.invalidateQueries({ queryKey: queryKeys.settings.all });
- notifications.show({ title: "Success", message: "Project label updated", color: "green" });
+ notifications.show({ title: i18n.t("misc.success"), message: i18n.t("misc.projectLabelUpdated"), color: "green" });
  },
  onError: (e: any) => {
- notifications.show({ title: "Error", message: e.message, color: "red" });
+ notifications.show({ title: i18n.t("misc.error"), message: e.message, color: "red" });
  },
  });
 }
@@ -514,10 +515,10 @@ export function useUpdateEmailSettings() {
       queryClient.invalidateQueries({ queryKey: queryKeys.emailSettings.all });
       // The alert grid's Email switches depend on the recipient.
       queryClient.invalidateQueries({ queryKey: queryKeys.alertSettings.all });
-      notifications.show({ title: "Saved", message: "Email settings updated", color: "green" });
+      notifications.show({ title: i18n.t("misc.saved"), message: i18n.t("misc.emailSettingsUpdated"), color: "green" });
     },
     onError: (e: unknown) => {
-      notifications.show({ title: "Error", message: errorMessage(e), color: "red" });
+      notifications.show({ title: i18n.t("misc.error"), message: errorMessage(e), color: "red" });
     },
   });
 }
@@ -569,10 +570,10 @@ export function useUpdateSmsSettings() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.smsSettings.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.alertSettings.all });
-      notifications.show({ title: "Saved", message: "SMS settings updated", color: "green" });
+      notifications.show({ title: i18n.t("misc.saved"), message: i18n.t("misc.smsSettingsUpdated"), color: "green" });
     },
     onError: (e: unknown) => {
-      notifications.show({ title: "Error", message: errorMessage(e), color: "red" });
+      notifications.show({ title: i18n.t("misc.error"), message: errorMessage(e), color: "red" });
     },
   });
 }
@@ -615,10 +616,10 @@ export function useUpdateAlertSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.alertSettings.all });
-      notifications.show({ title: "Saved", message: "Alert settings updated", color: "green" });
+      notifications.show({ title: i18n.t("misc.saved"), message: i18n.t("misc.alertSettingsUpdated"), color: "green" });
     },
     onError: (e: unknown) => {
-      notifications.show({ title: "Error", message: errorMessage(e), color: "red" });
+      notifications.show({ title: i18n.t("misc.error"), message: errorMessage(e), color: "red" });
     },
   });
 }
