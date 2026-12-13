@@ -144,6 +144,8 @@ export default function Dashboard() {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedItemCodes, setSelectedItemCodes] = useState<string[]>([]);
   const bulkQrRefs = useRef<Record<string, HTMLCanvasElement | null>>({});
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  const [tableOverflows, setTableOverflows] = useState(false);
 
   const { profile } = useAuth();
 
@@ -274,6 +276,22 @@ export default function Dashboard() {
       paginatedItems.every((item) => selectedItemCodes.includes(item.item_code)),
     [paginatedItems, selectedItemCodes],
   );
+
+  // The table is min 1100 px wide, so it overflows even at 1024. The cue has to
+  // follow the real overflow rather than a breakpoint, and sit above the table
+  // where a user meets the clipped edge.
+  useEffect(() => {
+    const el = tableScrollRef.current;
+    if (viewMode !== "table" || !el) {
+      setTableOverflows(false);
+      return;
+    }
+    const update = () => setTableOverflows(el.scrollWidth > el.clientWidth + 1);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [viewMode, paginatedItems, pageSize, selectionMode]);
 
   // locationFilter used to be missing here, so filtering by location while on
   // page 3 left the user on an out-of-range page of the new, shorter list.
@@ -982,13 +1000,45 @@ export default function Dashboard() {
       ) : null}
 
       {viewMode === "table" ? (
+        !isLoading && totalFilteredItems === 0 ? (
+          // The message used to be a full-width row inside the 1100 px table,
+          // which put it off-screen: a search with no matches looked blank.
+          <Card withBorder padding="xl" radius="md" ta="center">
+            <Text c="dimmed">
+              {filtersActive ? "No items match your filters" : "No items in inventory"}
+            </Text>
+          </Card>
+        ) : (
         <Card withBorder padding={0} radius="md">
-          <div style={{ overflowX: "auto" }}>
-            <Table withTableBorder miw={1100}>
+          {tableOverflows && (
+            <Text size="xs" c="dimmed" ta="center" py={4}>
+              Scroll the table sideways to see more columns
+            </Text>
+          )}
+          <div ref={tableScrollRef} style={{ overflowX: "auto" }}>
+            {/* The selection column is pinned too, so its width is the Code
+                column's sticky offset. One variable keeps them in step: the
+                table algorithm re-sizes columns, so a hard-coded offset drifts. */}
+            <Table
+              withTableBorder
+              miw={1100}
+              style={{ "--select-col-w": "46px" } as React.CSSProperties}
+            >
               <Table.Thead>
                 <Table.Tr>
                   {selectionMode && (
-                    <Table.Th w={46} ta="center">
+                    <Table.Th
+                      w={46}
+                      ta="center"
+                      style={{
+                        width: "var(--select-col-w)",
+                        minWidth: "var(--select-col-w)",
+                        position: "sticky",
+                        left: 0,
+                        zIndex: 3,
+                        background: "var(--mantine-color-default)",
+                      }}
+                    >
                       <Checkbox
                         checked={allVisibleSelected}
                         onChange={(e) =>
@@ -998,7 +1048,19 @@ export default function Dashboard() {
                       />
                     </Table.Th>
                   )}
-                  <Table.Th w={140} fw={700}>
+                  {/* The table is 1100 px wide inside a 320 px screen, so the
+                      item's identity has to stay put while the other columns
+                      scroll under it. */}
+                  <Table.Th
+                    w={140}
+                    fw={700}
+                    style={{
+                      position: "sticky",
+                      left: selectionMode ? "var(--select-col-w)" : 0,
+                      zIndex: 2,
+                      background: "var(--mantine-color-default)",
+                    }}
+                  >
                     Code
                   </Table.Th>
                   <Table.Th w={80} fw={700}>
@@ -1074,19 +1136,6 @@ export default function Dashboard() {
                       </Table.Td>
                     </Table.Tr>
                   ))
-                ) : totalFilteredItems === 0 ? (
-                  <Table.Tr>
-                    <Table.Td
-                      colSpan={selectionMode ? 11 : 10}
-                      ta="center"
-                      py="xl"
-                      c="dimmed"
-                    >
-                      {filtersActive
-                        ? "No items match your filters"
-                        : "No items in inventory"}
-                    </Table.Td>
-                  </Table.Tr>
                 ) : (
                   paginatedItems.map((item) => {
                     const status = getStockStatus(item);
@@ -1101,7 +1150,17 @@ export default function Dashboard() {
                     return (
                       <Table.Tr key={item.item_code}>
                         {selectionMode && (
-                          <Table.Td ta="center">
+                          <Table.Td
+                            ta="center"
+                            style={{
+                              width: "var(--select-col-w)",
+                              minWidth: "var(--select-col-w)",
+                              position: "sticky",
+                              left: 0,
+                              zIndex: 2,
+                              background: "var(--mantine-color-default)",
+                            }}
+                          >
                             <Checkbox
                               checked={selectedItemCodes.includes(
                                 item.item_code,
@@ -1116,7 +1175,15 @@ export default function Dashboard() {
                             />
                           </Table.Td>
                         )}
-                        <Table.Td>
+                        <Table.Td
+                          style={{
+                            position: "sticky",
+                            left: selectionMode ? "var(--select-col-w)" : 0,
+                            zIndex: 1,
+                            background: "var(--mantine-color-default)",
+                            borderRight: "1px solid var(--mantine-color-border)",
+                          }}
+                        >
                           <Group gap="xs" wrap="nowrap">
                             <ActionIcon
                               variant="subtle"
@@ -1195,6 +1262,7 @@ export default function Dashboard() {
             </Table>
           </div>
         </Card>
+        )
       ) : (
         <div
           style={{
