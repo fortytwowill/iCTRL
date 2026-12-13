@@ -15,7 +15,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BrandMark } from '@/components/common/BrandMark';
 import { LoadingScreen } from '@/components/common/LoadingScreen';
 import { PasswordRules } from '@/components/auth/PasswordRules';
@@ -168,7 +168,7 @@ export default function AcceptInvitation() {
             This link carries no invitation code, so there is nothing to accept. Ask whoever
             invited you to send the invitation again.
           </Alert>
-          <Anchor size="sm" onClick={() => navigate('/login')}>
+          <Anchor size="sm" component="button" type="button" ta="start" onClick={() => navigate('/login')}>
             Go to sign in
           </Anchor>
         </Stack>
@@ -259,6 +259,12 @@ export default function AcceptInvitation() {
           </Tabs>
         </Stack>
       )}
+
+      <Group justify="center" gap={0} mt="lg">
+        <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" p="xs">Terms</Anchor>
+        <Text size="sm" c="dimmed" aria-hidden="true">·</Text>
+        <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" p="xs">Privacy</Anchor>
+      </Group>
     </Box>
   );
 }

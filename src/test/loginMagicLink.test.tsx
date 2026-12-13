@@ -79,6 +79,9 @@ async function requestMagicLink() {
 describe("the magic-link form", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // A successful send remembers the method, which would reopen every later
+    // case on the magic-link form.
+    window.localStorage.clear();
   });
 
   it("confirms the send when the request succeeded", async () => {
@@ -120,6 +123,17 @@ describe("the magic-link form", () => {
       expect(screen.getByText("Failed to send magic link")).toBeInTheDocument();
     });
     expect(screen.queryByText(SUCCESS_ALERT)).toBeNull();
+  });
+
+  it("reopens on the method used last time", async () => {
+    magicLink.mockResolvedValue({ error: null });
+    const first = renderLogin();
+    await requestMagicLink();
+    expect(await screen.findByText(SUCCESS_ALERT)).toBeInTheDocument();
+    first.unmount();
+
+    renderLogin();
+    expect(screen.getByRole("button", { name: "Send Magic Link" })).toBeInTheDocument();
   });
 
   it("still reports an error that was thrown rather than returned", async () => {
