@@ -49,7 +49,7 @@ export function LogPeriodPicker({
   const [draftStart, setDraftStart] = React.useState<string>('');
   const [draftEnd, setDraftEnd] = React.useState<string>('');
   const [draftRange, setDraftRange] = React.useState<[Date | null, Date | null]>([null, null]);
-  const [applyError, setApplyError] = React.useState<string | null>(null);
+  const [applyErrorKey, setApplyErrorKey] = React.useState<'logs.selectValidDates' | 'logs.endBeforeStart' | 'logs.datesBetween' | null>(null);
   // The month the calendar is showing. Controlled so the jump selects below can
   // move it without the user paging through the calendar one month at a time.
   const [draftMonth, setDraftMonth] = React.useState<Date | undefined>();
@@ -71,7 +71,7 @@ export function LogPeriodPicker({
         setDraftRange([null, null]);
         setDraftMonth(undefined);
       }
-      setApplyError(null);
+      setApplyErrorKey(null);
     }
   }, [open, value, bounds]);
 
@@ -131,7 +131,7 @@ export function LogPeriodPicker({
 
   const handleRangeChange = (val: [Date | null, Date | null]) => {
     setDraftRange(val);
-    setApplyError(null);
+    setApplyErrorKey(null);
     // Only on a fresh start pick: following val[0] once an end date exists
     // would yank the calendar back from the month the end date was chosen in.
     if (val[0] && !val[1]) setDraftMonth(val[0]);
@@ -150,7 +150,7 @@ export function LogPeriodPicker({
   const handleStartChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setDraftStart(val);
-    setApplyError(null);
+    setApplyErrorKey(null);
     const date = parseLogDate(val);
     if (date) {
       setDraftRange(prev => [date, prev[1]]);
@@ -165,7 +165,7 @@ export function LogPeriodPicker({
   const handleEndChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setDraftEnd(val);
-    setApplyError(null);
+    setApplyErrorKey(null);
     const date = parseLogDate(val);
     if (date) {
       setDraftRange(prev => [prev[0], date]);
@@ -176,15 +176,15 @@ export function LogPeriodPicker({
     const start = parseLogDate(draftStart);
     const end = parseLogDate(draftEnd);
     if (!start || !end) {
-      setApplyError(t('logs.selectValidDates'));
+      setApplyErrorKey('logs.selectValidDates');
       return;
     }
     if (end < start) {
-      setApplyError(t('logs.endBeforeStart'));
+      setApplyErrorKey('logs.endBeforeStart');
       return;
     }
     if (!isLogDayWithinYears(draftStart, yearRange) || !isLogDayWithinYears(draftEnd, yearRange)) {
-      setApplyError(outOfRangeMessage);
+      setApplyErrorKey('logs.datesBetween');
       return;
     }
     onChange({ startDate: draftStart, endDate: draftEnd });
@@ -231,7 +231,13 @@ export function LogPeriodPicker({
 
   const monthNames = MONTH_KEYS.map((key) => t(`logs.months.${key}`));
 
-  const shownError = validationError ?? applyError;
+  const shownError =
+    validationError ??
+    (applyErrorKey === 'logs.datesBetween'
+      ? outOfRangeMessage
+      : applyErrorKey
+        ? t(applyErrorKey)
+        : null);
   const isApplyDisabled =
     isLoading || !!error || !draftStart || !draftEnd || !!shownError;
 
@@ -279,7 +285,7 @@ export function LogPeriodPicker({
               disabled={isLoading || !!error}
               min={minSelectableDay}
               max={maxSelectableDay}
-              error={(!!applyError && !draftStart) || startOutOfRange}
+              error={(!!applyErrorKey && !draftStart) || startOutOfRange}
             />
             <TextInput
               label={t('logs.endDate')}
@@ -289,7 +295,7 @@ export function LogPeriodPicker({
               disabled={isLoading || !!error}
               min={minSelectableDay}
               max={maxSelectableDay}
-              error={(!!applyError && !draftEnd) || endOutOfRange}
+              error={(!!applyErrorKey && !draftEnd) || endOutOfRange}
             />
           </Group>
 
