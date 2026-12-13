@@ -237,6 +237,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
               hiddenFrom="sm"
               size="sm"
               aria-label={mobileOpened ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileOpened}
             />
             <Link to="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
               <BrandMark size={32} />

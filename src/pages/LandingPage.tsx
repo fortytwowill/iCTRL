@@ -143,7 +143,8 @@ export default function LandingPage() {
                 size="lg"
                 hiddenFrom="lg"
                 onClick={() => setMobileMenuOpen(true)}
-                aria-label="Open navigation menu"
+                aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+                aria-expanded={mobileMenuOpen}
               >
                 <Menu size={20} />
               </ActionIcon>

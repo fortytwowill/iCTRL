@@ -36,6 +36,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               hiddenFrom="sm"
               size="sm"
               aria-label={opened ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={opened}
             />
             <Text size="lg" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>
               Admin Panel
