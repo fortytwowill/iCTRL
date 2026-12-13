@@ -8,6 +8,7 @@ import {
   useDeleteLocation,
 } from "@/hooks/useInventory";
 import type { Location } from "@/types/inventory";
+import { EmptyState } from "@/components/common/EmptyState";
 import { useCanWrite } from "@/hooks/useCanWrite";
 
 function LocationForm({
@@ -150,9 +151,7 @@ export default function Locations() {
               ))}
             </Stack>
           ) : filtered.length === 0 ? (
-            <Text ta="center" c="dimmed" py="xl">
-              {search ? "No locations match your search." : "No locations yet. Add one to get started."}
-            </Text>
+            <EmptyState message={search ? "No locations match your search." : "No locations yet. Add one to get started."} />
           ) : (
             <Table>
               <Table.Thead>

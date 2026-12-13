@@ -15,6 +15,7 @@ import { useCanWrite } from "@/hooks/useCanWrite";
 import { useProjectLabel } from "@/hooks/useInventory";
 import type { LogDateBounds, LogPeriod } from "@/lib/logPeriod";
 import type { TransactionLog } from "@/types/inventory";
+import { EmptyState } from "@/components/common/EmptyState";
 import { BRAND_GRADIENT } from "@/theme";
 
 interface LogListPageProps {
@@ -176,8 +177,8 @@ export function LogListPage({
             </Card>
           ))
         ) : totalLogs === 0 ? (
-          <Card withBorder padding="xl">
-            <Text ta="center" c="dimmed" py="xl">No {kind} transactions found</Text>
+          <Card withBorder padding="md">
+            <EmptyState message={`No ${kind} transactions found`} action={hasFilters ? <Button variant="default" onClick={onClear}>Clear filters</Button> : undefined} />
           </Card>
         ) : (
           paginatedLogs.map((log) => (

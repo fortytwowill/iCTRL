@@ -26,7 +26,7 @@ Billing, legal gating, analytics and plan-limit logic are gone. `grep -rliI` for
 
 ### Step 3: Mantine UI refactor — verified complete on v9
 
-All shadcn/ui and `sonner` usage is gone. `src/components/ui/` survives as a stylesheet location only, holding `motion.module.css` and `surfaces.module.css`; the four files importing from that path import CSS modules, not components.
+All shadcn/ui and `sonner` usage is gone. `src/components/ui/` survives as a stylesheet location only, holding `motion.module.css` and `surfaces.module.css`; the files importing from that path import CSS modules, not components.
 
 Installed is `@mantine/core@^9.7.5`, plus `@mantine/dates`, `@mantine/form`, `@mantine/hooks` and `@mantine/notifications` at the same version. See "Settled: Mantine v9 and React 19" below.
 

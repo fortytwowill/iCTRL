@@ -32,6 +32,7 @@ import {
   Box,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
+import { EmptyState } from "@/components/common/EmptyState";
 import {
   useItems,
   useABCThresholds,
@@ -258,6 +259,14 @@ export default function Dashboard() {
     stockFilter,
     locationFilter,
   });
+
+  const clearFilters = () => {
+    setSearch("");
+    setCategoryFilter("");
+    setAbcFilter("");
+    setStockFilter("");
+    setLocationFilter("");
+  };
 
   const totalFilteredItems = filteredItems?.length ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalFilteredItems / pageSize));
@@ -1030,10 +1039,8 @@ export default function Dashboard() {
         !isLoading && totalFilteredItems === 0 ? (
           // The message used to be a full-width row inside the 1100 px table,
           // which put it off-screen: a search with no matches looked blank.
-          <Card withBorder padding="xl" radius="md" ta="center">
-            <Text c="dimmed">
-              {filtersActive ? "No items match your filters" : "No items in inventory"}
-            </Text>
+          <Card withBorder padding="md" radius="md" ta="center">
+            <EmptyState message={filtersActive ? "No items match your filters" : "No items in inventory"} action={filtersActive ? <Button variant="default" onClick={clearFilters}>Clear filters</Button> : undefined} />
           </Card>
         ) : (
         <Card withBorder padding={0} radius="md">
@@ -1307,12 +1314,8 @@ export default function Dashboard() {
               </Card>
             ))
           ) : totalFilteredItems === 0 ? (
-            <Card withBorder padding="xl" radius="md" ta="center">
-              <Text c="dimmed">
-                {filtersActive
-                  ? "No items match your filters"
-                  : "No items in inventory"}
-              </Text>
+            <Card withBorder padding="md" radius="md" ta="center" style={{ gridColumn: "1 / -1" }}>
+              <EmptyState message={filtersActive ? "No items match your filters" : "No items in inventory"} action={filtersActive ? <Button variant="default" onClick={clearFilters}>Clear filters</Button> : undefined} />
             </Card>
           ) : (
             paginatedItems.map((item) => {

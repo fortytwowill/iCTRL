@@ -1,5 +1,6 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { Button, Group, Stack, Text } from "@mantine/core";
+import { EmptyState } from "@/components/common/EmptyState";
 import { ScannedCheckoutItem } from "@/types/inventory";
 import motionClasses from "@/components/ui/motion.module.css";
 
@@ -16,9 +17,7 @@ export function ScannedItemsList({
 }: ScannedItemsListProps) {
   if (items.length === 0) {
     return (
-      <Stack align="center" py="xl" gap="xs">
-        <Text size="sm" c="dimmed">No items scanned yet</Text>
-      </Stack>
+      <EmptyState message="No items scanned yet" />
     );
   }
 
