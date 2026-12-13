@@ -32,12 +32,13 @@ iCTRL is a fully self-hosted, open-source inventory management system built with
 
 The easiest way to run iCTRL is with [Kiri](https://runkiri.com), a free container runtime for Mac, Windows and Linux. [Install Kiri](https://runkiri.com/download/), then:
 
-Set `POSTGRES_USER` and `POSTGRES_PASSWORD` in `.env` first (compose builds its own `DATABASE_URL` from them and refuses to start without them; `.env.example` ships placeholder values, so change them before the first start, not after).
+Set `POSTGRES_USER`, `POSTGRES_PASSWORD` and a fresh `BETTER_AUTH_SECRET` in `.env` after copying `.env.example` and before the first start (compose builds its own `DATABASE_URL` from the Postgres values and refuses to start without them; `.env.example` ships placeholders, so change them before the first start, not after).
 
 ```bash
 git clone https://github.com/fortytwowill/iCTRL.git
 cd iCTRL
 cp .env.example .env
+# set POSTGRES_USER, POSTGRES_PASSWORD and a fresh BETTER_AUTH_SECRET in .env
 kiri compose up -d --wait db
 kiri compose up -d
 kiri compose exec app bun run db:migrate
