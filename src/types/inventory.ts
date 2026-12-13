@@ -98,6 +98,16 @@ export interface ScannedCheckoutItem {
   quantity: number;
 }
 
+/** Puts a removed entry back where it was, unless its code was scanned again meanwhile. */
+export function restoreScannedItem(
+  list: ScannedCheckoutItem[],
+  entry: ScannedCheckoutItem,
+  index: number,
+): ScannedCheckoutItem[] {
+  if (list.some((existing) => existing.item.item_code === entry.item.item_code)) return list;
+  return [...list.slice(0, index), entry, ...list.slice(index)];
+}
+
 export interface ABCThresholds {
   A: number;
   B: number;
