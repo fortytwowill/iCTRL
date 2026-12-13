@@ -1,4 +1,4 @@
-import { Card, Drawer, Modal, createTheme } from '@mantine/core';
+import { Card, Drawer, Menu, Modal, createTheme } from '@mantine/core';
 import surfaces from './components/ui/surfaces.module.css';
 
 /**
@@ -41,12 +41,24 @@ export const theme = createTheme({
  // An icon-only close button has no text, and Mantine ships no default
  // aria-label; set it once here instead of on every one of the app's modals.
  Modal: Modal.extend({
- defaultProps: { closeButtonProps: { 'aria-label': 'Close' } },
+ defaultProps: {
+ closeButtonProps: { 'aria-label': 'Close' },
+ // Scale and fade, fast at the start and soft at the stop.
+ transitionProps: { transition: 'pop', duration: 220, timingFunction: 'ease-out' },
+ },
  }),
  // The landing drawer is the only Drawer; it keeps its close button so the
  // open drawer has a named, focusable way out besides Escape.
  Drawer: Drawer.extend({
  defaultProps: { closeButtonProps: { 'aria-label': 'Close' } },
+ }),
+ // Every menu hangs off the right edge of its trigger, so the dropdown grows
+ // out of that corner: position and transition are one decision.
+ Menu: Menu.extend({
+ defaultProps: {
+ position: 'bottom-end',
+ transitionProps: { transition: 'pop-top-right', duration: 150, timingFunction: 'ease-out' },
+ },
  }),
  Card: Card.extend({
  defaultProps: {

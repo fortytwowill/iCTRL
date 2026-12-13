@@ -74,7 +74,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         );
       })}
 
-      <Menu shadow="md" width={200} position="bottom-end">
+      <Menu shadow="md" width={200}>
         <Menu.Target>
           <UnstyledButton
             variant="subtle"
@@ -103,7 +103,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       </Menu>
 
       {isAdmin && (
-        <Menu shadow="md" width={200} position="bottom-end">
+        <Menu shadow="md" width={200}>
           <Menu.Target>
             <UnstyledButton
               variant="subtle"
@@ -249,7 +249,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             {renderDesktopNav()}
             <ThemeToggle />
             
-            <Menu shadow="md" width={220} position="bottom-end">
+            <Menu shadow="md" width={220}>
               <Menu.Target>
                 <UnstyledButton>
                   <Group gap={8}>
