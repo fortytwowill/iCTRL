@@ -144,6 +144,8 @@ export default function Dashboard() {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedItemCodes, setSelectedItemCodes] = useState<string[]>([]);
   const bulkQrRefs = useRef<Record<string, HTMLCanvasElement | null>>({});
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  const [tableOverflows, setTableOverflows] = useState(false);
 
   const { profile } = useAuth();
 
@@ -277,6 +279,22 @@ export default function Dashboard() {
 
   // locationFilter used to be missing here, so filtering by location while on
   // page 3 left the user on an out-of-range page of the new, shorter list.
+  // The table is min 1100 px wide, so it overflows even at 1024. The cue has to
+  // follow the real overflow rather than a breakpoint, and sit above the table
+  // where a user meets the clipped edge.
+  useEffect(() => {
+    const el = tableScrollRef.current;
+    if (viewMode !== "table" || !el) {
+      setTableOverflows(false);
+      return;
+    }
+    const update = () => setTableOverflows(el.scrollWidth > el.clientWidth + 1);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [viewMode, paginatedItems, pageSize, selectionMode]);
+
   useEffect(() => {
     setCurrentPage(1);
   }, [search, categoryFilter, abcFilter, stockFilter, locationFilter]);
@@ -992,7 +1010,12 @@ export default function Dashboard() {
           </Card>
         ) : (
         <Card withBorder padding={0} radius="md">
-          <div style={{ overflowX: "auto" }}>
+          {tableOverflows && (
+            <Text size="xs" c="dimmed" ta="center" py={4}>
+              Scroll the table sideways to see more columns
+            </Text>
+          )}
+          <div ref={tableScrollRef} style={{ overflowX: "auto" }}>
             {/* The selection column is pinned too, so its width is the Code
                 column's sticky offset. One variable keeps them in step: the
                 table algorithm re-sizes columns, so a hard-coded offset drifts. */}
@@ -1013,7 +1036,7 @@ export default function Dashboard() {
                         position: "sticky",
                         left: 0,
                         zIndex: 3,
-                        background: "var(--mantine-color-body)",
+                        background: "light-dark(var(--mantine-color-white), var(--mantine-color-dark-6))",
                       }}
                     >
                       <Checkbox
@@ -1035,7 +1058,7 @@ export default function Dashboard() {
                       position: "sticky",
                       left: selectionMode ? "var(--select-col-w)" : 0,
                       zIndex: 2,
-                      background: "var(--mantine-color-body)",
+                      background: "light-dark(var(--mantine-color-white), var(--mantine-color-dark-6))",
                     }}
                   >
                     Code
@@ -1135,7 +1158,7 @@ export default function Dashboard() {
                               position: "sticky",
                               left: 0,
                               zIndex: 2,
-                              background: "var(--mantine-color-body)",
+                              background: "light-dark(var(--mantine-color-white), var(--mantine-color-dark-6))",
                             }}
                           >
                             <Checkbox
@@ -1157,7 +1180,7 @@ export default function Dashboard() {
                             position: "sticky",
                             left: selectionMode ? "var(--select-col-w)" : 0,
                             zIndex: 1,
-                            background: "var(--mantine-color-body)",
+                            background: "light-dark(var(--mantine-color-white), var(--mantine-color-dark-6))",
                             borderRight: "1px solid var(--mantine-color-border)",
                           }}
                         >
@@ -1238,11 +1261,6 @@ export default function Dashboard() {
               </Table.Tbody>
             </Table>
           </div>
-          <Box hiddenFrom="sm">
-            <Text size="xs" c="dimmed" ta="center" py={4}>
-              Scroll the table sideways to see more columns
-            </Text>
-          </Box>
         </Card>
         )
       ) : (
