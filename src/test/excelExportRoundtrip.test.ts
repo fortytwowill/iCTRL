@@ -27,9 +27,12 @@ async function captureExport(run: () => Promise<void>) {
   return { bytes, filename: downloads[0] };
 }
 
+// The test builds its bytes with the `buffer` polyfill, whose declarations
+// diverge from Node's Buffer that exceljs declares (only in the
+// slice()[Symbol.toStringTag] variance).
 async function loadSheet(bytes: Buffer, sheetName: string) {
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(bytes);
+  await workbook.xlsx.load(bytes as unknown as Parameters<typeof workbook.xlsx.load>[0]);
   const sheet = workbook.getWorksheet(sheetName);
   if (!sheet) throw new Error(`sheet "${sheetName}" missing; found: ${workbook.worksheets.map((w) => w.name).join(", ")}`);
   return sheet;

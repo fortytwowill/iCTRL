@@ -2,7 +2,10 @@ import "@/i18n";
 import i18n from "i18next";
 
 void i18n.changeLanguage("en");
-import "@testing-library/jest-dom";
+
+// jest-dom 8's root entry augments Jest's `expect`; the /vitest entry is the
+// one that extends vitest's expect with the same matchers.
+import "@testing-library/jest-dom/vitest";
 
 // Node ≥22 exposes an experimental global `localStorage` getter that returns
 // undefined without --localstorage-file, shadowing jsdom's Storage in this
@@ -36,10 +39,17 @@ class MemoryStorage {
   }
 }
 
-// Assign on both the Node global (bare `localStorage` in modules) and the
+// Install on both the Node global (bare `localStorage` in modules) and the
 // test `window` object; the targets may or may not be the same object.
+// defineProperty, not assignment: jsdom 31 exposes window.localStorage as a
+// getter only, so plain assignment throws in strict mode.
 const storage = new MemoryStorage();
-(globalThis as Record<string, unknown>).localStorage = storage;
+Object.defineProperty(globalThis, "localStorage", {
+  value: storage,
+  writable: true,
+  configurable: true,
+  enumerable: true,
+});
 
 // Server tests run under `// @vitest-environment node`, where this same setup
 // file still executes but no `window` exists. Everything below is browser-only.
@@ -47,7 +57,12 @@ const hasWindow = typeof window !== "undefined";
 if (!hasWindow) {
   // Nothing further to install for node-environment suites.
 } else {
-(window as unknown as Record<string, unknown>).localStorage = storage;
+Object.defineProperty(window, "localStorage", {
+  value: storage,
+  writable: true,
+  configurable: true,
+  enumerable: true,
+});
 
 // jsdom ships no ResizeObserver. Mantine's FloatingIndicator (used by Tabs,
 // SegmentedControl and the AppShell nav) constructs one in a layout effect, so

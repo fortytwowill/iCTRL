@@ -55,7 +55,9 @@ async function createScope(dsn: string): Promise<Scope> {
       core.createTransport(options, async (request) => {
         const response = await fetch(options.url, {
           method: "POST",
-          body: request.body,
+          // @sentry/core types the envelope as string | Uint8Array<ArrayBufferLike>;
+          // fetch's BodyInit wants an ArrayBuffer-backed view or a string.
+          body: typeof request.body === "string" ? request.body : new Uint8Array(request.body),
           headers: options.headers,
           signal: AbortSignal.timeout(5_000),
         });
