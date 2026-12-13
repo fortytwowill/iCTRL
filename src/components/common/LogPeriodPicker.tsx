@@ -222,7 +222,19 @@ export function LogPeriodPicker({
 
   return (
     <>
-      <Button variant="default" onClick={() => setOpen(true)} fullWidth style={{ justifyContent: 'flex-start' }}>
+      {/* The label holds two dates; at 320 px it does not fit on one line and
+          the button clipped it ("Period: Dec 12, 202"). Let it wrap instead of
+          truncating: the end date is the part a user needs to read. */}
+      <Button
+        variant="default"
+        onClick={() => setOpen(true)}
+        fullWidth
+        style={{ justifyContent: 'flex-start' }}
+        styles={{
+          root: { height: 'auto', paddingBlock: 6 },
+          label: { whiteSpace: 'normal', lineHeight: 1.25, textAlign: 'start' },
+        }}
+      >
         <CalendarIcon size={16} style={{ marginRight: 8 }} />
         {triggerLabel}
       </Button>
