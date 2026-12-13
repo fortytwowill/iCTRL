@@ -14,12 +14,11 @@ describe("i18n init with throwing localStorage getter", () => {
         throw new Error("denied");
       },
     };
-    Object.defineProperty(globalThis, "localStorage", throwing);
-    if (hasWindow && (window as unknown) !== (globalThis as unknown)) {
-      Object.defineProperty(window, "localStorage", throwing);
-    }
-
     try {
+      Object.defineProperty(globalThis, "localStorage", throwing);
+      if (hasWindow && (window as unknown) !== (globalThis as unknown)) {
+        Object.defineProperty(window, "localStorage", throwing);
+      }
       vi.resetModules();
       // Dynamic import required: static import would evaluate before the throwing getter is installed.
       const { default: i18n } = await import("@/i18n");
