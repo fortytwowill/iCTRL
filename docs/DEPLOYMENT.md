@@ -27,6 +27,7 @@ Kiri is still in beta. The `Dockerfile` and `compose.yaml` are standard files, s
 ```bash
 cp .env.example .env
 # set POSTGRES_USER, POSTGRES_PASSWORD, and a fresh BETTER_AUTH_SECRET
+kiri compose up -d --wait db
 kiri compose up -d
 kiri compose exec app bun run db:migrate
 ```
