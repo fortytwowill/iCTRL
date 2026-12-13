@@ -73,6 +73,12 @@ All three are configured per organisation by its master admin under Configuratio
 
 Configurations (`/configurations`) is master-admin only and holds outbound email, SMS, alerts and the AI assistant. Management (`/manage`) holds the Projects label, ABC thresholds and Users & Roles.
 
+## Dependencies
+
+- `bun.lock` is the only lockfile; CI, Docker and every local install use `--frozen-lockfile`.
+- Security fixes for transitive packages go in the `overrides` block of `package.json`, pinned to an exact version. ExcelJS 4.4.0 is its last release, so its `archiver → archiver-utils` chain cannot be upgraded away; that chain is why `glob` is overridden.
+- `glob` is pinned at 14.0.6, the first release that fixes GHSA-c6wh-w8c3-cv3g (absolute `ignore` patterns bypassed when the cwd contains braces). `archiver-utils` imports `glob.sync` for its file-globbing API, which ExcelJS never calls — it only appends buffers when writing a workbook — so the API gap is unreachable here. Code that starts archiving directories would hit it.
+
 ## What this replaced
 
 iCTRL is a fork of InventoryCtrl, which ran on Supabase (hosted Postgres, GoTrue auth, edge functions, storage), Stripe billing and PostHog analytics, deployed to Vercel. All of it was removed during the fork. If you find a document or comment describing any of those, it is stale — please open an issue.
