@@ -28,13 +28,13 @@ import {
   Group,
   Stack,
   Flex,
-  SimpleGrid,
   ActionIcon,
   Box,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { EmptyState } from "@/components/common/EmptyState";
 import surfaces from "@/components/ui/surfaces.module.css";
+import statsStyles from "@/components/ui/dashboard.module.css";
 import motionClasses from "@/components/ui/motion.module.css";
 import {
   useItems,
@@ -832,7 +832,7 @@ export default function Dashboard() {
       </Flex>
       <LowStockBanner />
 
-      <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md">
+      <div className={statsStyles.stats}>
         <Card withBorder padding="md" radius="md">
           <Group justify="space-between" mb="xs">
             <Text fz="sm" fw={500} c="dimmed">
@@ -847,7 +847,7 @@ export default function Dashboard() {
           </Skeleton>
         </Card>
 
-        <Card withBorder padding="md" radius="md">
+        <Card withBorder padding="md" radius="md" className={statsStyles.wide}>
           <Group justify="space-between" mb="xs">
             <Text fz="sm" fw={500} c="dimmed">
               Stock Warnings
@@ -913,7 +913,7 @@ export default function Dashboard() {
           </Skeleton>
         </Card>
 
-      </SimpleGrid>
+      </div>
 
       <Flex
         direction={{ base: "column", md: "row" }}
