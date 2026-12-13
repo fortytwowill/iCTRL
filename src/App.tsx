@@ -1,6 +1,6 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { Routes, Route, Navigate, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { LoadingScreen } from "@/components/common/LoadingScreen";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { AuthCallbackRedirector } from "@/components/AuthCallbackRedirector";
@@ -50,6 +50,21 @@ const queryClient = new QueryClient({
 });
 
 /**
+ * Without this, a link clicked halfway down the dashboard opens the next page
+ * at the same offset, so the filters sit above the viewport and the page looks
+ * broken. Only PUSH/REPLACE resets; POP (back/forward) keeps the browser's own
+ * scroll restoration.
+ */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    if (navigationType !== "POP") window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
+  return null;
+}
+
+/**
  * ProtectedRoute and AdminRoute take children rather than rendering an
  * <Outlet/> themselves, so they cannot be used directly as layout routes.
  * These two adapters bridge that without changing the guards, which are also
@@ -76,6 +91,7 @@ const App = () => (
     <AuthProvider>
       {/* BrowserRouter lives in main.tsx; nesting a second one here would
           silently break navigation. */}
+      <ScrollToTop />
       <AuthCallbackRedirector />
       <ErrorReportingBridge />
       <Suspense fallback={<LoadingScreen />}>
