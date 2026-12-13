@@ -35,6 +35,7 @@ import {
 import { notifications } from "@mantine/notifications";
 import { EmptyState } from "@/components/common/EmptyState";
 import surfaces from "@/components/ui/surfaces.module.css";
+import motionClasses from "@/components/ui/motion.module.css";
 import {
   useItems,
   useABCThresholds,
@@ -1318,7 +1319,7 @@ export default function Dashboard() {
               <EmptyState message={filtersActive ? "No items match your filters" : "No items in inventory"} action={filtersActive ? <Button variant="default" onClick={clearFilters}>Clear filters</Button> : undefined} />
             </Card>
           ) : (
-            paginatedItems.map((item) => {
+            paginatedItems.map((item, index) => {
               const status = getStockStatus(item);
               const qtyColor =
                 item.amount === 0
@@ -1334,7 +1335,8 @@ export default function Dashboard() {
                   withBorder
                   padding="md"
                   radius="md"
-                  style={{ position: "relative" }}
+                  className={motionClasses.staggerItem}
+                  style={{ position: "relative", "--i": index } as React.CSSProperties}
                 >
                   {selectionMode && (
                     <div style={{ position: "absolute", right: 12, top: 12 }}>

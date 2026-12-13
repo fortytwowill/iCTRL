@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, Fragment, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Download, Filter, X } from "lucide-react";
 import { Button, Card, Group, Skeleton, Stack, Text } from "@mantine/core";
@@ -17,6 +17,7 @@ import type { LogDateBounds, LogPeriod } from "@/lib/logPeriod";
 import type { TransactionLog } from "@/types/inventory";
 import { EmptyState } from "@/components/common/EmptyState";
 import surfaces from "@/components/ui/surfaces.module.css";
+import motionClasses from "@/components/ui/motion.module.css";
 import { BRAND_GRADIENT } from "@/theme";
 
 interface LogListPageProps {
@@ -182,10 +183,10 @@ export function LogListPage({
             <EmptyState message={`No ${kind} transactions found`} action={hasFilters ? <Button variant="default" onClick={onClear}>Clear filters</Button> : undefined} />
           </Card>
         ) : (
-          paginatedLogs.map((log) => (
-            <Fragment key={log.id}>
+          paginatedLogs.map((log, index) => (
+            <div key={log.id} className={motionClasses.staggerItem} style={{ "--i": index } as CSSProperties}>
               {renderLog(log, canEdit ? () => setEditingLog(log) : undefined)}
-            </Fragment>
+            </div>
           ))
         )}
       </Stack>
