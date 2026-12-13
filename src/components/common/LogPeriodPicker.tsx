@@ -304,6 +304,16 @@ export function LogPeriodPicker({
             // Without this a second tap on the start day is read as "clear the
             // range", so a one-day period could not be picked from the calendar.
             allowSingleDateInRange
+            ariaLabels={{
+              previousMonth: 'Previous month',
+              nextMonth: 'Next month',
+              previousYear: 'Previous year',
+              nextYear: 'Next year',
+              previousDecade: 'Previous decade',
+              nextDecade: 'Next decade',
+              monthLevelControl: 'Change to year view',
+              yearLevelControl: 'Change to decade view',
+            }}
             // At 320 px a spaced `md` month grid is 335 px wide and pushed the
             // page into horizontal scrolling; tight spacing and 4 px of popover
             // padding bring it to 304 px with 42 px day cells (the widest that

@@ -30,7 +30,13 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between">
           <Group gap="md">
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
+            <Burger
+              opened={opened}
+              onClick={toggle}
+              hiddenFrom="sm"
+              size="sm"
+              aria-label={opened ? "Close navigation menu" : "Open navigation menu"}
+            />
             <Text size="lg" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>
               Admin Panel
             </Text>

@@ -231,7 +231,13 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between">
           <Group gap="md">
-            <Burger opened={mobileOpened} onClick={toggleMobile} hiddenFrom="sm" size="sm" />
+            <Burger
+              opened={mobileOpened}
+              onClick={toggleMobile}
+              hiddenFrom="sm"
+              size="sm"
+              aria-label={mobileOpened ? "Close navigation menu" : "Open navigation menu"}
+            />
             <Link to="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
               <BrandMark size={32} />
               <Text size="lg" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>iCTRL</Text>

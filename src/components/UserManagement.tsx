@@ -255,9 +255,10 @@ export default function UserManagement() {
  <ActionIcon
  variant="subtle"
  color="gray"
- onClick={() => handleCancelInvitation(invitation.id)}
- title="Cancel invitation"
- disabled={!canWrite}
+                onClick={() => handleCancelInvitation(invitation.id)}
+                title="Cancel invitation"
+                aria-label={`Cancel invitation for ${invitation.email}`}
+                disabled={!canWrite}
  >
  <X size={16} />
  </ActionIcon>

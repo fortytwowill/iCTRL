@@ -903,6 +903,7 @@ export default function Dashboard() {
                 variant="subtle"
                 size="sm"
                 onClick={() => setSearch("")}
+                aria-label="Clear search"
               >
                 <X size={14} />
               </ActionIcon>
@@ -950,6 +951,8 @@ export default function Dashboard() {
               variant={viewMode === "table" ? "light" : "default"}
               size="compact-sm"
               onClick={() => setViewMode("table")}
+              aria-label="Table view"
+              aria-pressed={viewMode === "table"}
               style={{ borderRadius: "var(--mantine-radius-sm) 0 0 var(--mantine-radius-sm)" }}
             >
               <List size={16} />
@@ -958,6 +961,8 @@ export default function Dashboard() {
               variant={viewMode === "grid" ? "light" : "default"}
               size="compact-sm"
               onClick={() => setViewMode("grid")}
+              aria-label="Grid view"
+              aria-pressed={viewMode === "grid"}
               style={{ borderRadius: "0 var(--mantine-radius-sm) var(--mantine-radius-sm) 0" }}
             >
               <LayoutGrid size={16} />
@@ -1193,6 +1198,7 @@ export default function Dashboard() {
                                 setQrDialogOpen(true);
                               }}
                               title="Generate QR Code"
+                              aria-label={`Generate QR code for ${item.item_code}`}
                             >
                               <QrCode size={16} />
                             </ActionIcon>
@@ -1341,6 +1347,7 @@ export default function Dashboard() {
                           setQrDialogOpen(true);
                         }}
                         title="Generate QR Code"
+                        aria-label={`Generate QR code for ${item.item_code}`}
                       >
                         <QrCode size={16} />
                       </ActionIcon>
