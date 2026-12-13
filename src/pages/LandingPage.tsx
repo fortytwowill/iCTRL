@@ -142,7 +142,9 @@ export default function LandingPage() {
                 variant="subtle"
                 size="lg"
                 hiddenFrom="lg"
-                onClick={() => setMobileMenuOpen(true)}
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+                aria-expanded={mobileMenuOpen}
               >
                 <Menu size={20} />
               </ActionIcon>
@@ -156,7 +158,6 @@ export default function LandingPage() {
           position="right"
           size={256}
           padding="md"
-          withCloseButton={false}
         >
           <Stack gap="sm" mt="md">
             <Flex align="center" justify="space-between" px="sm" pb="xs">

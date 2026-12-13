@@ -257,6 +257,7 @@ export default function UserManagement() {
  color="gray"
  onClick={() => handleCancelInvitation(invitation.id)}
  title="Cancel invitation"
+ aria-label={`Cancel invitation for ${invitation.email}`}
  disabled={!canWrite}
  >
  <X size={16} />

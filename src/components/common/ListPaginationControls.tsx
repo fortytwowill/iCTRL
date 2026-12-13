@@ -35,6 +35,7 @@ export function PageSizeSelector({
     <Group gap="xs" justify={justify}>
       <Text size="sm" c="dimmed">Rows per page</Text>
       <Select
+        aria-label="Rows per page"
         value={String(pageSize)}
         onChange={(value) => value && onPageSizeChange(Number(value))}
         data={PAGE_SIZE_OPTIONS.map((size) => ({ value: String(size), label: String(size) }))}
@@ -76,6 +77,7 @@ export function PageNavigation({
             size="compact-sm"
             onClick={() => onPageChange(Math.max(1, page - 1))}
             disabled={page <= 1 || totalItems === 0}
+            aria-label="Previous page"
           >
             <ChevronLeft size={16} />
           </Button>
@@ -87,6 +89,7 @@ export function PageNavigation({
             size="compact-sm"
             onClick={() => onPageChange(Math.min(totalPages, page + 1))}
             disabled={page >= totalPages || totalItems === 0}
+            aria-label="Next page"
           >
             <ChevronRight size={16} />
           </Button>
