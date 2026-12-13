@@ -1036,7 +1036,7 @@ export default function Dashboard() {
                         position: "sticky",
                         left: 0,
                         zIndex: 3,
-                        background: "light-dark(var(--mantine-color-white), var(--mantine-color-dark-6))",
+                        background: "var(--mantine-color-default)",
                       }}
                     >
                       <Checkbox
@@ -1058,7 +1058,7 @@ export default function Dashboard() {
                       position: "sticky",
                       left: selectionMode ? "var(--select-col-w)" : 0,
                       zIndex: 2,
-                      background: "light-dark(var(--mantine-color-white), var(--mantine-color-dark-6))",
+                      background: "var(--mantine-color-default)",
                     }}
                   >
                     Code
@@ -1158,7 +1158,7 @@ export default function Dashboard() {
                               position: "sticky",
                               left: 0,
                               zIndex: 2,
-                              background: "light-dark(var(--mantine-color-white), var(--mantine-color-dark-6))",
+                              background: "var(--mantine-color-default)",
                             }}
                           >
                             <Checkbox
@@ -1180,7 +1180,7 @@ export default function Dashboard() {
                             position: "sticky",
                             left: selectionMode ? "var(--select-col-w)" : 0,
                             zIndex: 1,
-                            background: "light-dark(var(--mantine-color-white), var(--mantine-color-dark-6))",
+                            background: "var(--mantine-color-default)",
                             borderRight: "1px solid var(--mantine-color-border)",
                           }}
                         >
