@@ -114,9 +114,10 @@ function inlineWidthOf(placeholder: string) {
 }
 
 // Mantine renders the dropdown into a portal that jsdom reports as hidden,
-// so every option query here has to opt into hidden elements.
+// so every option query here has to opt into hidden elements. The combobox
+// opens on pointer down, which is what a browser sends before its click.
 async function openSelect(placeholder: string) {
-  fireEvent.click(screen.getByPlaceholderText(placeholder));
+  fireEvent.mouseDown(screen.getByPlaceholderText(placeholder));
   await waitFor(() => {
     expect(screen.getAllByRole("option", { hidden: true }).length).toBeGreaterThan(0);
   });
