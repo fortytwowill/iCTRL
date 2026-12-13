@@ -1,6 +1,5 @@
-import { TextInput, PasswordInput, Stack, Title, Box, Tabs, Alert, Anchor, Group } from '@mantine/core';
+import { TextInput, PasswordInput, Stack, Title, Box, Tabs, Alert, Anchor, Group, Button } from '@mantine/core';
 import { BrandMark } from '@/components/common/BrandMark';
-import { MotionButton } from '@/components/common/MotionButton';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -235,7 +234,7 @@ export default function Login() {
                 {magicLinkSent ? (
                   <Alert color="green">Check your email for the magic link!</Alert>
                 ) : (
-                  <MotionButton type="submit" loading={isLoading}>Send Magic Link</MotionButton>
+                  <Button type="submit" loading={isLoading}>Send Magic Link</Button>
                 )}
                 <Anchor size="sm" onClick={() => { setShowMagicLink(false); setMagicLinkSent(false); }}>
                   Back to password sign in
@@ -255,7 +254,7 @@ export default function Login() {
                   placeholder="Your password"
                   {...signInForm.getInputProps('password')}
                 />
-                <MotionButton type="submit" loading={isLoading}>Sign In</MotionButton>
+                <Button type="submit" loading={isLoading}>Sign In</Button>
                 <Group justify="space-between" mt="xs">
                   <Anchor size="sm" onClick={() => setShowMagicLink(true)}>
                     Sign in with Magic Link
@@ -287,7 +286,7 @@ export default function Login() {
                 placeholder="Create a password"
                 {...signUpForm.getInputProps('password')}
               />
-              <MotionButton type="submit" loading={isLoading}>Create Account</MotionButton>
+              <Button type="submit" loading={isLoading}>Create Account</Button>
             </Stack>
           </form>
         </Tabs.Panel>

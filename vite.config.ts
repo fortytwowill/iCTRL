@@ -57,9 +57,9 @@ export default defineConfig(({ mode }) => ({
  //
  // `entries` is the fix that scales: it makes Vite crawl every source file at
  // startup, so each lazy route's imports are in the first pass and there is
- // no second generation to fall between. `include` then names the three that
- // actually caused blank pages (@mantine/form and motion/react on /login,
- // qrcode.react on the dashboard QR dialog) so a regression fails loudly
+ // no second generation to fall between. `include` then names the two that
+ // actually caused blank pages (@mantine/form on /login, qrcode.react on the
+ // dashboard QR dialog) so a regression fails loudly
  // against a named list rather than silently.
  //
  // Verify after adding a dependency to any lazy route: delete
@@ -69,6 +69,6 @@ export default defineConfig(({ mode }) => ({
  // None of this affects `bun run build`, which crawls the whole graph anyway.
  optimizeDeps: {
    entries: ["index.html", "src/**/*.{ts,tsx}"],
-   include: ["@mantine/form", "motion/react", "qrcode.react"],
+   include: ["@mantine/form", "qrcode.react"],
  },
 }));

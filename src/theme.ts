@@ -1,5 +1,6 @@
 import { Card, Drawer, Menu, Modal, createTheme } from '@mantine/core';
 import surfaces from './components/ui/surfaces.module.css';
+import motionClasses from './components/ui/motion.module.css';
 
 /**
  * Typography: the previous values named Inter and Fira Code, but nothing ever
@@ -26,6 +27,7 @@ export const BRAND_GRADIENT = {
 export const theme = createTheme({
  primaryColor: 'blue',
  respectReducedMotion: true,
+ activeClassName: motionClasses.press,
  fontFamily: FONT_SANS,
  fontFamilyMonospace: FONT_MONO,
  headings: {

@@ -3,6 +3,7 @@ import {
   Alert,
   Anchor,
   Box,
+  Button,
   Center,
   Group,
   Loader,
@@ -17,7 +18,6 @@ import { useForm } from '@mantine/form';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BrandMark } from '@/components/common/BrandMark';
 import { LoadingScreen } from '@/components/common/LoadingScreen';
-import { MotionButton } from '@/components/common/MotionButton';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/contexts/AuthContext';
 import { getLoginMode } from '@/lib/authNavigation';
@@ -177,9 +177,9 @@ export default function AcceptInvitation() {
           <Text size="sm" c="dimmed">
             An invitation can only be accepted by the account it was addressed to.
           </Text>
-          <MotionButton variant="default" onClick={handleUseAnotherAccount}>
+          <Button variant="default" onClick={handleUseAnotherAccount}>
             Sign Out and Use Another Account
-          </MotionButton>
+          </Button>
         </Stack>
       ) : user ? (
         <Center py="xl">
@@ -222,9 +222,9 @@ export default function AcceptInvitation() {
                     placeholder="Your password"
                     {...signInForm.getInputProps('password')}
                   />
-                  <MotionButton type="submit" loading={isSubmitting}>
+                  <Button type="submit" loading={isSubmitting}>
                     Sign In and Join
-                  </MotionButton>
+                  </Button>
                 </Stack>
               </form>
             </Tabs.Panel>
@@ -247,9 +247,9 @@ export default function AcceptInvitation() {
                     placeholder="Create a password"
                     {...signUpForm.getInputProps('password')}
                   />
-                  <MotionButton type="submit" loading={isSubmitting}>
+                  <Button type="submit" loading={isSubmitting}>
                     Create Account and Join
-                  </MotionButton>
+                  </Button>
                 </Stack>
               </form>
             </Tabs.Panel>
