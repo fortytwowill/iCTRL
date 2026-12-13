@@ -85,6 +85,11 @@ export const FILTER_SELECT_WIDTHS = {
   location: 140,
 } as const;
 
+/** One money format for the stat tile, the table and the cards: grouped thousands, two decimals. */
+function formatMoney(value: number): string {
+  return `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 export interface ItemFilterState {
   search: string;
   categoryFilter: string;
@@ -899,11 +904,7 @@ export default function Dashboard() {
           </Group>
           <Skeleton visible={isLoading} w="fit-content" miw={48}>
             <Text fz="xl" fw={700} c="green">
-              $
-              {stats.totalValue.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
+              {formatMoney(stats.totalValue)}
             </Text>
           </Skeleton>
         </Card>
@@ -1053,6 +1054,7 @@ export default function Dashboard() {
                 table algorithm re-sizes columns, so a hard-coded offset drifts. */}
             <Table
               withTableBorder
+              tabularNums
               miw={1100}
               style={{ "--select-col-w": "46px" } as React.CSSProperties}
             >
@@ -1110,13 +1112,13 @@ export default function Dashboard() {
                   <Table.Th w={40} ta="center" fw={700}>
                     ABC
                   </Table.Th>
-                  <Table.Th w={50} ta="center" fw={700}>
+                  <Table.Th w={50} ta="right" fw={700}>
                     Qty
                   </Table.Th>
-                  <Table.Th w={55} ta="center" fw={700}>
+                  <Table.Th w={55} ta="right" fw={700}>
                     Optimal
                   </Table.Th>
-                  <Table.Th w={85} ta="center" fw={700}>
+                  <Table.Th w={85} ta="right" fw={700}>
                     Total Value
                   </Table.Th>
                   <Table.Th w={190} ta="center" fw={700}>
@@ -1151,17 +1153,17 @@ export default function Dashboard() {
                       <Table.Td>
                         <Skeleton h={16} w={96} />
                       </Table.Td>
-                      <Table.Td ta="center">
+                      <Table.Td ta="right">
                         <Skeleton h={24} w={32} mx="auto" />
                       </Table.Td>
-                      <Table.Td ta="center">
-                        <Skeleton h={16} w={40} mx="auto" />
+                      <Table.Td ta="right">
+                        <Skeleton h={16} w={40} ml="auto" />
                       </Table.Td>
-                      <Table.Td ta="center">
-                        <Skeleton h={16} w={40} mx="auto" />
+                      <Table.Td ta="right">
+                        <Skeleton h={16} w={40} ml="auto" />
                       </Table.Td>
-                      <Table.Td ta="center">
-                        <Skeleton h={16} w={56} mx="auto" />
+                      <Table.Td ta="right">
+                        <Skeleton h={16} w={56} ml="auto" />
                       </Table.Td>
                       <Table.Td ta="center">
                         <Skeleton h={24} w={80} mx="auto" />
@@ -1269,14 +1271,14 @@ export default function Dashboard() {
                         <Table.Td ta="center">
                           <ABCBadge curve={item.abc_curve} />
                         </Table.Td>
-                        <Table.Td ta="center" fw={700} c={qtyColor}>
+                        <Table.Td ta="right" fw={700} c={qtyColor}>
                           {item.amount}
                         </Table.Td>
-                        <Table.Td ta="center" c="dimmed">
+                        <Table.Td ta="right" c="dimmed">
                           {item.optimal_inventory}
                         </Table.Td>
-                        <Table.Td ta="center">
-                          ${(item.amount * item.unit_value).toFixed(2)}
+                        <Table.Td ta="right">
+                          {formatMoney(item.amount * item.unit_value)}
                         </Table.Td>
                         <Table.Td ta="center">
                           <Badge
@@ -1393,7 +1395,7 @@ export default function Dashboard() {
                       Optimal: {item.optimal_inventory}
                     </Text>
                     <Text fz="xs" c="dimmed">
-                      ${(item.amount * item.unit_value).toFixed(2)}
+                      {formatMoney(item.amount * item.unit_value)}
                     </Text>
                   </Group>
 
