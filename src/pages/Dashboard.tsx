@@ -701,6 +701,7 @@ export default function Dashboard() {
         title="QR Code"
         size="md"
         centered
+        variant="sheet"
       >
         {qrValue && (
           <Stack align="center" gap="md">

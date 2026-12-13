@@ -50,6 +50,10 @@ export const theme = createTheme({
  // Scale and fade, fast at the start and soft at the stop.
  transitionProps: { transition: 'pop', duration: 220, timingFunction: 'ease-out' },
  },
+ // variant="sheet" pins a dialog to the bottom edge on phones; it is for
+ // confirmations only, since a keyboard would cover a form.
+ classNames: (_theme, props: { variant?: string }) =>
+ props.variant === 'sheet' ? { inner: surfaces.sheetInner, content: surfaces.sheetContent } : {},
  }),
  // The landing drawer is the only Drawer; it keeps its close button so the
  // open drawer has a named, focusable way out besides Escape.

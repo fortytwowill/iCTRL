@@ -448,7 +448,7 @@ export default function UserManagement() {
  </Stack>
  </Modal>
 
- <Modal opened={!!pendingConfirm} onClose={() => setPendingConfirm(null)} title={pendingConfirm?.title}>
+ <Modal opened={!!pendingConfirm} onClose={() => setPendingConfirm(null)} title={pendingConfirm?.title} variant="sheet">
  <Stack gap="md">
  <Text>{pendingConfirm?.message}</Text>
  <Group justify="flex-end" gap="sm">

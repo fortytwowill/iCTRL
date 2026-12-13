@@ -212,7 +212,7 @@ export default function Locations() {
         />
       </Modal>
 
-      <Modal opened={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Delete Location">
+      <Modal opened={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Delete Location" variant="sheet">
         <Stack gap="md">
           <Text>
             Are you sure you want to delete "{deleteTarget?.name}"? This action cannot be undone.
