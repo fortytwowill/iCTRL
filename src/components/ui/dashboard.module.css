@@ -1,0 +1,36 @@
+/*
+ * Stat strip above the table. Below the `xs` breakpoint (36em) a stacked grid
+ * cost ~450 px of a phone screen; a single scrollable row keeps it under 120.
+ */
+
+.stats {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  grid-template-columns: 1fr;
+}
+
+@media (max-width: 35.99em) {
+  .stats {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .stats > * {
+    flex: 0 0 220px;
+    scroll-snap-align: start;
+  }
+}
+
+@media (min-width: 36em) {
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 62em) {
+  .stats {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
