@@ -1,4 +1,4 @@
-import { Card, Drawer, Menu, Modal, createTheme } from '@mantine/core';
+import { Card, Drawer, Menu, Modal, createTheme, rem } from '@mantine/core';
 import surfaces from './components/ui/surfaces.module.css';
 import motionClasses from './components/ui/motion.module.css';
 
@@ -28,6 +28,8 @@ export const theme = createTheme({
  primaryColor: 'blue',
  respectReducedMotion: true,
  activeClassName: motionClasses.press,
+ // 8 / 12 / 16 / 24 / 32: Mantine's xs is 10 and lg is 20, which sit off the grid.
+ spacing: { xs: rem(8), lg: rem(24) },
  fontFamily: FONT_SANS,
  fontFamilyMonospace: FONT_MONO,
  headings: {
