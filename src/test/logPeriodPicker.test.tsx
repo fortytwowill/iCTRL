@@ -37,6 +37,12 @@ describe('LogPeriodPicker', () => {
  expect(screen.getByText(/Period: Mar 15, 2026 – Mar 20, 2026/)).toBeInTheDocument();
  });
 
+ it('renders a single-day period once', () => {
+ const value: LogPeriod = { startDate: '2026-12-12', endDate: '2026-12-12' };
+ render(<LogPeriodPicker {...defaultProps} value={value} />);
+ expect(screen.getByText('Period: Dec 12, 2026')).toBeInTheDocument();
+ });
+
  it('opens dialog and shows availability banner', async () => {
  render(<LogPeriodPicker {...defaultProps} />);
  fireEvent.click(screen.getByText('Period: All dates'));

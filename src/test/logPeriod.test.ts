@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatLogDayRange,
   getLogPeriodBounds,
   getLogPeriodYearRange,
   isLogDayWithinYears,
@@ -122,5 +123,19 @@ describe('isLogDayWithinYears', () => {
   it('rejects malformed and impossible days', () => {
     expect(isLogDayWithinYears('', range)).toBe(false);
     expect(isLogDayWithinYears('2026-02-30', range)).toBe(false);
+  });
+});
+
+describe('formatLogDayRange', () => {
+  it('names a single day once', () => {
+    expect(formatLogDayRange('2026-12-12', '2026-12-12')).toBe('Dec 12, 2026');
+  });
+
+  it('joins two different days with an en dash', () => {
+    expect(formatLogDayRange('2026-03-15', '2026-03-20')).toBe('Mar 15, 2026 – Mar 20, 2026');
+  });
+
+  it('treats consecutive days either side of a month boundary as a range', () => {
+    expect(formatLogDayRange('2026-01-31', '2026-02-01')).toBe('Jan 31, 2026 – Feb 1, 2026');
   });
 });

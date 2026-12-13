@@ -76,6 +76,17 @@ export function parseLogDate(value: string): Date | undefined {
 }
 
 /**
+ * Human label for a range of calendar days. A single day reads once, not as
+ * "Dec 12, 2026 – Dec 12, 2026"; the picker allows same-day periods, so the
+ * repeated form showed up on every one of them.
+ */
+export function formatLogDayRange(startDate: string, endDate: string): string {
+  const start = format(parseISO(startDate), 'MMM d, yyyy');
+  if (startDate === endDate) return start;
+  return `${start} – ${format(parseISO(endDate), 'MMM d, yyyy')}`;
+}
+
+/**
  * Convert an inclusive local-day period into the instants a `timestamptz`
  * query compares: `gte(startInclusive)` and `lt(endExclusive)`.
  *

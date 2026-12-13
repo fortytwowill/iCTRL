@@ -6,6 +6,7 @@ import { CalendarIcon } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import surfaces from '@/components/ui/surfaces.module.css';
 import {
+  formatLogDayRange,
   getLogPeriodYearRange,
   isLogDayWithinYears,
   LogDateBounds,
@@ -188,11 +189,14 @@ export function LogPeriodPicker({
   };
 
   const triggerLabel = value
-    ? `Period: ${format(parseISO(value.startDate), 'MMM d, yyyy')} – ${format(parseISO(value.endDate), 'MMM d, yyyy')}`
+    ? `Period: ${formatLogDayRange(value.startDate, value.endDate)}`
     : 'Period: All dates';
 
   const availabilityLabel = bounds
-    ? `Available records: ${format(parseISO(bounds.earliest), 'MMM d, yyyy')} – ${format(parseISO(bounds.latest), 'MMM d, yyyy')}`
+    ? `Available records: ${formatLogDayRange(
+        format(parseISO(bounds.earliest), 'yyyy-MM-dd'),
+        format(parseISO(bounds.latest), 'yyyy-MM-dd'),
+      )}`
     : null;
 
   const startValid = parseLogDate(draftStart);
