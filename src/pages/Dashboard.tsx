@@ -826,9 +826,11 @@ export default function Dashboard() {
             </Text>
             <Package size={16} color="var(--mantine-color-blue-filled)" />
           </Group>
-          <Text fz="xl" fw={700}>
-            {stats.total}
-          </Text>
+          <Skeleton visible={isLoading} w="fit-content" miw={48}>
+            <Text fz="xl" fw={700}>
+              {stats.total}
+            </Text>
+          </Skeleton>
         </Card>
 
         <Card withBorder padding="md" radius="md">
@@ -843,9 +845,11 @@ export default function Dashboard() {
               <Text fz="xs" c="dimmed" mb={2}>
                 Low Stock
               </Text>
-              <Text fz="xl" fw={700} c="orange">
-                {stats.lowStock}
-              </Text>
+              <Skeleton visible={isLoading} w="fit-content" miw={48}>
+                <Text fz="xl" fw={700} c="orange">
+                  {stats.lowStock}
+                </Text>
+              </Skeleton>
             </div>
             <div
               style={{
@@ -858,9 +862,11 @@ export default function Dashboard() {
               <Text fz="xs" c="dimmed" mb={2}>
                 Overstock
               </Text>
-              <Text fz="xl" fw={700} c="orange">
-                {stats.overstock}
-              </Text>
+              <Skeleton visible={isLoading} w="fit-content" miw={48}>
+                <Text fz="xl" fw={700} c="orange">
+                  {stats.overstock}
+                </Text>
+              </Skeleton>
             </div>
           </Group>
         </Card>
@@ -872,9 +878,11 @@ export default function Dashboard() {
             </Text>
             <AlertTriangle size={16} color="var(--mantine-color-red-filled)" />
           </Group>
-          <Text fz="xl" fw={700} c="red">
-            {stats.outOfStock}
-          </Text>
+          <Skeleton visible={isLoading} w="fit-content" miw={48}>
+            <Text fz="xl" fw={700} c="red">
+              {stats.outOfStock}
+            </Text>
+          </Skeleton>
         </Card>
 
         <Card withBorder padding="md" radius="md">
@@ -884,13 +892,15 @@ export default function Dashboard() {
             </Text>
             <Package size={16} color="var(--mantine-color-green-filled)" />
           </Group>
-          <Text fz="xl" fw={700} c="green">
-            $
-            {stats.totalValue.toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
-          </Text>
+          <Skeleton visible={isLoading} w="fit-content" miw={48}>
+            <Text fz="xl" fw={700} c="green">
+              $
+              {stats.totalValue.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </Text>
+          </Skeleton>
         </Card>
 
       </div>
@@ -1293,7 +1303,7 @@ export default function Dashboard() {
           {isLoading ? (
             Array.from({ length: 8 }).map((_, i) => (
               <Card key={i} withBorder padding="md" radius="md">
-                <Skeleton h={96} />
+                <Skeleton h={170} />
               </Card>
             ))
           ) : totalFilteredItems === 0 ? (
