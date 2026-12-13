@@ -30,6 +30,14 @@ export default function UserManagement() {
  const [updatingId, setUpdatingId] = useState<string | null>(null);
  const [removingId, setRemovingId] = useState<string | null>(null);
  const [pendingConfirm, setPendingConfirm] = useState<{ title: string; message: string; confirmLabel: string; run: () => void } | null>(null);
+ // The copy outlives the dialog: closing animates the same content out, and a
+ // null payload mid-transition blanked the title and the button label.
+ const [confirmOpen, setConfirmOpen] = useState(false);
+
+ const askConfirm = (payload: { title: string; message: string; confirmLabel: string; run: () => void }) => {
+ setPendingConfirm(payload);
+ setConfirmOpen(true);
+ };
  
  // Invitation dialog state
  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
@@ -173,7 +181,7 @@ export default function UserManagement() {
  return;
  }
 
- setPendingConfirm({
+ askConfirm({
  title: "Remove user",
  message: `Remove ${orgUser.full_name || orgUser.email} from the organization? This permanently deletes their access account.`,
  confirmLabel: "Remove",
@@ -261,7 +269,7 @@ export default function UserManagement() {
  <ActionIcon
  variant="subtle"
  color="gray"
- onClick={() => setPendingConfirm({
+ onClick={() => askConfirm({
  title: "Cancel invitation",
  message: `Cancel the invitation for ${invitation.email}? The link they were sent stops working.`,
  confirmLabel: "Cancel invitation",
@@ -448,12 +456,12 @@ export default function UserManagement() {
  </Stack>
  </Modal>
 
- <Modal opened={!!pendingConfirm} onClose={() => setPendingConfirm(null)} title={pendingConfirm?.title} variant="sheet">
+ <Modal opened={confirmOpen} onClose={() => setConfirmOpen(false)} title={pendingConfirm?.title} variant="sheet">
  <Stack gap="md">
  <Text>{pendingConfirm?.message}</Text>
  <Group justify="flex-end" gap="sm">
- <Button variant="default" onClick={() => setPendingConfirm(null)}>Go back</Button>
- <Button color="red" onClick={() => { pendingConfirm?.run(); setPendingConfirm(null); }}>
+ <Button variant="default" onClick={() => setConfirmOpen(false)}>Go back</Button>
+ <Button color="red" onClick={() => { pendingConfirm?.run(); setConfirmOpen(false); }}>
  {pendingConfirm?.confirmLabel}
  </Button>
  </Group>
