@@ -8,7 +8,14 @@ const areas = [publicArea, appArea, opsArea];
 const merge = (lang: "en" | "fr" | "de") =>
   Object.assign({}, ...areas.map((a) => a[lang]));
 
-const storage = typeof localStorage !== "undefined" ? localStorage : undefined;
+function safeStorage(): Storage | undefined {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage : undefined;
+  } catch {
+    return undefined;
+  }
+}
+const storage = safeStorage();
 let saved: string | null = null;
 try {
   saved = storage?.getItem("ictrl-language") ?? null;
