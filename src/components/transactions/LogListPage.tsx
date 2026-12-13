@@ -126,7 +126,7 @@ export function LogListPage({
             <Filter size={16} color="var(--mantine-color-dimmed)" />
             <Text size="sm" fw={500}>Filters</Text>
             {hasFilters && (
-              <Button variant="subtle" size="compact-xs" onClick={onClear} leftSection={<X size={12} />}>
+              <Button variant="subtle" size="compact-sm" onClick={onClear} leftSection={<X size={12} />}>
                 Clear
               </Button>
             )}

@@ -315,9 +315,9 @@ export default function LandingPage() {
           <Flex direction={{ base: "column", md: "row" }} justify="space-between" align="center" gap="md">
             <Group gap="md">
               <Text size="sm" c="dimmed">&copy; 2026 Capybara Corporation. MIT License.</Text>
-              <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" underline="never">Terms</Anchor>
+              <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>Terms</Anchor>
               <span aria-hidden="true">&middot;</span>
-              <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" underline="never">Privacy</Anchor>
+              <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>Privacy</Anchor>
             </Group>
             <Group gap="xs">
               <ActionIcon component="a" href="https://github.com/fortytwowill/iCTRL" target="_blank" rel="noreferrer" variant="subtle" aria-label="GitHub">
