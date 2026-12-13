@@ -1,11 +1,12 @@
 import { ReactNode } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
-import { IconUsers, IconChartBar, IconLogout, IconShield } from "@tabler/icons-react";
+import { Users, LogOut } from "lucide-react";
 import {
   AppShell, Burger, Group, Text, NavLink as MantineNavLink, Box, Button,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { BRAND_GRADIENT } from "@/theme";
 
 interface AdminLayoutProps {
   children?: ReactNode;
@@ -18,7 +19,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   // Statistics and Admins were listed here but src/pages/admin/ is empty, so
   // both links led to the 404 screen. They return when the pages do.
   const navItems = [
-    { label: "Accounts", href: "/admin/accounts", icon: IconUsers },
+    { label: "Accounts", href: "/admin/accounts", icon: Users },
   ];
 
   return (
@@ -38,7 +39,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               aria-label={opened ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={opened}
             />
-            <Text size="lg" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>
+            <Text size="lg" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
               Admin Panel
             </Text>
           </Group>
@@ -76,7 +77,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
             component={Link}
             to="/"
             label="Back to App"
-            leftSection={<IconLogout size={18} />}
+            leftSection={<LogOut size={18} />}
             color="red"
             variant="light"
           />

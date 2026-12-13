@@ -8,6 +8,8 @@ import {
   useDeleteLocation,
 } from "@/hooks/useInventory";
 import type { Location } from "@/types/inventory";
+import { EmptyState } from "@/components/common/EmptyState";
+import surfaces from "@/components/ui/surfaces.module.css";
 import { useCanWrite } from "@/hooks/useCanWrite";
 
 function LocationForm({
@@ -150,9 +152,7 @@ export default function Locations() {
               ))}
             </Stack>
           ) : filtered.length === 0 ? (
-            <Text ta="center" c="dimmed" py="xl">
-              {search ? "No locations match your search." : "No locations yet. Add one to get started."}
-            </Text>
+            <EmptyState message={search ? "No locations match your search." : "No locations yet. Add one to get started."} />
           ) : (
             <Table>
               <Table.Thead>
@@ -180,6 +180,7 @@ export default function Locations() {
                             variant="subtle"
                             aria-label={`Edit ${loc.name}`}
                             onClick={() => handleEdit(loc)}
+                            className={surfaces.touchTarget}
                           >
                             <Pencil size={16} />
                           </ActionIcon>
@@ -188,6 +189,7 @@ export default function Locations() {
                             color="red"
                             aria-label={`Delete ${loc.name}`}
                             onClick={() => setDeleteTarget(loc)}
+                            className={surfaces.touchTarget}
                           >
                             <Trash2 size={16} />
                           </ActionIcon>
@@ -210,7 +212,7 @@ export default function Locations() {
         />
       </Modal>
 
-      <Modal opened={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Delete Location">
+      <Modal opened={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Delete Location" variant="sheet">
         <Stack gap="md">
           <Text>
             Are you sure you want to delete "{deleteTarget?.name}"? This action cannot be undone.

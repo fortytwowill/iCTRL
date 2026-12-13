@@ -4,6 +4,7 @@ import { Card, Button, TextInput, Text, Title, Stack, Group, Skeleton } from "@m
 import { notifications } from "@mantine/notifications";
 import { useAuth } from "@/contexts/AuthContext";
 import { meetsPasswordPolicy as meetsPasswordRequirements } from "@/lib/passwordPolicy";
+import { PasswordRules } from "@/components/auth/PasswordRules";
 import LabelFormatSettings from "@/components/profile/LabelFormatSettings";
 
 export default function ProfileSettings() {
@@ -35,10 +36,6 @@ export default function ProfileSettings() {
 
   const passwordValidationMessage = useMemo(() => {
     if (!newPassword) return "";
-    if (newPassword.length < 10) return "Password must be at least 10 characters.";
-    if (!meetsPasswordRequirements(newPassword)) {
-      return "Password must include at least one uppercase letter, one lowercase letter, and one number.";
-    }
     if (currentPassword && currentPassword === newPassword) {
       return "New password must be different from current password.";
     }
@@ -147,8 +144,8 @@ export default function ProfileSettings() {
                 placeholder="Your name"
               />
               <Group justify="flex-end">
-                <Button onClick={handleSaveName} disabled={!canSaveName} leftSection={<Save size={16} />}>
-                  {isSavingName ? "Saving..." : "Save Changes"}
+                <Button onClick={handleSaveName} loading={isSavingName} disabled={!canSaveName} leftSection={<Save size={16} />}>
+                  Save Changes
                 </Button>
               </Group>
             </>
@@ -162,10 +159,6 @@ export default function ProfileSettings() {
             <Lock size={20} />
             <Text fw={600}>Security</Text>
           </Group>
-          <Text size="sm" c="dimmed" mt={4}>
-            Passwords must be at least 10 characters and include at least one uppercase letter,
-            one lowercase letter, and one number.
-          </Text>
         </Card.Section>
         <Stack gap="md" p="md">
           <TextInput
@@ -181,6 +174,8 @@ export default function ProfileSettings() {
             value={newPassword}
             onChange={(event) => setNewPassword(event.currentTarget.value)}
             placeholder="Enter a new password"
+            description={<PasswordRules value={newPassword} />}
+            inputWrapperOrder={["label", "input", "description", "error"]}
           />
           <TextInput
             label="Confirm New Password"
@@ -195,8 +190,8 @@ export default function ProfileSettings() {
           )}
 
           <Group justify="flex-end">
-            <Button onClick={handleChangePassword} disabled={!canChangePassword} leftSection={<Lock size={16} />}>
-              {isChangingPassword ? "Updating..." : "Update Password"}
+            <Button onClick={handleChangePassword} loading={isChangingPassword} disabled={!canChangePassword} leftSection={<Lock size={16} />}>
+              Update Password
             </Button>
           </Group>
         </Stack>

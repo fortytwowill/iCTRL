@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
-  IconPackage, IconClipboardList, IconSettings,
-  IconArrowDownLeft, IconArrowUpRight, IconChevronDown, IconLogout,
-  IconUser, IconMapPin, IconScan, IconBug,
-} from "@tabler/icons-react";
+  Package, ClipboardList, Settings,
+  ArrowDownLeft, ArrowUpRight, ChevronDown, LogOut,
+  User, MapPin, ScanLine, Bug,
+} from "lucide-react";
 import {
   AppShell, Burger, Group, UnstyledButton, Text, Menu, Divider,
   ScrollArea, NavLink as MantineNavLink, Box, Avatar,
@@ -12,6 +12,7 @@ import {
 import { useDisclosure } from "@mantine/hooks";
 import { useAuth } from "@/contexts/AuthContext";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { BRAND_GRADIENT } from "@/theme";
 import { BrandMark } from "@/components/common/BrandMark";
 import { BugReportDialog } from "@/components/bug-report/BugReportDialog";
 import motionClasses from "@/components/ui/motion.module.css";
@@ -21,19 +22,19 @@ import motionClasses from "@/components/ui/motion.module.css";
 // dropped the user on the 404 screen. Their server routes exist under
 // server/src/routes/, so the links come back when the pages do.
 const mainNavItems = [
-  { path: "/", label: "Inventory", icon: IconPackage },
-  { path: "/scanner", label: "Scanner", icon: IconScan },
-  { path: "/locations", label: "Locations", icon: IconMapPin },
+  { path: "/", label: "Inventory", icon: Package },
+  { path: "/scanner", label: "Scanner", icon: ScanLine },
+  { path: "/locations", label: "Locations", icon: MapPin },
 ];
 
 const logSubItems = [
-  { path: "/logs/output", label: "Output Log", icon: IconArrowDownLeft },
-  { path: "/logs/input", label: "Input Log", icon: IconArrowUpRight },
+  { path: "/logs/output", label: "Output Log", icon: ArrowDownLeft },
+  { path: "/logs/input", label: "Input Log", icon: ArrowUpRight },
 ];
 
 const settingsSubItems = [
-  { path: "/manage", label: "Management", icon: IconPackage },
-  { path: "/configurations", label: "Configurations", icon: IconSettings },
+  { path: "/manage", label: "Management", icon: Package },
+  { path: "/configurations", label: "Configurations", icon: Settings },
 ];
 
 export function AppLayout({ children }: { children?: ReactNode }) {
@@ -60,11 +61,13 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             key={item.path}
             component={Link}
             to={item.path}
-            variant="subtle"
-            color={isActive ? "blue" : "gray"}
+            className={motionClasses.hoverRow}
+            bg={isActive ? "var(--mantine-primary-color-light)" : undefined}
+            c={isActive ? "var(--mantine-primary-color-light-color)" : undefined}
             style={{ borderRadius: "var(--mantine-radius-md)" }}
             px="md"
             py="xs"
+            aria-current={isActive ? "page" : undefined}
           >
             <Group gap={6}>
               <Icon size={16} />
@@ -74,19 +77,20 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         );
       })}
 
-      <Menu shadow="md" width={200} position="bottom-end">
+      <Menu shadow="md" width={200}>
         <Menu.Target>
           <UnstyledButton
-            variant="subtle"
-            color={isLogsActive ? "blue" : "gray"}
+            className={motionClasses.hoverRow}
+            bg={isLogsActive ? "var(--mantine-primary-color-light)" : undefined}
+            c={isLogsActive ? "var(--mantine-primary-color-light-color)" : undefined}
             style={{ borderRadius: "var(--mantine-radius-md)" }}
             px="md"
             py="xs"
           >
             <Group gap={6}>
-              <IconClipboardList size={16} />
+              <ClipboardList size={16} />
               <Text size="sm" fw={500}>Logs</Text>
-              <IconChevronDown size={12} />
+              <ChevronDown size={12} />
             </Group>
           </UnstyledButton>
         </Menu.Target>
@@ -103,19 +107,20 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       </Menu>
 
       {isAdmin && (
-        <Menu shadow="md" width={200} position="bottom-end">
+        <Menu shadow="md" width={200}>
           <Menu.Target>
             <UnstyledButton
-              variant="subtle"
-              color={isSettingsActive ? "blue" : "gray"}
+              className={motionClasses.hoverRow}
+              bg={isSettingsActive ? "var(--mantine-primary-color-light)" : undefined}
+              c={isSettingsActive ? "var(--mantine-primary-color-light-color)" : undefined}
               style={{ borderRadius: "var(--mantine-radius-md)" }}
               px="md"
               py="xs"
             >
               <Group gap={6}>
-                <IconSettings size={16} />
+                <Settings size={16} />
                 <Text size="sm" fw={500}>Settings</Text>
-                <IconChevronDown size={12} />
+                <ChevronDown size={12} />
               </Group>
             </UnstyledButton>
           </Menu.Target>
@@ -197,7 +202,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           component={Link}
           to="/profile-settings"
           label="Profile Settings"
-          leftSection={<IconUser size={18} />}
+          leftSection={<User size={18} />}
           active={location.pathname === "/profile-settings"}
           onClick={toggleMobile}
           variant="filled"
@@ -205,7 +210,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         />
         <MantineNavLink
           label="Sign Out"
-          leftSection={<IconLogout size={18} />}
+          leftSection={<LogOut size={18} />}
           color="red"
           onClick={() => { signOut(); toggleMobile(); }}
           variant="light"
@@ -216,16 +221,16 @@ export function AppLayout({ children }: { children?: ReactNode }) {
 
   // ponytail: Mobile bottom nav kept as custom flex for exact UX parity; upgrade to Mantine Tabs if layout permits
   const mobileBottomItems = [
-    { path: "/", label: "Inventory", icon: IconPackage },
-    ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: IconScan }]),
-    { path: "/logs/output", label: "Logs", icon: IconClipboardList },
-    ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: IconSettings }] : []),
+    { path: "/", label: "Inventory", icon: Package },
+    ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: ScanLine }]),
+    { path: "/logs/output", label: "Logs", icon: ClipboardList },
+    ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: Settings }] : []),
   ];
 
   return (
     <AppShell
       header={{ height: 60 }}
-      navbar={{ width: 300, breakpoint: "sm", collapsed: { desktop: true, mobile: !mobileOpened } }}
+      navbar={{ width: 300, breakpoint: "md", collapsed: { desktop: true, mobile: !mobileOpened } }}
       padding="md"
     >
       <AppShell.Header>
@@ -234,22 +239,22 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             <Burger
               opened={mobileOpened}
               onClick={toggleMobile}
-              hiddenFrom="sm"
+              hiddenFrom="md"
               size="sm"
               aria-label={mobileOpened ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={mobileOpened}
             />
             <Link to="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
               <BrandMark size={32} />
-              <Text size="lg" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>iCTRL</Text>
+              <Text size="lg" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>iCTRL</Text>
             </Link>
           </Group>
 
-          <Group visibleFrom="sm" gap="xs">
+          <Group visibleFrom="md" gap="xs">
             {renderDesktopNav()}
             <ThemeToggle />
             
-            <Menu shadow="md" width={220} position="bottom-end">
+            <Menu shadow="md" width={220}>
               <Menu.Target>
                 <UnstyledButton>
                   <Group gap={8}>
@@ -257,25 +262,25 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                       {user?.email?.charAt(0).toUpperCase() || "U"}
                     </Avatar>
                     <Text size="sm" fw={500} visibleFrom="lg">{userDisplayName}</Text>
-                    <IconChevronDown size={12} />
+                    <ChevronDown size={12} />
                   </Group>
                 </UnstyledButton>
               </Menu.Target>
               <Menu.Dropdown>
                 <Menu.Label>{user?.email}</Menu.Label>
-                <Menu.Item component={Link} to="/profile-settings" leftSection={<IconUser size={16} />}>
+                <Menu.Item component={Link} to="/profile-settings" leftSection={<User size={16} />}>
                   Profile Settings
                 </Menu.Item>
                 {/* BugReportDialog is a controlled modal with no trigger of its
                     own, so without this item the whole feature was unreachable. */}
                 <Menu.Item
-                  leftSection={<IconBug size={16} />}
+                  leftSection={<Bug size={16} />}
                   onClick={() => setBugReportOpen(true)}
                 >
                   Report a Bug
                 </Menu.Item>
                 <Menu.Divider />
-                <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={() => signOut()}>
+                <Menu.Item color="red" leftSection={<LogOut size={16} />} onClick={() => signOut()}>
                   Sign Out
                 </Menu.Item>
               </Menu.Dropdown>
@@ -289,12 +294,12 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       </AppShell.Navbar>
 
       <AppShell.Main>
-        <Box className={motionClasses.pageEnter} pb={{ base: 80, sm: 0 }}>
+        <Box key={location.pathname} className={motionClasses.pageEnter} pb={{ base: 80, md: 0 }}>
           {children ?? <Outlet />}
         </Box>
         
         <Box
-          hiddenFrom="sm"
+          hiddenFrom="md"
           pos="fixed"
           bottom={0}
           left={0}
@@ -306,7 +311,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             zIndex: 50,
           }}
         >
-          <Group h="100%" justify="space-around" wrap="nowrap">
+          <Group h="100%" grow gap={0} wrap="nowrap">
             {mobileBottomItems.map((item) => {
               const Icon = item.icon;
               const isActive = item.path === "/logs/output" 
@@ -319,10 +324,11 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                   key={item.path}
                   component={Link}
                   to={item.path}
-                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}
+                  style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, height: "100%" }}
                   c={isActive ? "blue" : "dimmed"}
+                  aria-current={isActive ? "page" : undefined}
                 >
-                  <Icon size={20} stroke={isActive ? 2 : 1.5} />
+                  <Icon size={20} strokeWidth={isActive ? 2 : 1.5} />
                   <Text size="xs" fw={500}>{item.label}</Text>
                 </UnstyledButton>
               );

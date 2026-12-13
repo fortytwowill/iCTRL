@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { passwordPolicyBreach } from "@/lib/passwordPolicy";
-import { Alert, PasswordInput, Stack, Text } from '@mantine/core';
+import { Alert, Button, PasswordInput, Stack, Text } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { MotionButton } from '@/components/common/MotionButton';
+import { PasswordRules } from '@/components/auth/PasswordRules';
 import { authClient } from '@/lib/authClient';
 
 /** Mirrors the floor the sign-in and sign-up forms already enforce. */
@@ -67,15 +67,17 @@ export function PasswordResetForm({ token, onComplete }: PasswordResetFormProps)
           label="New password"
           placeholder="Your new password"
           {...form.getInputProps('newPassword')}
+          description={<PasswordRules value={form.values.newPassword} />}
+          inputWrapperOrder={["label", "input", "description", "error"]}
         />
         <PasswordInput
           label="Confirm new password"
           placeholder="Type it again"
           {...form.getInputProps('confirmPassword')}
         />
-        <MotionButton type="submit" loading={isSubmitting}>
+        <Button type="submit" loading={isSubmitting}>
           Set New Password
-        </MotionButton>
+        </Button>
       </Stack>
     </form>
   );

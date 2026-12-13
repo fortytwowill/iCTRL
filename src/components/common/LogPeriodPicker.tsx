@@ -4,6 +4,7 @@ import { CalendarIcon } from 'lucide-react';
 
  import { Button, Select, Modal, TextInput, Stack, Group, Text, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import surfaces from '@/components/ui/surfaces.module.css';
 import {
   getLogPeriodYearRange,
   isLogDayWithinYears,
@@ -228,7 +229,7 @@ export function LogPeriodPicker({
           ) : error ? (
             <Stack gap="xs">
               <Text size="sm" c="red">Couldn't load available dates.</Text>
-              <Button variant="default" size="xs" onClick={onRetry}>
+              <Button variant="default" size="xs" onClick={onRetry} className={surfaces.touchTarget}>
                 Retry
               </Button>
             </Stack>

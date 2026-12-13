@@ -3,6 +3,7 @@ import {
   Alert,
   Anchor,
   Box,
+  Button,
   Center,
   Group,
   Loader,
@@ -14,10 +15,10 @@ import {
   Title,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BrandMark } from '@/components/common/BrandMark';
 import { LoadingScreen } from '@/components/common/LoadingScreen';
-import { MotionButton } from '@/components/common/MotionButton';
+import { PasswordRules } from '@/components/auth/PasswordRules';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/contexts/AuthContext';
 import { getLoginMode } from '@/lib/authNavigation';
@@ -167,7 +168,7 @@ export default function AcceptInvitation() {
             This link carries no invitation code, so there is nothing to accept. Ask whoever
             invited you to send the invitation again.
           </Alert>
-          <Anchor size="sm" onClick={() => navigate('/login')}>
+          <Anchor size="sm" component="button" type="button" ta="start" onClick={() => navigate('/login')}>
             Go to sign in
           </Anchor>
         </Stack>
@@ -177,9 +178,9 @@ export default function AcceptInvitation() {
           <Text size="sm" c="dimmed">
             An invitation can only be accepted by the account it was addressed to.
           </Text>
-          <MotionButton variant="default" onClick={handleUseAnotherAccount}>
+          <Button variant="default" onClick={handleUseAnotherAccount}>
             Sign Out and Use Another Account
-          </MotionButton>
+          </Button>
         </Stack>
       ) : user ? (
         <Center py="xl">
@@ -222,9 +223,9 @@ export default function AcceptInvitation() {
                     placeholder="Your password"
                     {...signInForm.getInputProps('password')}
                   />
-                  <MotionButton type="submit" loading={isSubmitting}>
+                  <Button type="submit" loading={isSubmitting}>
                     Sign In and Join
-                  </MotionButton>
+                  </Button>
                 </Stack>
               </form>
             </Tabs.Panel>
@@ -246,16 +247,24 @@ export default function AcceptInvitation() {
                     label="Password"
                     placeholder="Create a password"
                     {...signUpForm.getInputProps('password')}
+                    description={<PasswordRules value={signUpForm.values.password} lengthOnly />}
+                    inputWrapperOrder={["label", "input", "description", "error"]}
                   />
-                  <MotionButton type="submit" loading={isSubmitting}>
+                  <Button type="submit" loading={isSubmitting}>
                     Create Account and Join
-                  </MotionButton>
+                  </Button>
                 </Stack>
               </form>
             </Tabs.Panel>
           </Tabs>
         </Stack>
       )}
+
+      <Group justify="center" gap={0} mt="lg">
+        <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" p="xs">Terms</Anchor>
+        <Text size="sm" c="dimmed" aria-hidden="true">·</Text>
+        <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" p="xs">Privacy</Anchor>
+      </Group>
     </Box>
   );
 }

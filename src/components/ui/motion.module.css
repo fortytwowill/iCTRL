@@ -56,10 +56,34 @@
   background-color: var(--mantine-color-default-hover);
 }
 
+/* List items arrive one after another. --i is the item's index; the delay
+   stops growing after eight so a long page never waits on its own entrance.
+   backwards: hidden until its turn, and no transform left behind after. */
+.staggerItem {
+  animation: page-enter 220ms ease-out backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 30ms);
+}
+
+/* Press response for every control Mantine gives theme.activeClassName to
+   (Button, ActionIcon, CloseButton). Fast in, slight overshoot back out. */
+.press {
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.press:active {
+  transform: scale(0.96);
+  transition: transform 80ms ease-out;
+}
+
+fieldset:disabled .press:active {
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Entry and flash motion is decorative: drop it, keep the end state. */
   .pageEnter,
-  .successFlash {
+  .successFlash,
+  .staggerItem {
     animation: none;
   }
 
@@ -67,5 +91,15 @@
   .hoverCard,
   .hoverRow {
     transition: none;
+  }
+
+  /* Pressing is a state change, so it stays; the scale and the easing go. */
+  .press,
+  .press:active {
+    transition: none;
+  }
+
+  .press:active {
+    transform: translateY(1px);
   }
 }

@@ -10,6 +10,7 @@ import {
  PageSizeSelector,
 } from "@/components/common/ListPaginationControls";
 import { useCanWrite } from "@/hooks/useCanWrite";
+import surfaces from "@/components/ui/surfaces.module.css";
 
 const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color: string }> = {
  master_admin: { label: "Master Admin", icon: <Crown size={12} />, color: "yellow" },
@@ -28,6 +29,15 @@ export default function UserManagement() {
  const [isLoading, setIsLoading] = useState(true);
  const [updatingId, setUpdatingId] = useState<string | null>(null);
  const [removingId, setRemovingId] = useState<string | null>(null);
+ const [pendingConfirm, setPendingConfirm] = useState<{ title: string; message: string; confirmLabel: string; run: () => void } | null>(null);
+ // The copy outlives the dialog: closing animates the same content out, and a
+ // null payload mid-transition blanked the title and the button label.
+ const [confirmOpen, setConfirmOpen] = useState(false);
+
+ const askConfirm = (payload: { title: string; message: string; confirmLabel: string; run: () => void }) => {
+ setPendingConfirm(payload);
+ setConfirmOpen(true);
+ };
  
  // Invitation dialog state
  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
@@ -145,19 +155,7 @@ export default function UserManagement() {
  setUpdatingId(null);
  };
 
- const handleRemoveUser = async (orgUser: OrganizationMember) => {
- // `id` is the membership row, not the person. Comparing it to the signed-in
- // user's id never matched, so this guard never fired.
- if (orgUser.user_id === user?.id) {
- notifications.show({ title: "Action blocked", message: "You cannot remove your own account.", color: "red" });
- return;
- }
-
- const confirmed = window.confirm(
- `Remove ${orgUser.full_name || orgUser.email} from the organization?\n\nThis will permanently delete their access account.`
- );
- if (!confirmed) return;
-
+ const removeUserNow = async (orgUser: OrganizationMember) => {
  setRemovingId(orgUser.id);
  const previous = users;
  // The row leaves the list immediately; a refusal puts it back with the
@@ -173,6 +171,22 @@ export default function UserManagement() {
  }
 
  setRemovingId(null);
+ };
+
+ const handleRemoveUser = (orgUser: OrganizationMember) => {
+ // `id` is the membership row, not the person. Comparing it to the signed-in
+ // user's id never matched, so this guard never fired.
+ if (orgUser.user_id === user?.id) {
+ notifications.show({ title: "Action blocked", message: "You cannot remove your own account.", color: "red" });
+ return;
+ }
+
+ askConfirm({
+ title: "Remove user",
+ message: `Remove ${orgUser.full_name || orgUser.email} from the organization? This permanently deletes their access account.`,
+ confirmLabel: "Remove",
+ run: () => void removeUserNow(orgUser),
+ });
  };
 
  const formatDate = (dateString: string) => {
@@ -255,9 +269,15 @@ export default function UserManagement() {
  <ActionIcon
  variant="subtle"
  color="gray"
- onClick={() => handleCancelInvitation(invitation.id)}
+ onClick={() => askConfirm({
+ title: "Cancel invitation",
+ message: `Cancel the invitation for ${invitation.email}? The link they were sent stops working.`,
+ confirmLabel: "Cancel invitation",
+ run: () => void handleCancelInvitation(invitation.id),
+ })}
  title="Cancel invitation"
  aria-label={`Cancel invitation for ${invitation.email}`}
+ className={surfaces.touchTarget}
  disabled={!canWrite}
  >
  <X size={16} />
@@ -313,7 +333,7 @@ export default function UserManagement() {
  justify="space-between"
  p="md"
  bg="var(--mantine-color-body)"
- style={{ border: "1px solid var(--mantine-color-default-border)", borderRadius: "var(--mantine-radius-md)", transition: "background-color 150ms ease" }}
+ style={{ border: "1px solid var(--mantine-color-default-border)", borderRadius: "var(--mantine-radius-md)" }}
  >
  <Group gap="sm" miw={0}>
  <Center w={40} h={40} style={{ borderRadius: "50%", background: "var(--mantine-primary-color-light)" }}>
@@ -367,6 +387,7 @@ export default function UserManagement() {
  size="xs"
  w={{ base: "100%", sm: "auto" }}
  onClick={() => handleRemoveUser(orgUser)}
+ className={surfaces.touchTarget}
  disabled={removingId === orgUser.id || updatingId === orgUser.id || !canWrite}
  >
  {removingId === orgUser.id ? (
@@ -430,6 +451,18 @@ export default function UserManagement() {
  </Button>
  <Button onClick={handleInvite} loading={isInviting}>
  Send Invitation
+ </Button>
+ </Group>
+ </Stack>
+ </Modal>
+
+ <Modal opened={confirmOpen} onClose={() => setConfirmOpen(false)} title={pendingConfirm?.title} variant="sheet">
+ <Stack gap="md">
+ <Text>{pendingConfirm?.message}</Text>
+ <Group justify="flex-end" gap="sm">
+ <Button variant="default" onClick={() => setConfirmOpen(false)}>Go back</Button>
+ <Button color="red" onClick={() => { pendingConfirm?.run(); setConfirmOpen(false); }}>
+ {pendingConfirm?.confirmLabel}
  </Button>
  </Group>
  </Stack>

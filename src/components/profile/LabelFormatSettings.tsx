@@ -15,7 +15,9 @@ import { notifications } from "@mantine/notifications";
    Box,
    Divider,
    Alert,
+   UnstyledButton,
  } from "@mantine/core";
+import motionClasses from "@/components/ui/motion.module.css";
 import { useAuth, LabelFormatConfig } from "@/contexts/AuthContext";
 
 export const PREDEFINED_FORMATS: LabelFormatConfig[] = [
@@ -236,13 +238,17 @@ export default function LabelFormatSettings() {
  <Stack gap="lg">
  <SimpleGrid cols={{ base: 2, md: 3 }} spacing="md">
  {PREDEFINED_FORMATS.map((format) => (
- <Stack
+ <UnstyledButton
  key={format.id}
  onClick={() => handleFormatSelect(format.id)}
- align="center"
- gap="sm"
+ aria-pressed={selectedFormatId === format.id}
  p="md"
+ className={motionClasses.hoverCard}
  style={{
+ display: "flex",
+ flexDirection: "column",
+ alignItems: "center",
+ gap: "var(--mantine-spacing-sm)",
  borderRadius: "var(--mantine-radius-md)",
  border: `2px solid ${
  selectedFormatId === format.id
@@ -253,8 +259,6 @@ export default function LabelFormatSettings() {
  selectedFormatId === format.id
  ? "var(--mantine-color-blue-light)"
  : undefined,
- cursor: "pointer",
- transition: "all 150ms",
  }}
  >
  <Box
@@ -290,15 +294,19 @@ export default function LabelFormatSettings() {
  {format.grid.columns * format.grid.rows} labels/sheet
  </Text>
  </Box>
- </Stack>
+ </UnstyledButton>
  ))}
 
- <Stack
+ <UnstyledButton
  onClick={() => handleFormatSelect("custom")}
- align="center"
- gap="sm"
+ aria-pressed={selectedFormatId === "custom"}
  p="md"
+ className={motionClasses.hoverCard}
  style={{
+ display: "flex",
+ flexDirection: "column",
+ alignItems: "center",
+ gap: "var(--mantine-spacing-sm)",
  borderRadius: "var(--mantine-radius-md)",
  border: `2px solid ${
  selectedFormatId === "custom"
@@ -309,8 +317,6 @@ export default function LabelFormatSettings() {
  selectedFormatId === "custom"
  ? "var(--mantine-color-blue-light)"
  : undefined,
- cursor: "pointer",
- transition: "all 150ms",
  }}
  >
  <Box
@@ -333,7 +339,7 @@ export default function LabelFormatSettings() {
  <Text fw={500} size="sm">Custom</Text>
  <Text size="xs" c="dimmed">Define your own</Text>
  </Box>
- </Stack>
+ </UnstyledButton>
  </SimpleGrid>
 
  {selectedFormatId === "custom" && (
@@ -524,7 +530,7 @@ export default function LabelFormatSettings() {
      invoke it instead of passing it through. Called with no event it still
      validates before running onSubmit. */}
  <Button onClick={() => form.onSubmit(onSubmit)()} loading={isSaving} leftSection={<Save size={16} />}>
- {isSaving ? "Saving..." : "Save Label Settings"}
+ Save Label Settings
  </Button>
  </Group>
  </Stack>

@@ -1,5 +1,6 @@
-import { Card, Drawer, Modal, createTheme } from '@mantine/core';
+import { Card, Drawer, Menu, Modal, createTheme, rem } from '@mantine/core';
 import surfaces from './components/ui/surfaces.module.css';
+import motionClasses from './components/ui/motion.module.css';
 
 /**
  * Typography: the previous values named Inter and Fira Code, but nothing ever
@@ -25,6 +26,10 @@ export const BRAND_GRADIENT = {
 
 export const theme = createTheme({
  primaryColor: 'blue',
+ respectReducedMotion: true,
+ activeClassName: motionClasses.press,
+ // 8 / 12 / 16 / 24 / 32: Mantine's xs is 10 and lg is 20, which sit off the grid.
+ spacing: { xs: rem(8), lg: rem(24) },
  fontFamily: FONT_SANS,
  fontFamilyMonospace: FONT_MONO,
  headings: {
@@ -40,12 +45,28 @@ export const theme = createTheme({
  // An icon-only close button has no text, and Mantine ships no default
  // aria-label; set it once here instead of on every one of the app's modals.
  Modal: Modal.extend({
- defaultProps: { closeButtonProps: { 'aria-label': 'Close' } },
+ defaultProps: {
+ closeButtonProps: { 'aria-label': 'Close' },
+ // Scale and fade, fast at the start and soft at the stop.
+ transitionProps: { transition: 'pop', duration: 220, timingFunction: 'ease-out' },
+ },
+ // variant="sheet" pins a dialog to the bottom edge on phones; it is for
+ // confirmations only, since a keyboard would cover a form.
+ classNames: (_theme, props: { variant?: string }) =>
+ props.variant === 'sheet' ? { inner: surfaces.sheetInner, content: surfaces.sheetContent } : {},
  }),
  // The landing drawer is the only Drawer; it keeps its close button so the
  // open drawer has a named, focusable way out besides Escape.
  Drawer: Drawer.extend({
  defaultProps: { closeButtonProps: { 'aria-label': 'Close' } },
+ }),
+ // Every menu hangs off the right edge of its trigger, so the dropdown grows
+ // out of that corner: position and transition are one decision.
+ Menu: Menu.extend({
+ defaultProps: {
+ position: 'bottom-end',
+ transitionProps: { transition: 'pop-top-right', duration: 150, timingFunction: 'ease-out' },
+ },
  }),
  Card: Card.extend({
  defaultProps: {

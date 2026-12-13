@@ -4,7 +4,7 @@ import { Button, Card, TextInput, Select, Text, Stack, Group } from "@mantine/co
 import { notifications } from "@mantine/notifications";
 import { BarcodeScanner } from "@/components/scanner/BarcodeScanner";
 import { ScannedItemsList } from "@/components/scanner/ScannedItemsList";
-import { Item, ScannedCheckoutItem } from "@/types/inventory";
+import { Item, ScannedCheckoutItem, restoreScannedItem } from "@/types/inventory";
 import {
   useLookupItemByCode,
   useCheckoutItemsBatch,
@@ -20,8 +20,34 @@ import {
   playSuccessBeep,
   playErrorBeep,
 } from "@/lib/qrParser";
+import surfaces from "@/components/ui/surfaces.module.css";
 const SCAN_COOLDOWN_MS = 1500;
 type ScannerMode = "checkout" | "return";
+
+/** A toast with an Undo button, for removals that have no confirm step. */
+function offerUndo(label: string, undo: () => void) {
+  // show() returns the id it generated. crypto.randomUUID is not used: it
+  // does not exist on the plain-HTTP LAN origins phones reach this page from.
+  const id = notifications.show({
+    autoClose: 6000,
+    message: (
+      <Group justify="space-between" wrap="nowrap" gap="sm">
+        <Text size="sm">{label}</Text>
+        <Button
+          variant="subtle"
+          size="compact-sm"
+          className={surfaces.touchTarget}
+          onClick={() => {
+            undo();
+            notifications.hide(id);
+          }}
+        >
+          Undo
+        </Button>
+      </Group>
+    ),
+  });
+}
 
 export default function Scanner() {
   const [mode, setMode] = useState<ScannerMode>("checkout");
@@ -72,6 +98,21 @@ export default function Scanner() {
     setQuantity(1);
     lastScanRef.current = null;
   }, [clearCheckoutSession]);
+
+  const handleClearAll = () => {
+    const snapshot = {
+      items: scannedItems,
+      projectId: selectedProjectId,
+      startedAt: checkoutSessionStartedAtRef.current,
+    };
+    handleReset();
+    offerUndo(`Cleared ${snapshot.items.length} item${snapshot.items.length === 1 ? "" : "s"}`, () => {
+      // Only into an empty list: anything scanned since the clear stays.
+      setScannedItems((prev) => (prev.length === 0 ? snapshot.items : prev));
+      setSelectedProjectId((prev) => prev || snapshot.projectId);
+      checkoutSessionStartedAtRef.current ??= snapshot.startedAt;
+    });
+  };
 
   const addOrIncrementScannedItem = useCallback((item: Item) => {
     let incrementBlocked = false;
@@ -128,8 +169,14 @@ export default function Scanner() {
   }, []);
 
   const removeScannedItem = useCallback((itemCode: string) => {
+    const index = scannedItems.findIndex((entry) => entry.item.item_code === itemCode);
+    if (index === -1) return;
+    const removed = scannedItems[index];
     setScannedItems((prev) => prev.filter((entry) => entry.item.item_code !== itemCode));
-  }, []);
+    offerUndo(`Removed ${itemCode}`, () =>
+      setScannedItems((prev) => restoreScannedItem(prev, removed, index)),
+    );
+  }, [scannedItems]);
 
   const handleModeChange = (nextMode: ScannerMode) => {
     if (nextMode === "return" && !canUseReturnMode) return;
@@ -378,6 +425,7 @@ export default function Scanner() {
                 <Button
                   onClick={handleConfirmReturn}
                   leftSection={<Undo2 size={16} />}
+                  loading={returnItem.isPending}
                   disabled={
                     isProcessing ||
                     !selectedProjectId ||
@@ -409,6 +457,7 @@ export default function Scanner() {
           variant={mode === "checkout" ? "filled" : "subtle"}
           size="compact-sm"
           onClick={() => handleModeChange("checkout")}
+          className={surfaces.touchTarget}
           style={{ flex: 1 }}
         >
           Checkout
@@ -417,6 +466,7 @@ export default function Scanner() {
           variant={mode === "return" ? "filled" : "subtle"}
           size="compact-sm"
           onClick={() => handleModeChange("return")}
+          className={surfaces.touchTarget}
           style={{ flex: 1 }}
           disabled={!canUseReturnMode}
         >
@@ -464,7 +514,8 @@ export default function Scanner() {
                   <Button
                     variant="default"
                     size="compact-sm"
-                    onClick={handleReset}
+                    onClick={handleClearAll}
+                    className={surfaces.touchTarget}
                     disabled={isProcessing || scannedItems.length === 0}
                   >
                     Clear All
@@ -472,6 +523,8 @@ export default function Scanner() {
                   <Button
                     size="compact-sm"
                     onClick={handleConfirmCheckout}
+                    loading={checkoutItemsBatch.isPending}
+                    className={surfaces.touchTarget}
                     disabled={isProcessing || scannedItems.length === 0 || !selectedProjectId}
                     leftSection={<CheckCircle2 size={16} />}
                     style={{ flex: 1 }}

@@ -4,6 +4,7 @@ import { Camera, CameraOff, Keyboard } from "lucide-react";
 import { Button, TextInput, Text, Stack, Group, Flex, Combobox, useCombobox } from "@mantine/core";
 import { useItems } from "@/hooks/useInventory";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import surfaces from "@/components/ui/surfaces.module.css";
 
 interface BarcodeScannerProps {
   onScan: (code: string) => void;
@@ -252,7 +253,7 @@ export function BarcodeScanner({
             <div style={{ textAlign: "center", padding: 16 }}>
               <CameraOff size={48} style={{ margin: "0 auto 8px", color: "var(--mantine-color-red-filled)" }} />
               <Text size="sm" c="red">{scannerError}</Text>
-              <Button variant="default" size="compact-sm" onClick={activateManual} mt="md">
+              <Button variant="default" size="compact-sm" onClick={activateManual} mt="md" className={surfaces.touchTarget}>
                 Use Manual Entry
               </Button>
             </div>
@@ -314,11 +315,11 @@ export function BarcodeScanner({
       )}
 
       <Group gap="xs">
-        <Button variant={useCamera ? "filled" : "default"} size="compact-sm" onClick={activateCamera} style={{ flex: 1 }}>
+        <Button variant={useCamera ? "filled" : "default"} size="compact-sm" onClick={activateCamera} className={surfaces.touchTarget} style={{ flex: 1 }}>
           <Camera size={16} style={{ marginRight: 8 }} />
           Camera
         </Button>
-        <Button variant={!useCamera ? "filled" : "default"} size="compact-sm" onClick={activateManual} style={{ flex: 1 }}>
+        <Button variant={!useCamera ? "filled" : "default"} size="compact-sm" onClick={activateManual} className={surfaces.touchTarget} style={{ flex: 1 }}>
           <Keyboard size={16} style={{ marginRight: 8 }} />
           Manual
         </Button>

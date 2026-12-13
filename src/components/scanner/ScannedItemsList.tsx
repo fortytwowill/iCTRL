@@ -1,7 +1,9 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
-import { Button, Group, Stack, Text } from "@mantine/core";
+import { Button, Flex, Group, Stack, Text } from "@mantine/core";
+import { EmptyState } from "@/components/common/EmptyState";
 import { ScannedCheckoutItem } from "@/types/inventory";
 import motionClasses from "@/components/ui/motion.module.css";
+import surfaces from "@/components/ui/surfaces.module.css";
 
 interface ScannedItemsListProps {
   items: ScannedCheckoutItem[];
@@ -16,22 +18,22 @@ export function ScannedItemsList({
 }: ScannedItemsListProps) {
   if (items.length === 0) {
     return (
-      <Stack align="center" py="xl" gap="xs">
-        <Text size="sm" c="dimmed">No items scanned yet</Text>
-      </Stack>
+      <EmptyState message="No items scanned yet" />
     );
   }
 
   return (
     <Stack gap="xs">
       {items.map(({ item, quantity }) => (
-        <Group
+        <Flex
           key={item.item_code}
           className={motionClasses.successFlash}
           justify="space-between"
           p="xs"
+          gap="xs"
+          direction={{ base: "column", xs: "row" }}
+          align={{ base: "stretch", xs: "center" }}
           style={{ borderRadius: "var(--mantine-radius-lg)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-card)" }}
-          wrap="nowrap"
         >
           <div style={{ flex: 1, minWidth: 0 }}>
             <Text size="sm" fw={500} truncate>{item.description}</Text>
@@ -41,13 +43,14 @@ export function ScannedItemsList({
             </Text>
           </div>
 
-          <Group gap={4} wrap="nowrap">
+          <Group gap="xs" wrap="nowrap" justify="flex-end">
             <Button
               variant="default"
               size="compact-sm"
               onClick={() => onUpdateQuantity(item.item_code, -1)}
               disabled={quantity <= 1}
               aria-label={`Decrease quantity for ${item.item_code}`}
+              className={surfaces.touchTarget}
               p={4}
             >
               <Minus size={12} />
@@ -59,6 +62,7 @@ export function ScannedItemsList({
               onClick={() => onUpdateQuantity(item.item_code, 1)}
               disabled={quantity >= item.amount}
               aria-label={`Increase quantity for ${item.item_code}`}
+              className={surfaces.touchTarget}
               p={4}
             >
               <Plus size={12} />
@@ -69,12 +73,13 @@ export function ScannedItemsList({
               size="compact-sm"
               onClick={() => onRemove(item.item_code)}
               aria-label={`Remove ${item.item_code} from checkout`}
+              className={surfaces.touchTarget}
               p={4}
             >
               <Trash2 size={14} />
             </Button>
           </Group>
-        </Group>
+        </Flex>
       ))}
 
       <Group justify="space-between" pt="xs" style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}>

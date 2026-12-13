@@ -1,15 +1,35 @@
-import { TextInput, PasswordInput, Stack, Title, Box, Tabs, Alert, Anchor, Group } from '@mantine/core';
+import { TextInput, PasswordInput, Stack, Title, Box, Tabs, Alert, Anchor, Group, Button, Text } from '@mantine/core';
 import { BrandMark } from '@/components/common/BrandMark';
-import { MotionButton } from '@/components/common/MotionButton';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from '@mantine/form';
 import { useAuth } from '@/contexts/AuthContext';
 import { authClient } from '@/lib/authClient';
 import { getSafeInternalPath, getSafePathFromLocation } from '@/lib/authNavigation';
 import { passwordLengthBreach, signInPasswordBreach } from '@/lib/passwordPolicy';
 import { PasswordResetForm } from '@/components/auth/PasswordResetForm';
+import { PasswordRules } from '@/components/auth/PasswordRules';
+
+const LAST_METHOD_KEY = "ictrl:last-sign-in-method";
+type SignInMethod = "password" | "magic-link";
+
+function readLastMethod(): SignInMethod | null {
+  try {
+    const stored = window.localStorage.getItem(LAST_METHOD_KEY);
+    return stored === "password" || stored === "magic-link" ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberMethod(method: SignInMethod) {
+  try {
+    window.localStorage.setItem(LAST_METHOD_KEY, method);
+  } catch {
+    // Storage refused: the next visit simply opens on the password form.
+  }
+}
 
 export default function Login() {
   // Sign in through the context, not `authClient` directly: the context's
@@ -64,8 +84,9 @@ export default function Login() {
   
   const [activeTab, setActiveTab] = useState<'signin' | 'signup'>(initialMode);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [showMagicLink, setShowMagicLink] = useState(false);
+  const [showMagicLink, setShowMagicLink] = useState(() => readLastMethod() === "magic-link");
   const [magicLinkSent, setMagicLinkSent] = useState(false);
   const [passwordWasReset, setPasswordWasReset] = useState(false);
 
@@ -92,11 +113,13 @@ export default function Login() {
   const handleSignIn = async (values: typeof signInForm.values) => {
     setIsLoading(true);
     setError(null);
+    setNotice(null);
     try {
       const { error } = await signIn(values.email, values.password);
       if (error) {
         setError(error.message || 'Sign in failed');
       } else {
+        rememberMethod("password");
         navigate(destination, { replace: true });
       }
     } catch (e) {
@@ -110,6 +133,7 @@ export default function Login() {
   const handleMagicLink = async (email: string) => {
     setIsLoading(true);
     setError(null);
+    setNotice(null);
     try {
       // Better Auth returns a refusal as res.error rather than throwing, so
       // the catch below never saw one: a rate-limited or undeliverable request
@@ -119,6 +143,7 @@ export default function Login() {
       if (res.error) {
         setError(res.error.message || 'Failed to send magic link');
       } else {
+        rememberMethod("magic-link");
         setMagicLinkSent(true);
       }
     } catch (e) {
@@ -130,11 +155,13 @@ export default function Login() {
   };
 
   const handleForgotPassword = async (email: string) => {
+    if (signInForm.validateField('email').hasError) return;
     setIsLoading(true);
     setError(null);
+    setNotice(null);
     try {
       await authClient.requestPasswordReset({ email, redirectTo: `${window.location.origin}/login` });
-      setError('If an account exists, a reset link has been sent.');
+      setNotice('If an account exists, a reset link has been sent.');
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Failed to send reset link';
       setError(message);
@@ -152,17 +179,20 @@ export default function Login() {
   const handlePasswordReset = () => {
     setPasswordWasReset(true);
     setError(null);
+    setNotice(null);
     navigate('/login', { replace: true });
   };
 
   const handleSignUp = async (values: typeof signUpForm.values) => {
     setIsLoading(true);
     setError(null);
+    setNotice(null);
     try {
       const { error } = await signUp(values.email, values.password, values.name);
       if (error) {
         setError(error.message || 'Sign up failed');
       } else {
+        rememberMethod("password");
         navigate(destination, { replace: true });
       }
     } catch (e) {
@@ -199,7 +229,7 @@ export default function Login() {
             This password reset link has expired or has already been used. Ask for a new one
             below.
           </Alert>
-          <Anchor size="sm" onClick={() => navigate('/login', { replace: true })}>
+          <Anchor size="sm" component="button" type="button" ta="start" onClick={() => navigate('/login', { replace: true })}>
             Back to sign in
           </Anchor>
         </Stack>
@@ -222,6 +252,10 @@ export default function Login() {
           <Alert color="red" mb="md">{error}</Alert>
         )}
 
+        {notice && (
+          <Alert color="blue" mb="md">{notice}</Alert>
+        )}
+
         <Tabs.Panel value="signin">
           {showMagicLink ? (
             <form onSubmit={(e) => { e.preventDefault(); handleMagicLink(signInForm.values.email); }}>
@@ -235,9 +269,9 @@ export default function Login() {
                 {magicLinkSent ? (
                   <Alert color="green">Check your email for the magic link!</Alert>
                 ) : (
-                  <MotionButton type="submit" loading={isLoading}>Send Magic Link</MotionButton>
+                  <Button type="submit" loading={isLoading}>Send Magic Link</Button>
                 )}
-                <Anchor size="sm" onClick={() => { setShowMagicLink(false); setMagicLinkSent(false); }}>
+                <Anchor size="sm" component="button" type="button" ta="start" onClick={() => { setShowMagicLink(false); setMagicLinkSent(false); }}>
                   Back to password sign in
                 </Anchor>
               </Stack>
@@ -255,12 +289,12 @@ export default function Login() {
                   placeholder="Your password"
                   {...signInForm.getInputProps('password')}
                 />
-                <MotionButton type="submit" loading={isLoading}>Sign In</MotionButton>
+                <Button type="submit" loading={isLoading}>Sign In</Button>
                 <Group justify="space-between" mt="xs">
-                  <Anchor size="sm" onClick={() => setShowMagicLink(true)}>
+                  <Anchor size="sm" component="button" type="button" onClick={() => setShowMagicLink(true)}>
                     Sign in with Magic Link
                   </Anchor>
-                  <Anchor size="sm" onClick={() => handleForgotPassword(signInForm.values.email)}>
+                  <Anchor size="sm" component="button" type="button" onClick={() => handleForgotPassword(signInForm.values.email)}>
                     Forgot password?
                   </Anchor>
                 </Group>
@@ -286,13 +320,21 @@ export default function Login() {
                 label="Password"
                 placeholder="Create a password"
                 {...signUpForm.getInputProps('password')}
+                description={<PasswordRules value={signUpForm.values.password} lengthOnly />}
+                inputWrapperOrder={["label", "input", "description", "error"]}
               />
-              <MotionButton type="submit" loading={isLoading}>Create Account</MotionButton>
+              <Button type="submit" loading={isLoading}>Create Account</Button>
             </Stack>
           </form>
         </Tabs.Panel>
       </Tabs>
       )}
+
+      <Group justify="center" gap={0} mt="lg">
+        <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" p="xs">Terms</Anchor>
+        <Text size="sm" c="dimmed" aria-hidden="true">·</Text>
+        <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" p="xs">Privacy</Anchor>
+      </Group>
     </Box>
   );
 }

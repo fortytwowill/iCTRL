@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, Fragment, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Download, Filter, X } from "lucide-react";
 import { Button, Card, Group, Skeleton, Stack, Text } from "@mantine/core";
@@ -15,6 +15,9 @@ import { useCanWrite } from "@/hooks/useCanWrite";
 import { useProjectLabel } from "@/hooks/useInventory";
 import type { LogDateBounds, LogPeriod } from "@/lib/logPeriod";
 import type { TransactionLog } from "@/types/inventory";
+import { EmptyState } from "@/components/common/EmptyState";
+import surfaces from "@/components/ui/surfaces.module.css";
+import motionClasses from "@/components/ui/motion.module.css";
 import { BRAND_GRADIENT } from "@/theme";
 
 interface LogListPageProps {
@@ -115,7 +118,7 @@ export function LogListPage({
         <div style={{ minWidth: 0 }}>
           <Text size="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>{title}</Text>
         </div>
-        <Button onClick={handleExport} disabled={exportDisabled} leftSection={<Download size={16} />} style={{ flexShrink: 0 }}>
+        <Button onClick={handleExport} loading={isExporting} disabled={exportDisabled} leftSection={<Download size={16} />} style={{ flexShrink: 0 }}>
           Export Excel
         </Button>
       </Group>
@@ -126,7 +129,7 @@ export function LogListPage({
             <Filter size={16} color="var(--mantine-color-dimmed)" />
             <Text size="sm" fw={500}>Filters</Text>
             {hasFilters && (
-              <Button variant="subtle" size="compact-sm" onClick={onClear} leftSection={<X size={12} />}>
+              <Button variant="subtle" size="compact-sm" onClick={onClear} leftSection={<X size={12} />} className={surfaces.touchTarget}>
                 Clear
               </Button>
             )}
@@ -164,7 +167,7 @@ export function LogListPage({
               <Text size="sm" c="dimmed" ta="center">
                 Couldn't load logs for the selected filters. Please try again.
               </Text>
-              <Button variant="default" size="xs" onClick={() => logsQuery.refetch()}>
+              <Button variant="default" size="xs" onClick={() => logsQuery.refetch()} className={surfaces.touchTarget}>
                 Retry
               </Button>
             </Stack>
@@ -176,14 +179,14 @@ export function LogListPage({
             </Card>
           ))
         ) : totalLogs === 0 ? (
-          <Card withBorder padding="xl">
-            <Text ta="center" c="dimmed" py="xl">No {kind} transactions found</Text>
+          <Card withBorder padding="md">
+            <EmptyState message={`No ${kind} transactions found`} action={hasFilters ? <Button variant="default" onClick={onClear}>Clear filters</Button> : undefined} />
           </Card>
         ) : (
-          paginatedLogs.map((log) => (
-            <Fragment key={log.id}>
+          paginatedLogs.map((log, index) => (
+            <div key={log.id} className={motionClasses.staggerItem} style={{ "--i": index } as CSSProperties}>
               {renderLog(log, canEdit ? () => setEditingLog(log) : undefined)}
-            </Fragment>
+            </div>
           ))
         )}
       </Stack>

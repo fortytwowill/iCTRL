@@ -136,10 +136,11 @@ export default function Settings() {
               />
               <Button 
                 onClick={handleSaveLabel} 
+                loading={updateProjectLabel.isPending}
                 disabled={updateProjectLabel.isPending || labelValue === projectLabel || !canAdminister}
                 leftSection={<Save size={16} />}
               >
-                {updateProjectLabel.isPending ? "Saving..." : "Save"}
+                Save
               </Button>
             </div>
           )}
@@ -192,10 +193,11 @@ export default function Settings() {
               <Group justify="flex-end" pt="md">
                 <Button
                   onClick={handleSaveThresholds}
+                  loading={updateThresholds.isPending}
                   disabled={updateThresholds.isPending || !canAdminister || thresholdProblem !== null}
                   leftSection={<Save size={16} />}
                 >
-                  {updateThresholds.isPending ? "Saving..." : "Save Thresholds"}
+                  Save Thresholds
                 </Button>
               </Group>
             </>

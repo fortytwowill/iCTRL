@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, Select, Group, Text, type GroupProps } from "@mantine/core";
+import surfaces from "@/components/ui/surfaces.module.css";
 
 export const PAGE_SIZE_OPTIONS = [10, 20, 40, 100] as const;
 export const DEFAULT_PAGE_SIZE = 20;
@@ -71,13 +72,14 @@ export function PageNavigation({
         <Text size="sm" c="dimmed">
           Showing {start}-{end} of {totalItems} {itemLabel}
         </Text>
-        <Group gap={4}>
+        <Group gap="xs">
           <Button
             variant="default"
             size="compact-sm"
             onClick={() => onPageChange(Math.max(1, page - 1))}
             disabled={page <= 1 || totalItems === 0}
             aria-label="Previous page"
+            className={surfaces.touchTarget}
           >
             <ChevronLeft size={16} />
           </Button>
@@ -90,6 +92,7 @@ export function PageNavigation({
             onClick={() => onPageChange(Math.min(totalPages, page + 1))}
             disabled={page >= totalPages || totalItems === 0}
             aria-label="Next page"
+            className={surfaces.touchTarget}
           >
             <ChevronRight size={16} />
           </Button>

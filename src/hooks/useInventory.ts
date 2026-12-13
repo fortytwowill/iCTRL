@@ -294,7 +294,6 @@ export function useCheckoutItemsBatch() {
  onSuccess: () => {
  queryClient.invalidateQueries({ queryKey: queryKeys.items.all });
  queryClient.invalidateQueries({ queryKey: queryKeys.transactionLogs.all });
- notifications.show({ title: "Success", message: "Items checked out", color: "green" });
  },
  onError: (e: any) => {
  notifications.show({ title: "Error", message: e.message, color: "red" });
@@ -326,7 +325,6 @@ export function useReturnItem() {
  // The panel never self-corrected, so the operator's only way out was a
  // reload.
  queryClient.invalidateQueries({ queryKey: queryKeys.returnAllocations.all });
- notifications.show({ title: "Success", message: "Return processed", color: "green" });
  },
  onError: (e: any) => {
  notifications.show({ title: "Error", message: e.message, color: "red" });

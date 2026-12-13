@@ -28,10 +28,14 @@ import {
   Group,
   Stack,
   Flex,
+  SimpleGrid,
   ActionIcon,
   Box,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
+import { EmptyState } from "@/components/common/EmptyState";
+import surfaces from "@/components/ui/surfaces.module.css";
+import motionClasses from "@/components/ui/motion.module.css";
 import {
   useItems,
   useABCThresholds,
@@ -82,6 +86,21 @@ export const FILTER_SELECT_WIDTHS = {
   location: 140,
 } as const;
 
+/** One money format for the stat tile, the table and the cards: grouped thousands, two decimals. */
+function formatMoney(value: number): string {
+  return `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** Both print paths build their document as a string, so item text must be escaped. */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export interface ItemFilterState {
   search: string;
   categoryFilter: string;
@@ -113,6 +132,7 @@ export function hasActiveItemFilters({
 
 export default function Dashboard() {
   const [search, setSearch] = useState("");
+  const [isExporting, setIsExporting] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [abcFilter, setAbcFilter] = useState<string>("");
   const [searchParams, setSearchParams] = useSearchParams();
@@ -258,6 +278,14 @@ export default function Dashboard() {
     locationFilter,
   });
 
+  const clearFilters = () => {
+    setSearch("");
+    setCategoryFilter("");
+    setAbcFilter("");
+    setStockFilter("");
+    setLocationFilter("");
+  };
+
   const totalFilteredItems = filteredItems?.length ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalFilteredItems / pageSize));
   const paginatedItems = useMemo(() => {
@@ -331,7 +359,9 @@ export default function Dashboard() {
   };
 
   const handleExport = async () => {
-    if (filteredItems) {
+    if (!filteredItems || isExporting) return;
+    setIsExporting(true);
+    try {
       // ExcelJS is ~277 kB gzipped. Dashboard is reached straight from the
       // landing page, so a static import put the whole spreadsheet writer
       // in front of the first paint.
@@ -341,6 +371,10 @@ export default function Dashboard() {
         activeThresholds,
         "inventory_dashboard",
       );
+    } catch {
+      notifications.show({ title: "Export failed", message: "Couldn't export inventory. Please try again.", color: "red" });
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -407,14 +441,6 @@ export default function Dashboard() {
       default:
         break;
     }
-
-    const escapeHtml = (value: string) =>
-      value
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
 
     const payload = selectedItems
       .map((item) => {
@@ -626,7 +652,7 @@ export default function Dashboard() {
           <!DOCTYPE html>
           <html>
             <head>
-              <title>Print QR Code - ${title}</title>
+              <title>Print QR Code - ${escapeHtml(title)}</title>
               <style>
                 * { margin: 0; padding: 0; box-sizing: border-box; }
                 body {
@@ -652,8 +678,8 @@ export default function Dashboard() {
             <body>
               <div class="qr-container">
                 <div class="qr-code"><img src="${dataUrl}" alt="QR Code" /></div>
-                <div class="item-code">${title}</div>
-                ${subtitle ? `<div class="item-desc">${subtitle}</div>` : ""}
+                <div class="item-code">${escapeHtml(title)}</div>
+                ${subtitle ? `<div class="item-desc">${escapeHtml(subtitle)}</div>` : ""}
               </div>
               <script>
                 window.onload = function() {
@@ -677,6 +703,7 @@ export default function Dashboard() {
         title="QR Code"
         size="md"
         centered
+        variant="sheet"
       >
         {qrValue && (
           <Stack align="center" gap="md">
@@ -786,6 +813,7 @@ export default function Dashboard() {
           )}
           <Button
             onClick={handleExport}
+            loading={isExporting}
             variant="default"
             leftSection={<Download size={16} />}
           >
@@ -804,13 +832,7 @@ export default function Dashboard() {
       </Flex>
       <LowStockBanner />
 
-      <div
-        style={{
-          display: "grid",
-          gap: "var(--mantine-spacing-md)",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-        }}
-      >
+      <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md">
         <Card withBorder padding="md" radius="md">
           <Group justify="space-between" mb="xs">
             <Text fz="sm" fw={500} c="dimmed">
@@ -818,9 +840,11 @@ export default function Dashboard() {
             </Text>
             <Package size={16} color="var(--mantine-color-blue-filled)" />
           </Group>
-          <Text fz="xl" fw={700}>
-            {stats.total}
-          </Text>
+          <Skeleton visible={isLoading} w="fit-content" miw={48}>
+            <Text fz="xl" fw={700}>
+              {stats.total}
+            </Text>
+          </Skeleton>
         </Card>
 
         <Card withBorder padding="md" radius="md">
@@ -835,9 +859,11 @@ export default function Dashboard() {
               <Text fz="xs" c="dimmed" mb={2}>
                 Low Stock
               </Text>
-              <Text fz="xl" fw={700} c="orange">
-                {stats.lowStock}
-              </Text>
+              <Skeleton visible={isLoading} w="fit-content" miw={48}>
+                <Text fz="xl" fw={700} c="orange">
+                  {stats.lowStock}
+                </Text>
+              </Skeleton>
             </div>
             <div
               style={{
@@ -850,9 +876,11 @@ export default function Dashboard() {
               <Text fz="xs" c="dimmed" mb={2}>
                 Overstock
               </Text>
-              <Text fz="xl" fw={700} c="orange">
-                {stats.overstock}
-              </Text>
+              <Skeleton visible={isLoading} w="fit-content" miw={48}>
+                <Text fz="xl" fw={700} c="orange">
+                  {stats.overstock}
+                </Text>
+              </Skeleton>
             </div>
           </Group>
         </Card>
@@ -864,9 +892,11 @@ export default function Dashboard() {
             </Text>
             <AlertTriangle size={16} color="var(--mantine-color-red-filled)" />
           </Group>
-          <Text fz="xl" fw={700} c="red">
-            {stats.outOfStock}
-          </Text>
+          <Skeleton visible={isLoading} w="fit-content" miw={48}>
+            <Text fz="xl" fw={700} c="red">
+              {stats.outOfStock}
+            </Text>
+          </Skeleton>
         </Card>
 
         <Card withBorder padding="md" radius="md">
@@ -876,21 +906,19 @@ export default function Dashboard() {
             </Text>
             <Package size={16} color="var(--mantine-color-green-filled)" />
           </Group>
-          <Text fz="xl" fw={700} c="green">
-            $
-            {stats.totalValue.toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
-          </Text>
+          <Skeleton visible={isLoading} w="fit-content" miw={48}>
+            <Text fz="xl" fw={700} c="green">
+              {formatMoney(stats.totalValue)}
+            </Text>
+          </Skeleton>
         </Card>
 
-      </div>
+      </SimpleGrid>
 
       <Flex
-        direction={{ base: "column", sm: "row" }}
+        direction={{ base: "column", md: "row" }}
         gap="md"
-        align={{ base: "stretch", sm: "center" }}
+        align={{ base: "stretch", md: "center" }}
       >
         <TextInput
           placeholder="Search by item code, vendor name/code, description, category, ABC, quantity..."
@@ -957,6 +985,7 @@ export default function Dashboard() {
               onClick={() => setViewMode("table")}
               aria-label="Table view"
               aria-pressed={viewMode === "table"}
+              className={surfaces.touchTarget}
               style={{ borderRadius: "var(--mantine-radius-sm) 0 0 var(--mantine-radius-sm)" }}
             >
               <List size={16} />
@@ -967,6 +996,7 @@ export default function Dashboard() {
               onClick={() => setViewMode("grid")}
               aria-label="Grid view"
               aria-pressed={viewMode === "grid"}
+              className={surfaces.touchTarget}
               style={{ borderRadius: "0 var(--mantine-radius-sm) var(--mantine-radius-sm) 0" }}
             >
               <LayoutGrid size={16} />
@@ -1012,10 +1042,8 @@ export default function Dashboard() {
         !isLoading && totalFilteredItems === 0 ? (
           // The message used to be a full-width row inside the 1100 px table,
           // which put it off-screen: a search with no matches looked blank.
-          <Card withBorder padding="xl" radius="md" ta="center">
-            <Text c="dimmed">
-              {filtersActive ? "No items match your filters" : "No items in inventory"}
-            </Text>
+          <Card withBorder padding="md" radius="md" ta="center">
+            <EmptyState message={filtersActive ? "No items match your filters" : "No items in inventory"} action={filtersActive ? <Button variant="default" onClick={clearFilters}>Clear filters</Button> : undefined} />
           </Card>
         ) : (
         <Card withBorder padding={0} radius="md">
@@ -1030,6 +1058,7 @@ export default function Dashboard() {
                 table algorithm re-sizes columns, so a hard-coded offset drifts. */}
             <Table
               withTableBorder
+              tabularNums
               miw={1100}
               style={{ "--select-col-w": "46px" } as React.CSSProperties}
             >
@@ -1087,13 +1116,13 @@ export default function Dashboard() {
                   <Table.Th w={40} ta="center" fw={700}>
                     ABC
                   </Table.Th>
-                  <Table.Th w={50} ta="center" fw={700}>
+                  <Table.Th w={50} ta="right" fw={700}>
                     Qty
                   </Table.Th>
-                  <Table.Th w={55} ta="center" fw={700}>
+                  <Table.Th w={55} ta="right" fw={700}>
                     Optimal
                   </Table.Th>
-                  <Table.Th w={85} ta="center" fw={700}>
+                  <Table.Th w={85} ta="right" fw={700}>
                     Total Value
                   </Table.Th>
                   <Table.Th w={190} ta="center" fw={700}>
@@ -1128,17 +1157,17 @@ export default function Dashboard() {
                       <Table.Td>
                         <Skeleton h={16} w={96} />
                       </Table.Td>
-                      <Table.Td ta="center">
+                      <Table.Td ta="right">
                         <Skeleton h={24} w={32} mx="auto" />
                       </Table.Td>
-                      <Table.Td ta="center">
-                        <Skeleton h={16} w={40} mx="auto" />
+                      <Table.Td ta="right">
+                        <Skeleton h={16} w={40} ml="auto" />
                       </Table.Td>
-                      <Table.Td ta="center">
-                        <Skeleton h={16} w={40} mx="auto" />
+                      <Table.Td ta="right">
+                        <Skeleton h={16} w={40} ml="auto" />
                       </Table.Td>
-                      <Table.Td ta="center">
-                        <Skeleton h={16} w={56} mx="auto" />
+                      <Table.Td ta="right">
+                        <Skeleton h={16} w={56} ml="auto" />
                       </Table.Td>
                       <Table.Td ta="center">
                         <Skeleton h={24} w={80} mx="auto" />
@@ -1246,14 +1275,14 @@ export default function Dashboard() {
                         <Table.Td ta="center">
                           <ABCBadge curve={item.abc_curve} />
                         </Table.Td>
-                        <Table.Td ta="center" fw={700} c={qtyColor}>
+                        <Table.Td ta="right" fw={700} c={qtyColor}>
                           {item.amount}
                         </Table.Td>
-                        <Table.Td ta="center" c="dimmed">
+                        <Table.Td ta="right" c="dimmed">
                           {item.optimal_inventory}
                         </Table.Td>
-                        <Table.Td ta="center">
-                          ${(item.amount * item.unit_value).toFixed(2)}
+                        <Table.Td ta="right">
+                          {formatMoney(item.amount * item.unit_value)}
                         </Table.Td>
                         <Table.Td ta="center">
                           <Badge
@@ -1285,19 +1314,15 @@ export default function Dashboard() {
           {isLoading ? (
             Array.from({ length: 8 }).map((_, i) => (
               <Card key={i} withBorder padding="md" radius="md">
-                <Skeleton h={96} />
+                <Skeleton h={170} />
               </Card>
             ))
           ) : totalFilteredItems === 0 ? (
-            <Card withBorder padding="xl" radius="md" ta="center">
-              <Text c="dimmed">
-                {filtersActive
-                  ? "No items match your filters"
-                  : "No items in inventory"}
-              </Text>
+            <Card withBorder padding="md" radius="md" ta="center" style={{ gridColumn: "1 / -1" }}>
+              <EmptyState message={filtersActive ? "No items match your filters" : "No items in inventory"} action={filtersActive ? <Button variant="default" onClick={clearFilters}>Clear filters</Button> : undefined} />
             </Card>
           ) : (
-            paginatedItems.map((item) => {
+            paginatedItems.map((item, index) => {
               const status = getStockStatus(item);
               const qtyColor =
                 item.amount === 0
@@ -1313,7 +1338,8 @@ export default function Dashboard() {
                   withBorder
                   padding="md"
                   radius="md"
-                  style={{ position: "relative", cursor: "pointer" }}
+                  className={motionClasses.staggerItem}
+                  style={{ position: "relative", "--i": index } as React.CSSProperties}
                 >
                   {selectionMode && (
                     <div style={{ position: "absolute", right: 12, top: 12 }}>
@@ -1352,6 +1378,7 @@ export default function Dashboard() {
                         }}
                         title="Generate QR Code"
                         aria-label={`Generate QR code for ${item.item_code}`}
+                        className={surfaces.touchTarget}
                       >
                         <QrCode size={16} />
                       </ActionIcon>
@@ -1373,7 +1400,7 @@ export default function Dashboard() {
                       Optimal: {item.optimal_inventory}
                     </Text>
                     <Text fz="xs" c="dimmed">
-                      ${(item.amount * item.unit_value).toFixed(2)}
+                      {formatMoney(item.amount * item.unit_value)}
                     </Text>
                   </Group>
 

@@ -239,6 +239,13 @@ describe("Dashboard filters", () => {
       expect(screen.getByText("No items match your filters")).toBeInTheDocument();
     });
     expect(screen.queryByText("No items in inventory")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("ITEM-0001")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("No items match your filters")).not.toBeInTheDocument();
   });
 
   it("keeps a retired location out of the Location filter", async () => {

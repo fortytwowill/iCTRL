@@ -36,3 +36,38 @@
     background-color: var(--mantine-color-body);
   }
 }
+
+/* Finger-sized hit area for small controls. Mouse layouts keep the compact
+   size; touch screens and phone-width windows get the 44 px minimum. */
+@media (pointer: coarse), (max-width: 48em) {
+  .touchTarget {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* The phone shell pins a 60 px tab bar to the bottom edge; bottom toasts sit
+   above it, not over it. Same breakpoint as the bar in AppLayout.
+   shortcut: lifts toasts on every page, tab bar or not; scope it with
+   :has() if a page without the bar needs toasts on the bottom edge. */
+@media (max-width: 61.99em) {
+  .toasts[data-position^="bottom"] {
+    bottom: calc(60px + var(--mantine-spacing-md));
+  }
+}
+
+/* Phones: a dialog with no text field sits on the bottom edge, where the
+   thumb is. Never for forms: the on-screen keyboard would cover them. */
+@media (max-width: 48em) {
+  .sheetInner {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .sheetContent {
+    flex: 0 0 100%;
+    max-height: 90dvh;
+    border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

@@ -26,7 +26,7 @@ Billing, legal gating, analytics and plan-limit logic are gone. `grep -rliI` for
 
 ### Step 3: Mantine UI refactor — verified complete on v9
 
-All shadcn/ui and `sonner` usage is gone. `src/components/ui/` survives as a stylesheet location only, holding `motion.module.css` and `surfaces.module.css`; the four files importing from that path import CSS modules, not components.
+All shadcn/ui and `sonner` usage is gone. `src/components/ui/` survives as a stylesheet location only, holding `motion.module.css` and `surfaces.module.css`; the files importing from that path import CSS modules, not components.
 
 Installed is `@mantine/core@^9.7.5`, plus `@mantine/dates`, `@mantine/form`, `@mantine/hooks` and `@mantine/notifications` at the same version. See "Settled: Mantine v9 and React 19" below.
 
@@ -98,7 +98,6 @@ Source changes the upgrade required:
 
 - `TypographyStylesProvider` is now `Typography` (`src/pages/LegalTerms.tsx`).
 - `Collapse` takes `expanded` instead of `in` (`src/pages/Configurations.tsx`).
-- `src/components/common/MotionButton.tsx` narrows `Button` before handing it to `motion.create`. The v9 polymorphic prop union no longer satisfies that function's own parameter type.
 
 Also removed: `react-day-picker`, `react-hook-form` and `recharts`, none of which were imported anywhere in `src/` after the shadcn removal.
 
@@ -107,7 +106,7 @@ Also removed: `react-day-picker`, `react-hook-form` and `recharts`, none of whic
 Neither affects the production build, and both are now handled in `vite.config.ts`:
 
 - `resolve.dedupe` lists `react` and `react-dom`, so dev-mode pre-bundling cannot hand a dependency its own React copy.
-- `optimizeDeps.include` lists `@mantine/form` and `motion/react`. Both are reached only through lazily-loaded routes, so Vite used to discover them after first paint, re-optimize, and briefly serve modules from two dependency generations at once. That meant two copies of React and an `Invalid hook call` on a blank page.
+- `optimizeDeps.include` lists `@mantine/form` and `qrcode.react`. Both are reached only through lazily-loaded routes, so Vite used to discover them after first paint, re-optimize, and briefly serve modules from two dependency generations at once. That meant two copies of React and an `Invalid hook call` on a blank page.
 
 Note that upgrading React through `pnpm add` alone is not enough: the store keeps every React-peer package linked against the old version (`react-router-dom@6.30.6_react@18.3.1` and so on). Removing `node_modules` and reinstalling is what re-resolves those peers.
 

@@ -165,8 +165,8 @@ export function TransactionLogEditDialog({
             <Button variant="default" type="button" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={updateTransactionLog.isPending} leftSection={<Save size={16} />}>
-              {updateTransactionLog.isPending ? "Saving..." : "Save Changes"}
+            <Button type="submit" loading={updateTransactionLog.isPending} leftSection={<Save size={16} />}>
+              Save Changes
             </Button>
           </Group>
         </Stack>

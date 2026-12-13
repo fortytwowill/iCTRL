@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Button, Modal, TextInput, Stack, Text, ScrollArea, Box } from "@mantine/core";
-import { IconRobot, IconSend } from "@tabler/icons-react";
+import { Bot, Send } from "lucide-react";
 import { useAIAssistant } from "@/hooks/useAIAssistant";
 import { streamAIAnswer, type AIChatMessage } from "@/lib/aiAssistant";
 
@@ -74,7 +74,7 @@ export function AIAssistant() {
   return (
     <>
       <Button
-        leftSection={<IconRobot size={16} />}
+        leftSection={<Bot size={16} />}
         onClick={() => setOpened(true)}
         variant="light"
       >
@@ -86,7 +86,7 @@ export function AIAssistant() {
           <ScrollArea flex={1} p="md" bg="var(--mantine-color-body)">
             <Stack gap="md">
               {messages.map((m, i) => (
-                <Box key={i} p="xs" bg={m.role === "user" ? "blue.0" : "gray.0"} style={{ borderRadius: 8 }}>
+                <Box key={i} p="xs" bg={m.role === "user" ? "var(--mantine-primary-color-light)" : "var(--mantine-color-default-hover)"} style={{ borderRadius: "var(--mantine-radius-md)" }}>
                   <Text size="sm" fw={m.role === "user" ? 600 : 400}>
                     {m.role === "user" ? "You" : "AI"}: {m.text}
                   </Text>
@@ -104,7 +104,7 @@ export function AIAssistant() {
             onChange={(e) => setInput(e.target.value)}
             rightSection={
               <Button size="xs" onClick={handleSend} disabled={!input.trim() || loading}>
-                <IconSend size={14} />
+                <Send size={14} />
               </Button>
             }
             onKeyDown={(e) => e.key === "Enter" && handleSend()}

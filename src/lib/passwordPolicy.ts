@@ -40,6 +40,18 @@ export function meetsPasswordPolicy(value: string): boolean {
 }
 
 /**
+ * The same policy as separate checks, in display order, so a form can tick
+ * them off while the user types. The labels avoid the wording of the error
+ * messages above: both can be on screen at once.
+ */
+export const PASSWORD_RULES = [
+  { label: `${MIN_PASSWORD_LENGTH} or more characters`, met: (value: string) => value.length >= MIN_PASSWORD_LENGTH },
+  { label: "A lowercase letter", met: (value: string) => /[a-z]/.test(value) },
+  { label: "An uppercase letter", met: (value: string) => /[A-Z]/.test(value) },
+  { label: "A number", met: (value: string) => /\d/.test(value) },
+] as const;
+
+/**
  * Length only, for sign-up.
  *
  * `emailAndPassword.minPasswordLength` on the Better Auth instance refuses a
