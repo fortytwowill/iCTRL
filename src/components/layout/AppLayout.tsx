@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
-  IconPackage, IconClipboardList, IconSettings,
-  IconArrowDownLeft, IconArrowUpRight, IconChevronDown, IconLogout,
-  IconUser, IconMapPin, IconScan, IconBug,
-} from "@tabler/icons-react";
+  Package, ClipboardList, Settings,
+  ArrowDownLeft, ArrowUpRight, ChevronDown, LogOut,
+  User, MapPin, ScanLine, Bug,
+} from "lucide-react";
 import {
   AppShell, Burger, Group, UnstyledButton, Text, Menu, Divider,
   ScrollArea, NavLink as MantineNavLink, Box, Avatar,
@@ -21,19 +21,19 @@ import motionClasses from "@/components/ui/motion.module.css";
 // dropped the user on the 404 screen. Their server routes exist under
 // server/src/routes/, so the links come back when the pages do.
 const mainNavItems = [
-  { path: "/", label: "Inventory", icon: IconPackage },
-  { path: "/scanner", label: "Scanner", icon: IconScan },
-  { path: "/locations", label: "Locations", icon: IconMapPin },
+  { path: "/", label: "Inventory", icon: Package },
+  { path: "/scanner", label: "Scanner", icon: ScanLine },
+  { path: "/locations", label: "Locations", icon: MapPin },
 ];
 
 const logSubItems = [
-  { path: "/logs/output", label: "Output Log", icon: IconArrowDownLeft },
-  { path: "/logs/input", label: "Input Log", icon: IconArrowUpRight },
+  { path: "/logs/output", label: "Output Log", icon: ArrowDownLeft },
+  { path: "/logs/input", label: "Input Log", icon: ArrowUpRight },
 ];
 
 const settingsSubItems = [
-  { path: "/manage", label: "Management", icon: IconPackage },
-  { path: "/configurations", label: "Configurations", icon: IconSettings },
+  { path: "/manage", label: "Management", icon: Package },
+  { path: "/configurations", label: "Configurations", icon: Settings },
 ];
 
 export function AppLayout({ children }: { children?: ReactNode }) {
@@ -87,9 +87,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             py="xs"
           >
             <Group gap={6}>
-              <IconClipboardList size={16} />
+              <ClipboardList size={16} />
               <Text size="sm" fw={500}>Logs</Text>
-              <IconChevronDown size={12} />
+              <ChevronDown size={12} />
             </Group>
           </UnstyledButton>
         </Menu.Target>
@@ -117,9 +117,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
               py="xs"
             >
               <Group gap={6}>
-                <IconSettings size={16} />
+                <Settings size={16} />
                 <Text size="sm" fw={500}>Settings</Text>
-                <IconChevronDown size={12} />
+                <ChevronDown size={12} />
               </Group>
             </UnstyledButton>
           </Menu.Target>
@@ -201,7 +201,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           component={Link}
           to="/profile-settings"
           label="Profile Settings"
-          leftSection={<IconUser size={18} />}
+          leftSection={<User size={18} />}
           active={location.pathname === "/profile-settings"}
           onClick={toggleMobile}
           variant="filled"
@@ -209,7 +209,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         />
         <MantineNavLink
           label="Sign Out"
-          leftSection={<IconLogout size={18} />}
+          leftSection={<LogOut size={18} />}
           color="red"
           onClick={() => { signOut(); toggleMobile(); }}
           variant="light"
@@ -220,10 +220,10 @@ export function AppLayout({ children }: { children?: ReactNode }) {
 
   // ponytail: Mobile bottom nav kept as custom flex for exact UX parity; upgrade to Mantine Tabs if layout permits
   const mobileBottomItems = [
-    { path: "/", label: "Inventory", icon: IconPackage },
-    ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: IconScan }]),
-    { path: "/logs/output", label: "Logs", icon: IconClipboardList },
-    ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: IconSettings }] : []),
+    { path: "/", label: "Inventory", icon: Package },
+    ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: ScanLine }]),
+    { path: "/logs/output", label: "Logs", icon: ClipboardList },
+    ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: Settings }] : []),
   ];
 
   return (
@@ -261,25 +261,25 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                       {user?.email?.charAt(0).toUpperCase() || "U"}
                     </Avatar>
                     <Text size="sm" fw={500} visibleFrom="lg">{userDisplayName}</Text>
-                    <IconChevronDown size={12} />
+                    <ChevronDown size={12} />
                   </Group>
                 </UnstyledButton>
               </Menu.Target>
               <Menu.Dropdown>
                 <Menu.Label>{user?.email}</Menu.Label>
-                <Menu.Item component={Link} to="/profile-settings" leftSection={<IconUser size={16} />}>
+                <Menu.Item component={Link} to="/profile-settings" leftSection={<User size={16} />}>
                   Profile Settings
                 </Menu.Item>
                 {/* BugReportDialog is a controlled modal with no trigger of its
                     own, so without this item the whole feature was unreachable. */}
                 <Menu.Item
-                  leftSection={<IconBug size={16} />}
+                  leftSection={<Bug size={16} />}
                   onClick={() => setBugReportOpen(true)}
                 >
                   Report a Bug
                 </Menu.Item>
                 <Menu.Divider />
-                <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={() => signOut()}>
+                <Menu.Item color="red" leftSection={<LogOut size={16} />} onClick={() => signOut()}>
                   Sign Out
                 </Menu.Item>
               </Menu.Dropdown>
@@ -327,7 +327,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                   c={isActive ? "blue" : "dimmed"}
                   aria-current={isActive ? "page" : undefined}
                 >
-                  <Icon size={20} stroke={isActive ? 2 : 1.5} />
+                  <Icon size={20} strokeWidth={isActive ? 2 : 1.5} />
                   <Text size="xs" fw={500}>{item.label}</Text>
                 </UnstyledButton>
               );

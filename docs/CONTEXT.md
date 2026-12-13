@@ -11,7 +11,7 @@ It is a fork of InventoryCtrl, which was a SaaS product. The fork removed every 
 ## Stack
 
 - React 18.3, TypeScript 5.8, Vite 6
-- Mantine v8 (`@mantine/core`, `dates`, `form`, `hooks`, `notifications`); Tabler icons
+- Mantine v8 (`@mantine/core`, `dates`, `form`, `hooks`, `notifications`); lucide icons
 - TanStack Query 5, React Router 6
 - Express 5 server, better-auth for authentication, Drizzle ORM
 - PostgreSQL 19

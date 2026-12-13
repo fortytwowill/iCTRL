@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Button, Modal, TextInput, Stack, Text, ScrollArea, Box } from "@mantine/core";
-import { IconRobot, IconSend } from "@tabler/icons-react";
+import { Bot, Send } from "lucide-react";
 import { useAIAssistant } from "@/hooks/useAIAssistant";
 import { streamAIAnswer, type AIChatMessage } from "@/lib/aiAssistant";
 
@@ -74,7 +74,7 @@ export function AIAssistant() {
   return (
     <>
       <Button
-        leftSection={<IconRobot size={16} />}
+        leftSection={<Bot size={16} />}
         onClick={() => setOpened(true)}
         variant="light"
       >
@@ -104,7 +104,7 @@ export function AIAssistant() {
             onChange={(e) => setInput(e.target.value)}
             rightSection={
               <Button size="xs" onClick={handleSend} disabled={!input.trim() || loading}>
-                <IconSend size={14} />
+                <Send size={14} />
               </Button>
             }
             onKeyDown={(e) => e.key === "Enter" && handleSend()}
