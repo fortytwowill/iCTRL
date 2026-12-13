@@ -102,9 +102,9 @@ export default function OutputLogs() {
             tone={isReturn ? "green" : "red"}
             icon={
               isReturn ? (
-                <Undo2 size={20} color="var(--mantine-color-green-7)" />
+                <Undo2 size={20} color="var(--mantine-color-green-light-color)" />
               ) : (
-                <ArrowDownLeft size={20} color="var(--mantine-color-red-7)" />
+                <ArrowDownLeft size={20} color="var(--mantine-color-red-light-color)" />
               )
             }
             badges={

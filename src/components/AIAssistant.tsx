@@ -86,7 +86,7 @@ export function AIAssistant() {
           <ScrollArea flex={1} p="md" bg="var(--mantine-color-body)">
             <Stack gap="md">
               {messages.map((m, i) => (
-                <Box key={i} p="xs" bg={m.role === "user" ? "blue.0" : "gray.0"} style={{ borderRadius: 8 }}>
+                <Box key={i} p="xs" bg={m.role === "user" ? "var(--mantine-primary-color-light)" : "var(--mantine-color-default-hover)"} style={{ borderRadius: "var(--mantine-radius-md)" }}>
                   <Text size="sm" fw={m.role === "user" ? 600 : 400}>
                     {m.role === "user" ? "You" : "AI"}: {m.text}
                   </Text>

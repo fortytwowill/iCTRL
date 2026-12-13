@@ -12,6 +12,7 @@ import {
 import { useDisclosure } from "@mantine/hooks";
 import { useAuth } from "@/contexts/AuthContext";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { BRAND_GRADIENT } from "@/theme";
 import { BrandMark } from "@/components/common/BrandMark";
 import { BugReportDialog } from "@/components/bug-report/BugReportDialog";
 import motionClasses from "@/components/ui/motion.module.css";
@@ -245,7 +246,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             />
             <Link to="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
               <BrandMark size={32} />
-              <Text size="lg" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>iCTRL</Text>
+              <Text size="lg" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>iCTRL</Text>
             </Link>
           </Group>
 

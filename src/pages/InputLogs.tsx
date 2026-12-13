@@ -72,7 +72,7 @@ export default function InputLogs() {
         <LogCard
           log={log}
           tone="green"
-          icon={<ArrowUpRight size={20} color="var(--mantine-color-green-7)" />}
+          icon={<ArrowUpRight size={20} color="var(--mantine-color-green-light-color)" />}
           badges={
             <>
               <Badge color="teal" variant="light">+{log.quantity}</Badge>

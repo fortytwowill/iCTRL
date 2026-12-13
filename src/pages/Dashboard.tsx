@@ -1334,7 +1334,7 @@ export default function Dashboard() {
                   withBorder
                   padding="md"
                   radius="md"
-                  style={{ position: "relative", cursor: "pointer" }}
+                  style={{ position: "relative" }}
                 >
                   {selectionMode && (
                     <div style={{ position: "absolute", right: 12, top: 12 }}>

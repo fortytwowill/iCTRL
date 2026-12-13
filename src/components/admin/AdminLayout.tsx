@@ -6,6 +6,7 @@ import {
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { BRAND_GRADIENT } from "@/theme";
 
 interface AdminLayoutProps {
   children?: ReactNode;
@@ -38,7 +39,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               aria-label={opened ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={opened}
             />
-            <Text size="lg" fw={700} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>
+            <Text size="lg" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
               Admin Panel
             </Text>
           </Group>

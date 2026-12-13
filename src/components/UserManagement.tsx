@@ -325,7 +325,7 @@ export default function UserManagement() {
  justify="space-between"
  p="md"
  bg="var(--mantine-color-body)"
- style={{ border: "1px solid var(--mantine-color-default-border)", borderRadius: "var(--mantine-radius-md)", transition: "background-color 150ms ease" }}
+ style={{ border: "1px solid var(--mantine-color-default-border)", borderRadius: "var(--mantine-radius-md)" }}
  >
  <Group gap="sm" miw={0}>
  <Center w={40} h={40} style={{ borderRadius: "50%", background: "var(--mantine-primary-color-light)" }}>

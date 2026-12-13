@@ -28,7 +28,7 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
   return (
     <Card withBorder padding="md" className={motionClasses.hoverCard}>
       <Group align="flex-start" gap="md" wrap="nowrap">
-        <div style={{ width: 40, height: 40, borderRadius: 8, backgroundColor: `var(--mantine-color-${tone}-1)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <div style={{ width: 40, height: 40, borderRadius: "var(--mantine-radius-md)", backgroundColor: `var(--mantine-color-${tone}-light)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
           {icon}
         </div>
 
