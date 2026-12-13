@@ -91,6 +91,16 @@ function formatMoney(value: number): string {
   return `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** Both print paths build their document as a string, so item text must be escaped. */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export interface ItemFilterState {
   search: string;
   categoryFilter: string;
@@ -432,14 +442,6 @@ export default function Dashboard() {
         break;
     }
 
-    const escapeHtml = (value: string) =>
-      value
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-
     const payload = selectedItems
       .map((item) => {
         const canvas = bulkQrRefs.current[item.item_code];
@@ -650,7 +652,7 @@ export default function Dashboard() {
           <!DOCTYPE html>
           <html>
             <head>
-              <title>Print QR Code - ${title}</title>
+              <title>Print QR Code - ${escapeHtml(title)}</title>
               <style>
                 * { margin: 0; padding: 0; box-sizing: border-box; }
                 body {
@@ -676,8 +678,8 @@ export default function Dashboard() {
             <body>
               <div class="qr-container">
                 <div class="qr-code"><img src="${dataUrl}" alt="QR Code" /></div>
-                <div class="item-code">${title}</div>
-                ${subtitle ? `<div class="item-desc">${subtitle}</div>` : ""}
+                <div class="item-code">${escapeHtml(title)}</div>
+                ${subtitle ? `<div class="item-desc">${escapeHtml(subtitle)}</div>` : ""}
               </div>
               <script>
                 window.onload = function() {
