@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Bug, Save } from "lucide-react";
 import { Button, Card, Group, Stack, Text, TextInput } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
+import { useTranslation } from "react-i18next";
 import { useSentrySettings, useUpdateSentrySettings } from "@/hooks/useSentrySettings";
-import { SENTRY_DSN_RULE, isUsableSentryDsn } from "@/lib/errorReportingRules";
+import { isUsableSentryDsn } from "@/lib/errorReportingRules";
 
 /**
  * The organisation's Sentry project for error reports. Rendered only on the master-admin
@@ -11,6 +12,7 @@ import { SENTRY_DSN_RULE, isUsableSentryDsn } from "@/lib/errorReportingRules";
  * unlike the keys in the other cards it is shown again after saving.
  */
 export function SentrySettingsCard() {
+  const { t } = useTranslation();
   const { data: config, isLoading } = useSentrySettings();
   const updateSettings = useUpdateSentrySettings();
 
@@ -23,12 +25,12 @@ export function SentrySettingsCard() {
   }, [config, touched]);
 
   const value = dsn.trim();
-  const problem = value === "" || isUsableSentryDsn(value) ? null : SENTRY_DSN_RULE;
+  const problem = value === "" || isUsableSentryDsn(value) ? null : t("configuration.sentry.dsnRule");
 
   const handleSave = () => {
     if (problem || !config) return;
     if (value === config.dsn) {
-      notifications.show({ message: "Nothing to save.", color: "gray" });
+      notifications.show({ message: t("misc.nothingToSave"), color: "gray" });
       return;
     }
     updateSettings.mutate({ dsn: value }, { onSuccess: () => setTouched(false) });
@@ -39,18 +41,17 @@ export function SentrySettingsCard() {
       <Card.Section withBorder p="md">
         <Group gap="xs">
           <Bug size={18} color="var(--mantine-primary-color-filled)" />
-          <Text fw={600}>Error reporting (Sentry)</Text>
+          <Text fw={600}>{t("configuration.sentry.title")}</Text>
         </Group>
         <Text size="sm" c="dimmed" mt={4}>
-          Sends this organization's application errors to a Sentry project you control. Email
-          addresses, phone numbers and link tokens are removed before anything is sent.
+          {t("configuration.sentry.description")}
         </Text>
       </Card.Section>
 
       <Stack p="md" gap="md">
         <TextInput
-          label="Sentry DSN"
-          description="Create a project at sentry.io or on your own Sentry server, then paste its DSN (Project Settings, Client Keys). Leave it empty to turn error reporting off."
+          label={t("configuration.sentry.dsnLabel")}
+          description={t("configuration.sentry.dsnDescription")}
           placeholder="https://publickey@o0.ingest.sentry.io/0"
           value={dsn}
           onChange={(e) => {
@@ -69,7 +70,7 @@ export function SentrySettingsCard() {
             disabled={problem !== null}
             leftSection={<Save size={16} />}
           >
-            Save
+            {t("misc.save")}
           </Button>
         </Group>
       </Stack>

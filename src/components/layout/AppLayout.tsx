@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   Package, ClipboardList, Settings,
@@ -12,6 +13,7 @@ import {
 import { useDisclosure } from "@mantine/hooks";
 import { useAuth } from "@/contexts/AuthContext";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LanguageSwitcher } from "@/components/common/LanguageSwitcher";
 import { BRAND_GRADIENT } from "@/theme";
 import { BrandMark } from "@/components/common/BrandMark";
 import { BugReportDialog } from "@/components/bug-report/BugReportDialog";
@@ -22,22 +24,23 @@ import motionClasses from "@/components/ui/motion.module.css";
 // dropped the user on the 404 screen. Their server routes exist under
 // server/src/routes/, so the links come back when the pages do.
 const mainNavItems = [
-  { path: "/", label: "Inventory", icon: Package },
-  { path: "/scanner", label: "Scanner", icon: ScanLine },
-  { path: "/locations", label: "Locations", icon: MapPin },
+  { path: "/", labelKey: "nav.inventory", icon: Package },
+  { path: "/scanner", labelKey: "nav.scanner", icon: ScanLine },
+  { path: "/locations", labelKey: "nav.locations", icon: MapPin },
 ];
 
 const logSubItems = [
-  { path: "/logs/output", label: "Output Log", icon: ArrowDownLeft },
-  { path: "/logs/input", label: "Input Log", icon: ArrowUpRight },
+  { path: "/logs/output", labelKey: "nav.outputLog", icon: ArrowDownLeft },
+  { path: "/logs/input", labelKey: "nav.inputLog", icon: ArrowUpRight },
 ];
 
 const settingsSubItems = [
-  { path: "/manage", label: "Management", icon: Package },
-  { path: "/configurations", label: "Configurations", icon: Settings },
+  { path: "/manage", labelKey: "nav.management", icon: Package },
+  { path: "/configurations", labelKey: "nav.configurations", icon: Settings },
 ];
 
 export function AppLayout({ children }: { children?: ReactNode }) {
+  const { t } = useTranslation();
   const location = useLocation();
   const { signOut, user, profile, isAdmin, isMasterAdmin, isReadOnly } = useAuth();
   // Configurations is master-admin only; Management stays with every admin.
@@ -49,7 +52,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
 
   const isLogsActive = location.pathname.startsWith("/logs");
   const isSettingsActive = location.pathname === "/manage" || location.pathname === "/configurations";
-  const userDisplayName = profile?.displayName?.trim() || user?.email?.split("@")[0] || "User";
+  const userDisplayName = profile?.displayName?.trim() || user?.email?.split("@")[0] || t("nav.user");
 
   const renderDesktopNav = () => (
     <Group gap={4}>
@@ -71,7 +74,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           >
             <Group gap={6}>
               <Icon size={16} />
-              <Text size="sm" fw={500}>{item.label}</Text>
+              <Text size="sm" fw={500}>{t(item.labelKey)}</Text>
             </Group>
           </UnstyledButton>
         );
@@ -89,7 +92,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           >
             <Group gap={6}>
               <ClipboardList size={16} />
-              <Text size="sm" fw={500}>Logs</Text>
+              <Text size="sm" fw={500}>{t("nav.logs")}</Text>
               <ChevronDown size={12} />
             </Group>
           </UnstyledButton>
@@ -99,7 +102,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             const Icon = item.icon;
             return (
               <Menu.Item key={item.path} component={Link} to={item.path} leftSection={<Icon size={16} />}>
-                {item.label}
+                {t(item.labelKey)}
               </Menu.Item>
             );
           })}
@@ -119,7 +122,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             >
               <Group gap={6}>
                 <Settings size={16} />
-                <Text size="sm" fw={500}>Settings</Text>
+                <Text size="sm" fw={500}>{t("nav.settings")}</Text>
                 <ChevronDown size={12} />
               </Group>
             </UnstyledButton>
@@ -129,7 +132,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
               const Icon = item.icon;
               return (
                 <Menu.Item key={item.path} component={Link} to={item.path} leftSection={<Icon size={16} />}>
-                  {item.label}
+                  {t(item.labelKey)}
                 </Menu.Item>
               );
             })}
@@ -143,6 +146,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
     <ScrollArea h="calc(100vh - 80px)" type="never">
       <Box p="md">
         <Group justify="flex-end" mb="md">
+          <LanguageSwitcher />
           <ThemeToggle />
         </Group>
 
@@ -151,7 +155,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             key={item.path}
             component={Link}
             to={item.path}
-            label={item.label}
+            label={t(item.labelKey)}
             leftSection={<item.icon size={18} />}
             active={location.pathname === item.path}
             onClick={toggleMobile}
@@ -161,13 +165,13 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         ))}
 
         <Divider my="sm" />
-        <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">Logs</Text>
+        <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">{t("nav.logs")}</Text>
         {logSubItems.map((item) => (
           <MantineNavLink
             key={item.path}
             component={Link}
             to={item.path}
-            label={item.label}
+            label={t(item.labelKey)}
             leftSection={<item.icon size={18} />}
             active={location.pathname === item.path}
             onClick={toggleMobile}
@@ -179,13 +183,13 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         {isAdmin && (
           <>
             <Divider my="sm" />
-            <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">Settings</Text>
+            <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">{t("nav.settings")}</Text>
             {visibleSettingsItems.map((item) => (
               <MantineNavLink
                 key={item.path}
                 component={Link}
                 to={item.path}
-                label={item.label}
+                label={t(item.labelKey)}
                 leftSection={<item.icon size={18} />}
                 active={location.pathname === item.path}
                 onClick={toggleMobile}
@@ -197,11 +201,11 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         )}
 
         <Divider my="sm" />
-        <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">Account</Text>
+        <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">{t("nav.account")}</Text>
         <MantineNavLink
           component={Link}
           to="/profile-settings"
-          label="Profile Settings"
+          label={t("nav.profileSettings")}
           leftSection={<User size={18} />}
           active={location.pathname === "/profile-settings"}
           onClick={toggleMobile}
@@ -209,7 +213,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           color="blue"
         />
         <MantineNavLink
-          label="Sign Out"
+          label={t("nav.signOut")}
           leftSection={<LogOut size={18} />}
           color="red"
           onClick={() => { signOut(); toggleMobile(); }}
@@ -221,10 +225,10 @@ export function AppLayout({ children }: { children?: ReactNode }) {
 
   // ponytail: Mobile bottom nav kept as custom flex for exact UX parity; upgrade to Mantine Tabs if layout permits
   const mobileBottomItems = [
-    { path: "/", label: "Inventory", icon: Package },
-    ...(isReadOnly ? [] : [{ path: "/scanner", label: "Scanner", icon: ScanLine }]),
-    { path: "/logs/output", label: "Logs", icon: ClipboardList },
-    ...(isAdmin ? [{ path: "/manage", label: "Manage", icon: Settings }] : []),
+    { path: "/", label: t("nav.inventory"), icon: Package },
+    ...(isReadOnly ? [] : [{ path: "/scanner", label: t("nav.scanner"), icon: ScanLine }]),
+    { path: "/logs/output", label: t("nav.logs"), icon: ClipboardList },
+    ...(isAdmin ? [{ path: "/manage", label: t("nav.manage"), icon: Settings }] : []),
   ];
 
   return (
@@ -241,7 +245,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
               onClick={toggleMobile}
               hiddenFrom="md"
               size="sm"
-              aria-label={mobileOpened ? "Close navigation menu" : "Open navigation menu"}
+              aria-label={mobileOpened ? t("nav.closeNav") : t("nav.openNav")}
               aria-expanded={mobileOpened}
             />
             <Link to="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
@@ -252,6 +256,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
 
           <Group visibleFrom="md" gap="xs">
             {renderDesktopNav()}
+            <LanguageSwitcher />
             <ThemeToggle />
             
             <Menu shadow="md" width={220}>
@@ -269,7 +274,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
               <Menu.Dropdown>
                 <Menu.Label>{user?.email}</Menu.Label>
                 <Menu.Item component={Link} to="/profile-settings" leftSection={<User size={16} />}>
-                  Profile Settings
+                  {t("nav.profileSettings")}
                 </Menu.Item>
                 {/* BugReportDialog is a controlled modal with no trigger of its
                     own, so without this item the whole feature was unreachable. */}
@@ -277,11 +282,11 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                   leftSection={<Bug size={16} />}
                   onClick={() => setBugReportOpen(true)}
                 >
-                  Report a Bug
+                  {t("nav.reportBug")}
                 </Menu.Item>
                 <Menu.Divider />
                 <Menu.Item color="red" leftSection={<LogOut size={16} />} onClick={() => signOut()}>
-                  Sign Out
+                  {t("nav.signOut")}
                 </Menu.Item>
               </Menu.Dropdown>
             </Menu>

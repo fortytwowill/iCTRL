@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button, Select, Group, Text, type GroupProps } from "@mantine/core";
 import surfaces from "@/components/ui/surfaces.module.css";
 
@@ -32,11 +33,12 @@ export function PageSizeSelector({
   onPageSizeChange,
   justify,
 }: PageSizeSelectorProps) {
+  const { t } = useTranslation();
   return (
     <Group gap="xs" justify={justify}>
-      <Text size="sm" c="dimmed">Rows per page</Text>
+      <Text size="sm" c="dimmed">{t("misc.rowsPerPage")}</Text>
       <Select
-        aria-label="Rows per page"
+        aria-label={t("misc.rowsPerPage")}
         value={String(pageSize)}
         onChange={(value) => value && onPageSizeChange(Number(value))}
         data={PAGE_SIZE_OPTIONS.map((size) => ({ value: String(size), label: String(size) }))}
@@ -53,9 +55,10 @@ export function PageNavigation({
   page,
   pageSize,
   onPageChange,
-  itemLabel = "items",
+  itemLabel,
   className,
 }: PageNavigationProps) {
+  const { t } = useTranslation();
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
 
   if (totalPages <= 1) {
@@ -70,7 +73,7 @@ export function PageNavigation({
       <style>{`@media (min-width: 640px) { .page-nav-responsive { flex-direction: row !important; align-items: center !important; justify-content: space-between !important; } }`}</style>
       <div className="page-nav-responsive" style={{ display: "flex", flexDirection: "column", gap: "var(--mantine-spacing-sm)", width: "100%" }}>
         <Text size="sm" c="dimmed">
-          Showing {start}-{end} of {totalItems} {itemLabel}
+          {t("misc.showingRange", { start, end, total: totalItems, itemLabel: itemLabel ?? t("misc.items") })}
         </Text>
         <Group gap="xs">
           <Button
@@ -78,20 +81,20 @@ export function PageNavigation({
             size="compact-sm"
             onClick={() => onPageChange(Math.max(1, page - 1))}
             disabled={page <= 1 || totalItems === 0}
-            aria-label="Previous page"
+            aria-label={t("misc.previousPage")}
             className={surfaces.touchTarget}
           >
             <ChevronLeft size={16} />
           </Button>
           <Text size="sm" c="dimmed" style={{ minWidth: 80, textAlign: "center" }}>
-            Page {Math.min(page, totalPages)} of {totalPages}
+            {t("misc.pageOf", { page: Math.min(page, totalPages), total: totalPages })}
           </Text>
           <Button
             variant="default"
             size="compact-sm"
             onClick={() => onPageChange(Math.min(totalPages, page + 1))}
             disabled={page >= totalPages || totalItems === 0}
-            aria-label="Next page"
+            aria-label={t("misc.nextPage")}
             className={surfaces.touchTarget}
           >
             <ChevronRight size={16} />
@@ -108,7 +111,7 @@ export function ListPaginationControls({
   pageSize,
   onPageChange,
   onPageSizeChange,
-  itemLabel = "items",
+  itemLabel,
   className,
 }: ListPaginationControlsProps) {
   return (

@@ -8,6 +8,7 @@ import "@mantine/dates/styles.css";
 import "@mantine/notifications/styles.css";
 import App from "./App";
 import { theme } from "./theme";
+import "@/i18n";
 import surfaces from "./components/ui/surfaces.module.css";
 
 createRoot(document.getElementById("root")!).render(

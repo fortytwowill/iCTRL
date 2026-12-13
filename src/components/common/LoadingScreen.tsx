@@ -1,4 +1,5 @@
 import { Center, Stack, Text } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 import { BrandStateMark } from "@/components/common/BrandMark";
 
 /**
@@ -8,12 +9,13 @@ import { BrandStateMark } from "@/components/common/BrandMark";
  * continuous wait rather than different spinners swapping places.
  */
 export function LoadingScreen() {
+  const { t } = useTranslation();
   return (
     <Center h="100dvh" role="status">
       <Stack align="center" gap="md">
         <BrandStateMark state="loading" />
         <Text size="sm" c="dimmed">
-          Loading iCTRL...
+          {t("misc.loading")}
         </Text>
       </Stack>
     </Center>

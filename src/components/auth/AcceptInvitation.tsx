@@ -23,6 +23,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/contexts/AuthContext';
 import { getLoginMode } from '@/lib/authNavigation';
 import { passwordLengthBreach, signInPasswordBreach } from '@/lib/passwordPolicy';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Redeems an emailed invitation.
@@ -41,6 +42,7 @@ import { passwordLengthBreach, signInPasswordBreach } from '@/lib/passwordPolicy
  * losing the invitation on the way.
  */
 export default function AcceptInvitation() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, isLoading, signIn, signUp, signOut, acceptInvitation, pendingInvitationToken } =
@@ -100,7 +102,7 @@ export default function AcceptInvitation() {
   const signInForm = useForm({
     initialValues: { email: '', password: '' },
     validate: {
-      email: (value) => (/^\S+@\S+$/.test(value) ? null : 'Invalid email'),
+      email: (value) => (/^\S+@\S+$/.test(value) ? null : t('auth.invalidEmail')),
       password: (value) => signInPasswordBreach(value),
     },
   });
@@ -108,8 +110,8 @@ export default function AcceptInvitation() {
   const signUpForm = useForm({
     initialValues: { name: '', email: '', password: '' },
     validate: {
-      name: (value) => (value.length > 0 ? null : 'Name is required'),
-      email: (value) => (/^\S+@\S+$/.test(value) ? null : 'Invalid email'),
+      name: (value) => (value.length > 0 ? null : t('auth.nameRequired')),
+      email: (value) => (/^\S+@\S+$/.test(value) ? null : t('auth.invalidEmail')),
       // Agrees with emailAndPassword.minPasswordLength on the server, as
       // pages/Login.tsx does. This form had its own six-character floor, so a
       // seven-character password passed here and was refused by the API.
@@ -122,7 +124,7 @@ export default function AcceptInvitation() {
     setFormError(null);
     const { error } = await signIn(values.email, values.password);
     setIsSubmitting(false);
-    if (error) setFormError(error.message || 'Sign in failed');
+    if (error) setFormError(error.message || t('auth.signInFailed'));
   };
 
   const handleSignUp = async (values: typeof signUpForm.values) => {
@@ -130,7 +132,7 @@ export default function AcceptInvitation() {
     setFormError(null);
     const { error } = await signUp(values.email, values.password, values.name);
     setIsSubmitting(false);
-    if (error) setFormError(error.message || 'Sign up failed');
+    if (error) setFormError(error.message || t('auth.signUpFailed'));
   };
 
   /** Lets someone who signed in with the wrong account try the invited one. */
@@ -158,41 +160,40 @@ export default function AcceptInvitation() {
       <Stack align="center" gap="sm" mb="lg">
         <BrandMark size={48} />
         <Title order={2} ta="center">
-          Join your team on iCTRL
+          {t('auth.inviteTitle')}
         </Title>
       </Stack>
 
       {!invitationToken ? (
         <Stack>
           <Alert color="red">
-            This link carries no invitation code, so there is nothing to accept. Ask whoever
-            invited you to send the invitation again.
+            {t('auth.inviteNoCode')}
           </Alert>
           <Anchor size="sm" component="button" type="button" ta="start" onClick={() => navigate('/login')}>
-            Go to sign in
+            {t('auth.goToSignIn')}
           </Anchor>
         </Stack>
       ) : redemptionError ? (
         <Stack>
           <Alert color="red">{redemptionError}</Alert>
           <Text size="sm" c="dimmed">
-            An invitation can only be accepted by the account it was addressed to.
+            {t('auth.inviteWrongAccountText')}
           </Text>
           <Button variant="default" onClick={handleUseAnotherAccount}>
-            Sign Out and Use Another Account
+            {t('auth.signOutUseAnother')}
           </Button>
         </Stack>
       ) : user ? (
         <Center py="xl">
           <Stack align="center" gap="md">
             <Loader />
-            <Text c="dimmed">Accepting your invitation...</Text>
+            <Text c="dimmed">{t('auth.acceptingInvitation')}</Text>
           </Stack>
         </Center>
       ) : (
         <Stack>
           <Text size="sm" c="dimmed">
-            Sign in or create an account with the address the invitation was sent to.
+            {t('auth.inviteInstruction')}
           </Text>
 
           {formError && <Alert color="red">{formError}</Alert>}
@@ -206,25 +207,25 @@ export default function AcceptInvitation() {
             keepMounted={false}
           >
             <Tabs.List grow mb="md">
-              <Tabs.Tab value="signin">Sign In</Tabs.Tab>
-              <Tabs.Tab value="signup">Create Account</Tabs.Tab>
+              <Tabs.Tab value="signin">{t('common.signIn')}</Tabs.Tab>
+              <Tabs.Tab value="signup">{t('auth.createAccount')}</Tabs.Tab>
             </Tabs.List>
 
             <Tabs.Panel value="signin">
               <form onSubmit={signInForm.onSubmit(handleSignIn)}>
                 <Stack>
                   <TextInput
-                    label="Email"
-                    placeholder="you@example.com"
+                    label={t('auth.emailLabel')}
+                    placeholder={t('auth.emailPlaceholder')}
                     {...signInForm.getInputProps('email')}
                   />
                   <PasswordInput
-                    label="Password"
-                    placeholder="Your password"
+                    label={t('auth.passwordLabel')}
+                    placeholder={t('auth.passwordPlaceholder')}
                     {...signInForm.getInputProps('password')}
                   />
                   <Button type="submit" loading={isSubmitting}>
-                    Sign In and Join
+                    {t('auth.signInAndJoin')}
                   </Button>
                 </Stack>
               </form>
@@ -234,24 +235,24 @@ export default function AcceptInvitation() {
               <form onSubmit={signUpForm.onSubmit(handleSignUp)}>
                 <Stack>
                   <TextInput
-                    label="Name"
-                    placeholder="Rosalind Achebe"
+                    label={t('auth.nameLabel')}
+                    placeholder={t('auth.namePlaceholder')}
                     {...signUpForm.getInputProps('name')}
                   />
                   <TextInput
-                    label="Email"
-                    placeholder="you@example.com"
+                    label={t('auth.emailLabel')}
+                    placeholder={t('auth.emailPlaceholder')}
                     {...signUpForm.getInputProps('email')}
                   />
                   <PasswordInput
-                    label="Password"
-                    placeholder="Create a password"
+                    label={t('auth.passwordLabel')}
+                    placeholder={t('auth.createPasswordPlaceholder')}
                     {...signUpForm.getInputProps('password')}
                     description={<PasswordRules value={signUpForm.values.password} lengthOnly />}
                     inputWrapperOrder={["label", "input", "description", "error"]}
                   />
                   <Button type="submit" loading={isSubmitting}>
-                    Create Account and Join
+                    {t('auth.createAccountAndJoin')}
                   </Button>
                 </Stack>
               </form>
@@ -261,9 +262,9 @@ export default function AcceptInvitation() {
       )}
 
       <Group justify="center" gap={0} mt="lg">
-        <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" p="xs">Terms</Anchor>
+        <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" p="xs">{t('common.terms')}</Anchor>
         <Text size="sm" c="dimmed" aria-hidden="true">·</Text>
-        <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" p="xs">Privacy</Anchor>
+        <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" p="xs">{t('common.privacy')}</Anchor>
       </Group>
     </Box>
   );

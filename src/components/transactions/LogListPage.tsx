@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Download, Filter, X } from "lucide-react";
 import { Button, Card, Group, Skeleton, Stack, Text } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 import { notifications } from "@mantine/notifications";
 import { LogPeriodPicker } from "@/components/common/LogPeriodPicker";
 import {
@@ -57,6 +58,7 @@ export function LogListPage({
   boundsQuery,
   renderLog,
 }: LogListPageProps) {
+  const { t } = useTranslation();
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [editingLog, setEditingLog] = useState<TransactionLog | null>(null);
@@ -103,7 +105,11 @@ export function LogListPage({
       const { exportLogsToExcel } = await import("@/lib/exportExcel");
       await exportLogsToExcel(logs, filename, projectLabel || undefined);
     } catch {
-      notifications.show({ title: "Export failed", message: "Couldn't export logs. Please try again.", color: "red" });
+      notifications.show({
+        title: t("logs.exportFailedTitle"),
+        message: t("logs.exportFailedMessage"),
+        color: "red",
+      });
     } finally {
       setIsExporting(false);
     }
@@ -119,7 +125,7 @@ export function LogListPage({
           <Text size="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>{title}</Text>
         </div>
         <Button onClick={handleExport} loading={isExporting} disabled={exportDisabled} leftSection={<Download size={16} />} style={{ flexShrink: 0 }}>
-          Export Excel
+          {t("logs.exportExcel")}
         </Button>
       </Group>
 
@@ -127,10 +133,10 @@ export function LogListPage({
         <Stack gap="sm">
           <Group gap="xs">
             <Filter size={16} color="var(--mantine-color-dimmed)" />
-            <Text size="sm" fw={500}>Filters</Text>
+            <Text size="sm" fw={500}>{t("logs.filters")}</Text>
             {hasFilters && (
               <Button variant="subtle" size="compact-sm" onClick={onClear} leftSection={<X size={12} />} className={surfaces.touchTarget}>
-                Clear
+                {t("logs.clear")}
               </Button>
             )}
           </Group>
@@ -151,7 +157,7 @@ export function LogListPage({
       {showList && (
         <Group justify="space-between" align="center" wrap="wrap" gap="sm">
           <Text size="sm" c="dimmed">
-            Showing {logs.length} {logs.length === 1 ? noun.one : noun.many}
+            {t("logs.showingCount", { count: logs.length, noun: logs.length === 1 ? noun.one : noun.many })}
           </Text>
           <PageSizeSelector
             pageSize={pageSize}
@@ -165,10 +171,10 @@ export function LogListPage({
           <Card withBorder padding="xl" style={{ borderColor: "var(--mantine-color-red-outline)" }}>
             <Stack align="center" gap="sm" py="xl">
               <Text size="sm" c="dimmed" ta="center">
-                Couldn't load logs for the selected filters. Please try again.
+                {t("logs.loadFailed")}
               </Text>
               <Button variant="default" size="xs" onClick={() => logsQuery.refetch()} className={surfaces.touchTarget}>
-                Retry
+                {t("logs.retry")}
               </Button>
             </Stack>
           </Card>
@@ -180,7 +186,10 @@ export function LogListPage({
           ))
         ) : totalLogs === 0 ? (
           <Card withBorder padding="md">
-            <EmptyState message={`No ${kind} transactions found`} action={hasFilters ? <Button variant="default" onClick={onClear}>Clear filters</Button> : undefined} />
+            <EmptyState
+              message={kind === "input" ? t("logs.noInputTransactionsFound") : t("logs.noOutputTransactionsFound")}
+              action={hasFilters ? <Button variant="default" onClick={onClear}>{t("logs.clearFilters")}</Button> : undefined}
+            />
           </Card>
         ) : (
           paginatedLogs.map((log, index) => (
@@ -204,7 +213,7 @@ export function LogListPage({
       <TransactionLogEditDialog
         open={Boolean(editingLog)}
         log={editingLog}
-        projectLabel={projectLabel || "Project"}
+        projectLabel={projectLabel || t("logs.projectFallback")}
         onOpenChange={(open) => { if (!open) setEditingLog(null); }}
       />
     </Stack>

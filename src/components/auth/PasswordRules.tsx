@@ -1,6 +1,7 @@
 import { Check, Circle } from "lucide-react";
 import { VisuallyHidden } from "@mantine/core";
-import { PASSWORD_RULES } from "@/lib/passwordPolicy";
+import { useTranslation } from "react-i18next";
+import { MIN_PASSWORD_LENGTH, PASSWORD_RULES } from "@/lib/passwordPolicy";
 
 interface PasswordRulesProps {
   value: string;
@@ -14,6 +15,7 @@ interface PasswordRulesProps {
  * already sets the size and colour.
  */
 export function PasswordRules({ value, lengthOnly = false }: PasswordRulesProps) {
+  const { t } = useTranslation();
   const rules = lengthOnly ? PASSWORD_RULES.slice(0, 1) : PASSWORD_RULES;
   return (
     <>
@@ -26,8 +28,8 @@ export function PasswordRules({ value, lengthOnly = false }: PasswordRulesProps)
             ) : (
               <Circle size={12} aria-hidden />
             )}
-            <VisuallyHidden>{met ? "Met: " : "Not met: "}</VisuallyHidden>
-            {rule.label}
+            <VisuallyHidden>{t(met ? "auth.passwordRules.met" : "auth.passwordRules.notMet")}</VisuallyHidden>
+            {t(`auth.passwordRules.${rule.id}`, { count: MIN_PASSWORD_LENGTH, defaultValue: rule.label })}
           </span>
         );
       })}

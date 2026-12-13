@@ -1,20 +1,9 @@
 import { useEffect, useState } from "react";
 import { Bell, Save } from "lucide-react";
 import { Alert, Button, Card, Checkbox, Group, Skeleton, Stack, Table, Text } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 import { useAlertSettings, useUpdateAlertSettings, type AlertSettingsView } from "@/hooks/useInventory";
 import { ALERT_KINDS, type AlertKind } from "@/types/inventory";
-
-const ALERT_COPY: Record<AlertKind, { label: string; description: string }> = {
-  out_of_stock: { label: "Out of stock", description: "An item reaches zero." },
-  low_stock: { label: "Low stock", description: "An item falls to its ABC low-stock level." },
-  overstock: { label: "Overstock", description: "An item rises above its optimal level." },
-  back_in_stock: { label: "Back in stock", description: "An item at zero gets stock again." },
-  item_added: { label: "Item added", description: "A new item is created." },
-  item_removed: { label: "Item removed", description: "An item is deleted." },
-  checkout_recorded: { label: "Checkout recorded", description: "Every checkout." },
-  return_recorded: { label: "Return recorded", description: "Every return." },
-  restock_received: { label: "Restock received", description: "Every restock." },
-};
 
 /**
  * Which stock events send an alert, per channel. A channel with nowhere to send
@@ -22,6 +11,7 @@ const ALERT_COPY: Record<AlertKind, { label: string; description: string }> = {
  * ticks a box that does nothing. Rendered only on the master-admin route.
  */
 export function AlertSettingsCard() {
+  const { t } = useTranslation();
   const { data, isLoading } = useAlertSettings();
   const updateAlerts = useUpdateAlertSettings();
   const [rules, setRules] = useState<AlertSettingsView["rules"] | null>(null);
@@ -40,19 +30,19 @@ export function AlertSettingsCard() {
       <Card.Section withBorder p="md">
         <Group gap="xs">
           <Bell size={18} color="var(--mantine-primary-color-filled)" />
-          <Text fw={600}>Alerts</Text>
+          <Text fw={600}>{t("configuration.alerts.title")}</Text>
         </Group>
       </Card.Section>
 
       <Stack p="md" gap="md">
         {data && !data.emailReady && (
           <Alert color="blue" variant="light">
-            Email alerts need "Send email alerts" switched on, with at least one alert recipient, under Outbound email.
+            {t("configuration.alerts.emailNeeds")}
           </Alert>
         )}
         {data && !data.smsReady && (
           <Alert color="blue" variant="light">
-            SMS alerts need Twilio switched on, with at least one alert recipient number, under Outbound SMS.
+            {t("configuration.alerts.smsNeeds")}
           </Alert>
         )}
 
@@ -62,14 +52,15 @@ export function AlertSettingsCard() {
           <Table>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Alert</Table.Th>
-                <Table.Th>Email</Table.Th>
-                <Table.Th>SMS</Table.Th>
+                <Table.Th>{t("configuration.alerts.alertColumn")}</Table.Th>
+                <Table.Th>{t("configuration.alerts.emailColumn")}</Table.Th>
+                <Table.Th>{t("configuration.alerts.smsColumn")}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {ALERT_KINDS.map((kind) => {
-                const { label, description } = ALERT_COPY[kind];
+                const label = t(`configuration.alerts.kinds.${kind}.label`);
+                const description = t(`configuration.alerts.kinds.${kind}.description`);
                 return (
                   <Table.Tr key={kind}>
                     <Table.Td>
@@ -78,7 +69,7 @@ export function AlertSettingsCard() {
                     </Table.Td>
                     <Table.Td>
                       <Checkbox
-                        aria-label={`${label} by email`}
+                        aria-label={t("configuration.alerts.byEmail", { label })}
                         checked={rules[kind].email}
                         disabled={!data.emailReady}
                         onChange={(e) => toggle(kind, "email", e.currentTarget.checked)}
@@ -86,7 +77,7 @@ export function AlertSettingsCard() {
                     </Table.Td>
                     <Table.Td>
                       <Checkbox
-                        aria-label={`${label} by SMS`}
+                        aria-label={t("configuration.alerts.bySms", { label })}
                         checked={rules[kind].sms}
                         disabled={!data.smsReady}
                         onChange={(e) => toggle(kind, "sms", e.currentTarget.checked)}
@@ -106,7 +97,7 @@ export function AlertSettingsCard() {
             disabled={!dirty}
             leftSection={<Save size={16} />}
           >
-            Save
+            {t("misc.save")}
           </Button>
         </Group>
       </Stack>

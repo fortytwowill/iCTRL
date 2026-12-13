@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Bug, Loader2 } from "lucide-react";
 import { notifications } from "@mantine/notifications";
+import { useTranslation } from "react-i18next";
 import { Button, Modal, Textarea, Group, Stack } from "@mantine/core";
 
 interface BugReportDialogProps {
@@ -9,6 +10,7 @@ interface BugReportDialogProps {
 }
 
 export function BugReportDialog({ open, onClose }: BugReportDialogProps) {
+ const { t } = useTranslation();
  const [description, setDescription] = useState("");
  const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -29,11 +31,11 @@ export function BugReportDialog({ open, onClose }: BugReportDialogProps) {
  body: JSON.stringify({ description, pageUrl: window.location.href }),
  });
 
- if (!res.ok) throw new Error("Failed to submit report");
+ if (!res.ok) throw new Error(t("misc.failedToSubmitReport"));
 
  notifications.show({
- title: "Report Submitted",
- message: "Thank you for helping us improve iCTRL.",
+ title: t("misc.reportSubmittedTitle"),
+ message: t("misc.reportSubmittedMessage"),
  color: "green",
  });
 
@@ -41,8 +43,8 @@ export function BugReportDialog({ open, onClose }: BugReportDialogProps) {
  onClose();
  } catch (error) {
  notifications.show({
- title: "Submission Failed",
- message: "Please try again later.",
+ title: t("misc.submissionFailedTitle"),
+ message: t("misc.submissionFailedMessage"),
  color: "red",
  });
  } finally {
@@ -51,12 +53,12 @@ export function BugReportDialog({ open, onClose }: BugReportDialogProps) {
  };
 
  return (
- <Modal opened={open} onClose={onClose} title={<Group><Bug size={20} /> Report a Bug</Group>} size="lg">
+ <Modal opened={open} onClose={onClose} title={<Group><Bug size={20} /> {t("misc.reportBug")}</Group>} size="lg">
  <form onSubmit={handleSubmit}>
  <Stack>
  <Textarea
- label="Description"
- placeholder="Describe what happened..."
+ label={t("misc.bugDescription")}
+ placeholder={t("misc.bugPlaceholder")}
  value={description}
  onChange={(e) => setDescription(e.target.value)}
  required
@@ -68,10 +70,10 @@ export function BugReportDialog({ open, onClose }: BugReportDialogProps) {
      upload that silently drops the file is worse than not offering one. */}
  <Group justify="flex-end" mt="md">
  <Button variant="subtle" onClick={onClose} disabled={isSubmitting}>
- Cancel
+ {t("common.cancel")}
  </Button>
  <Button type="submit" loading={isSubmitting} leftSection={!isSubmitting && <Bug size={16} />}>
- Submit Report
+ {t("misc.submitReport")}
  </Button>
  </Group>
  </Stack>

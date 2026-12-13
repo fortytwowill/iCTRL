@@ -1,4 +1,5 @@
 import { addDays, format, isValid, parseISO, startOfDay } from 'date-fns';
+import i18n from "@/i18n";
 
 export interface LogPeriod {
   /** Inclusive local calendar day in YYYY-MM-DD format. */
@@ -103,10 +104,10 @@ export function getLogPeriodBounds(period: LogPeriod): {
   const start = parseLogDate(period.startDate);
   const end = parseLogDate(period.endDate);
   if (!start || !end) {
-    throw new Error('Select a valid start and end date.');
+    throw new Error(i18n.t("logs.selectValidDates"));
   }
   if (end < start) {
-    throw new Error('End date must be on or after start date.');
+    throw new Error(i18n.t("logs.endBeforeStart"));
   }
   const startInclusive = start.toISOString();
   const endExclusive = addDays(startOfDay(end), 1).toISOString();

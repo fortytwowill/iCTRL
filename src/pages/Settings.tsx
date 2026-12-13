@@ -3,8 +3,12 @@ import { Settings as SettingsIcon, Save, Building2 } from "lucide-react";
 import { Button, Card, TextInput, Text, Title, Stack, Group, Skeleton, NumberInput } from "@mantine/core";
 import { useABCThresholds, useUpdateABCThresholds, useProjectLabel, useUpdateProjectLabel } from "@/hooks/useInventory";
 import { ABCThresholds, DEFAULT_ABC_THRESHOLDS } from "@/types/inventory";
+import { useTranslation } from "react-i18next";
 import UserManagement from "@/components/UserManagement";
 import { useCanAdministerOrg } from "@/hooks/useCanWrite";
+import i18n from "@/i18n";
+
+type Translate = (key: string, options?: Record<string, string | number>) => string;
 
 /**
  * The rule the three ABC thresholds have to satisfy, or null when they do.
@@ -27,7 +31,10 @@ import { useCanAdministerOrg } from "@/hooks/useCanWrite";
 const MIN_THRESHOLD_PERCENT = 1;
 const MAX_THRESHOLD_PERCENT = 100;
 
-export function describeThresholdProblem(thresholds: ABCThresholds): string | null {
+export function describeThresholdProblem(
+  thresholds: ABCThresholds,
+  translate: Translate = (key, options) => i18n.t(key, options),
+): string | null {
   for (const curve of ["A", "B", "C"] as const) {
     const value = thresholds[curve];
     if (
@@ -35,15 +42,19 @@ export function describeThresholdProblem(thresholds: ABCThresholds): string | nu
       value < MIN_THRESHOLD_PERCENT ||
       value > MAX_THRESHOLD_PERCENT
     ) {
-      return `Threshold ${curve} must be between ${MIN_THRESHOLD_PERCENT}% and ${MAX_THRESHOLD_PERCENT}%.`;
+      return translate("settings.thresholdRangeProblem", {
+        curve,
+        min: MIN_THRESHOLD_PERCENT,
+        max: MAX_THRESHOLD_PERCENT,
+      });
     }
   }
 
   if (thresholds.A > thresholds.B) {
-    return `Threshold A (${thresholds.A}%) must not be higher than B (${thresholds.B}%): an A-class item runs on the tightest cushion.`;
+    return translate("settings.thresholdABProblem", { a: thresholds.A, b: thresholds.B });
   }
   if (thresholds.B > thresholds.C) {
-    return `Threshold B (${thresholds.B}%) must not be higher than C (${thresholds.C}%): a C-class item carries the widest cushion.`;
+    return translate("settings.thresholdBCProblem", { b: thresholds.B, c: thresholds.C });
   }
 
   return null;
@@ -51,6 +62,7 @@ export function describeThresholdProblem(thresholds: ABCThresholds): string | nu
 
 /** Company setup. Platform operations (mail, SMS, alerts, AI) live on Configurations. */
 export default function Settings() {
+  const { t } = useTranslation();
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
   const { data: projectLabel, isLoading: labelLoading } = useProjectLabel();
   const updateThresholds = useUpdateABCThresholds();
@@ -75,7 +87,7 @@ export default function Settings() {
   // Organisation configuration is administrator-only on the server.
   const { canAdminister } = useCanAdministerOrg();
 
-  const thresholdProblem = describeThresholdProblem(formData);
+  const thresholdProblem = describeThresholdProblem(formData, (key, options) => t(key, options));
 
   const handleSaveThresholds = () => {
     if (thresholdProblem) return;
@@ -89,20 +101,20 @@ export default function Settings() {
   const abcInfo = [
     {
       curve: 'A' as const,
-      name: 'Category A',
-      description: 'High-value, critical items. Typically 10-20% of items representing 70-80% of value.',
+      name: t("settings.categoryA"),
+      description: t("settings.categoryADescription"),
       color: 'red',
     },
     {
       curve: 'B' as const,
-      name: 'Category B',
-      description: 'Medium-value items. Typically 30% of items representing 15-25% of value.',
+      name: t("settings.categoryB"),
+      description: t("settings.categoryBDescription"),
       color: 'orange',
     },
     {
       curve: 'C' as const,
-      name: 'Category C',
-      description: 'Low-value, high-volume items. Typically 50% of items representing 5% of value.',
+      name: t("settings.categoryC"),
+      description: t("settings.categoryCDescription"),
       color: 'gray',
     },
   ];
@@ -111,13 +123,13 @@ export default function Settings() {
 
   return (
     <Stack gap="xl">
-      <Title order={2}>Management</Title>
+      <Title order={2}>{t("settings.title")}</Title>
 
       <Card withBorder>
         <Card.Section withBorder p="md">
           <Group gap="xs">
             <Building2 size={20} />
-            <Text fw={600}>Custom Settings</Text>
+            <Text fw={600}>{t("settings.customSettings")}</Text>
           </Group>
         </Card.Section>
         <Stack gap="md" p="md">
@@ -126,11 +138,11 @@ export default function Settings() {
           ) : (
             <div>
               <TextInput
-                label="Label"
-                description='Rename "Projects" to better fit your workflow (e.g., "Departments", "Teams", "Locations")'
+                label={t("settings.label")}
+                description={t("settings.labelDescription")}
                 value={labelValue}
                 onChange={(e) => setLabelValue(e.currentTarget.value)}
-                placeholder="Projects"
+                placeholder={t("settings.labelPlaceholder")}
                 maw={320}
                 mb="md"
               />
@@ -140,7 +152,7 @@ export default function Settings() {
                 disabled={updateProjectLabel.isPending || labelValue === projectLabel || !canAdminister}
                 leftSection={<Save size={16} />}
               >
-                Save
+                {t("misc.save")}
               </Button>
             </div>
           )}
@@ -151,10 +163,10 @@ export default function Settings() {
         <Card.Section withBorder p="md">
           <Group gap="xs">
             <SettingsIcon size={20} />
-            <Text fw={600}>ABC Curve Thresholds</Text>
+            <Text fw={600}>{t("settings.abcThresholdsTitle")}</Text>
           </Group>
           <Text size="sm" c="dimmed" mt={4}>
-            Set the percentage of optimal inventory at which items are flagged as "Low Stock" based on their ABC classification.
+            {t("settings.abcThresholdsDescription")}
           </Text>
         </Card.Section>
         <Stack gap="md" p="md">
@@ -171,7 +183,7 @@ export default function Settings() {
                   <Text fw={600} c={info.color}>{info.name}</Text>
                   <Text size="sm" c="dimmed" mb="sm">{info.description}</Text>
                   <NumberInput
-                    label="Low Stock Threshold (%)"
+                    label={t("settings.lowStockThreshold")}
                     min={1}
                     max={100}
                     value={formData[info.curve]}
@@ -197,7 +209,7 @@ export default function Settings() {
                   disabled={updateThresholds.isPending || !canAdminister || thresholdProblem !== null}
                   leftSection={<Save size={16} />}
                 >
-                  Save Thresholds
+                  {t("settings.saveThresholds")}
                 </Button>
               </Group>
             </>
@@ -207,16 +219,16 @@ export default function Settings() {
 
       <Card withBorder>
         <Card.Section withBorder p="md">
-          <Text fw={600}>How ABC Analysis Works</Text>
+          <Text fw={600}>{t("settings.howAbcWorks")}</Text>
         </Card.Section>
         <Stack gap="sm" p="md">
           <Text size="sm" c="dimmed">
-            ABC analysis is an inventory categorization method that divides items into three categories:
+            {t("settings.abcIntro")}
           </Text>
           <ul style={{ paddingLeft: 20 }}>
-            <li><Text component="span" size="sm" c="red" fw={600}>A-items:</Text> <Text component="span" size="sm" c="dimmed">Very important items that require tight control and frequent attention.</Text></li>
-            <li><Text component="span" size="sm" c="orange" fw={600}>B-items:</Text> <Text component="span" size="sm" c="dimmed">Important items with moderate control needs.</Text></li>
-            <li><Text component="span" size="sm" fw={600}>C-items:</Text> <Text component="span" size="sm" c="dimmed">Less important items with simpler controls.</Text></li>
+            <li><Text component="span" size="sm" c="red" fw={600}>{t("settings.aItems")}</Text> <Text component="span" size="sm" c="dimmed">{t("settings.aItemsDescription")}</Text></li>
+            <li><Text component="span" size="sm" c="orange" fw={600}>{t("settings.bItems")}</Text> <Text component="span" size="sm" c="dimmed">{t("settings.bItemsDescription")}</Text></li>
+            <li><Text component="span" size="sm" fw={600}>{t("settings.cItems")}</Text> <Text component="span" size="sm" c="dimmed">{t("settings.cItemsDescription")}</Text></li>
           </ul>
         </Stack>
       </Card>

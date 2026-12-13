@@ -1,4 +1,5 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button, Flex, Group, Stack, Text } from "@mantine/core";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ScannedCheckoutItem } from "@/types/inventory";
@@ -16,9 +17,10 @@ export function ScannedItemsList({
   onUpdateQuantity,
   onRemove,
 }: ScannedItemsListProps) {
+  const { t } = useTranslation();
   if (items.length === 0) {
     return (
-      <EmptyState message="No items scanned yet" />
+      <EmptyState message={t("scanner.noItemsScannedYet")} />
     );
   }
 
@@ -39,7 +41,7 @@ export function ScannedItemsList({
             <Text size="sm" fw={500} truncate>{item.description}</Text>
             <Text size="xs" c="dimmed" ff="monospace">{item.item_code}</Text>
             <Text size="xs" c="dimmed" mt={4}>
-              Available: <strong>{item.amount}</strong>
+              {t("scanner.available")} <strong>{item.amount}</strong>
             </Text>
           </div>
 
@@ -49,7 +51,7 @@ export function ScannedItemsList({
               size="compact-sm"
               onClick={() => onUpdateQuantity(item.item_code, -1)}
               disabled={quantity <= 1}
-              aria-label={`Decrease quantity for ${item.item_code}`}
+              aria-label={t("scanner.decreaseFor", { code: item.item_code })}
               className={surfaces.touchTarget}
               p={4}
             >
@@ -61,7 +63,7 @@ export function ScannedItemsList({
               size="compact-sm"
               onClick={() => onUpdateQuantity(item.item_code, 1)}
               disabled={quantity >= item.amount}
-              aria-label={`Increase quantity for ${item.item_code}`}
+              aria-label={t("scanner.increaseFor", { code: item.item_code })}
               className={surfaces.touchTarget}
               p={4}
             >
@@ -72,7 +74,7 @@ export function ScannedItemsList({
               color="red"
               size="compact-sm"
               onClick={() => onRemove(item.item_code)}
-              aria-label={`Remove ${item.item_code} from checkout`}
+              aria-label={t("scanner.removeFromCheckout", { code: item.item_code })}
               className={surfaces.touchTarget}
               p={4}
             >
@@ -83,7 +85,7 @@ export function ScannedItemsList({
       ))}
 
       <Group justify="space-between" pt="xs" style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}>
-        <Text size="sm" c="dimmed">Total items:</Text>
+        <Text size="sm" c="dimmed">{t("scanner.totalItemsLabel")}</Text>
         <Text size="sm" fw={700}>
           {items.reduce((sum, { quantity }) => sum + quantity, 0)}
         </Text>

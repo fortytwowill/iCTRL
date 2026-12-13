@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Alert, Anchor, Stack, Text } from "@mantine/core";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useItems, useABCThresholds } from "@/hooks/useInventory";
 import {
   isLowStock,
@@ -53,6 +54,7 @@ function rememberDismissed(): void {
 }
 
 export function LowStockBanner() {
+  const { t } = useTranslation();
   const { data: items, isLoading } = useItems();
   const { data: thresholds } = useABCThresholds();
   const [dismissed, setDismissed] = useState(readDismissed);
@@ -78,7 +80,7 @@ export function LowStockBanner() {
       mb="md"
       icon={<AlertTriangle size={20} />}
       withCloseButton
-      closeButtonLabel="Dismiss low stock warning"
+      closeButtonLabel={t("misc.dismissLowStock")}
       onClose={() => {
         rememberDismissed();
         setDismissed(true);
@@ -86,7 +88,7 @@ export function LowStockBanner() {
     >
       <Stack gap={4}>
         <Text fw={600} c="yellow.7">
-          {lowStockCount} item{lowStockCount > 1 ? "s" : ""} low on stock
+          {t("misc.lowStockTitle", { count: lowStockCount })}
         </Text>
         <Text size="sm" c="yellow.7">
           <Anchor
@@ -96,7 +98,7 @@ export function LowStockBanner() {
             c="yellow.8"
             underline="always"
           >
-            View items
+            {t("misc.viewItems")}
           </Anchor>
         </Text>
       </Stack>

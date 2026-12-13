@@ -1,3 +1,7 @@
+import "@/i18n";
+import i18n from "i18next";
+
+void i18n.changeLanguage("en");
 import "@testing-library/jest-dom";
 
 // Node ≥22 exposes an experimental global `localStorage` getter that returns

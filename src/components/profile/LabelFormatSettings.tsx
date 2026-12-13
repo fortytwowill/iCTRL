@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Copy, Save, ScanLine, Settings } from "lucide-react";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
@@ -101,8 +102,6 @@ const DEFAULT_CUSTOM_FORMAT: LabelFormatConfig = {
   * reader agree: a sheet, a label and a grid must be positive, because none of
   * them can be printed at zero; a margin or a gap may be zero but not negative.
   */
- const POSITIVE_MESSAGE = "Must be a number greater than 0";
- const NON_NEGATIVE_MESSAGE = "Must be a number, 0 or more";
 
  function toNumber(value: unknown): number {
  if (typeof value === "number") return value;
@@ -112,34 +111,37 @@ const DEFAULT_CUSTOM_FORMAT: LabelFormatConfig = {
  return text === "" ? Number.NaN : Number(text);
  }
 
- function validatePositive(value: unknown): string | null {
+ function validatePositive(value: unknown, message: string): string | null {
  const parsed = toNumber(value);
- return Number.isFinite(parsed) && parsed > 0 ? null : POSITIVE_MESSAGE;
+ return Number.isFinite(parsed) && parsed > 0 ? null : message;
  }
 
- function validateNonNegative(value: unknown): string | null {
+ function validateNonNegative(value: unknown, message: string): string | null {
  const parsed = toNumber(value);
- return Number.isFinite(parsed) && parsed >= 0 ? null : NON_NEGATIVE_MESSAGE;
+ return Number.isFinite(parsed) && parsed >= 0 ? null : message;
  }
 
 export default function LabelFormatSettings() {
+ const { t } = useTranslation();
  const { profile, updateLabelFormat, isLoading } = useAuth();
+ const validatePositiveT = (value: unknown) => validatePositive(value, t("profile.mustBePositive"));
+ const validateNonNegativeT = (value: unknown) => validateNonNegative(value, t("profile.mustBeNonNegative"));
  const [selectedFormatId, setSelectedFormatId] = useState<string>("5160");
  const [isSaving, setIsSaving] = useState(false);
 
  const form = useForm<LabelFormatConfig>({
  initialValues: DEFAULT_CUSTOM_FORMAT,
  validate: {
- sheet: { width: validatePositive, height: validatePositive },
- label: { width: validatePositive, height: validatePositive },
- grid: { columns: validatePositive, rows: validatePositive },
+ sheet: { width: validatePositiveT, height: validatePositiveT },
+ label: { width: validatePositiveT, height: validatePositiveT },
+ grid: { columns: validatePositiveT, rows: validatePositiveT },
  margins: {
- top: validateNonNegative,
- bottom: validateNonNegative,
- left: validateNonNegative,
- right: validateNonNegative,
+ top: validateNonNegativeT,
+ bottom: validateNonNegativeT,
+ left: validateNonNegativeT,
+ right: validateNonNegativeT,
  },
- gap: { horizontal: validateNonNegative, vertical: validateNonNegative },
+ gap: { horizontal: validateNonNegativeT, vertical: validateNonNegativeT },
  },
  // Applied on submit, after validation has passed, so every field here is a
  // finite number in a string's clothing.
@@ -200,24 +202,24 @@ export default function LabelFormatSettings() {
  const predefined = PREDEFINED_FORMATS.find(
  (f) => f.id === selectedFormatId
  );
- if (!predefined) throw new Error("Format not found");
+ if (!predefined) throw new Error(t("profile.formatNotFound"));
  formatToSave = predefined;
  }
 
  const { error } = await updateLabelFormat(formatToSave);
  if (error) throw error;
  notifications.show({
- title: "Success",
- message: "Label format saved successfully.",
+ title: t("nav.success"),
+ message: t("profile.labelFormatSaved"),
  color: "green",
  });
  } catch (error) {
  notifications.show({
- title: "Error",
+ title: t("nav.error"),
  message:
  error instanceof Error && error.message
  ? error.message
- : "Failed to save label format.",
+ : t("profile.labelFormatSaveFailed"),
  color: "red",
  });
  } finally {
@@ -232,7 +234,7 @@ export default function LabelFormatSettings() {
  <Stack gap="xs" mb="md">
  <Group gap="xs">
  <Settings size={20} style={{ color: "var(--mantine-color-blue-filled)" }} />
- <Text fw={600} size="lg">Label Format Settings</Text>
+ <Text fw={600} size="lg">{t("profile.labelFormatTitle")}</Text>
  </Group>
  </Stack>
  <Stack gap="lg">
@@ -291,7 +293,7 @@ export default function LabelFormatSettings() {
  <Box ta="center">
  <Text fw={500} size="sm">{format.name}</Text>
  <Text size="xs" c="dimmed">
- {format.grid.columns * format.grid.rows} labels/sheet
+ {t("profile.labelsPerSheet", { count: format.grid.columns * format.grid.rows })}
  </Text>
  </Box>
  </UnstyledButton>
@@ -336,8 +338,8 @@ export default function LabelFormatSettings() {
  <Settings size={24} />
  </Box>
  <Box ta="center">
- <Text fw={500} size="sm">Custom</Text>
- <Text size="xs" c="dimmed">Define your own</Text>
+ <Text fw={500} size="sm">{t("profile.custom")}</Text>
+ <Text size="xs" c="dimmed">{t("profile.defineYourOwn")}</Text>
  </Box>
  </UnstyledButton>
  </SimpleGrid>
@@ -353,15 +355,15 @@ export default function LabelFormatSettings() {
  }}
  >
  <Group justify="space-between" mb="md">
- <Text fw={500} size="sm">Custom Format Dimensions</Text>
+ <Text fw={500} size="sm">{t("profile.customDimensions")}</Text>
  <Group gap="xs">
- <Text size="xs">Unit:</Text>
+ <Text size="xs">{t("profile.unit")}</Text>
  <Select
  value={form.getValues().unit}
  onChange={(val) => form.setFieldValue("unit", val as "mm" | "in")}
  data={[
- { value: "in", label: "Inches" },
- { value: "mm", label: "Millimeters" },
+ { value: "in", label: t("profile.inches") },
+ { value: "mm", label: t("profile.millimeters") },
  ]}
  w={96}
  />
@@ -370,71 +372,71 @@ export default function LabelFormatSettings() {
 
  <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
  <TextInput
- label="Sheet Width"
+ label={t("profile.sheetWidth")}
  type="number"
  step="0.01"
  {...form.getInputProps("sheet.width")}
  />
  <TextInput
- label="Sheet Height"
+ label={t("profile.sheetHeight")}
  type="number"
  step="0.01"
  {...form.getInputProps("sheet.height")}
  />
  <TextInput
- label="Label Width"
+ label={t("profile.labelWidth")}
  type="number"
  step="0.01"
  {...form.getInputProps("label.width")}
  />
  <TextInput
- label="Label Height"
+ label={t("profile.labelHeight")}
  type="number"
  step="0.01"
  {...form.getInputProps("label.height")}
  />
  <TextInput
- label="Columns"
+ label={t("profile.columns")}
  type="number"
  {...form.getInputProps("grid.columns")}
  />
  <TextInput
- label="Rows"
+ label={t("profile.rows")}
  type="number"
  {...form.getInputProps("grid.rows")}
  />
  <TextInput
- label="Top Margin"
+ label={t("profile.topMargin")}
  type="number"
  step="0.01"
  {...form.getInputProps("margins.top")}
  />
  <TextInput
- label="Bottom Margin"
+ label={t("profile.bottomMargin")}
  type="number"
  step="0.01"
  {...form.getInputProps("margins.bottom")}
  />
  <TextInput
- label="Left Margin"
+ label={t("profile.leftMargin")}
  type="number"
  step="0.01"
  {...form.getInputProps("margins.left")}
  />
  <TextInput
- label="Right Margin"
+ label={t("profile.rightMargin")}
  type="number"
  step="0.01"
  {...form.getInputProps("margins.right")}
  />
  <TextInput
- label="Horizontal Gap"
+ label={t("profile.horizontalGap")}
  type="number"
  step="0.01"
  {...form.getInputProps("gap.horizontal")}
  />
  <TextInput
- label="Vertical Gap"
+ label={t("profile.verticalGap")}
  type="number"
  step="0.01"
  {...form.getInputProps("gap.vertical")}
@@ -442,7 +444,7 @@ export default function LabelFormatSettings() {
  </SimpleGrid>
 
  <Alert variant="light" color="blue" style={{ display: "inline-block" }}>
- Calculated Labels Per Sheet: {watchCols * watchRows}
+ {t("profile.calculatedPerSheet", { count: watchCols * watchRows })}
  </Alert>
  </Stack>
  )}
@@ -459,9 +461,9 @@ export default function LabelFormatSettings() {
  }}
  >
  <Stack flex={1} gap={2}>
- <Text fw={600} size="sm">Label Content Overview</Text>
+ <Text fw={600} size="sm">{t("profile.overviewTitle")}</Text>
  <Text size="xs" c="dimmed" w={{ base: "90%", md: "100%" }}>
- Every label includes the item's QR code, SKU and short description.
+ {t("profile.overviewText")}
  </Text>
  </Stack>
  <Box
@@ -530,7 +532,7 @@ export default function LabelFormatSettings() {
      invoke it instead of passing it through. Called with no event it still
      validates before running onSubmit. */}
  <Button onClick={() => form.onSubmit(onSubmit)()} loading={isSaving} leftSection={<Save size={16} />}>
- Save Label Settings
+ {t("profile.saveLabelSettings")}
  </Button>
  </Group>
  </Stack>

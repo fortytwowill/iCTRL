@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import i18n from "@/i18n";
 import { notifications } from "@mantine/notifications";
 import { useAuth } from "@/contexts/AuthContext";
 import { errorMessage, failWithServerReason } from "@/lib/api";
@@ -41,10 +42,10 @@ export function useUpdateSentrySettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.sentrySettings.all });
-      notifications.show({ title: "Saved", message: "Error reporting settings updated", color: "green" });
+      notifications.show({ title: i18n.t("misc.saved"), message: i18n.t("misc.sentrySettingsUpdated"), color: "green" });
     },
     onError: (e: unknown) => {
-      notifications.show({ title: "Error", message: errorMessage(e), color: "red" });
+      notifications.show({ title: i18n.t("misc.error"), message: errorMessage(e), color: "red" });
     },
   });
 }
