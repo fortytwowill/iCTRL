@@ -289,7 +289,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       </AppShell.Navbar>
 
       <AppShell.Main>
-        <Box className={motionClasses.pageEnter} pb={{ base: 80, sm: 0 }}>
+        <Box key={location.pathname} className={motionClasses.pageEnter} pb={{ base: 80, sm: 0 }}>
           {children ?? <Outlet />}
         </Box>
         
