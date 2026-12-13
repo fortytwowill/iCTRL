@@ -524,7 +524,7 @@ export default function LabelFormatSettings() {
      invoke it instead of passing it through. Called with no event it still
      validates before running onSubmit. */}
  <Button onClick={() => form.onSubmit(onSubmit)()} loading={isSaving} leftSection={<Save size={16} />}>
- {isSaving ? "Saving..." : "Save Label Settings"}
+ Save Label Settings
  </Button>
  </Group>
  </Stack>

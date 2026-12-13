@@ -113,6 +113,7 @@ export function hasActiveItemFilters({
 
 export default function Dashboard() {
   const [search, setSearch] = useState("");
+  const [isExporting, setIsExporting] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [abcFilter, setAbcFilter] = useState<string>("");
   const [searchParams, setSearchParams] = useSearchParams();
@@ -331,7 +332,9 @@ export default function Dashboard() {
   };
 
   const handleExport = async () => {
-    if (filteredItems) {
+    if (!filteredItems || isExporting) return;
+    setIsExporting(true);
+    try {
       // ExcelJS is ~277 kB gzipped. Dashboard is reached straight from the
       // landing page, so a static import put the whole spreadsheet writer
       // in front of the first paint.
@@ -341,6 +344,10 @@ export default function Dashboard() {
         activeThresholds,
         "inventory_dashboard",
       );
+    } catch {
+      notifications.show({ title: "Export failed", message: "Couldn't export inventory. Please try again.", color: "red" });
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -786,6 +793,7 @@ export default function Dashboard() {
           )}
           <Button
             onClick={handleExport}
+            loading={isExporting}
             variant="default"
             leftSection={<Download size={16} />}
           >

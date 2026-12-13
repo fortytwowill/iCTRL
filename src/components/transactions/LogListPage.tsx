@@ -115,7 +115,7 @@ export function LogListPage({
         <div style={{ minWidth: 0 }}>
           <Text size="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>{title}</Text>
         </div>
-        <Button onClick={handleExport} disabled={exportDisabled} leftSection={<Download size={16} />} style={{ flexShrink: 0 }}>
+        <Button onClick={handleExport} loading={isExporting} disabled={exportDisabled} leftSection={<Download size={16} />} style={{ flexShrink: 0 }}>
           Export Excel
         </Button>
       </Group>

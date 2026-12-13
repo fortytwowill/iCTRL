@@ -144,8 +144,8 @@ export default function ProfileSettings() {
                 placeholder="Your name"
               />
               <Group justify="flex-end">
-                <Button onClick={handleSaveName} disabled={!canSaveName} leftSection={<Save size={16} />}>
-                  {isSavingName ? "Saving..." : "Save Changes"}
+                <Button onClick={handleSaveName} loading={isSavingName} disabled={!canSaveName} leftSection={<Save size={16} />}>
+                  Save Changes
                 </Button>
               </Group>
             </>
@@ -190,8 +190,8 @@ export default function ProfileSettings() {
           )}
 
           <Group justify="flex-end">
-            <Button onClick={handleChangePassword} disabled={!canChangePassword} leftSection={<Lock size={16} />}>
-              {isChangingPassword ? "Updating..." : "Update Password"}
+            <Button onClick={handleChangePassword} loading={isChangingPassword} disabled={!canChangePassword} leftSection={<Lock size={16} />}>
+              Update Password
             </Button>
           </Group>
         </Stack>
