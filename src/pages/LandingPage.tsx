@@ -318,6 +318,8 @@ export default function LandingPage() {
               <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>Terms</Anchor>
               <span aria-hidden="true">&middot;</span>
               <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>Privacy</Anchor>
+              <span aria-hidden="true">&middot;</span>
+              <Anchor href="mailto:contact@capyco.ca" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>Contact</Anchor>
             </Group>
             <Group gap="xs">
               <ActionIcon component="a" href="https://github.com/fortytwowill/iCTRL" target="_blank" rel="noreferrer" variant="subtle" aria-label="GitHub">
