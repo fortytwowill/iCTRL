@@ -45,3 +45,13 @@
     min-height: 44px;
   }
 }
+
+/* The phone shell pins a 60 px tab bar to the bottom edge; bottom toasts sit
+   above it, not over it. Same breakpoint as the bar in AppLayout.
+   shortcut: lifts toasts on every page, tab bar or not; scope it with
+   :has() if a page without the bar needs toasts on the bottom edge. */
+@media (max-width: 61.99em) {
+  .toasts[data-position^="bottom"] {
+    bottom: calc(60px + var(--mantine-spacing-md));
+  }
+}
