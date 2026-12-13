@@ -78,6 +78,7 @@ Configurations (`/configurations`) is master-admin only and holds outbound email
 - `bun.lock` is the only lockfile; CI, Docker and every local install use `--frozen-lockfile`.
 - Security fixes for transitive packages go in the `overrides` block of `package.json`, pinned to an exact version. ExcelJS 4.4.0 is its last release, so its `archiver → archiver-utils` chain cannot be upgraded away; that chain is why `glob` is overridden.
 - `glob` is pinned at 14.0.6, the first release that fixes GHSA-c6wh-w8c3-cv3g (absolute `ignore` patterns bypassed when the cwd contains braces). `archiver-utils` imports `glob.sync` for its file-globbing API, which ExcelJS never calls — it only appends buffers when writing a workbook — so the API gap is unreachable here. Code that starts archiving directories would hit it.
+- `css-what` is pinned at 8.1.0 for the three advisories fixed there, reached only by the docs link checker (`markdown-link-check → cheerio → css-select`), so it is a dev dependency and never bundled. 8.1.0 is ESM-only; `docs:check` is the check that proves the shorter `css-select` still parses selectors against it.
 
 ## What this replaced
 
