@@ -14,7 +14,7 @@ import {
   LogPeriod,
   parseLogDate,
 } from '@/lib/logPeriod';
- import { DatePickerInput } from '@mantine/dates';
+ import { DatePickerInput, getFormattedDate } from '@mantine/dates';
 
 const MONTH_KEYS = [
   'january', 'february', 'march', 'april', 'may', 'june',
@@ -339,9 +339,22 @@ export function LogPeriodPicker({
             minDate={minDate}
             maxDate={maxDate}
             numberOfColumns={wide ? 2 : 1}
-            // Without this a second tap on the start day is read as "clear the
-            // range", so a one-day period could not be picked from the calendar.
-            allowSingleDateInRange
+             // Without this a second tap on the start day is read as "clear the
+             // range", so a one-day period could not be picked from the calendar.
+             allowSingleDateInRange
+            // Mantine's default range formatter prints a single-day range
+            // twice ("December 13, 2026 – December 13, 2026"). Collapse only
+            // that case to our formatDayRange style; every other value defers
+            // to Mantine's own formatter unchanged.
+            valueFormatter={({ type, date, locale, format: valueFormat, labelSeparator }) => {
+              if (type === 'range' && Array.isArray(date) && date[0] && date[1]) {
+                const toDay = (val: Date | string) =>
+                  typeof val === 'string' ? val.slice(0, 10) : format(val, 'yyyy-MM-dd');
+                const startDay = toDay(date[0]);
+                if (startDay === toDay(date[1])) return formatDayRange(startDay, startDay);
+              }
+              return getFormattedDate({ type, date, locale, format: valueFormat, labelSeparator });
+            }}
             ariaLabels={{
               previousMonth: t('logs.previousMonth'),
               nextMonth: t('logs.nextMonth'),

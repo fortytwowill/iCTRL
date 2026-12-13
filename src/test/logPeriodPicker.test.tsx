@@ -115,6 +115,27 @@ describe('LogPeriodPicker', () => {
  expect(mockOnChange).toHaveBeenCalledWith({ startDate: '2026-01-01', endDate: '2026-01-31' });
  });
 
+ it('shows a single-day period once in the calendar button', async () => {
+   render(<LogPeriodPicker {...defaultProps} />);
+   fireEvent.click(screen.getByText('Period: All dates'));
+
+   const startInput = await screen.findByLabelText('Start date');
+   const endInput = screen.getByLabelText('End date');
+   fireEvent.change(startInput, { target: { value: '2026-12-13' } });
+   fireEvent.change(endInput, { target: { value: '2026-12-13' } });
+
+   // Mantine's default range label repeats the day ("December 13, 2026 –
+   // December 13, 2026"); the calendar button must show it once instead.
+   const calendarButton = screen.getByRole('button', { name: /Calendar/ });
+   expect(calendarButton.textContent).toBe('Dec 13, 2026');
+
+   // A multi-day range keeps Mantine's unchanged "start – end" display.
+   fireEvent.change(endInput, { target: { value: '2026-12-20' } });
+   await waitFor(() => {
+     expect(calendarButton.textContent).toBe('December 13, 2026 – December 20, 2026');
+   });
+ });
+
  it('same-day Apply works', async () => {
  render(<LogPeriodPicker {...defaultProps} />);
  fireEvent.click(screen.getByText('Period: All dates'));
