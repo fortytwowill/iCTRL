@@ -20,6 +20,7 @@ import {
   playSuccessBeep,
   playErrorBeep,
 } from "@/lib/qrParser";
+import surfaces from "@/components/ui/surfaces.module.css";
 const SCAN_COOLDOWN_MS = 1500;
 type ScannerMode = "checkout" | "return";
 
@@ -35,6 +36,7 @@ function offerUndo(label: string, undo: () => void) {
         <Button
           variant="subtle"
           size="compact-sm"
+          className={surfaces.touchTarget}
           onClick={() => {
             undo();
             notifications.hide(id);
@@ -455,6 +457,7 @@ export default function Scanner() {
           variant={mode === "checkout" ? "filled" : "subtle"}
           size="compact-sm"
           onClick={() => handleModeChange("checkout")}
+          className={surfaces.touchTarget}
           style={{ flex: 1 }}
         >
           Checkout
@@ -463,6 +466,7 @@ export default function Scanner() {
           variant={mode === "return" ? "filled" : "subtle"}
           size="compact-sm"
           onClick={() => handleModeChange("return")}
+          className={surfaces.touchTarget}
           style={{ flex: 1 }}
           disabled={!canUseReturnMode}
         >
@@ -511,6 +515,7 @@ export default function Scanner() {
                     variant="default"
                     size="compact-sm"
                     onClick={handleClearAll}
+                    className={surfaces.touchTarget}
                     disabled={isProcessing || scannedItems.length === 0}
                   >
                     Clear All
@@ -519,6 +524,7 @@ export default function Scanner() {
                     size="compact-sm"
                     onClick={handleConfirmCheckout}
                     loading={checkoutItemsBatch.isPending}
+                    className={surfaces.touchTarget}
                     disabled={isProcessing || scannedItems.length === 0 || !selectedProjectId}
                     leftSection={<CheckCircle2 size={16} />}
                     style={{ flex: 1 }}

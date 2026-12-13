@@ -10,6 +10,7 @@ import {
  PageSizeSelector,
 } from "@/components/common/ListPaginationControls";
 import { useCanWrite } from "@/hooks/useCanWrite";
+import surfaces from "@/components/ui/surfaces.module.css";
 
 const roleLabels: Record<UserRole, { label: string; icon: React.ReactNode; color: string }> = {
  master_admin: { label: "Master Admin", icon: <Crown size={12} />, color: "yellow" },
@@ -268,6 +269,7 @@ export default function UserManagement() {
  })}
  title="Cancel invitation"
  aria-label={`Cancel invitation for ${invitation.email}`}
+ className={surfaces.touchTarget}
  disabled={!canWrite}
  >
  <X size={16} />
@@ -377,6 +379,7 @@ export default function UserManagement() {
  size="xs"
  w={{ base: "100%", sm: "auto" }}
  onClick={() => handleRemoveUser(orgUser)}
+ className={surfaces.touchTarget}
  disabled={removingId === orgUser.id || updatingId === orgUser.id || !canWrite}
  >
  {removingId === orgUser.id ? (

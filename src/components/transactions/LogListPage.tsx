@@ -16,6 +16,7 @@ import { useProjectLabel } from "@/hooks/useInventory";
 import type { LogDateBounds, LogPeriod } from "@/lib/logPeriod";
 import type { TransactionLog } from "@/types/inventory";
 import { EmptyState } from "@/components/common/EmptyState";
+import surfaces from "@/components/ui/surfaces.module.css";
 import { BRAND_GRADIENT } from "@/theme";
 
 interface LogListPageProps {
@@ -127,7 +128,7 @@ export function LogListPage({
             <Filter size={16} color="var(--mantine-color-dimmed)" />
             <Text size="sm" fw={500}>Filters</Text>
             {hasFilters && (
-              <Button variant="subtle" size="compact-sm" onClick={onClear} leftSection={<X size={12} />}>
+              <Button variant="subtle" size="compact-sm" onClick={onClear} leftSection={<X size={12} />} className={surfaces.touchTarget}>
                 Clear
               </Button>
             )}
@@ -165,7 +166,7 @@ export function LogListPage({
               <Text size="sm" c="dimmed" ta="center">
                 Couldn't load logs for the selected filters. Please try again.
               </Text>
-              <Button variant="default" size="xs" onClick={() => logsQuery.refetch()}>
+              <Button variant="default" size="xs" onClick={() => logsQuery.refetch()} className={surfaces.touchTarget}>
                 Retry
               </Button>
             </Stack>

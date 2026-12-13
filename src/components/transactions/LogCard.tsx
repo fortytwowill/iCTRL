@@ -4,6 +4,7 @@ import { Package, Pencil, User, FolderKanban } from "lucide-react";
 import { Badge, Button, Card, Group, Stack, Text } from "@mantine/core";
 import type { TransactionLog } from "@/types/inventory";
 import motionClasses from "@/components/ui/motion.module.css";
+import surfaces from "@/components/ui/surfaces.module.css";
 
 const ABC_BADGE_COLOR: Record<string, string> = { A: "red", B: "yellow", C: "gray" };
 
@@ -51,7 +52,7 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
                   {format(new Date(log.created_at), "MMM d, yyyy h:mm a")}
                 </Text>
                 {onEdit && (
-                  <Button variant="default" size="compact-sm" onClick={onEdit} leftSection={<Pencil size={14} />}>
+                  <Button variant="default" size="compact-sm" onClick={onEdit} leftSection={<Pencil size={14} />} className={surfaces.touchTarget}>
                     Edit
                   </Button>
                 )}

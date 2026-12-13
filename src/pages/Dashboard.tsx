@@ -34,6 +34,7 @@ import {
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { EmptyState } from "@/components/common/EmptyState";
+import surfaces from "@/components/ui/surfaces.module.css";
 import {
   useItems,
   useABCThresholds,
@@ -979,6 +980,7 @@ export default function Dashboard() {
               onClick={() => setViewMode("table")}
               aria-label="Table view"
               aria-pressed={viewMode === "table"}
+              className={surfaces.touchTarget}
               style={{ borderRadius: "var(--mantine-radius-sm) 0 0 var(--mantine-radius-sm)" }}
             >
               <List size={16} />
@@ -989,6 +991,7 @@ export default function Dashboard() {
               onClick={() => setViewMode("grid")}
               aria-label="Grid view"
               aria-pressed={viewMode === "grid"}
+              className={surfaces.touchTarget}
               style={{ borderRadius: "0 var(--mantine-radius-sm) var(--mantine-radius-sm) 0" }}
             >
               <LayoutGrid size={16} />
@@ -1368,6 +1371,7 @@ export default function Dashboard() {
                         }}
                         title="Generate QR Code"
                         aria-label={`Generate QR code for ${item.item_code}`}
+                        className={surfaces.touchTarget}
                       >
                         <QrCode size={16} />
                       </ActionIcon>

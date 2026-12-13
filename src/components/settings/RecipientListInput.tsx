@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { ActionIcon, Button, Group, Stack, Text, TextInput } from "@mantine/core";
+import surfaces from "@/components/ui/surfaces.module.css";
 
 /** Mirrors MAX_ALERT_RECIPIENTS in server/lib/recipients.ts. */
 export const MAX_ALERT_RECIPIENTS = 20;
@@ -109,6 +110,7 @@ export function RecipientListInput({
                 size="sm"
                 aria-label={`Remove ${entry}`}
                 onClick={() => remove(entry)}
+                className={surfaces.touchTarget}
                 disabled={disabled}
               >
                 <X size={14} />

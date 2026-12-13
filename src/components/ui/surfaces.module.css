@@ -36,3 +36,12 @@
     background-color: var(--mantine-color-body);
   }
 }
+
+/* Finger-sized hit area for small controls. Mouse layouts keep the compact
+   size; touch screens and phone-width windows get the 44 px minimum. */
+@media (pointer: coarse), (max-width: 48em) {
+  .touchTarget {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

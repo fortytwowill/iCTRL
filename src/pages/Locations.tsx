@@ -9,6 +9,7 @@ import {
 } from "@/hooks/useInventory";
 import type { Location } from "@/types/inventory";
 import { EmptyState } from "@/components/common/EmptyState";
+import surfaces from "@/components/ui/surfaces.module.css";
 import { useCanWrite } from "@/hooks/useCanWrite";
 
 function LocationForm({
@@ -179,6 +180,7 @@ export default function Locations() {
                             variant="subtle"
                             aria-label={`Edit ${loc.name}`}
                             onClick={() => handleEdit(loc)}
+                            className={surfaces.touchTarget}
                           >
                             <Pencil size={16} />
                           </ActionIcon>
@@ -187,6 +189,7 @@ export default function Locations() {
                             color="red"
                             aria-label={`Delete ${loc.name}`}
                             onClick={() => setDeleteTarget(loc)}
+                            className={surfaces.touchTarget}
                           >
                             <Trash2 size={16} />
                           </ActionIcon>
