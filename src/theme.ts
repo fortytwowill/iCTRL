@@ -25,6 +25,7 @@ export const BRAND_GRADIENT = {
 
 export const theme = createTheme({
  primaryColor: 'blue',
+ respectReducedMotion: true,
  fontFamily: FONT_SANS,
  fontFamilyMonospace: FONT_MONO,
  headings: {
