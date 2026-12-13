@@ -28,6 +28,7 @@ export default function UserManagement() {
  const [isLoading, setIsLoading] = useState(true);
  const [updatingId, setUpdatingId] = useState<string | null>(null);
  const [removingId, setRemovingId] = useState<string | null>(null);
+ const [pendingConfirm, setPendingConfirm] = useState<{ title: string; message: string; confirmLabel: string; run: () => void } | null>(null);
  
  // Invitation dialog state
  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
@@ -145,19 +146,7 @@ export default function UserManagement() {
  setUpdatingId(null);
  };
 
- const handleRemoveUser = async (orgUser: OrganizationMember) => {
- // `id` is the membership row, not the person. Comparing it to the signed-in
- // user's id never matched, so this guard never fired.
- if (orgUser.user_id === user?.id) {
- notifications.show({ title: "Action blocked", message: "You cannot remove your own account.", color: "red" });
- return;
- }
-
- const confirmed = window.confirm(
- `Remove ${orgUser.full_name || orgUser.email} from the organization?\n\nThis will permanently delete their access account.`
- );
- if (!confirmed) return;
-
+ const removeUserNow = async (orgUser: OrganizationMember) => {
  setRemovingId(orgUser.id);
  const previous = users;
  // The row leaves the list immediately; a refusal puts it back with the
@@ -173,6 +162,22 @@ export default function UserManagement() {
  }
 
  setRemovingId(null);
+ };
+
+ const handleRemoveUser = (orgUser: OrganizationMember) => {
+ // `id` is the membership row, not the person. Comparing it to the signed-in
+ // user's id never matched, so this guard never fired.
+ if (orgUser.user_id === user?.id) {
+ notifications.show({ title: "Action blocked", message: "You cannot remove your own account.", color: "red" });
+ return;
+ }
+
+ setPendingConfirm({
+ title: "Remove user",
+ message: `Remove ${orgUser.full_name || orgUser.email} from the organization? This permanently deletes their access account.`,
+ confirmLabel: "Remove",
+ run: () => void removeUserNow(orgUser),
+ });
  };
 
  const formatDate = (dateString: string) => {
@@ -255,7 +260,12 @@ export default function UserManagement() {
  <ActionIcon
  variant="subtle"
  color="gray"
- onClick={() => handleCancelInvitation(invitation.id)}
+ onClick={() => setPendingConfirm({
+ title: "Cancel invitation",
+ message: `Cancel the invitation for ${invitation.email}? The link they were sent stops working.`,
+ confirmLabel: "Cancel invitation",
+ run: () => void handleCancelInvitation(invitation.id),
+ })}
  title="Cancel invitation"
  aria-label={`Cancel invitation for ${invitation.email}`}
  disabled={!canWrite}
@@ -430,6 +440,18 @@ export default function UserManagement() {
  </Button>
  <Button onClick={handleInvite} loading={isInviting}>
  Send Invitation
+ </Button>
+ </Group>
+ </Stack>
+ </Modal>
+
+ <Modal opened={!!pendingConfirm} onClose={() => setPendingConfirm(null)} title={pendingConfirm?.title}>
+ <Stack gap="md">
+ <Text>{pendingConfirm?.message}</Text>
+ <Group justify="flex-end" gap="sm">
+ <Button variant="default" onClick={() => setPendingConfirm(null)}>Go back</Button>
+ <Button color="red" onClick={() => { pendingConfirm?.run(); setPendingConfirm(null); }}>
+ {pendingConfirm?.confirmLabel}
  </Button>
  </Group>
  </Stack>
