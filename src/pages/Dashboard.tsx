@@ -295,7 +295,6 @@ export default function Dashboard() {
 
   // locationFilter used to be missing here, so filtering by location while on
   // page 3 left the user on an out-of-range page of the new, shorter list.
-
   useEffect(() => {
     setCurrentPage(1);
   }, [search, categoryFilter, abcFilter, stockFilter, locationFilter]);
