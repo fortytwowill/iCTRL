@@ -60,11 +60,13 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             key={item.path}
             component={Link}
             to={item.path}
-            variant="subtle"
-            color={isActive ? "blue" : "gray"}
+            className={motionClasses.hoverRow}
+            bg={isActive ? "var(--mantine-primary-color-light)" : undefined}
+            c={isActive ? "var(--mantine-primary-color-light-color)" : undefined}
             style={{ borderRadius: "var(--mantine-radius-md)" }}
             px="md"
             py="xs"
+            aria-current={isActive ? "page" : undefined}
           >
             <Group gap={6}>
               <Icon size={16} />
@@ -77,8 +79,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       <Menu shadow="md" width={200}>
         <Menu.Target>
           <UnstyledButton
-            variant="subtle"
-            color={isLogsActive ? "blue" : "gray"}
+            className={motionClasses.hoverRow}
+            bg={isLogsActive ? "var(--mantine-primary-color-light)" : undefined}
+            c={isLogsActive ? "var(--mantine-primary-color-light-color)" : undefined}
             style={{ borderRadius: "var(--mantine-radius-md)" }}
             px="md"
             py="xs"
@@ -106,8 +109,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         <Menu shadow="md" width={200}>
           <Menu.Target>
             <UnstyledButton
-              variant="subtle"
-              color={isSettingsActive ? "blue" : "gray"}
+              className={motionClasses.hoverRow}
+              bg={isSettingsActive ? "var(--mantine-primary-color-light)" : undefined}
+              c={isSettingsActive ? "var(--mantine-primary-color-light-color)" : undefined}
               style={{ borderRadius: "var(--mantine-radius-md)" }}
               px="md"
               py="xs"
@@ -306,7 +310,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             zIndex: 50,
           }}
         >
-          <Group h="100%" justify="space-around" wrap="nowrap">
+          <Group h="100%" grow gap={0} wrap="nowrap">
             {mobileBottomItems.map((item) => {
               const Icon = item.icon;
               const isActive = item.path === "/logs/output" 
@@ -319,8 +323,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                   key={item.path}
                   component={Link}
                   to={item.path}
-                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}
+                  style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, height: "100%" }}
                   c={isActive ? "blue" : "dimmed"}
+                  aria-current={isActive ? "page" : undefined}
                 >
                   <Icon size={20} stroke={isActive ? 2 : 1.5} />
                   <Text size="xs" fw={500}>{item.label}</Text>
