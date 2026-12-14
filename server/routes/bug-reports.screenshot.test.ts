@@ -14,25 +14,37 @@ import type { Server } from "node:http";
 const inserted: Record<string, unknown>[] = [];
 let quotaUsed = 0;
 
-vi.mock("../db/index.js", () => ({
-  db: {
-    select: () => ({
-      from: () => ({
-        where: async () => [{ total: quotaUsed }],
-      }),
+vi.mock("../db/index.js", () => {
+  const makeInsert = () => ({
+    values: (v: Record<string, unknown>) => {
+      inserted.push(v);
+      return {
+        returning: async () => [
+          { id: v.id, title: v.title, created_at: new Date(0).toISOString() },
+        ],
+      };
+    },
+  });
+  const makeSelect = () => ({
+    from: () => ({
+      where: async () => [{ total: quotaUsed }],
     }),
-    insert: () => ({
-      values: (v: Record<string, unknown>) => {
-        inserted.push(v);
-        return {
-          returning: async () => [
-            { id: v.id, title: v.title, created_at: new Date(0).toISOString() },
-          ],
-        };
-      },
-    }),
-  },
-}));
+  });
+  const tx = { execute: async () => [], select: makeSelect, insert: makeInsert };
+  return {
+    db: {
+      select: makeSelect,
+      insert: makeInsert,
+      transaction: async (
+        cb: (client: {
+          execute: () => Promise<unknown>;
+          select: typeof makeSelect;
+          insert: typeof makeInsert;
+        }) => unknown,
+      ) => cb(tx),
+    },
+  };
+});
 
 vi.mock("../db/schema.js", () => ({
   bugReports: {
@@ -41,6 +53,7 @@ vi.mock("../db/schema.js", () => ({
     createdAt: "created_at",
     userId: "user_id",
     screenshotSize: "screenshot_size",
+    screenshotData: "screenshot_data",
   },
 }));
 
