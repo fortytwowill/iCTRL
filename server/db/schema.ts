@@ -355,6 +355,12 @@ export const bugReports = pgTable('bug_reports', {
   description: text('description').notNull(),
   // Where the reporter was when they hit it; far more useful than a title.
   pageUrl: text('page_url'),
+  // Optional screenshot: bytes as base64 text (drizzle-orm 0.45 pg-core has
+  // no bytea helper — verified in installed node_modules), mime sniffed
+  // server-side from magic bytes, never the client-supplied header.
+  screenshotMime: text('screenshot_mime'),
+  screenshotData: text('screenshot_data'),
+  screenshotSize: integer('screenshot_size'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 

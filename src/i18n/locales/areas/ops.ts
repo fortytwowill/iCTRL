@@ -326,6 +326,9 @@ export const opsEn = {
     submissionFailedTitle: "Submission Failed",
     submissionFailedMessage: "Please try again later.",
     failedToSubmitReport: "Failed to submit report",
+    bugScreenshot: "Screenshot (optional)",
+    bugScreenshotHint: "Optional — PNG, JPEG, WebP or GIF, up to 5 MB.",
+    bugScreenshotTooLarge: "That screenshot is larger than 5 MB.",
   },
 };
 
@@ -657,6 +660,9 @@ export const opsFr = {
     submissionFailedTitle: "Échec de l'envoi",
     submissionFailedMessage: "Veuillez réessayer plus tard.",
     failedToSubmitReport: "Échec de l'envoi du rapport",
+    bugScreenshot: "Capture d'écran (facultatif)",
+    bugScreenshotHint: "Facultatif — PNG, JPEG, WebP ou GIF, jusqu'à 5 Mo.",
+    bugScreenshotTooLarge: "Cette capture d'écran dépasse 5 Mo.",
   },
 };
 
