@@ -1,4 +1,5 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
+import multer from "multer";
 import { db } from "../db/index.js";
 import { bugReports } from "../db/schema.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
@@ -12,10 +13,36 @@ const MAX_PAGE_URL_LENGTH = 2000;
 /** How much of the description stands in for a missing title. */
 const DERIVED_TITLE_LENGTH = 80;
 
+const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
+const screenshotUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_SCREENSHOT_BYTES, files: 1 },
+});
+
+/** Identify an image by magic bytes; the multipart mimetype header is client-supplied and never trusted. */
+function sniffScreenshotMime(buf: Buffer): string | null {
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (buf.length >= 6 && (buf.toString("ascii", 0, 6) === "GIF87a" || buf.toString("ascii", 0, 6) === "GIF89a")) return "image/gif";
+  if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
+const parseScreenshot: RequestHandler = (req, res, next) => {
+  screenshotUpload.single("screenshot")(req, res, (err) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      res.status(413).json({ error: "Screenshot must be 5 MB or smaller" });
+    } else {
+      res.status(400).json({ error: "Invalid screenshot upload" });
+    }
+  });
+};
+
 // requireAuth only, with no requireOrg: the thing being reported may be the
 // reason the caller has no active organisation, and a broken org context must
 // not be the one bug that cannot be reported.
-router.post("/", requireAuth, async (req: AuthRequest, res) => {
+router.post("/", requireAuth, parseScreenshot, async (req: AuthRequest, res) => {
   try {
     const { title, description, pageUrl } = req.body ?? {};
 
@@ -30,6 +57,20 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
       trimmedTitle || trimmedDescription.slice(0, DERIVED_TITLE_LENGTH)
     ).slice(0, MAX_TITLE_LENGTH);
 
+    let screenshotMime: string | null = null;
+    let screenshotData: string | null = null;
+    let screenshotSize: number | null = null;
+    if (req.file) {
+      const mime = sniffScreenshotMime(req.file.buffer);
+      if (!mime) {
+        res.status(400).json({ error: "Screenshot must be a PNG, JPEG, WebP or GIF image" });
+        return;
+      }
+      screenshotMime = mime;
+      screenshotData = req.file.buffer.toString("base64");
+      screenshotSize = req.file.buffer.length;
+    }
+
     const [created] = await db
       .insert(bugReports)
       .values({
@@ -42,6 +83,9 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
           typeof pageUrl === "string" && pageUrl.trim()
             ? pageUrl.trim().slice(0, MAX_PAGE_URL_LENGTH)
             : null,
+        screenshotMime,
+        screenshotData,
+        screenshotSize,
       })
       .returning({
         id: bugReports.id,

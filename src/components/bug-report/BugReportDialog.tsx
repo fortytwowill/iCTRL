@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Bug, Loader2 } from "lucide-react";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
-import { Button, Modal, Textarea, Group, Stack } from "@mantine/core";
+import { Button, FileInput, Modal, Textarea, Group, Stack } from "@mantine/core";
 
 interface BugReportDialogProps {
  open: boolean;
@@ -12,23 +12,35 @@ interface BugReportDialogProps {
 export function BugReportDialog({ open, onClose }: BugReportDialogProps) {
  const { t } = useTranslation();
  const [description, setDescription] = useState("");
+ const [screenshot, setScreenshot] = useState<File | null>(null);
  const [isSubmitting, setIsSubmitting] = useState(false);
 
  const handleSubmit = async (e: React.FormEvent) => {
  e.preventDefault();
  if (!description.trim()) return;
 
+ if (screenshot && screenshot.size > 5 * 1024 * 1024) {
+ notifications.show({
+ title: t("misc.bugScreenshotTooLarge"),
+ message: t("misc.submissionFailedMessage"),
+ color: "red",
+ });
+ return;
+ }
+
  setIsSubmitting(true);
  try {
- // JSON with credentials: the server mounts express.json() only, so a
- // FormData body arrived empty, and without the session cookie the
- // request was rejected as unauthenticated before that mattered. The
- // reporter is taken from the session server-side, never from the body.
+ // Multipart is parsed by multer in the bug-reports route (the global
+ // express.json() ignores multipart); the reporter still comes from the
+ // session server-side, never the body. Credentials carry the session.
+ const formData = new FormData();
+ formData.set("description", description);
+ formData.set("pageUrl", window.location.href);
+ if (screenshot) formData.set("screenshot", screenshot);
  const res = await fetch("/api/bug-reports", {
  method: "POST",
- headers: { "Content-Type": "application/json" },
  credentials: "include",
- body: JSON.stringify({ description, pageUrl: window.location.href }),
+ body: formData,
  });
 
  if (!res.ok) throw new Error(t("misc.failedToSubmitReport"));
@@ -40,6 +52,7 @@ export function BugReportDialog({ open, onClose }: BugReportDialogProps) {
  });
 
  setDescription("");
+ setScreenshot(null);
  onClose();
  } catch (error) {
  notifications.show({
@@ -64,10 +77,15 @@ export function BugReportDialog({ open, onClose }: BugReportDialogProps) {
  required
  minRows={4}
  />
- {/* The screenshot picker is gone rather than disabled: bug_reports has
-     no attachment column and the API mounts no multipart middleware, so
-     every file chosen here was discarded without a word. Offering an
-     upload that silently drops the file is worse than not offering one. */}
+ <FileInput
+ label={t("misc.bugScreenshot")}
+ description={t("misc.bugScreenshotHint")}
+ accept="image/png,image/jpeg,image/webp,image/gif"
+ value={screenshot}
+ onChange={setScreenshot}
+ clearable
+ disabled={isSubmitting}
+ />
  <Group justify="flex-end" mt="md">
  <Button variant="subtle" onClick={onClose} disabled={isSubmitting}>
  {t("common.cancel")}

@@ -1,0 +1,149 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import express from "express";
+import type { AddressInfo } from "node:net";
+import type { Server } from "node:http";
+
+/**
+ * Screenshot upload on POST /api/bug-reports: stored as base64 text on the
+ * row with a server-sniffed mime (magic bytes, never the client header),
+ * capped at 5 MB, and absent (all NULL) when no file is sent — including
+ * the legacy JSON contract.
+ */
+
+const inserted: Record<string, unknown>[] = [];
+
+vi.mock("../db/index.js", () => ({
+  db: {
+    insert: () => ({
+      values: (v: Record<string, unknown>) => {
+        inserted.push(v);
+        return {
+          returning: async () => [
+            { id: v.id, title: v.title, created_at: new Date(0).toISOString() },
+          ],
+        };
+      },
+    }),
+  },
+}));
+
+vi.mock("../db/schema.js", () => ({
+  bugReports: { id: "id", title: "title", createdAt: "created_at" },
+}));
+
+vi.mock("../lib/auth-middleware.js", () => ({
+  requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.userId = "reporter-1";
+    req.organizationId = "org-1";
+    next();
+  },
+}));
+
+async function startServer() {
+  const { default: bugReportsRouter } = await import("./bug-reports.js");
+  const app = express();
+  app.use(express.json());
+  app.use("/api/bug-reports", bugReportsRouter);
+  const server = await new Promise<Server>((resolve) => {
+    const s = app.listen(0, () => resolve(s));
+  });
+  return { server, port: (server.address() as AddressInfo).port };
+}
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+describe("POST /api/bug-reports screenshot", () => {
+  let server: Server | undefined;
+  let port = 0;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    inserted.length = 0;
+    ({ server, port } = await startServer());
+  });
+
+  afterEach(async () => {
+    if (server) {
+      await new Promise<void>((resolve) => server!.close(() => resolve()));
+      server = undefined;
+    }
+  });
+
+  const url = () => `http://127.0.0.1:${port}/api/bug-reports`;
+
+  it("stores a PNG screenshot as base64 with sniffed mime and byte size", async () => {
+    const pngBytes = Buffer.concat([PNG_SIGNATURE, Buffer.alloc(64, 0x61)]);
+    const formData = new FormData();
+    formData.set("description", "The button is broken");
+    formData.set("pageUrl", "http://127.0.0.1:5173/items");
+    formData.set(
+      "screenshot",
+      new Blob([pngBytes], { type: "image/png" }),
+      "screenshot.png",
+    );
+
+    const response = await fetch(url(), { method: "POST", body: formData });
+
+    expect(response.status).toBe(201);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0].screenshotMime).toBe("image/png");
+    expect(inserted[0].screenshotData).toBe(pngBytes.toString("base64"));
+    expect(inserted[0].screenshotSize).toBe(pngBytes.length);
+  });
+
+  it("keeps the legacy JSON contract with all screenshot columns null", async () => {
+    const response = await fetch(url(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        description: "Legacy report",
+        pageUrl: "http://127.0.0.1:5173/items",
+      }),
+    });
+
+    expect(response.status).toBe(201);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0].screenshotMime).toBeNull();
+    expect(inserted[0].screenshotData).toBeNull();
+    expect(inserted[0].screenshotSize).toBeNull();
+  });
+
+  it("rejects a screenshot larger than 5 MB with 413 and inserts nothing", async () => {
+    const oversized = Buffer.alloc(5 * 1024 * 1024 + 1, 0x61);
+    PNG_SIGNATURE.copy(oversized, 0);
+    const formData = new FormData();
+    formData.set("description", "Too big");
+    formData.set(
+      "screenshot",
+      new Blob([oversized], { type: "image/png" }),
+      "big.png",
+    );
+
+    const response = await fetch(url(), { method: "POST", body: formData });
+
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toEqual({
+      error: "Screenshot must be 5 MB or smaller",
+    });
+    expect(inserted).toHaveLength(0);
+  });
+
+  it("rejects non-image bytes despite a PNG name and header, by magic-byte sniffing", async () => {
+    const formData = new FormData();
+    formData.set("description", "Not actually an image");
+    formData.set(
+      "screenshot",
+      new Blob(["hello"], { type: "image/png" }),
+      "x.png",
+    );
+
+    const response = await fetch(url(), { method: "POST", body: formData });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: "Screenshot must be a PNG, JPEG, WebP or GIF image",
+    });
+    expect(inserted).toHaveLength(0);
+  });
+});
