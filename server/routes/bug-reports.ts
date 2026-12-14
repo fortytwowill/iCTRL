@@ -4,6 +4,7 @@ import { db } from "../db/index.js";
 import { bugReports } from "../db/schema.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
 import { sendRouteError } from "../lib/route-errors.js";
+import { eq, sql } from "drizzle-orm";
 
 const router = Router();
 
@@ -14,6 +15,11 @@ const MAX_PAGE_URL_LENGTH = 2000;
 const DERIVED_TITLE_LENGTH = 80;
 
 const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
+/** Total screenshot bytes one account may store (issue #69). Keyed by user
+ *  so it holds without an organisation; DB-backed sum so it holds across
+ *  instances. Check-then-insert: concurrent requests can overshoot by at
+ *  most the requests in flight, which the per-file cap bounds. */
+const MAX_SCREENSHOT_BYTES_PER_USER = 50 * 1024 * 1024;
 const screenshotUpload = multer({
   storage: multer.memoryStorage(),
   // fieldSize/fields/parts bound the non-file parts too: multer defaults
@@ -81,6 +87,16 @@ router.post("/", requireAuth, parseScreenshot, async (req: AuthRequest, res) => 
       const mime = sniffScreenshotMime(req.file.buffer);
       if (!mime) {
         res.status(400).json({ error: "Screenshot must be a PNG, JPEG, WebP or GIF image" });
+        return;
+      }
+      const [{ total }] = await db
+        .select({
+          total: sql<number>`coalesce(sum(${bugReports.screenshotSize}), 0)`,
+        })
+        .from(bugReports)
+        .where(eq(bugReports.userId, req.userId!));
+      if (Number(total) + req.file.buffer.length > MAX_SCREENSHOT_BYTES_PER_USER) {
+        res.status(429).json({ error: "Screenshot storage quota exceeded" });
         return;
       }
       screenshotMime = mime;
