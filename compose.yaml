@@ -22,7 +22,7 @@ services:
   db:
     image: postgres:19-alpine
     # Published on 5433 by default: a Homebrew postgres already owns
-    # 127.0.0.1:5432 on this machine, and loopback wins over Docker's
+    # 127.0.0.1:5432 on this machine, and loopback wins over the engine's
     # wildcard bind, so publishing 5432 here silently routes the app to the
     # wrong server — one with no `ictl` database and no `user` role.
     ports:
