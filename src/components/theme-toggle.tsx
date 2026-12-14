@@ -1,4 +1,4 @@
-import { SegmentedControl } from "@mantine/core";
+import { Center, SegmentedControl } from "@mantine/core";
 import { useMantineColorScheme } from "@mantine/core";
 import { flushSync } from "react-dom";
 import { useReducedMotion } from "@mantine/hooks";
@@ -22,9 +22,9 @@ export function ThemeToggle() {
   return (
     <SegmentedControl
       data={[
-        { value: "light", label: <Sun size={16} /> },
-        { value: "auto", label: <Monitor size={16} /> },
-        { value: "dark", label: <Moon size={16} /> },
+        { value: "light", label: <Center><Sun size={16} /></Center> },
+        { value: "auto", label: <Center><Monitor size={16} /></Center> },
+        { value: "dark", label: <Center><Moon size={16} /></Center> },
       ]}
       value={colorScheme}
       onChange={change}

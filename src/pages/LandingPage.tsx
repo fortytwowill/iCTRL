@@ -83,9 +83,9 @@ export default function LandingPage() {
             </Group>
 
             <Group gap="md" visibleFrom="md">
-              <Anchor href="#features" underline="never" c="dimmed" fw={500}>{t("landing.navFeatures")}</Anchor>
-              <Anchor href="#faq" underline="never" c="dimmed" fw={500}>{t("landing.navFaq")}</Anchor>
-              <Anchor href="https://github.com/fortytwowill/iCTRL" target="_blank" rel="noreferrer" underline="never" c="dimmed" fw={500}>GitHub</Anchor>
+              <Anchor href="#features" underline="hover" c="dimmed" fw={500}>{t("landing.navFeatures")}</Anchor>
+              <Anchor href="#faq" underline="hover" c="dimmed" fw={500}>{t("landing.navFaq")}</Anchor>
+              <Anchor href="https://github.com/fortytwowill/iCTRL" target="_blank" rel="noreferrer" underline="hover" c="dimmed" fw={500}>GitHub</Anchor>
             </Group>
 
             <Group gap="xs">
@@ -125,13 +125,13 @@ export default function LandingPage() {
             </Flex>
 
             <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm">{t("landing.navigationLabel")}</Text>
-            <Anchor href="#features" onClick={() => setMobileMenuOpen(false)} underline="never" c="dimmed" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>{t("landing.navFeatures")}</Anchor>
-            <Anchor href="#faq" onClick={() => setMobileMenuOpen(false)} underline="never" c="dimmed" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>{t("landing.navFaq")}</Anchor>
+            <Anchor href="#features" onClick={() => setMobileMenuOpen(false)} underline="hover" c="dimmed" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>{t("landing.navFeatures")}</Anchor>
+            <Anchor href="#faq" onClick={() => setMobileMenuOpen(false)} underline="hover" c="dimmed" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>{t("landing.navFaq")}</Anchor>
 
             <Divider my="xs" />
             <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm">{t("landing.accountLabel")}</Text>
-            <Anchor component={Link} to={buildLoginHref({ mode: "signin" })} onClick={() => setMobileMenuOpen(false)} underline="never" c="dimmed" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>{t("common.signIn")}</Anchor>
-            <Anchor component={Link} to={buildLoginHref({ mode: "signup" })} onClick={() => setMobileMenuOpen(false)} underline="never" c="var(--mantine-color-primary-filled)" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>{t("landing.selfHostFree")}</Anchor>
+            <Anchor component={Link} to={buildLoginHref({ mode: "signin" })} onClick={() => setMobileMenuOpen(false)} underline="hover" c="dimmed" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>{t("common.signIn")}</Anchor>
+            <Anchor component={Link} to={buildLoginHref({ mode: "signup" })} onClick={() => setMobileMenuOpen(false)} underline="hover" c="var(--mantine-color-primary-filled)" fw={500} py={8} px="sm" style={{ borderRadius: "var(--mantine-radius-md)" }}>{t("landing.selfHostFree")}</Anchor>
           </Stack>
         </Drawer>
       </header>
@@ -274,11 +274,11 @@ export default function LandingPage() {
           <Flex direction={{ base: "column", md: "row" }} justify="space-between" align="center" gap="md">
             <Group gap="md">
               <Text size="sm" c="dimmed">{t("landing.footerCopyright")}</Text>
-              <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>{t("common.terms")}</Anchor>
+              <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" underline="hover" style={{ display: "inline-block", paddingBlock: 2 }}>{t("common.terms")}</Anchor>
               <span aria-hidden="true">&middot;</span>
-              <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>{t("common.privacy")}</Anchor>
+              <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" underline="hover" style={{ display: "inline-block", paddingBlock: 2 }}>{t("common.privacy")}</Anchor>
               <span aria-hidden="true">&middot;</span>
-              <Anchor href="mailto:contact@capyco.ca" size="sm" c="dimmed" underline="never" style={{ display: "inline-block", paddingBlock: 2 }}>{t("common.contact")}</Anchor>
+              <Anchor href="mailto:contact@capyco.ca" size="sm" c="dimmed" underline="hover" style={{ display: "inline-block", paddingBlock: 2 }}>{t("common.contact")}</Anchor>
             </Group>
             <Group gap="xs">
               <ActionIcon component="a" href="https://github.com/fortytwowill/iCTRL" target="_blank" rel="noreferrer" variant="subtle" aria-label="GitHub">

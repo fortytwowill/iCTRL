@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
-import { de, fr } from "date-fns/locale";
+import { frCA } from "date-fns/locale";
 import { Package, Pencil, User, FolderKanban } from "lucide-react";
 import { Badge, Button, Card, Group, Stack, Text } from "@mantine/core";
 import type { TransactionLog } from "@/types/inventory";
@@ -27,7 +27,7 @@ interface LogCardProps {
 
 export function LogCard({ log, tone, icon, badges, userFallback, projectFallback, onEdit }: LogCardProps) {
   const { t, i18n } = useTranslation();
-  const dateLocale = i18n.language.startsWith("fr") ? fr : i18n.language.startsWith("de") ? de : undefined;
+  const dateLocale = i18n.language.startsWith("fr") ? frCA : undefined;
   const projectName = log.projects?.project_name || projectFallback;
   return (
     <Card withBorder padding="md" className={motionClasses.hoverCard}>
