@@ -43,7 +43,14 @@ export function BugReportDialog({ open, onClose }: BugReportDialogProps) {
  body: formData,
  });
 
- if (!res.ok) throw new Error(t("misc.failedToSubmitReport"));
+ // Surface the server's own reason (e.g. screenshot too large or not an
+ // image) instead of a generic retry-later; fall back when unparseable.
+ if (!res.ok) {
+ const data = await res.json().catch(() => null);
+ throw new Error(
+ typeof data?.error === "string" ? data.error : t("misc.failedToSubmitReport"),
+ );
+ }
 
  notifications.show({
  title: t("misc.reportSubmittedTitle"),
@@ -57,7 +64,7 @@ export function BugReportDialog({ open, onClose }: BugReportDialogProps) {
  } catch (error) {
  notifications.show({
  title: t("misc.submissionFailedTitle"),
- message: t("misc.submissionFailedMessage"),
+ message: error instanceof Error ? error.message : t("misc.submissionFailedMessage"),
  color: "red",
  });
  } finally {
