@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { format, parseISO, setMonth, setYear } from 'date-fns';
-import { de, fr } from 'date-fns/locale';
+import { frCA } from 'date-fns/locale';
 import { CalendarIcon } from 'lucide-react';
 
  import { Button, Select, Modal, TextInput, Stack, Group, Text, VisuallyHidden } from '@mantine/core';
@@ -39,7 +39,7 @@ export function LogPeriodPicker({
   onRetry,
 }: LogPeriodPickerProps) {
   const { t, i18n } = useTranslation();
-  const dateLocale = i18n.language.startsWith('fr') ? fr : i18n.language.startsWith('de') ? de : undefined;
+  const dateLocale = i18n.language.startsWith('fr') ? frCA : undefined;
   const formatDayRange = (startDate: string, endDate: string) => {
     const start = format(parseISO(startDate), 'MMM d, yyyy', { locale: dateLocale });
     if (startDate === endDate) return start;
