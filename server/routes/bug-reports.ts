@@ -16,12 +16,22 @@ const DERIVED_TITLE_LENGTH = 80;
 const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 const screenshotUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_SCREENSHOT_BYTES, files: 1 },
+  // fieldSize/fields/parts bound the non-file parts too: multer defaults
+  // (1 MiB per field, unlimited count) let one request buffer tens of MB
+  // of text fields that are only sliced after parsing. The legitimate
+  // form sends three short text fields (title, description, pageUrl).
+  limits: {
+    fileSize: MAX_SCREENSHOT_BYTES,
+    files: 1,
+    fieldSize: 64 * 1024,
+    fields: 10,
+    parts: 12,
+  },
 });
 
 /** Identify an image by magic bytes; the multipart mimetype header is client-supplied and never trusted. */
 function sniffScreenshotMime(buf: Buffer): string | null {
-  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 && buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a) return "image/png";
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
   if (buf.length >= 6 && (buf.toString("ascii", 0, 6) === "GIF87a" || buf.toString("ascii", 0, 6) === "GIF89a")) return "image/gif";
   if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") return "image/webp";
@@ -33,6 +43,13 @@ const parseScreenshot: RequestHandler = (req, res, next) => {
     if (!err) return next();
     if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
       res.status(413).json({ error: "Screenshot must be 5 MB or smaller" });
+    } else if (
+      err instanceof multer.MulterError &&
+      (err.code === "LIMIT_FIELD_VALUE" ||
+        err.code === "LIMIT_FIELD_COUNT" ||
+        err.code === "LIMIT_PART_COUNT")
+    ) {
+      res.status(413).json({ error: "Bug report is too large" });
     } else {
       res.status(400).json({ error: "Invalid screenshot upload" });
     }

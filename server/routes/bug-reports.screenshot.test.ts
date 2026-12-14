@@ -146,4 +146,18 @@ describe("POST /api/bug-reports screenshot", () => {
     });
     expect(inserted).toHaveLength(0);
   });
+
+  it("rejects an oversized text field with 413 and inserts nothing", async () => {
+    const formData = new FormData();
+    formData.set("description", "x".repeat(70 * 1024));
+    formData.set("pageUrl", "http://127.0.0.1:5173/items");
+
+    const response = await fetch(url(), { method: "POST", body: formData });
+
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toEqual({
+      error: "Bug report is too large",
+    });
+    expect(inserted).toHaveLength(0);
+  });
 });
