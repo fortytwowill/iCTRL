@@ -4,6 +4,7 @@ import { db } from "../db/index.js";
 import { bugReports } from "../db/schema.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
 import { sendRouteError } from "../lib/route-errors.js";
+import { eq, sql } from "drizzle-orm";
 
 const router = Router();
 
@@ -14,6 +15,11 @@ const MAX_PAGE_URL_LENGTH = 2000;
 const DERIVED_TITLE_LENGTH = 80;
 
 const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
+/** Total screenshot bytes (raw file bytes; stored base64 is ~4/3x) one
+ *  account may store (issue #69). Keyed by user so it holds without an
+ *  organisation; DB-backed sum under a per-user advisory lock so it holds
+ *  across instances and concurrent requests. */
+const MAX_SCREENSHOT_BYTES_PER_USER = 50 * 1024 * 1024;
 const screenshotUpload = multer({
   storage: multer.memoryStorage(),
   // fieldSize/fields/parts bound the non-file parts too: multer defaults
@@ -88,27 +94,56 @@ router.post("/", requireAuth, parseScreenshot, async (req: AuthRequest, res) => 
       screenshotSize = req.file.buffer.length;
     }
 
-    const [created] = await db
-      .insert(bugReports)
-      .values({
-        id: crypto.randomUUID(),
-        organizationId: req.organizationId ?? null,
-        userId: req.userId!,
-        title: resolvedTitle,
-        description: trimmedDescription,
-        pageUrl:
-          typeof pageUrl === "string" && pageUrl.trim()
-            ? pageUrl.trim().slice(0, MAX_PAGE_URL_LENGTH)
-            : null,
-        screenshotMime,
-        screenshotData,
-        screenshotSize,
-      })
-      .returning({
-        id: bugReports.id,
-        title: bugReports.title,
-        created_at: bugReports.createdAt,
-      });
+    const reportValues = {
+      id: crypto.randomUUID(),
+      organizationId: req.organizationId ?? null,
+      userId: req.userId!,
+      title: resolvedTitle,
+      description: trimmedDescription,
+      pageUrl:
+        typeof pageUrl === "string" && pageUrl.trim()
+          ? pageUrl.trim().slice(0, MAX_PAGE_URL_LENGTH)
+          : null,
+      screenshotMime,
+      screenshotData,
+      screenshotSize,
+    };
+    const returning = {
+      id: bugReports.id,
+      title: bugReports.title,
+      created_at: bugReports.createdAt,
+    };
+
+    // With a screenshot, sum+insert run under a per-user advisory lock so
+    // concurrent uploads cannot all read the same pre-insert total and
+    // overshoot the quota. The sum counts NULL-size legacy rows by their
+    // base64 data length instead of 0.
+    const created = req.file
+      ? await db.transaction(async (tx) => {
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtext(${req.userId!}))`,
+          );
+          const [{ total }] = await tx
+            .select({
+              total: sql<number>`coalesce(sum(coalesce(${bugReports.screenshotSize}, length(${bugReports.screenshotData}) * 3 / 4)), 0)`,
+            })
+            .from(bugReports)
+            .where(eq(bugReports.userId, req.userId!));
+          if (Number(total) + screenshotSize! > MAX_SCREENSHOT_BYTES_PER_USER) {
+            return null;
+          }
+          const [row] = await tx
+            .insert(bugReports)
+            .values(reportValues)
+            .returning(returning);
+          return row;
+        })
+      : (await db.insert(bugReports).values(reportValues).returning(returning))[0];
+
+    if (!created) {
+      res.status(429).json({ error: "Screenshot storage quota exceeded" });
+      return;
+    }
 
     res.status(201).json({ success: true, bug_report: created });
   } catch (error) {

@@ -12,24 +12,49 @@ import type { Server } from "node:http";
  */
 
 const inserted: Record<string, unknown>[] = [];
+let quotaUsed = 0;
 
-vi.mock("../db/index.js", () => ({
-  db: {
-    insert: () => ({
-      values: (v: Record<string, unknown>) => {
-        inserted.push(v);
-        return {
-          returning: async () => [
-            { id: v.id, title: v.title, created_at: new Date(0).toISOString() },
-          ],
-        };
-      },
+vi.mock("../db/index.js", () => {
+  const makeInsert = () => ({
+    values: (v: Record<string, unknown>) => {
+      inserted.push(v);
+      return {
+        returning: async () => [
+          { id: v.id, title: v.title, created_at: new Date(0).toISOString() },
+        ],
+      };
+    },
+  });
+  const makeSelect = () => ({
+    from: () => ({
+      where: async () => [{ total: quotaUsed }],
     }),
-  },
-}));
+  });
+  const tx = { execute: async () => [], select: makeSelect, insert: makeInsert };
+  return {
+    db: {
+      select: makeSelect,
+      insert: makeInsert,
+      transaction: async (
+        cb: (client: {
+          execute: () => Promise<unknown>;
+          select: typeof makeSelect;
+          insert: typeof makeInsert;
+        }) => unknown,
+      ) => cb(tx),
+    },
+  };
+});
 
 vi.mock("../db/schema.js", () => ({
-  bugReports: { id: "id", title: "title", createdAt: "created_at" },
+  bugReports: {
+    id: "id",
+    title: "title",
+    createdAt: "created_at",
+    userId: "user_id",
+    screenshotSize: "screenshot_size",
+    screenshotData: "screenshot_data",
+  },
 }));
 
 vi.mock("../lib/auth-middleware.js", () => ({
@@ -60,6 +85,7 @@ describe("POST /api/bug-reports screenshot", () => {
   beforeEach(async () => {
     vi.resetModules();
     inserted.length = 0;
+    quotaUsed = 0;
     ({ server, port } = await startServer());
   });
 
@@ -159,5 +185,43 @@ describe("POST /api/bug-reports screenshot", () => {
       error: "Bug report is too large",
     });
     expect(inserted).toHaveLength(0);
+  });
+
+  it("rejects a screenshot that would exceed the per-user storage quota", async () => {
+    quotaUsed = 50 * 1024 * 1024 - 10;
+    const pngBytes = Buffer.concat([PNG_SIGNATURE, Buffer.alloc(64, 0x61)]);
+    const formData = new FormData();
+    formData.set("description", "Over quota");
+    formData.set(
+      "screenshot",
+      new Blob([pngBytes], { type: "image/png" }),
+      "screenshot.png",
+    );
+
+    const response = await fetch(url(), { method: "POST", body: formData });
+
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toEqual({
+      error: "Screenshot storage quota exceeded",
+    });
+    expect(inserted).toHaveLength(0);
+  });
+
+  it("accepts a screenshot that exactly fills the remaining quota", async () => {
+    const pngBytes = Buffer.concat([PNG_SIGNATURE, Buffer.alloc(64, 0x61)]);
+    quotaUsed = 50 * 1024 * 1024 - pngBytes.length;
+    const formData = new FormData();
+    formData.set("description", "Exactly at quota");
+    formData.set(
+      "screenshot",
+      new Blob([pngBytes], { type: "image/png" }),
+      "screenshot.png",
+    );
+
+    const response = await fetch(url(), { method: "POST", body: formData });
+
+    expect(response.status).toBe(201);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0].screenshotSize).toBe(pngBytes.length);
   });
 });
