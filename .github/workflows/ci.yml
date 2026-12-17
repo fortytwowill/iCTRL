@@ -29,6 +29,10 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Audit Bun dependencies (HIGH/CRITICAL)
+        if: ${{ !cancelled() }}
+        run: bun audit --audit-level=high
+
       # Each step runs even if an earlier one failed, so a single CI run
       # reports every problem rather than only the first.
       - name: Typecheck (frontend)
