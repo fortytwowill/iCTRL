@@ -50,6 +50,20 @@
       "when": 1797217995807,
       "tag": "0006_cute_slipstream",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797541887232,
+      "tag": "0007_nosy_redwing",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797543045953,
+      "tag": "0008_rapid_angel",
+      "breakpoints": true
     }
   ]
 }

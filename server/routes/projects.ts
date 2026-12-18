@@ -5,9 +5,12 @@ import { db } from "../db/index.js";
 import { projects } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
+import { isUniqueViolation } from "../lib/unique-violation.js";
 import { sendRouteError } from "../lib/route-errors.js";
 
 const router = orgRouter();
+
+const DUPLICATE_NAME_MESSAGE = "A project with that name already exists";
 
 // The client reads these fields verbatim off the JSON (src/types/inventory.ts),
 // so every select aliases drizzle's camelCase columns back to snake_case.
@@ -55,6 +58,10 @@ router.post("/", async (req: AuthRequest, res: Response) => {
       .returning(projectColumns);
     res.status(201).json(created);
   } catch (error) {
+    if (isUniqueViolation(error, "projects_org_name_idx")) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
+      return;
+    }
     sendRouteError(res, error, "POST /api/projects", "Failed to create project");
   }
 });
@@ -91,6 +98,10 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
     }
     res.json(updated);
   } catch (error) {
+    if (isUniqueViolation(error, "projects_org_name_idx")) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
+      return;
+    }
     sendRouteError(res, error, "PATCH /api/projects/:id", "Failed to update project");
   }
 });

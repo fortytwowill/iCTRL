@@ -8,7 +8,7 @@ Every variable iCTRL reads. `.env.example` is the authoritative template; copy i
 | ---------- | --------- |
 | `DATABASE_URL` | PostgreSQL connection string, e.g. `postgresql://user:password@localhost:5432/ictl`. Used by the server at runtime and by Drizzle Kit for migrations. |
 | `BETTER_AUTH_SECRET` | Signs sessions. Generate with `openssl rand -base64 32`. Unique per environment. Leaking it allows session forgery, so rotate it if it is ever exposed. |
-| `BETTER_AUTH_URL` | The application's own public origin, e.g. `http://localhost:3000` in development. Always a trusted origin. |
+| `BETTER_AUTH_URL` | The application's own public origin, e.g. `http://localhost:3101` in development. Always a trusted origin. |
 
 ## Email
 
@@ -28,9 +28,12 @@ Account mail — password reset and magic-link sign-in — uses the deployment's
 | ---------- | --------- | --------- |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | — | Comma-separated extra origins allowed to call the auth API, e.g. the Vite dev server on `http://localhost:8080`. `BETTER_AUTH_URL` is trusted automatically. |
 | `APP_URL` | the Vite dev server outside production, `BETTER_AUTH_URL` in production | The web application's own public origin. Emailed links send the browser here once the API has done its part: invitation accept links, and the magic-link callback. Set it whenever the web app and the API are on different origins, as they are in development (web `http://localhost:8080`, API `http://localhost:3101`). In a single-origin production deployment Express serves the built app from the API's origin, so the default is already right. The value is trusted as an auth origin, because `magic-link/verify` runs an origin check on the callback it redirects to. |
-| `PORT` | `3000` | Port the Express server listens on. |
+| `PORT` | `3101` | Port the Express server listens on. |
 | `NODE_ENV` | `development` | Set to `production` in production; the server then serves the built `dist/`. |
 | `TWILIO_API_BASE_URL` | `https://api.twilio.com` | Operator-only override of the Twilio API base URL, for tests or an outbound proxy. Twilio credentials themselves are entered per organisation under Configurations, not here. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | — | OTLP endpoint for OpenTelemetry tracing (`server/lib/tracing.ts`); tracing stays off when unset. |
+| `VITE_WEB_PORT` | `8080` | Development only: Vite dev server port used by `bun run dev`. |
+| `VITE_API_PROXY_TARGET` | `http://localhost:3101` | Development only: Vite dev proxy target for `/api`. |
 
 ## Compose file only
 
@@ -41,6 +44,9 @@ Read by `compose.yaml`, not by the application.
 | `POSTGRES_USER` | none — required | Database user. Compose fails fast if unset. |
 | `POSTGRES_PASSWORD` | none — required | Database password. Compose fails fast if unset. |
 | `POSTGRES_DB` | `ictl` | Database name. |
+| `APP_PORT` | `3101` | Host port for `app`, passed to the server as `PORT`. |
+| `MAILPIT_SMTP_PORT` | `1025` | Host SMTP port for Mailpit, bound to `127.0.0.1`. |
+| `MAILPIT_UI_PORT` | `8025` | Host web UI port for Mailpit, bound to `127.0.0.1`. |
 | `POSTGRES_PORT` | `5433` | Host port for the database, chosen to avoid clashing with a local Postgres on 5432. |
 
 ## Removed

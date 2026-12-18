@@ -289,9 +289,9 @@ describe("the item routes", () => {
     });
 
     expect(response.status).toBe(200);
-    // The opening row goes with the item: left behind, it would be inherited
-    // by the next item to take that code.
-    expect(deletes).toEqual(["item", "logs"]);
+    // The opening row goes first so the ledger foreign key permits the item
+    // delete, and is not inherited by the next item to take that code.
+    expect(deletes).toEqual(["logs", "item"]);
   });
 
   it("still refuses an item with real movement", async () => {

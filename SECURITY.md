@@ -25,6 +25,8 @@ These are the deployment mistakes most likely to matter:
 
 Authorization lives on the server, not in the client routes. Every list and write endpoint passes through `server/lib/auth-surface-guard.ts`, `server/lib/org-write-guard.ts`, `server/lib/org-roles.ts` and `server/src/auth/access-control.ts`. Client-side guards such as `ProtectedRoute` are a convenience and are not a security boundary.
 
+Database constraints backstop tenant scoping: composite organisation foreign keys on items and the transaction ledger, org-scoped unique indexes, pending-invitation uniqueness per organisation/address, and the session active-organisation foreign key. Unique conflicts are mapped to defined 400/409 responses. `auth-surface-guard.ts` blocks Better Auth's reimplemented organisation routes; the app owns `/api/auth/organization/create` and invitation acceptance in `server/routes/auth.ts`.
+
 If you add an API route, route it through those guards and add a test for the denied case, not only the allowed one.
 
 ## Supported versions

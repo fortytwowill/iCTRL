@@ -32,6 +32,7 @@ const ProfileSettings = lazy(() => import("./pages/ProfileSettings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const UserManagement = lazy(() => import("@/components/UserManagement"));
 const AcceptInvitation = lazy(() => import("@/components/auth/AcceptInvitation"));
+const CreateOrganization = lazy(() => import("./pages/CreateOrganization"));
 
 /**
  * There is no QueryClientProvider anywhere else in the tree, so until the
@@ -109,6 +110,7 @@ const App = () => (
             nothing. Public on purpose — the invited person may not have an
             account yet, and AcceptInvitation authenticates in place. */}
         <Route path="/accept-invitation" element={<AcceptInvitation />} />
+        <Route path="/create-organization" element={<CreateOrganization />} />
         <Route path="/legal/terms" element={<LegalTerms />} />
         <Route path="/legal/privacy" element={<LegalPrivacy />} />
         {/* /loading was a public route rendering a spinner for ever, with no

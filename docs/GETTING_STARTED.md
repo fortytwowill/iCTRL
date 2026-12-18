@@ -55,7 +55,7 @@ bun run db:migrate    # apply it
 bun run db:seed
 ```
 
-Writes the category list (`Adapters, Cables, Consumables, Docks, Peripherals, Storage`) into every organisation. The dashboard's Category filter reads the `categories` table rather than the free-text category on items, so a migrated database with no rows there offers nothing but "All Categories". Safe to re-run: existing names are left alone. Run it after `db:migrate` and after at least one sign-in has created an organisation.
+Writes the category list (`Adapters, Cables, Consumables, Docks, Peripherals, Storage`) into every organisation. The dashboard's Category filter reads the `categories` table rather than the free-text category on items, so a migrated database with no rows there offers nothing but "All Categories". Safe to re-run: existing names are left alone. Run it after `db:migrate` and after at least one organisation exists — the first sign-in at `http://localhost:8080` opens the create-organisation form, which calls `POST /api/auth/organization/create` (the visual audit seeds one through the same API).
 
 ## Run
 

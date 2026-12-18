@@ -30,7 +30,7 @@ browser ──► Express 5 (server/)
 
 | Path | Router |
 | ------ | -------- |
-| `/api/auth` | better-auth, plus `blockReimplementedAuthRoutes` |
+| `/api/auth` | better-auth, app routes in `server/routes/auth.ts` (`/me`, `/invitations/accept`, `/organization/create`), plus `blockReimplementedAuthRoutes` |
 | `/api/inventory` | inventory items and transactions |
 | `/api/categories` | categories |
 | `/api/locations` | locations |
@@ -51,13 +51,14 @@ Authorization is a shared layer rather than per-handler checks. Every list and w
 - `server/lib/trusted-origins.ts` — resolves `BETTER_AUTH_TRUSTED_ORIGINS`.
 - `server/src/auth/access-control.ts` — access-control decisions.
 
-Each has unit tests beside it. Invitation acceptance rejects any role that is not assignable rather than trusting the role carried on the invitation.
+Each has unit tests beside it. `auth-surface-guard.ts` blocks Better Auth organisation routes whose behaviour the app owns. Invitation acceptance locks the pending invitation row with `FOR UPDATE` before creating membership, so a concurrent second accept returns the same 404 as a sequential retry. `POST /api/auth/organization/create` creates the organisation and its `master_admin` membership in one transaction, maps a concurrent `organization_slug_unique` conflict to 400 `ORGANIZATION_ALREADY_EXISTS`, and sets the active organisation via `auth.api.setActiveOrganization` unless `keepCurrentActiveOrganization` is requested. Invitation acceptance rejects any role that is not assignable rather than trusting the role carried on the invitation.
 
 ## Data
 
 - PostgreSQL, accessed through Drizzle ORM.
 - `server/db/schema.ts` is built on `drizzle-orm/pg-core`; `server/db/index.ts` connects with `postgres-js`.
 - Migrations live in `server/drizzle/`, generated and applied by Drizzle Kit (`drizzle.config.ts`).
+- Tenant-scoping constraints backstop the API guards: composite `(organization_id, ...)` FKs for item vendor/location and ledger project plus `transaction_logs.item_code` to `items`, org-scoped unique indexes for lookup names/item codes/settings keys, pending-invitation partial unique index on `(organization_id, lower(email))`, and `session.active_organization_id` FK with `ON DELETE SET NULL` (migrations `0007`–`0008`).
 
 ## Email
 

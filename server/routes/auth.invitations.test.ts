@@ -19,11 +19,14 @@ import type { Server } from "node:http";
 const selectInvitation = vi.fn();
 const insertedMembers: unknown[] = [];
 const invitationUpdates: unknown[] = [];
+let txLockFound = true;
+let txSelectCount = 0;
 
 function chain(result: unknown) {
   const thenable = {
     from: () => thenable,
     where: () => thenable,
+    for: () => thenable,
     limit: async () => result,
     then: (resolve: (v: unknown) => void) => resolve(result),
   };
@@ -33,9 +36,12 @@ function chain(result: unknown) {
 vi.mock("../db/index.js", () => ({
   db: {
     select: () => chain(selectInvitation()),
-    transaction: async (run: (tx: unknown) => Promise<void>) => {
+    transaction: async (run: (tx: unknown) => Promise<unknown>) => {
       const tx = {
-        select: () => chain([]),
+        select: () => {
+          txSelectCount += 1;
+          return chain(txSelectCount === 1 && txLockFound ? [{ id: "locked-invitation" }] : []);
+        },
         insert: () => ({
           values: async (v: unknown) => {
             insertedMembers.push(v);
@@ -49,7 +55,7 @@ vi.mock("../db/index.js", () => ({
           }),
         }),
       };
-      await run(tx);
+      return run(tx);
     },
   },
 }));
@@ -115,6 +121,8 @@ describe("POST /api/auth/invitations/accept", () => {
     vi.resetModules();
     insertedMembers.length = 0;
     invitationUpdates.length = 0;
+    txLockFound = true;
+    txSelectCount = 0;
     setActiveOrganization.mockClear();
     selectInvitation.mockReset();
     selectInvitation.mockReturnValue([PENDING_INVITE]);
@@ -150,6 +158,18 @@ describe("POST /api/auth/invitations/accept", () => {
     // Without this the new member holds a session with no active organisation
     // and every org-scoped route answers 403 immediately after accepting.
     expect(setActiveOrganization).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 404 when a concurrent accept already consumed the invitation", async () => {
+    selectInvitation.mockReturnValue([{ ...PENDING_INVITE, email: "attacker@example.com" }]);
+    txLockFound = false;
+
+    const response = await accept(port);
+
+    expect(response.status).toBe(404);
+    expect(insertedMembers).toHaveLength(0);
+    expect(invitationUpdates).toHaveLength(0);
+    expect(setActiveOrganization).not.toHaveBeenCalled();
   });
 
   it("refuses an expired invitation even when the email matches", async () => {
@@ -193,6 +213,8 @@ describe("POST /api/auth/invitations/accept role validation", () => {
     vi.resetModules();
     insertedMembers.length = 0;
     invitationUpdates.length = 0;
+    txLockFound = true;
+    txSelectCount = 0;
     setActiveOrganization.mockClear();
     selectInvitation.mockReset();
     ({ server, port } = await startServer());

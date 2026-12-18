@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { LoadingScreen } from "@/components/common/LoadingScreen";
+import { SessionLoadError } from "@/components/SessionLoadError";
 
 interface ProtectedRouteProps {
  children: React.ReactNode;
@@ -10,23 +11,31 @@ interface RoleRouteProps {
  children: React.ReactNode;
 }
 
-export function ProtectedRoute({ children }: ProtectedRouteProps) {
- const { user, isLoading, requiresInvitationCompletion, pendingInvitationToken } = useAuth();
- const location = useLocation();
+ export function ProtectedRoute({ children }: ProtectedRouteProps) {
+  const { user, isLoading, requiresInvitationCompletion, pendingInvitationToken, currentOrgUser, sessionLoadFailed } = useAuth();
+  const location = useLocation();
 
- if (isLoading) {
- return <LoadingScreen />;
- }
+  if (isLoading) {
+    return <LoadingScreen />;
+  }
 
- if (!user) {
- return <Navigate to="/login" state={{ from: location }} replace />;
- }
+  if (!user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (sessionLoadFailed) {
+    return <SessionLoadError />;
+  }
 
  if (requiresInvitationCompletion && location.pathname !== "/accept-invitation") {
  const redirectSearch = pendingInvitationToken
- ? `?token=${encodeURIComponent(pendingInvitationToken)}`
- : "";
+  ? `?token=${encodeURIComponent(pendingInvitationToken)}`
+  : "";
  return <Navigate to={`/accept-invitation${redirectSearch}`} replace />;
+ }
+
+ if (!currentOrgUser) {
+ return <Navigate to="/create-organization" replace />;
  }
 
  return <>{children}</>;
@@ -42,6 +51,10 @@ function RoleRoute({ requires, children }: RoleRouteProps & { requires: "isAdmin
 
   if (!auth.user) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (auth.sessionLoadFailed) {
+    return <SessionLoadError />;
   }
 
   if (!auth[requires]) {

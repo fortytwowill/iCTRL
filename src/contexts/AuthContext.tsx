@@ -92,11 +92,14 @@ export interface AuthContextType {
  currentOrg: any | null;
  currentOrgUser: OrganizationUser | null;
  isLoading: boolean;
+ sessionLoadFailed: boolean;
+ retrySession: () => Promise<void>;
  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
  signUp: (email: string, password: string, name: string) => Promise<{ error: Error | null }>;
  signOut: () => Promise<void>;
  updateProfile: (updates: Partial<Profile>) => Promise<{ error: Error | null }>;
  acceptInvitation: (token: string) => Promise<{ error: Error | null }>;
+ createOrganization: (name: string, slug: string) => Promise<{ error: Error | null }>;
  canWrite: boolean;
  isReadOnly: boolean;
  isAdmin: boolean;
@@ -218,6 +221,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  const [currentOrg, setCurrentOrg] = useState<any | null>(null);
  const [currentOrgUser, setCurrentOrgUser] = useState<OrganizationUser | null>(null);
  const [isLoading, setIsLoading] = useState(true);
+ const [sessionLoadFailed, setSessionLoadFailed] = useState(false);
 
  const loadSession = useCallback(async () => {
  try {
@@ -225,21 +229,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  if (data?.session) {
  setSession(data.session);
  setUser(data.user);
- try {
- const me = await api.auth.me();
- setProfile(toProfile(me.user));
- setCurrentOrg(me.organization ?? null);
- setCurrentOrgUser(toOrganizationUser(me.membership));
- } catch (e) {
- console.error("Failed to fetch user details", e);
- }
- } else {
- setSession(null);
- setUser(null);
- setProfile(null);
- setCurrentOrg(null);
- setCurrentOrgUser(null);
- }
+   try {
+    const me = await api.auth.me();
+    setProfile(toProfile(me.user));
+    setCurrentOrg(me.organization ?? null);
+    setCurrentOrgUser(toOrganizationUser(me.membership));
+    setSessionLoadFailed(false);
+   } catch (e) {
+    console.error("Failed to fetch user details", e);
+    setSessionLoadFailed(true);
+   }
+  } else {
+   setSession(null);
+   setUser(null);
+   setProfile(null);
+   setCurrentOrg(null);
+   setCurrentOrgUser(null);
+   setSessionLoadFailed(false);
+  }
  } catch (e) {
  console.error("Failed to load session", e);
  } finally {
@@ -247,9 +254,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  }
  }, []);
 
- useEffect(() => {
- loadSession();
- }, [loadSession]);
+  useEffect(() => {
+   loadSession();
+  }, [loadSession]);
+
+  const retrySession = useCallback(async () => {
+   setIsLoading(true);
+   await loadSession();
+  }, [loadSession]);
 
  /**
   * better-auth answers refused credentials with an `error` object rather than
@@ -288,9 +300,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  await authClient.signOut({});
  setUser(null);
  setSession(null);
- setProfile(null);
- setCurrentOrg(null);
- setCurrentOrgUser(null);
+  setProfile(null);
+  setCurrentOrg(null);
+  setCurrentOrgUser(null);
+  setSessionLoadFailed(false);
  }, []);
 
  const updateProfile = useCallback(async (updates: Partial<Profile>) => {
@@ -334,18 +347,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
  const acceptInvitation = useCallback(async (token: string) => {
  try {
- await api.auth.acceptInvitation(token);
- // Drop the stored id before reloading: the membership now exists, and a
- // leftover token would keep requiresInvitationCompletion true and bounce
- // the user straight back to the accept screen.
- clearPendingInvitationToken();
- setPendingInvitationToken(null);
- await loadSession();
- return { error: null };
+  await api.auth.acceptInvitation(token);
+  // Drop the stored id before reloading: the membership now exists, and a
+  // leftover token would keep requiresInvitationCompletion true and bounce
+  // the user straight back to the accept screen.
+  clearPendingInvitationToken();
+  setPendingInvitationToken(null);
+  await loadSession();
+  return { error: null };
  } catch (e: any) {
- return { error: e };
+  return { error: e };
  }
  }, [loadSession]);
+
+ const createOrganization = useCallback(
+ async (name: string, slug: string) => {
+  try {
+   await api.auth.createOrganization({ name, slug });
+   await loadSession();
+   return { error: null };
+  } catch (e: unknown) {
+   return { error: e instanceof Error ? e : new Error(String(e)) };
+  }
+ },
+ [loadSession],
+ );
 
  const fetchOrganizationUsers = useCallback(async (): Promise<OrganizationMember[]> => {
  try {
@@ -431,15 +457,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  user,
  session,
  profile,
- currentOrg,
- currentOrgUser,
- isLoading,
+  currentOrg,
+  currentOrgUser,
+  isLoading,
+  sessionLoadFailed,
+  retrySession,
  signIn,
  signUp,
- signOut,
- updateProfile,
- acceptInvitation,
- canWrite,
+  signOut,
+  updateProfile,
+  acceptInvitation,
+  createOrganization,
+  canWrite,
  isReadOnly,
  isAdmin,
  organizationName,

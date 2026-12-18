@@ -3,9 +3,10 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { invitation, member, organization, user as userTable } from '../db/schema.js';
 import { requireAuth, type AuthRequest } from '../lib/auth-middleware.js';
-import { isAssignableOrgRole } from '../lib/org-roles.js';
+import { isAssignableOrgRole, ORG_CREATOR_ROLE } from '../lib/org-roles.js';
 import { auth } from '../src/auth/index.js';
 import { logError } from '../lib/error-reporting.js';
+import { isUniqueViolation } from '../lib/unique-violation.js';
 import { z } from 'zod';
 
 const router = Router();
@@ -332,7 +333,19 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
 
     // Joining and marking the invitation used must not come apart: a membership
     // without a consumed invitation lets the same link be redeemed again.
-    await db.transaction(async (tx) => {
+    // The row lock serialises concurrent accepts of the same invitation: the
+    // second request waits, then finds no pending row and gets the same 404 as
+    // a sequential retry instead of a unique-constraint 500.
+    const accepted = await db.transaction(async (tx) => {
+      const [locked] = await tx
+        .select({ id: invitation.id })
+        .from(invitation)
+        .where(and(eq(invitation.id, invitationId), eq(invitation.status, 'pending')))
+        .for('update')
+        .limit(1);
+
+      if (!locked) return false;
+
       const [existing] = await tx
         .select({ id: member.id })
         .from(member)
@@ -354,8 +367,13 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
       await tx
         .update(invitation)
         .set({ status: 'accepted' })
-        .where(eq(invitation.id, invitationId));
+        .where(and(eq(invitation.id, invitationId), eq(invitation.status, 'pending')));
+      return true;
     });
+
+    if (!accepted) {
+      return res.status(404).json({ error: 'Invitation not found or already processed' });
+    }
 
     // Joining is not enough: the session still has no active organisation, so
     // every org-scoped route answers 403 and the app looks broken to someone
@@ -374,6 +392,117 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
     res.json({ success: true, message: 'Invitation accepted', organizationId: invite.organizationId });
   } catch (error) {
     sendRouteError(res, error, "POST /api/auth/invitations/accept", "Failed to accept invitation");
+  }
+});
+
+// Lowercase letters, digits and inner hyphens, 1-64 characters.
+const ORGANIZATION_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
+
+// POST /api/auth/organization/create
+//
+// Owns the endpoint so a concurrent duplicate slug answers 400 instead of
+// letting the organization_slug_unique violation escape Better Auth as a 500.
+// Better Auth's own route is blocked in auth-surface-guard.ts.
+router.post('/organization/create', express.json(), requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const body = req.body ?? {};
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
+    if (!name || !slug) {
+      return res.status(400).json({
+        code: 'INVALID_ORGANIZATION',
+        message: 'Organization name and slug are required',
+      });
+    }
+    if (!ORGANIZATION_SLUG_PATTERN.test(slug)) {
+      return res.status(400).json({
+        code: 'INVALID_ORGANIZATION',
+        message: 'Organization slug may only contain lowercase letters, numbers and hyphens (1-64 characters)',
+      });
+    }
+
+    const logo = typeof body.logo === 'string' ? body.logo : null;
+    const metadata =
+      body.metadata === undefined
+        ? null
+        : typeof body.metadata === 'string'
+          ? body.metadata
+          : JSON.stringify(body.metadata);
+
+    const created = await db
+      .transaction(async (tx) => {
+        const [org] = await tx
+          .insert(organization)
+          .values({
+            id: crypto.randomUUID(),
+            name,
+            slug,
+            logo,
+            metadata,
+            createdAt: new Date(),
+          })
+          .returning({
+            id: organization.id,
+            name: organization.name,
+            slug: organization.slug,
+            logo: organization.logo,
+            createdAt: organization.createdAt,
+            metadata: organization.metadata,
+          });
+
+        const [creator] = await tx
+          .insert(member)
+          .values({
+            id: crypto.randomUUID(),
+            organizationId: org.id,
+            userId: req.userId!,
+            role: ORG_CREATOR_ROLE,
+            createdAt: new Date(),
+          })
+          .returning({
+            id: member.id,
+            organizationId: member.organizationId,
+            userId: member.userId,
+            role: member.role,
+            createdAt: member.createdAt,
+          });
+
+        return { org, creator };
+      })
+      .catch((error) => {
+        if (isUniqueViolation(error, 'organization_slug_unique')) return null;
+        throw error;
+      });
+
+    if (!created) {
+      return res.status(400).json({
+        code: 'ORGANIZATION_ALREADY_EXISTS',
+        message: 'Organization already exists',
+      });
+    }
+
+    if (body.keepCurrentActiveOrganization !== true) {
+      try {
+        await auth.api.setActiveOrganization({
+          headers: new Headers(req.headers as Record<string, string>),
+          body: { organizationId: created.org.id },
+        });
+      } catch (error) {
+        logError(
+          'Could not set the active organization after creating it:',
+          error,
+          created.org.id,
+        );
+      }
+    }
+
+    res.json({
+      ...created.org,
+      metadata: parseJson(created.org.metadata),
+      members: [created.creator],
+    });
+  } catch (error) {
+    sendRouteError(res, error, "POST /api/auth/organization/create", "Failed to create organization");
   }
 });
 

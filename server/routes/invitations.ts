@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { invitation, member, user } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
@@ -8,6 +8,7 @@ import { toRouteParam } from "../lib/request-values.js";
 import { requireOrgAdmin } from "../lib/org-role-guards.js";
 import { ASSIGNABLE_ORG_ROLES } from "../lib/org-roles.js";
 import { sendRouteError } from "../lib/route-errors.js";
+import { isUniqueViolation } from "../lib/unique-violation.js";
 import { logError } from "../lib/error-reporting.js";
 
 const router = Router();
@@ -17,17 +18,36 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Explicit snake_case projection; the client reads these keys verbatim. */
-function selectInvitations() {
-  return db
-    .select({
-      id: invitation.id,
-      email: invitation.email,
-      role: invitation.role,
-      status: invitation.status,
-      expires_at: invitation.expiresAt,
-      created_at: invitation.createdAt,
-    })
-    .from(invitation);
+const invitationColumns = {
+  id: invitation.id,
+  email: invitation.email,
+  role: invitation.role,
+  status: invitation.status,
+  expires_at: invitation.expiresAt,
+  created_at: invitation.createdAt,
+};
+
+/**
+ * The one pending invitation for an address, live or expired.
+ *
+ * Matching is case-insensitive on the address because `invitation_org_pending_email_uidx`
+ * is on `(organization_id, lower(email))`. An expired pending row still owns
+ * that unique slot: the old check filtered by `expiresAt > now`, missed it,
+ * and the insert then failed with a 500.
+ */
+async function findPendingInvitation(organizationId: string, normalizedEmail: string) {
+  const [row] = await db
+    .select(invitationColumns)
+    .from(invitation)
+    .where(
+      and(
+        eq(invitation.organizationId, organizationId),
+        sql`lower(${invitation.email}) = ${normalizedEmail}`,
+        eq(invitation.status, "pending"),
+      ),
+    )
+    .limit(1);
+  return row;
 }
 
 /**
@@ -88,7 +108,9 @@ function acceptUrl(req: AuthRequest, invitationId: string, mode: "signin" | "sig
 // administrator action like issuing and cancelling.
 router.get("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthRequest, res) => {
   try {
-    const rows = await selectInvitations()
+    const rows = await db
+      .select(invitationColumns)
+      .from(invitation)
       .where(
         and(
           eq(invitation.organizationId, req.organizationId!),
@@ -136,41 +158,62 @@ router.post("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReque
       return;
     }
 
-    const [existing] = await selectInvitations()
-      .where(
-        and(
-          eq(invitation.organizationId, req.organizationId!),
-          eq(invitation.email, normalizedEmail),
-          eq(invitation.status, "pending"),
-          gt(invitation.expiresAt, new Date()),
-        ),
-      )
-      .limit(1);
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + INVITATION_TTL_DAYS * MS_PER_DAY);
+    const existing = await findPendingInvitation(req.organizationId!, normalizedEmail);
 
-    if (existing) {
+    if (existing && existing.expires_at && new Date(existing.expires_at) > now) {
       res.json({ code: "already_pending", invitation: existing });
       return;
     }
 
-    const [created] = await db
-      .insert(invitation)
-      .values({
-        id: crypto.randomUUID(),
-        organizationId: req.organizationId!,
-        email: normalizedEmail,
-        role,
-        status: "pending",
-        expiresAt: new Date(Date.now() + INVITATION_TTL_DAYS * MS_PER_DAY),
-        inviterId: req.userId!,
-      })
-      .returning({
-        id: invitation.id,
-        email: invitation.email,
-        role: invitation.role,
-        status: invitation.status,
-        expires_at: invitation.expiresAt,
-        created_at: invitation.createdAt,
-      });
+    let created: typeof existing;
+    if (existing) {
+      // Reissue the expired pending row rather than inserting a second one:
+      // the partial unique index allows only one pending invitation per
+      // address in an organisation.
+      [created] = await db
+        .update(invitation)
+        .set({ email: normalizedEmail, role, expiresAt, inviterId: req.userId!, createdAt: now })
+        .where(
+          and(
+            eq(invitation.id, existing.id),
+            eq(invitation.organizationId, req.organizationId!),
+            eq(invitation.status, "pending"),
+          ),
+        )
+        .returning(invitationColumns);
+    } else {
+      try {
+        [created] = await db
+          .insert(invitation)
+          .values({
+            id: crypto.randomUUID(),
+            organizationId: req.organizationId!,
+            email: normalizedEmail,
+            role,
+            status: "pending",
+            expiresAt,
+            inviterId: req.userId!,
+          })
+          .returning(invitationColumns);
+      } catch (error) {
+        // A concurrent request took the pending slot after the read above.
+        if (isUniqueViolation(error, "invitation_org_pending_email_uidx")) {
+          const winner = await findPendingInvitation(req.organizationId!, normalizedEmail);
+          if (winner) {
+            res.json({ code: "already_pending", invitation: winner });
+            return;
+          }
+        }
+        throw error;
+      }
+    }
+
+    if (!created) {
+      res.status(409).json({ error: "Invitation could not be issued; try again" });
+      return;
+    }
 
     const mode = (await accountExists(normalizedEmail)) ? "signin" : "signup";
 
