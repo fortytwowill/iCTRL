@@ -93,7 +93,8 @@ describe("POST /api/auth/organization/create", () => {
   });
 
   function create(body: Record<string, unknown>) {
-    return fetch(`http://127.0.0.1:${port}/api/auth/organization/create`, {
+    const origin = `http://127.0.0.1:${port}`;
+    return fetch(`${origin}/api/auth/organization/create`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -134,6 +135,18 @@ describe("POST /api/auth/organization/create", () => {
     expect(inserted).toHaveLength(0);
     expect(setActiveOrganization).not.toHaveBeenCalled();
   });
+
+  it.each(["Audit Depot", "-audit", "audit-", "audit_depot", "a".repeat(65)])(
+    "rejects the malformed slug %j without writing anything",
+    async (slug) => {
+      const response = await create({ name: "Audit Depot", slug });
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ code: "INVALID_ORGANIZATION" });
+      expect(inserted).toHaveLength(0);
+      expect(setActiveOrganization).not.toHaveBeenCalled();
+    },
+  );
 
   it("honours keepCurrentActiveOrganization", async () => {
     const response = await create({

@@ -395,6 +395,9 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
   }
 });
 
+// Lowercase letters, digits and inner hyphens, 1-64 characters.
+const ORGANIZATION_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
+
 // POST /api/auth/organization/create
 //
 // Owns the endpoint so a concurrent duplicate slug answers 400 instead of
@@ -409,6 +412,12 @@ router.post('/organization/create', express.json(), requireAuth, async (req: Aut
       return res.status(400).json({
         code: 'INVALID_ORGANIZATION',
         message: 'Organization name and slug are required',
+      });
+    }
+    if (!ORGANIZATION_SLUG_PATTERN.test(slug)) {
+      return res.status(400).json({
+        code: 'INVALID_ORGANIZATION',
+        message: 'Organization slug may only contain lowercase letters, numbers and hyphens (1-64 characters)',
       });
     }
 

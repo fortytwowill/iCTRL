@@ -140,6 +140,16 @@ describe("creating the first organisation after sign-in", () => {
     expect(await screen.findByText("APP SENTINEL")).toBeInTheDocument();
   });
 
+  it("never generates a slug that ends in a hyphen when the name is truncated", async () => {
+    renderAt("/create-organization");
+
+    const name = await screen.findByLabelText(/Organisation name/);
+    // 47 letters, a space, then more: the 48-character cut lands on the hyphen.
+    fireEvent.change(name, { target: { value: `${"a".repeat(47)} bravo` } });
+
+    expect(screen.getByLabelText(/Organisation slug/)).toHaveValue("a".repeat(47));
+  });
+
   it("does not overwrite a slug the user edited manually", async () => {
     renderAt("/create-organization");
 
