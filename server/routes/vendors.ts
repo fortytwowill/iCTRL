@@ -5,9 +5,12 @@ import { db } from "../db/index.js";
 import { vendors } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
+import { isUniqueViolation } from "../lib/unique-violation.js";
 import { sendRouteError } from "../lib/route-errors.js";
 
 const router = orgRouter();
+
+const DUPLICATE_NAME_MESSAGE = "A vendor with that name already exists";
 
 // The client reads these fields verbatim off the JSON (src/types/inventory.ts),
 // so every select aliases drizzle's camelCase columns back to snake_case.
@@ -54,6 +57,10 @@ router.post("/", async (req: AuthRequest, res: Response) => {
       .returning(vendorColumns);
     res.status(201).json(created);
   } catch (error) {
+    if (isUniqueViolation(error, "vendors_org_name_idx")) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
+      return;
+    }
     sendRouteError(res, error, "POST /api/vendors", "Failed to create vendor");
   }
 });
@@ -91,6 +98,10 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
     }
     res.json(updated);
   } catch (error) {
+    if (isUniqueViolation(error, "vendors_org_name_idx")) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
+      return;
+    }
     sendRouteError(res, error, "PATCH /api/vendors/:id", "Failed to update vendor");
   }
 });

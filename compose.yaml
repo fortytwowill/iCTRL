@@ -12,8 +12,13 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER:?set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-ictl}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       - BETTER_AUTH_URL=${BETTER_AUTH_URL:-http://localhost:3101}
-      - SMTP_URL=${SMTP_URL:-smtp://mailpit:1025}
+      - BETTER_AUTH_TRUSTED_ORIGINS=${BETTER_AUTH_TRUSTED_ORIGINS:-}
+      - APP_URL=${APP_URL:-}
       - PORT=${APP_PORT:-3101}
+      - SMTP_URL=${SMTP_URL:-smtp://mailpit:1025}
+      - "RESEND_API_KEY=${RESEND_API_KEY:-}"
+      - "EMAIL_FROM=${EMAIL_FROM:-iCTRL <no-reply@ictrl.local>}"
+      - TWILIO_API_BASE_URL=${TWILIO_API_BASE_URL:-}
     depends_on:
       - db
       - mailpit

@@ -24,7 +24,9 @@ import type { Server } from "node:http";
 /** Rows the mocked `db.select()` hands back, in call order. */
 const selectQueue: unknown[][] = [];
 const inserted: Record<string, unknown>[] = [];
+const updates: Record<string, unknown>[] = [];
 const sentTo: string[] = [];
+let insertFailure: unknown = null;
 
 function selectChain() {
   const chain = {
@@ -42,6 +44,14 @@ vi.mock("../db/index.js", () => ({
     select: () => selectChain(),
     insert: () => ({
       values: (values: Record<string, unknown>) => {
+        if (insertFailure) {
+          const failure = insertFailure;
+          return {
+            returning: async () => {
+              throw failure;
+            },
+          };
+        }
         inserted.push(values);
         return {
           returning: async () => [
@@ -56,6 +66,25 @@ vi.mock("../db/index.js", () => ({
           ],
         };
       },
+    }),
+    update: () => ({
+      set: (values: Record<string, unknown>) => ({
+        where: () => ({
+          returning: async () => {
+            updates.push(values);
+            return [
+              {
+                id: "invitation-0",
+                email: values.email,
+                role: values.role,
+                status: "pending",
+                expires_at: values.expiresAt,
+                created_at: values.createdAt,
+              },
+            ];
+          },
+        }),
+      }),
     }),
   },
 }));
@@ -114,7 +143,9 @@ describe("POST /api/invitations", () => {
     vi.resetModules();
     selectQueue.length = 0;
     inserted.length = 0;
+    updates.length = 0;
     sentTo.length = 0;
+    insertFailure = null;
     const started = await startServer();
     server = started.server;
     port = started.port;
@@ -174,9 +205,65 @@ describe("POST /api/invitations", () => {
   it("still reports an invitation that is already pending", async () => {
     selectQueue.push([{ role: "admin" }]);
     selectQueue.push([]);
-    selectQueue.push([{ id: "invitation-0", email: "pending@example.com" }]);
+    selectQueue.push([
+      {
+        id: "invitation-0",
+        email: "pending@example.com",
+        expires_at: new Date(Date.now() + 60_000),
+      },
+    ]);
 
     const res = await invite("pending@example.com");
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ code: "already_pending" });
+    expect(inserted).toHaveLength(0);
+    expect(updates).toHaveLength(0);
+    expect(sentTo).toHaveLength(0);
+  });
+
+  it("reissues an expired pending invitation instead of colliding with the unique index", async () => {
+    selectQueue.push([{ role: "admin" }]);
+    selectQueue.push([]);
+    selectQueue.push([
+      {
+        id: "invitation-0",
+        email: "reissued@example.com",
+        status: "pending",
+        expires_at: new Date(Date.now() - 60_000),
+      },
+    ]);
+
+    const res = await invite("reissued@example.com");
+
+    expect(res.status).toBe(201);
+    expect(inserted).toHaveLength(0);
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ email: "reissued@example.com", role: "user" });
+    const expiresAt = updates[0].expiresAt;
+    expect(expiresAt instanceof Date && expiresAt.getTime() > Date.now()).toBe(true);
+    expect(sentTo).toEqual(["reissued@example.com"]);
+  });
+
+  it("reports already pending when a concurrent request wins the insert race", async () => {
+    selectQueue.push([{ role: "admin" }]);
+    selectQueue.push([]);
+    selectQueue.push([]);
+    const failure = new Error("duplicate pending invitation");
+    Object.assign(failure, {
+      cause: { code: "23505", constraint_name: "invitation_org_pending_email_uidx" },
+    });
+    insertFailure = failure;
+    selectQueue.push([
+      {
+        id: "invitation-winner",
+        email: "raced@example.com",
+        status: "pending",
+        expires_at: new Date(Date.now() + 60_000),
+      },
+    ]);
+
+    const res = await invite("raced@example.com");
 
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ code: "already_pending" });

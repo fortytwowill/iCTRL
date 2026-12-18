@@ -1,8 +1,8 @@
 # InventoryCTRL (iCTRL)
 
 ![React](https://img.shields.io/badge/React-19.3-blue)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue)
-![Vite](https://img.shields.io/badge/Vite-8.3-purple)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue)
+![Vite](https://img.shields.io/badge/Vite-8.4-purple)
 ![License](https://img.shields.io/badge/License-MIT-green)
 ![Status](https://img.shields.io/badge/Status-Active-green)
 
@@ -44,13 +44,14 @@ kiri compose up -d
 kiri compose exec app bun run db:migrate
 ```
 
-Open `http://localhost:3101` in your browser.
+Open `http://localhost:3101` in your browser. Sign up; the first sign-in opens a form to create your organisation (name and slug) before the dashboard.
 
 ## Local Development
 
 ### Prerequisites
 
 - Bun 1.4.5+
+- Node.js 24+ (for `bun run test` only)
 - PostgreSQL 19
 
 ### Setup
@@ -62,7 +63,7 @@ Open `http://localhost:3101` in your browser.
    ```
 
 2. **Configure environment:**
-   Copy `.env.example` to `.env` and update the `DATABASE_URL`.
+   Copy `.env.example` to `.env`, update the `DATABASE_URL`, and set a fresh `BETTER_AUTH_SECRET` (`openssl rand -base64 32`).
 
 3. **Run database migrations:**
 
@@ -76,7 +77,7 @@ Open `http://localhost:3101` in your browser.
    bun run dev
    ```
 
-   Web: <http://localhost:8080> · API: <http://localhost:3101> · Mailpit: <http://localhost:8025>
+   Web: <http://localhost:8080> · API: <http://localhost:3101>. Sign up; the first sign-in opens a form to create your organisation before the dashboard.
 
 ## Project Structure
 
@@ -84,7 +85,8 @@ Open `http://localhost:3101` in your browser.
 iCTRL/
   src/                   # Frontend application (React + Mantine)
   server/                # Backend API (Express + Better Auth)
-  server/drizzle/        # Database schema and migrations
+  server/db/             # Drizzle schema and database client
+  server/drizzle/        # Committed database migrations
   docs/                  # Documentation
 ```
 

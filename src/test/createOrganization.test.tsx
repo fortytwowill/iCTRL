@@ -1,0 +1,216 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { fireEvent, render, screen, waitFor } from "./render";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
+import CreateOrganization from "@/pages/CreateOrganization";
+import { api } from "@/lib/api";
+import { authClient } from "@/lib/authClient";
+
+vi.mock("@/lib/authClient", () => ({
+  authClient: {
+    getSession: vi.fn(),
+    signOut: vi.fn().mockResolvedValue(undefined),
+    signIn: { email: vi.fn(), magicLink: vi.fn() },
+    signUp: { email: vi.fn() },
+    requestPasswordReset: vi.fn(),
+    resetPassword: vi.fn(),
+    changePassword: vi.fn(),
+  },
+}));
+
+vi.mock("@/lib/api", () => ({
+  errorMessage: (error: unknown) =>
+    error instanceof Error ? error.message : String(error),
+  api: {
+    auth: {
+      me: vi.fn(),
+      createOrganization: vi.fn(),
+      acceptInvitation: vi.fn(),
+      updateProfile: vi.fn(),
+    },
+    users: { list: vi.fn() },
+    invitations: { list: vi.fn() },
+  },
+}));
+
+const getSession = vi.mocked(authClient.getSession);
+const me = vi.mocked(api.auth.me);
+const createOrganization = vi.mocked(api.auth.createOrganization);
+
+function signedIn() {
+  return {
+    data: {
+      session: { id: "session-1" },
+      user: { id: "user-1", email: "owner@example.invalid" },
+    },
+  };
+}
+
+function withoutOrg() {
+  return {
+    user: { id: "user-1", email: "owner@example.invalid" },
+    organization: null,
+    membership: null,
+  };
+}
+
+function withOrg() {
+  return {
+    user: { id: "user-1", email: "owner@example.invalid" },
+    organization: { id: "org-1", name: "Acme Warehouse" },
+    membership: {
+      id: "member-1",
+      organization_id: "org-1",
+      user_id: "user-1",
+      role: "master_admin",
+    },
+  };
+}
+
+function renderAt(entry: string) {
+  return render(
+    <AuthProvider>
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <div>APP SENTINEL</div>
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/create-organization" element={<CreateOrganization />} />
+          <Route path="/login" element={<div>LOGIN SENTINEL</div>} />
+          <Route path="/accept-invitation" element={<div>ACCEPT SENTINEL</div>} />
+        </Routes>
+      </MemoryRouter>
+    </AuthProvider>,
+  );
+}
+
+describe("creating the first organisation after sign-in", () => {
+  let hasOrg = false;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.sessionStorage.clear();
+    hasOrg = false;
+    getSession.mockImplementation(async () => signedIn() as never);
+    me.mockImplementation(async () => (hasOrg ? withOrg() : withoutOrg()));
+    createOrganization.mockImplementation(async (data) => {
+      hasOrg = true;
+      return { id: "org-1", ...data };
+    });
+  });
+
+  it("sends a signed-in user with no organisation to the create screen", async () => {
+    renderAt("/");
+
+    expect(
+      await screen.findByRole("heading", { name: "Create your organisation" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("APP SENTINEL")).toBeNull();
+  });
+
+  it("sends a signed-out visitor to sign in", async () => {
+    getSession.mockResolvedValue({ data: null } as never);
+    renderAt("/create-organization");
+
+    expect(await screen.findByText("LOGIN SENTINEL")).toBeInTheDocument();
+  });
+
+  it("creates the organisation and keeps the generated slug in sync with the name", async () => {
+    renderAt("/create-organization");
+
+    const name = await screen.findByLabelText(/Organisation name/);
+    const slug = screen.getByLabelText(/Organisation slug/);
+    fireEvent.change(name, { target: { value: "Acme Warehouse" } });
+    expect((slug as HTMLInputElement).value).toBe("acme-warehouse");
+
+    fireEvent.click(screen.getByRole("button", { name: "Create organisation" }));
+
+    await waitFor(() => {
+      expect(createOrganization).toHaveBeenCalledWith({
+        name: "Acme Warehouse",
+        slug: "acme-warehouse",
+      });
+    });
+    expect(await screen.findByText("APP SENTINEL")).toBeInTheDocument();
+  });
+
+  it("does not overwrite a slug the user edited manually", async () => {
+    renderAt("/create-organization");
+
+    const name = await screen.findByLabelText(/Organisation name/);
+    const slug = screen.getByLabelText(/Organisation slug/);
+    fireEvent.change(name, { target: { value: "Acme Warehouse" } });
+    fireEvent.change(slug, { target: { value: "custom-slug" } });
+    fireEvent.change(name, { target: { value: "Acme Two" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create organisation" }));
+
+    await waitFor(() => {
+      expect(createOrganization).toHaveBeenCalledWith({
+        name: "Acme Two",
+        slug: "custom-slug",
+      });
+    });
+  });
+
+  it("shows a slug conflict and stays on the create screen", async () => {
+    createOrganization.mockRejectedValueOnce(new Error("Organization already exists"));
+    renderAt("/create-organization");
+
+    fireEvent.change(await screen.findByLabelText(/Organisation name/), {
+      target: { value: "Acme Warehouse" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create organisation" }));
+
+    expect(await screen.findByText("Organization already exists")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Create your organisation" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("APP SENTINEL")).toBeNull();
+  });
+
+  it("sends a user who already belongs to an organisation to the app", async () => {
+    hasOrg = true;
+    renderAt("/create-organization");
+
+    expect(await screen.findByText("APP SENTINEL")).toBeInTheDocument();
+  });
+
+  it("never redirects to organisation creation when /api/auth/me fails", async () => {
+    me.mockRejectedValueOnce(new Error("network down"));
+    renderAt("/");
+
+    expect(
+      await screen.findByText("We could not load your organisation. Check your connection and try again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Create your organisation" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByRole("heading", { name: "Create your organisation" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the retry screen instead of the form if /me fails on the direct route", async () => {
+    me.mockRejectedValueOnce(new Error("network down"));
+    renderAt("/create-organization");
+
+    expect(
+      await screen.findByText("We could not load your organisation. Check your connection and try again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Create your organisation" })).toBeNull();
+  });
+
+  it("keeps a pending invitation ahead of organisation creation", async () => {
+    window.sessionStorage.setItem("ictrl.pendingInvitationToken", "invite-1");
+    renderAt("/");
+
+    expect(await screen.findByText("ACCEPT SENTINEL")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Create your organisation" })).toBeNull();
+  });
+});

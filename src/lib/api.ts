@@ -77,15 +77,16 @@ export const REQUEST_TIMEOUT_MS = 15_000;
  * shape, an HTML error page from a proxy for instance.
  */
 export async function failWithServerReason(res: Response, fallback: string): Promise<never> {
-  const reason = await res
-    .json()
-    .then((body: unknown) =>
-      body && typeof body === "object" && "error" in body && typeof body.error === "string"
-        ? body.error
-        : null,
-    )
-    .catch(() => null);
-  throw new Error(reason || fallback);
+ const reason = await res
+  .json()
+  .then((body: unknown) => {
+   if (!body || typeof body !== "object") return null;
+   if ("error" in body && typeof body.error === "string") return body.error;
+   if ("message" in body && typeof body.message === "string") return body.message;
+   return null;
+  })
+  .catch(() => null);
+ throw new Error(reason || fallback);
 }
 
 export function errorMessage(error: unknown): string {
@@ -126,14 +127,19 @@ export const api = {
  remove: (id: string) => fetchAuth<{ success?: boolean }>(`/invitations/${id}`, { method: 'DELETE' }),
  },
  auth: {
- me: () => fetchAuth<MeResponse>('/auth/me'),
- updateProfile: (data: Record<string, unknown>) =>
- fetchAuth<ProfileResponse>('/auth/profile', { method: 'PATCH', body: JSON.stringify(data) }),
- // The server route reads `invitationId` from the body, not `token`.
- acceptInvitation: (invitationId: string) =>
- fetchAuth<{ success?: boolean }>('/auth/invitations/accept', {
- method: 'POST',
- body: JSON.stringify({ invitationId }),
- }),
+  me: () => fetchAuth<MeResponse>('/auth/me'),
+  updateProfile: (data: Record<string, unknown>) =>
+   fetchAuth<ProfileResponse>('/auth/profile', { method: 'PATCH', body: JSON.stringify(data) }),
+  createOrganization: (data: { name: string; slug: string }) =>
+   fetchAuth<{ id: string; name?: string | null; slug?: string | null }>(
+    '/auth/organization/create',
+    { method: 'POST', body: JSON.stringify(data) },
+   ),
+  // The server route reads `invitationId` from the body, not `token`.
+  acceptInvitation: (invitationId: string) =>
+   fetchAuth<{ success?: boolean }>('/auth/invitations/accept', {
+    method: 'POST',
+    body: JSON.stringify({ invitationId }),
+   }),
  },
 };

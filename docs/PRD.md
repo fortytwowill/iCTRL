@@ -1,12 +1,12 @@
-# InventoryCTRL — Product Requirements Document
+# InventoryCTRL (iCTRL) — Product Requirements Document
 
-> **Version**: 1.0 · **Status**: Pre-Launch MVP · **Last Updated**: March 2026
+> **Version**: Fork of 1.0 · **Status**: Self-hosted open-source fork · **Last Updated**: December 2026
 
 ---
 
 ## 1. Executive Summary
 
-InventoryCTRL is a multi-tenant SaaS inventory management platform built for small and medium businesses that consume warehouse materials during project execution — not direct retail sales. Organizations create a centralized inventory, check out items to active projects or jobs via QR/barcode scanning, track every transaction in a full audit trail, and export per-project consumption reports that detail exactly which materials were used, returned, and their associated costs — enabling accurate client billing for materials consumed during work.
+iCTRL is a self-hosted, open-source multi-tenant inventory management platform built for small and medium businesses that consume warehouse materials during project execution — not direct retail sales. Organisations keep a central inventory, check items out to active projects or jobs via QR/barcode scanning, track movements in an audit ledger, and export transaction logs and dashboard inventory to Excel. Per-project consumption reporting is a roadmap item, not yet implemented.
 
 ---
 
@@ -32,7 +32,7 @@ InventoryCTRL solves this by making **project-based inventory consumption** the 
 
 - **Current workflow**: Spreadsheets, paper logs, or generic inventory tools that require manual reconciliation.
 
-- **Decision criteria**: Affordable monthly pricing, fast onboarding (bulk import), mobile-friendly scanning for warehouse use, and exportable reports for accounting/billing.
+- **Decision criteria**: No per-user or per-plan licensing fees, mobile-friendly scanning for warehouse use, and exportable reports for accounting/billing.
 
 ### Secondary Personas
 
@@ -52,31 +52,33 @@ InventoryCTRL solves this by making **project-based inventory consumption** the 
 
 | Auth provider | better-auth (email + password, magic link) |
 
-| Data isolation | Organization-scoped in the API, enforced by the guards in `server/lib/` on every list and write route |
+| Data isolation | Organization-scoped in the API by the guards in `server/lib/`, with tenant FK and unique constraints in `server/db/schema.ts` as a backstop; no database row-level security |
 
-| Brute-force protection | Math CAPTCHA after 3 failed login attempts; full lockout after 5 attempts (30-second cooldown) |
+| Request protection | `/api/auth` request bodies capped by `server/lib/auth-body-limit.ts`; no CAPTCHA or login lockout in the app |
 
 | Password recovery | Forgot-password email flow; in-app reset-password form |
 
-| Sign-up | New user creates an account **and** a new organization in one step |
+| Sign-up | New user creates an account; with no membership yet, `/create-organization` collects name and slug and calls `POST /api/auth/organization/create`, making the caller `master_admin` |
 
 ### 4.2 User Roles & Permissions
 
 Four active roles enforce access throughout the application:
 
-| Role | Manage Entities | Scan / Restock | View Dashboard & Logs | Manage Users | Manage Billing |
+| Role | Manage Entities | Scan / Restock | View Dashboard & Logs | Manage Users |
 
-|---|---|---|---|---|---|
+|---|---|---|---|---|
 
-| `master_admin` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `master_admin` | ✅ | ✅ | ✅ | ✅ |
 
-| `admin` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `admin` | ✅ | ✅ | ✅ | ✅ |
 
-| `user` | ❌ | ✅ | ✅ | ❌ | ❌ |
+| `user` | ✅ | ✅ | ✅ | ❌ |
 
-| `read_only` | ❌ | ❌ | ✅ | ❌ | ❌ |
+| `read_only` | ❌ | ❌ | ✅ | ❌ |
 
 - `master_admin` is assigned automatically to the organization creator and **cannot be reassigned**.
+
+- Server-side write access follows `requireOrgWrite`: every role except `read_only` may change organisation data; invitation, user, settings and configuration routes add narrower admin or master-admin guards.
 
 - Route-level guards enforce access: `ProtectedRoute` (authenticated), `AdminRoute` (admin roles only), `MasterAdminRoute` (organization creator only). Server-side authorization is independent of these and is the real boundary.
 
@@ -84,17 +86,17 @@ Four active roles enforce access throughout the application:
 
 *Admin-only feature.*
 
-- **Invite users** by email with a pre-assigned role (`admin`, `user`, or `read_only`) via `/api/invitations`.
+- **Invite users** by email with a pre-assigned role from `ASSIGNABLE_ORG_ROLES` (`admin`, `user`, `read_only`) via `POST /api/invitations`; `master_admin` is creator-only and never assignable.
 
 - **Invitation acceptance** — Invited users receive a link, create credentials if new, and are attached to the inviting organization. The server rejects any role on the invitation that is not assignable.
 
-- **Management actions**: View pending invitations, cancel invitations, change active user roles, and remove users via `/api/users`.
+- **Management actions**: View pending invitations and cancel one via `GET`/`DELETE /api/invitations` (`/:id`); change active user roles and remove users via `PATCH /api/users/:userId/role` and `DELETE /api/users/:userId`.
 
-- **Plan enforcement**: Active users + pending invitations are counted together against the plan's user cap. Admins see real-time usage indicators and are blocked from inviting when at capacity.
+- **Duplicate and expiry handling**: One pending invitation exists per organisation and lower-cased email (`invitation_org_pending_email_uidx`); an expired pending row is reissued rather than duplicated, and a concurrent insert answers `already_pending`.
 
 ### 4.4 Inventory Management
 
-*Admin-only for CRUD operations; all users can view.*
+*Writes require a role that may change data (`master_admin`, `admin`, or `user`); `read_only` is view-only.*
 
 #### Items
 
@@ -104,13 +106,13 @@ Each item represents a distinct SKU in the warehouse:
 
 |---|---|
 
-| `item_code` | Unique SKU identifier (primary key) |
+| `item_code` | Unique SKU identifier per organisation (`UNIQUE(organization_id, item_code)`); the surrogate `id` is the primary key |
 
 | `description` | Human-readable name |
 
 | `category` | Classification group |
 
-| `vendor` / `vendor_code` | Supplier reference |
+| `vendor` / `vendor_code` | Supplier reference; `vendor_id` must belong to the same organisation |
 
 | `amount` | Current quantity on hand |
 
@@ -124,17 +126,19 @@ Each item represents a distinct SKU in the warehouse:
 
 | `abc_curve` | ABC classification: **A** (high-value), **B** (mid-value), **C** (low-value) |
 
-#### Categories, Vendors, Projects
+#### Categories, Vendors, Locations, Projects
 
 | Entity | Key Attributes | Notes |
 
 |---|---|---|
 
-| Categories | Name | Classify items into groups |
+| Categories | Name | Classify items into groups; name unique per organisation |
 
-| Vendors | Name, contact info | Organization-scoped supplier records |
+| Vendors | Name, contact info | Organization-scoped supplier records; name unique per organisation |
 
-| Projects | Name, active/inactive toggle | Items are checked out **to** a project |
+| Projects | Name, active/inactive toggle | Items are checked out **to** a project; name unique per organisation |
+
+| Locations | Name, active toggle, address | Organization-scoped warehouses; name unique per organisation; items reference one |
 
 #### Custom Project Label
 
@@ -164,7 +168,7 @@ The "Project" entity supports **customizable naming** per organization. Admins c
 
 ### 4.6 Transaction Logs
 
-Every inventory movement is recorded as an immutable transaction log entry.
+Stock-affecting movements append immutable ledger entries; quantity, item code and entry type cannot be rewritten, and corrections are recorded as adjustment entries.
 
 | Field | Values |
 
@@ -172,17 +176,17 @@ Every inventory movement is recorded as an immutable transaction log entry.
 
 | `transaction_type` | `checkout` or `restock` |
 
-| `entry_type` | `added_item`, `restock`, `checkout`, `return` |
+| `entry_type` | `added_item`, `restock`, `return`, `checkout`, `adjustment_in`, `adjustment_out` |
 
 | Associated data | User (who), timestamp (when), item (what), quantity (how much), project (where) |
 
 **Two log views:**
 
-- **Output Logs** — Shows checkouts and returns (materials leaving/returning to warehouse).
+- **Output Logs** — Shows checkouts, returns, and downward corrections (`checkout`, `return`, `adjustment_out`).
 
-- **Input Logs** — Shows restocks, newly added items, and returns.
+- **Input Logs** — Shows newly added items, restocks, returns, and upward corrections (`added_item`, `restock`, `return`, `adjustment_in`).
 
-**Filtering** by entry type, category, project, month, and year. Admins can edit log entries. All log views support pagination and Excel export.
+**Filtering** by entry type, category, project, month, and year. Users with write access can correct a log's project and timestamp; quantity, item code and entry type cannot be changed here — record a compensating movement instead. All log views support pagination and Excel export.
 
 ### 4.7 Dashboard
 
@@ -230,25 +234,14 @@ Additional capabilities:
 
 ### 4.9 Excel Export
 
-Five distinct export functions are available throughout the app:
+Two export functions are implemented:
 
 | Export Type | Source Page | Key Columns |
+| --- | --- | --- |
+| Transaction Logs | Output/Input Logs | Transaction ID, date/time, item code, vendor name/code, description, category, quantity, unit/total value, ABC curve, person, project, type |
+| Dashboard Inventory | Dashboard | Code, vendor name/code, description, category, ABC, qty, initial, optimal, total value, status |
 
-|---|---|---|
-
-| Transaction Logs | Output/Input Logs | Transaction ID, date/time, item, vendor, description, category, qty, unit/total value, person, project, type |
-
-| Low-Stock Report | Dashboard | Item code, vendor, description, category, current/optimal/restock levels, ABC, threshold, shortage value |
-
-| Dashboard Inventory | Dashboard | Code, vendor, description, category, ABC, qty, initial, optimal, total value, status |
-
-| Custom Label Items | Manage | Entity names (categories, vendors, etc.) |
-
-| **Project Items** | Manage | Code, vendor, description, category, ABC, **qty used, returned, unit value, total value** |
-
-> **The Project Items Export is the key differentiator** (not implemented yet) — it produces the material consumption report per project that companies use to accurately bill clients.
-
-All exports are styled Excel files (.xlsx) with bold headers, grey fills, and auto-sized columns, generated via ExcelJS.
+All exports are styled Excel files (.xlsx) with bold headers, grey fills, and auto-sized columns, generated via ExcelJS. A Project Items consumption export (per-project qty used, returned, unit value, total value) remains a roadmap item and is not implemented yet.
 
 ### 4.11 Profile Settings
 
@@ -282,63 +275,35 @@ All exports are styled Excel files (.xlsx) with bold headers, grey fills, and au
 
 ## 5. Data Model Summary
 
-```text
-organizations ──┬── profiles (users)
-                 ├── items
-                 ├── categories
-                 ├── vendors
-                 ├── projects
-                 ├── transaction_logs
-                 ├── plan_limits
-                 ├── organization_invitations
-                 └── organization_settings
-```
+Better-auth owns the identity tables: `user`, `session`, `account`, `verification`, `organization`, `member`, `invitation`. Application tables are `items`, `transaction_logs`, `categories`, `locations`, `vendors`, `projects`, `settings`, `bug_reports`. The fork has no `profiles`, `plan_limits`, `organization_invitations` or `organization_settings` tables.
 
-| Entity | Primary Key | Organization-Scoped | Notes |
+| Entity | Primary Key | Organisation-scoped | Notes |
+| --- | --- | --- | --- |
+| `organization` | `id` | — | Tenant root; `slug` has one unique constraint |
+| `member` | `id` | Yes | Unique `(organization_id, user_id)`; creator role `master_admin`, default `member` |
+| `invitation` | `id` | Yes | Partial unique `(organization_id, lower(email))` where `status = 'pending'` |
+| `session` | `id` | Optional active org | `active_organization_id` FK to `organization`, `ON DELETE SET NULL` |
+| `items` | `id` | Yes | Unique `(organization_id, item_code)`; `amount >= 0`; vendor/location composite FKs must match the same organisation |
+| `transaction_logs` | `id` | Yes | `item_code` FK `(organization_id, item_code)` to `items` with `ON UPDATE CASCADE`; project composite FK must match the same organisation |
+| `categories` | `id` | Yes | Unique `(organization_id, name)` |
+| `locations` | `id` | Yes | Unique `(organization_id, name)`; active flag for retirement |
+| `vendors` | `id` | Yes | Unique `(organization_id, name)` |
+| `projects` | `project_id` | Yes | Unique `(organization_id, project_name)`; active flag |
+| `settings` | `id` | Yes | Unique `(organization_id, key)`; JSON value per setting |
+| `bug_reports` | `id` | Optional | Nullable `organization_id`; own-user submission, no list endpoint |
 
-|---|---|---|---|
-
-| `organization` | `id` | — | Tenant root, managed by better-auth |
-
-| `profiles` | `id` (UUID, matches auth.users.id) | Yes | Role, full_name, org membership |
-
-| `items` | `item_code` (string) | Yes | SKU-based; all inventory attributes |
-
-| `projects` | `project_id` (UUID) | Yes | Active/inactive flag |
-
-| `categories` | `id` (UUID) | Yes | Item classification |
-
-| `vendors` | `id` (UUID) | Yes | Supplier with contact info |
-
-| `transaction_logs` | `id` (UUID) | Yes | Full audit trail of all movements |
-
-| `plan_limits` | `plan` (string) | No (global) | Max users/items per plan tier |
-
-| `organization_invitations` | `id` (UUID) | Yes | Pending/accepted/expired invitations |
-
-| `organization_settings` | `id` (UUID) | Yes | Custom labels, ABC thresholds |
-
----
+Every tenant table has `organization_id NOT NULL` referencing `organization` with `ON DELETE CASCADE`. Composite `(organization_id, ...)` foreign keys make cross-tenant references impossible at the database level; routes map unique conflicts to defined 400/409 responses. Migrations `0007` and `0008` carry preflight checks for existing dirty rows. Separate SQL `0001` adds the unique membership index, `0002` the per-organisation location-name index and `0003` the non-negative item amount check.
 
 ## 6. Security Model
 
 | Layer | Implementation |
-
-|---|---|
-
-| **Data isolation** | Enforced in the API by `server/lib/org-write-guard.ts` and `server/src/auth/access-control.ts` — users can only access their own organization's data |
-
-| **Authentication** | better-auth sessions, signed with `BETTER_AUTH_SECRET` |
-
-| **API auth** | Session verification on every route through `server/lib/auth-surface-guard.ts`; allowed origins come from `BETTER_AUTH_TRUSTED_ORIGINS` |
-
-| **Capacity enforcement** | Database-level triggers prevent item and user inserts beyond plan limits |
-
-| **Brute-force protection** | Client-side math CAPTCHA (3 failures) + lockout (5 failures, 30-second cooldown) |
-
-| **Password policy** | Minimum 10 characters, 1 uppercase, 1 lowercase, 1 digit |
-
----
+| --- | --- |
+| **Data isolation** | API guards in `server/lib/` — `auth-surface-guard.ts`, `org-router.ts`, `org-write-guard.ts`, `org-role-guards.ts`, `org-roles.ts`, `trusted-origins.ts` — and `server/src/auth/access-control.ts`; no database row-level security. Tenant FK/unique constraints in `server/db/schema.ts` backstop writes. |
+| **Authentication** | better-auth sessions signed with `BETTER_AUTH_SECRET`; sign-in, membership and active-organisation checks in `server/lib/auth-middleware.ts` and `orgRouter()`. |
+| **API auth** | App-owned routes in `server/routes/auth.ts` (`/me`, `/invitations/accept`, `/organization/create`, password flows); `auth-surface-guard.ts` blocks Better Auth's reimplemented organisation-management paths; allowed origins come from `BETTER_AUTH_TRUSTED_ORIGINS`. |
+| **Auth request limits** | `/api/auth` request bodies capped by `server/lib/auth-body-limit.ts`; no CAPTCHA or login lockout in the app. |
+| **Unique/conflict handling** | Duplicate lookup names and item codes return 409; pending invitations return 200 `already_pending` (expired pending rows are reissued); concurrent invitation accept returns 404; concurrent organisation slug conflict returns 400 `ORGANIZATION_ALREADY_EXISTS`. |
+| **Password policy** | Minimum 10 characters, 1 uppercase, 1 lowercase, 1 digit; enforced by `server/lib/password-policy.ts` and better-auth `minPasswordLength`. |
 
 ## 7. Non-Functional Requirements
 
@@ -348,9 +313,9 @@ organizations ──┬── profiles (users)
 
 | **Responsive design** | Mobile + desktop layouts via Mantine responsive props |
 
-| **Theme support** | Dark/light/system toggle via `next-themes` |
+| **Theme support** | Dark/light/system toggle via Mantine color scheme (`MantineProvider` with `defaultColorScheme="auto"`, `src/components/theme-toggle.tsx`) |
 
-| **Notifications** | Toast messages via `sonner` |
+| **Notifications** | Toast messages via `@mantine/notifications` (`Notifications` mounted in `src/main.tsx`) |
 
 | **Pagination** | All list views support configurable page sizes |
 
@@ -360,6 +325,6 @@ organizations ──┬── profiles (users)
 
 | **Testing** | Vitest + Testing Library for unit tests |
 
-| **Linting** | ESLint 9.x with React Hooks + React Refresh plugins |
+| **Linting** | ESLint 10.x with React Hooks + React Refresh plugins |
 
 | **Doc linting** | markdownlint-cli2 for documentation quality |

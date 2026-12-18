@@ -30,7 +30,9 @@ const orgs = await db
   .orderBy(asc(organization.createdAt));
 
 if (orgs.length === 0) {
-  console.error('No organisation found. Sign in once to create one, then re-run.');
+  console.error(
+    'No organisation found. Create one via POST /api/auth/organization/create, then re-run.',
+  );
   process.exit(1);
 }
 

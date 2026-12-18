@@ -71,10 +71,12 @@ export const BLOCKED_AUTH_SUBPATHS: readonly string[] = [
   "/organization/update-member-role",
   "/organization/remove-member",
   "/organization/leave",
-  // Organisation lifecycle: no application route offers either, and a delete
-  // cascades every org-scoped table.
+  // Organisation lifecycle: no application route offers update or delete, and
+  // a delete cascades every org-scoped table. Create is reimplemented in
+  // server/routes/auth.ts so slug races answer 400, not 500.
   "/organization/update",
   "/organization/delete",
+  "/organization/create",
   // Dynamic access control is not enabled; these would only ever add a second
   // role vocabulary on top of the one this app already struggles to keep single.
   "/organization/create-role",

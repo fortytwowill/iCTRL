@@ -214,6 +214,27 @@ The client now sends real instants (`getLogPeriodBounds`: local midnight at
 each end of the period), the picker's bounds are true instants, and
 `getLogPeriodDayBounds` is deleted.
 
+## Fixed: organisation isolation constraints (0007–0008)
+
+Migrations `0007_nosy_redwing` and `0008_rapid_angel` add database backstops
+for tenant isolation, each with a preflight `DO` block that aborts before DDL
+if existing rows violate a new constraint:
+
+- `0007`: composite FKs for `items.vendor_id`, `items.location_id` and
+  `transaction_logs.project_id`; `transaction_logs.item_code` references
+  `items (organization_id, item_code)` with `ON UPDATE CASCADE`; partial unique
+  index for one pending invitation per `(organization_id, lower(email))`.
+- `0008`: `session.active_organization_id` FK with `ON DELETE SET NULL`;
+  per-organisation unique indexes on vendor and project names; dropped the
+  duplicate `organization_slug_uidx` while keeping `organization_slug_unique`.
+
+Route updates: inventory rename relies on FK cascade and item delete removes
+its `added_item` ledger rows first; vendor/project/category/location/item
+duplicate conflicts answer 409; expired pending invitations are reissued and
+insert races answer `already_pending`; invitation acceptance locks the pending
+row with `FOR UPDATE`; `POST /api/auth/organization/create` is app-owned and
+answers 400 `ORGANIZATION_ALREADY_EXISTS` on a concurrent slug conflict.
+
 ## Next actions
 
 1. Extend the visual audit lane:

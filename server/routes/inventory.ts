@@ -569,21 +569,8 @@ router.patch("/items/:itemCode", async (req: AuthRequest, res: Response) => {
 
       if (!row) return null;
 
-      // transaction_logs.item_code is plain text with no foreign key, and every
-      // log query joins on it, so a rename that does not carry over leaves the
-      // whole movement history pointing at a code that no longer exists.
-      if (patch.itemCode !== undefined && patch.itemCode !== currentCode) {
-        await tx
-          .update(transactionLogs)
-          .set({ itemCode: patch.itemCode })
-          .where(
-            and(
-              eq(transactionLogs.organizationId, organizationId),
-              eq(transactionLogs.itemCode, currentCode),
-            ),
-          );
-      }
-
+      // transaction_logs_org_item_fk is ON UPDATE CASCADE, so the rename carries
+      // the movement history with the item instead of leaving it dangling.
       // An amount corrected from the item screen is stock movement like any
       // other, and it used to be written straight to items.amount with nothing
       // in the ledger. The input log and items.amount could then never be
@@ -685,6 +672,19 @@ router.delete("/items/:itemCode", async (req: AuthRequest, res: Response) => {
         );
       }
 
+      // Deleted before the item because transaction_logs_org_item_fk refuses an
+      // item delete while any ledger row still points at it. An 'added_item'
+      // row left behind would also be inherited by the next item to take that
+      // code.
+      await tx
+        .delete(transactionLogs)
+        .where(
+          and(
+            eq(transactionLogs.organizationId, organizationId),
+            eq(transactionLogs.itemCode, itemCode),
+          ),
+        );
+
       const [row] = await tx
         .delete(items)
         .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, itemCode)))
@@ -695,20 +695,6 @@ router.delete("/items/:itemCode", async (req: AuthRequest, res: Response) => {
           optimal_inventory: items.optimalInventory,
           abc_curve: items.abcCurve,
         });
-
-      if (!row) return null;
-
-      // Deleted with the item rather than left behind: an 'added_item' row for
-      // a code that no longer exists would be inherited by the next item to
-      // take that code.
-      await tx
-        .delete(transactionLogs)
-        .where(
-          and(
-            eq(transactionLogs.organizationId, organizationId),
-            eq(transactionLogs.itemCode, itemCode),
-          ),
-        );
 
       return row;
     });

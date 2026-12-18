@@ -8,6 +8,7 @@ import {
   uniqueIndex,
   integer,
   check,
+  foreignKey,
 } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
@@ -47,7 +48,9 @@ export const session = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    activeOrganizationId: text("active_organization_id"),
+    activeOrganizationId: text("active_organization_id").references(() => organization.id, {
+      onDelete: "set null",
+    }),
     impersonatedBy: text("impersonated_by"),
   },
   (table) => [index("session_userId_idx").on(table.userId)],
@@ -102,8 +105,7 @@ export const organization = pgTable(
     logo: text("logo"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     metadata: text("metadata"),
-  },
-  (table) => [uniqueIndex("organization_slug_uidx").on(table.slug)],
+  }
 );
 
 export const member = pgTable(
@@ -150,6 +152,9 @@ export const invitation = pgTable(
   (table) => [
     index("invitation_organizationId_idx").on(table.organizationId),
     index("invitation_email_idx").on(table.email),
+    uniqueIndex("invitation_org_pending_email_uidx")
+      .on(table.organizationId, sql`lower(${table.email})`)
+      .where(sql`${table.status} = 'pending'`),
   ],
 );
 
@@ -220,6 +225,9 @@ export const vendors = pgTable('vendors', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
 }, (table) => ({
   orgIdx: index('vendors_org_idx').on(table.organizationId),
+  // Composite foreign-key target for items(organization_id, vendor_id).
+  orgIdUidx: uniqueIndex('vendors_org_id_uidx').on(table.organizationId, table.id),
+  orgNameIdx: uniqueIndex('vendors_org_name_idx').on(table.organizationId, table.name),
 }));
 
 export const categories = pgTable('categories', {
@@ -252,6 +260,8 @@ export const locations = pgTable('locations', {
   // for a caller that races it.
   orgNameIdx: uniqueIndex('locations_org_name_idx').on(table.organizationId, table.name),
   orgIdx: index('locations_org_idx').on(table.organizationId),
+  // Composite foreign-key target for items(organization_id, location_id).
+  orgIdUidx: uniqueIndex('locations_org_id_uidx').on(table.organizationId, table.id),
 }));
 
 export const projects = pgTable('projects', {
@@ -263,6 +273,12 @@ export const projects = pgTable('projects', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
 }, (table) => ({
   orgIdx: index('projects_org_idx').on(table.organizationId),
+  // Composite foreign-key target for transaction_logs(organization_id, project_id).
+  orgProjectIdUidx: uniqueIndex('projects_org_project_id_uidx').on(
+    table.organizationId,
+    table.projectId,
+  ),
+  orgNameIdx: uniqueIndex('projects_org_name_idx').on(table.organizationId, table.projectName),
 }));
 
 // Stock is identified by item_code, which is what gets printed on a label and
@@ -302,6 +318,18 @@ export const items = pgTable('items', {
   // route writes a negative amount, and a bug that tried would now fail its
   // transaction instead of storing it.
   amountNonNegative: check('items_amount_nonnegative', sql`${table.amount} >= 0`),
+  // A referenced vendor or location must belong to the same organization.
+  // The single-column references above still handle ON DELETE SET NULL.
+  orgVendorFk: foreignKey({
+    name: 'items_org_vendor_fk',
+    columns: [table.organizationId, table.vendorId],
+    foreignColumns: [vendors.organizationId, vendors.id],
+  }),
+  orgLocationFk: foreignKey({
+    name: 'items_org_location_fk',
+    columns: [table.organizationId, table.locationId],
+    foreignColumns: [locations.organizationId, locations.id],
+  }),
 }));
 
 // Append-only ledger. Rows are never updated in place by stock movements; an
@@ -331,6 +359,21 @@ export const transactionLogs = pgTable('transaction_logs', {
     table.itemCode,
     table.projectId,
   ),
+  // The ledger code must exist in the caller's own organization. Renames
+  // cascade; deleting an item with history is refused until the history is
+  // removed through the route.
+  orgItemFk: foreignKey({
+    name: 'transaction_logs_org_item_fk',
+    columns: [table.organizationId, table.itemCode],
+    foreignColumns: [items.organizationId, items.itemCode],
+  }).onUpdate('cascade'),
+  // A referenced project must belong to the same organization. The
+  // single-column reference above still handles ON DELETE SET NULL.
+  orgProjectFk: foreignKey({
+    name: 'transaction_logs_org_project_fk',
+    columns: [table.organizationId, table.projectId],
+    foreignColumns: [projects.organizationId, projects.projectId],
+  }),
 }));
 
 // Generic per-organisation key-value store. `value` is JSON text so a setting
