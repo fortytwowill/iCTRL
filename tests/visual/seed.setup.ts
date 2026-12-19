@@ -20,7 +20,7 @@ import { expect, test as setup, type APIRequestContext } from "@playwright/test"
 
 const ACCOUNT = {
   email: "visual-audit@example.invalid",
-  password: "visual-audit-not-a-real-password",
+  password: "Visual-audit-not-a-real-password1",
   name: "Visual Audit",
 };
 

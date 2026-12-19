@@ -85,9 +85,10 @@ export type Account = {
  * behaviour is under test in the unit suite, and driving it here would make
  * every spec in this directory fail whenever the login page changed.
  *
- * The password is ten characters because the server enforces that minimum
- * (server/lib/password-policy.ts). With `signUpOnly` the account is left
- * without an organisation, which is what the invitation specs need.
+ * The password satisfies the server's policy (ten characters, with upper and
+ * lower case and a digit; server/lib/password-policy.ts). With `signUpOnly`
+ * the account is left without an organisation, which is what the invitation
+ * specs need.
  */
 export async function bootstrapAccount(
   page: Page,
@@ -97,7 +98,7 @@ export async function bootstrapAccount(
   const stamp = `${tag}-${Date.now()}-${Math.floor(Math.random() * 100_000)}`;
   const account: Account = {
     email: `${stamp}@example.invalid`,
-    password: "audit-not-a-real-password",
+    password: "Audit-not-a-real-password1",
     name: `Audit ${tag}`,
     orgName: `Depot ${tag}`,
     orgId: "",
