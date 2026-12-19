@@ -39,6 +39,21 @@ export const ORG_ADMIN_ROLES = ["admin", "owner", "master_admin"];
 export const ORG_CREATOR_ROLE = "master_admin";
 
 /**
+ * Whether a stored `member.role` is the creator's, whatever its spelling.
+ *
+ * `member.role` is free text written by more than one producer (this
+ * application's routes, better-auth's organisation flows, hand-run SQL), so a
+ * creator row can carry `"MASTER_ADMIN"`, `"master_admin "` or `"master-admin"`.
+ * An exact comparison would let an `admin` demote or remove such a creator,
+ * which no application path can undo. Use this for protecting the creator's
+ * row only; authority checks elsewhere stay exact on purpose, so an odd
+ * spelling never *gains* standing.
+ */
+export function isOrgCreatorRole(role: string): boolean {
+  return role.trim().toLowerCase().replace(/[\s-]+/g, "_") === ORG_CREATOR_ROLE;
+}
+
+/**
  * Roles an administrator is allowed to hand out. `owner` and `master_admin`
  * are deliberately absent: ownership is not reassignable, so an admin cannot
  * promote an account (or an invitee) past their own level.

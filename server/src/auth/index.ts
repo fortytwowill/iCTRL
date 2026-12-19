@@ -161,6 +161,9 @@ export const auth = betterAuth({
     // existing account whose password predates it. The asymmetry is recorded
     // in MIGRATION_PLAN.md.
     minPasswordLength: MIN_PASSWORD_LENGTH,
+    // A reset is the recovery path for a compromised account: every session
+    // issued before it (including a thief's) must die with the old password.
+    revokeSessionsOnPasswordReset: true,
     // `forgetPassword: { enabled: true }` used to sit at the top level of this
     // config, where betterAuth ignored it, so Login's "Forgot password?" sent
     // nothing at all. Reset mail is this callback.

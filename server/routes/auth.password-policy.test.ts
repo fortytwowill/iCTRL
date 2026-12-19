@@ -132,6 +132,48 @@ describe.each(["/change-password", "/reset-password"])(
   },
 );
 
+describe("POST /api/auth/change-password session revocation", () => {
+  let server: Server | undefined;
+  let port = 0;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    downstream.length = 0;
+    ({ server, port } = await startServer());
+  });
+
+  afterEach(async () => {
+    if (server) {
+      await new Promise<void>((resolve) => server!.close(() => resolve()));
+      server = undefined;
+    }
+  });
+
+  // Better Auth only ends the other sessions when the body asks for it, and the
+  // SPA never did: a stolen cookie outlived the victim's password change.
+  it.each([
+    ["omitted", {}],
+    ["false", { revokeOtherSessions: false }],
+  ])("forces revokeOtherSessions when the client sent it %s", async (_label, extra) => {
+    const response = await fetch(new URL(`http://127.0.0.1:${port}/api/auth/change-password`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword: "Old-Password-1", newPassword: "Str0ngPassword", ...extra }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(downstream).toEqual([
+      {
+        body: {
+          currentPassword: "Old-Password-1",
+          newPassword: "Str0ngPassword",
+          revokeOtherSessions: true,
+        },
+      },
+    ]);
+  });
+});
+
 describe("the rest of the Better Auth surface", () => {
   let server: Server | undefined;
   let port = 0;
