@@ -44,6 +44,14 @@ This project is pre-1.0. Security fixes land on `main`; there are no maintained 
 - **Revisit when:** elliptic 6.6.2 or later is published (then pin it via `overrides` in `package.json`), or `vite-plugin-node-polyfills` is removed.
 - **Context:** recorded on PR #11 (https://github.com/fortytwowill/iCTRL/pull/11#issuecomment-7242905565).
 
+### Operator-set outbound endpoints (SSRF): AI provider and Sentry DSN, medium
+
+- **Decision:** accepted. No code change.
+- **Reachability:** `PUT /api/settings/ai-assistant` and `PUT /api/settings/sentry` take any http(s) URL, internal hosts included (`aiEndpointProblem` in `server/lib/ai-provider.ts`, `SENTRY_DSN_PATTERN` in `server/lib/error-reporting-rules.ts`). The server then calls it: chat completions with the organisation's API key and an inventory snapshot, or captured error reports. Only an organisation's master admin can write either setting.
+- **Why:** self-hosters point the assistant at Ollama or another model server on localhost or the LAN, and at a Sentry on their own network. Blocking private addresses would break that, and the master admin already administers the deployment.
+- **Effect:** the Strix gate reports MEDIUM SSRF findings for both. They are not suppressed.
+- **Revisit when:** iCTRL is offered as a multi-tenant hosted service where a tenant's master admin is not the operator. Then block private, loopback and link-local ranges by default, with an environment opt-in for self-hosters.
+
 ## Dependency pins
 
 `package.json` cannot carry comments, so the reason for each entry in its `overrides` is recorded here. Re-verify a pin before changing it: `bun audit` names the vulnerable range, and the pin has to sit outside it and be a version the registry actually publishes.
