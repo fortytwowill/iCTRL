@@ -41,7 +41,9 @@ describe("streamChatCompletion", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const deltas = await collect(streamChatCompletion(CONFIG, [{ role: "user", content: "hi" }], new AbortController().signal));
+    const deltas = await collect(
+      streamChatCompletion(CONFIG, [{ role: "user", content: "hi" }], new AbortController().signal),
+    );
 
     expect(deltas).toEqual(["Stock ", "fine."]);
     const [calledUrl, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];

@@ -8,7 +8,9 @@ export function EmptyState({ message, action }: { message: string; action?: Reac
   return (
     <Stack align="center" gap="sm" py="xl" className={motionClasses.pageEnter}>
       <BrandStateMark state="empty" size={56} />
-      <Text c="dimmed" ta="center">{message}</Text>
+      <Text c="dimmed" ta="center">
+        {message}
+      </Text>
       {action}
     </Stack>
   );

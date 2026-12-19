@@ -39,12 +39,9 @@ describe("Better Auth password-policy hook", () => {
     });
   });
 
-  it.each(["/sign-in/email", "/request-password-reset"])(
-    "leaves %s untouched",
-    async (path) => {
-      await expect(hook({ path, body: { password: "abcdefghij" } })).resolves.toBeUndefined();
-    },
-  );
+  it.each(["/sign-in/email", "/request-password-reset"])("leaves %s untouched", async (path) => {
+    await expect(hook({ path, body: { password: "abcdefghij" } })).resolves.toBeUndefined();
+  });
 });
 
 describe("Better Auth rate limiting", () => {

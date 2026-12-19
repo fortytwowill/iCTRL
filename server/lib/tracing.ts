@@ -19,11 +19,7 @@ export function startTracing(): void {
 
   const sdk = new NodeSDK({
     traceExporter: new OTLPTraceExporter({ url: `${endpoint.replace(/\/$/, "")}/v1/traces` }),
-    instrumentations: [
-      new HttpInstrumentation(),
-      new ExpressInstrumentation(),
-      new PgInstrumentation(),
-    ],
+    instrumentations: [new HttpInstrumentation(), new ExpressInstrumentation(), new PgInstrumentation()],
   });
   sdk.start();
   console.log(`OpenTelemetry tracing exporting to ${endpoint}`);

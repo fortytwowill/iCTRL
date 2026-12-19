@@ -56,7 +56,11 @@ export function useUpdateAIAssistantConfig() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.aiAssistantConfig.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.settings.all });
-      notifications.show({ title: i18n.t("misc.saved"), message: i18n.t("misc.aiSettingsUpdated"), color: "green" });
+      notifications.show({
+        title: i18n.t("misc.saved"),
+        message: i18n.t("misc.aiSettingsUpdated"),
+        color: "green",
+      });
     },
     onError: (e: unknown) => {
       notifications.show({ title: i18n.t("misc.error"), message: errorMessage(e), color: "red" });

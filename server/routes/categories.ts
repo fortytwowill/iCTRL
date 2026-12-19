@@ -85,8 +85,7 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
       updates.name = req.body.name.trim();
     }
     if (req.body && "description" in req.body) {
-      updates.description =
-        typeof req.body.description === "string" ? req.body.description : null;
+      updates.description = typeof req.body.description === "string" ? req.body.description : null;
     }
 
     if (Object.keys(updates).length === 0) {

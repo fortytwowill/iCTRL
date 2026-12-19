@@ -20,6 +20,7 @@
     "docs:check": "bun run docs:lint && bun run docs:links",
     "preview": "bun --bun vite preview",
     "test": "vitest run",
+    "test:bun": "bun test --parallel",
     "test:watch": "vitest",
     "visual": "bash scripts/visual-audit.sh",
     "visual:report": "bun --bun playwright show-report"

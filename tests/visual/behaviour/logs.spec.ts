@@ -47,27 +47,28 @@ test("a period of today..today returns today's rows", async ({ page }) => {
 
   // The end really is exclusive: a range ending yesterday must exclude today.
   const yesterday = localDay(new Date(Date.now() - 86_400_000));
-  const pastOnly = await page.evaluate(async ([start, end]) => {
-    const module = await import("/src/lib/logPeriod.ts");
-    const bounds = module.getLogPeriodBounds({ startDate: start, endDate: end });
-    const params = new URLSearchParams({
-      startDate: bounds.startInclusive,
-      endDate: bounds.endExclusive,
-    });
-    const rows = await fetch(`/api/inventory/logs?${params}`, { credentials: "include" }).then(
-      (response) => response.json(),
-    );
-    return Array.isArray(rows) ? rows.length : -1;
-  }, [yesterday, yesterday]);
+  const pastOnly = await page.evaluate(
+    async ([start, end]) => {
+      const module = await import("/src/lib/logPeriod.ts");
+      const bounds = module.getLogPeriodBounds({ startDate: start, endDate: end });
+      const params = new URLSearchParams({
+        startDate: bounds.startInclusive,
+        endDate: bounds.endExclusive,
+      });
+      const rows = await fetch(`/api/inventory/logs?${params}`, { credentials: "include" }).then((response) =>
+        response.json(),
+      );
+      return Array.isArray(rows) ? rows.length : -1;
+    },
+    [yesterday, yesterday],
+  );
 
   expect(pastOnly, "a past-only range picked up today's rows").toBe(0);
 
   drain(problems);
 });
 
-test("the period picker's jump selects clamp, follow a correction, and enforce bounds", async ({
-  page,
-}) => {
+test("the period picker's jump selects clamp, follow a correction, and enforce bounds", async ({ page }) => {
   const problems = watch(page);
   await bootstrapAccount(page, "period");
   await seedInventory(page);

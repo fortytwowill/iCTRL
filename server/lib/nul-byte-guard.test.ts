@@ -38,7 +38,7 @@ describe("rejectNulBytes", () => {
   it("refuses a NUL in the URL, the form Postgres rejects with a 500", async () => {
     const response = await post("/api/inventory/items%00");
     expect(response.status).toBe(400);
-    expect((await response.json() as { error: string }).error).toBe("Invalid characters");
+    expect(((await response.json()) as { error: string }).error).toBe("Invalid characters");
   });
 
   it.each([

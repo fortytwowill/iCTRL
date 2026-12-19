@@ -15,12 +15,7 @@ import {
   useItemReturnAllocations,
 } from "@/hooks/useInventory";
 import { useAuth } from "@/contexts/AuthContext";
-import {
-  parseQRCode,
-  validateQRForStep,
-  playSuccessBeep,
-  playErrorBeep,
-} from "@/lib/qrParser";
+import { parseQRCode, validateQRForStep, playSuccessBeep, playErrorBeep } from "@/lib/qrParser";
 import surfaces from "@/components/ui/surfaces.module.css";
 const SCAN_COOLDOWN_MS = 1500;
 type ScannerMode = "checkout" | "return";
@@ -69,22 +64,22 @@ export default function Scanner() {
   const { data: projects } = useProjects();
   const { data: projectLabel } = useProjectLabel();
   const { data: returnAllocations, isLoading: allocationsLoading } = useItemReturnAllocations(
-    mode === "return" && scannedItem ? scannedItem.item_code : undefined
+    mode === "return" && scannedItem ? scannedItem.item_code : undefined,
   );
 
   const activeProjects = useMemo(
     () => (projects || []).filter((project) => project.is_active !== false),
-    [projects]
+    [projects],
   );
 
   const selectedReturnAllocation = useMemo(
     () => returnAllocations?.find((entry) => entry.project_id === selectedProjectId),
-    [returnAllocations, selectedProjectId]
+    [returnAllocations, selectedProjectId],
   );
 
   const checkoutTotalQuantity = useMemo(
     () => scannedItems.reduce((sum, entry) => sum + entry.quantity, 0),
-    [scannedItems]
+    [scannedItems],
   );
 
   const clearCheckoutSession = useCallback(() => {
@@ -116,49 +111,55 @@ export default function Scanner() {
     });
   };
 
-  const addOrIncrementScannedItem = useCallback((item: Item) => {
-    let incrementBlocked = false;
-    let addedFirstItem = false;
+  const addOrIncrementScannedItem = useCallback(
+    (item: Item) => {
+      let incrementBlocked = false;
+      let addedFirstItem = false;
 
-    setScannedItems((prev) => {
-      const existingIndex = prev.findIndex((entry) => entry.item.item_code === item.item_code);
-      if (existingIndex === -1) {
-        addedFirstItem = prev.length === 0;
-        return [...prev, { item, quantity: 1 }];
-      }
+      setScannedItems((prev) => {
+        const existingIndex = prev.findIndex((entry) => entry.item.item_code === item.item_code);
+        if (existingIndex === -1) {
+          addedFirstItem = prev.length === 0;
+          return [...prev, { item, quantity: 1 }];
+        }
 
-      const existingEntry = prev[existingIndex];
-      const maxQty = Math.max(0, item.amount);
-      if (existingEntry.quantity >= maxQty) {
-        incrementBlocked = true;
+        const existingEntry = prev[existingIndex];
+        const maxQty = Math.max(0, item.amount);
+        if (existingEntry.quantity >= maxQty) {
+          incrementBlocked = true;
+          const next = [...prev];
+          next[existingIndex] = {
+            item,
+            quantity: Math.min(existingEntry.quantity, maxQty || existingEntry.quantity),
+          };
+          return next;
+        }
+
         const next = [...prev];
         next[existingIndex] = {
           item,
-          quantity: Math.min(existingEntry.quantity, maxQty || existingEntry.quantity),
+          quantity: existingEntry.quantity + 1,
         };
         return next;
+      });
+
+      if (addedFirstItem && checkoutSessionStartedAtRef.current === null) {
+        checkoutSessionStartedAtRef.current = Date.now();
       }
 
-      const next = [...prev];
-      next[existingIndex] = {
-        item,
-        quantity: existingEntry.quantity + 1,
-      };
-      return next;
-    });
+      if (incrementBlocked) {
+        playErrorBeep();
+        notifications.show({
+          color: "red",
+          message: t("scanner.maxQuantityReached", { code: item.item_code }),
+        });
+        return false;
+      }
 
-    if (addedFirstItem && checkoutSessionStartedAtRef.current === null) {
-      checkoutSessionStartedAtRef.current = Date.now();
-    }
-
-    if (incrementBlocked) {
-      playErrorBeep();
-      notifications.show({ color: "red", message: t("scanner.maxQuantityReached", { code: item.item_code }) });
-      return false;
-    }
-
-    return true;
-  }, [t]);
+      return true;
+    },
+    [t],
+  );
 
   const updateScannedItemQuantity = useCallback((itemCode: string, delta: number) => {
     setScannedItems((prev) =>
@@ -166,19 +167,22 @@ export default function Scanner() {
         if (entry.item.item_code !== itemCode) return entry;
         const nextQuantity = Math.max(1, Math.min(entry.item.amount, entry.quantity + delta));
         return { ...entry, quantity: nextQuantity };
-      })
+      }),
     );
   }, []);
 
-  const removeScannedItem = useCallback((itemCode: string) => {
-    const index = scannedItems.findIndex((entry) => entry.item.item_code === itemCode);
-    if (index === -1) return;
-    const removed = scannedItems[index];
-    setScannedItems((prev) => prev.filter((entry) => entry.item.item_code !== itemCode));
-    offerUndo(t("scanner.removedItem", { code: itemCode }), t("scanner.undo"), () =>
-      setScannedItems((prev) => restoreScannedItem(prev, removed, index)),
-    );
-  }, [scannedItems, t]);
+  const removeScannedItem = useCallback(
+    (itemCode: string) => {
+      const index = scannedItems.findIndex((entry) => entry.item.item_code === itemCode);
+      if (index === -1) return;
+      const removed = scannedItems[index];
+      setScannedItems((prev) => prev.filter((entry) => entry.item.item_code !== itemCode));
+      offerUndo(t("scanner.removedItem", { code: itemCode }), t("scanner.undo"), () =>
+        setScannedItems((prev) => restoreScannedItem(prev, removed, index)),
+      );
+    },
+    [scannedItems, t],
+  );
 
   const handleModeChange = (nextMode: ScannerMode) => {
     if (nextMode === "return" && !canUseReturnMode) return;
@@ -271,7 +275,10 @@ export default function Scanner() {
         }
 
         playSuccessBeep();
-        notifications.show({ color: "green", message: t("scanner.itemFound", { description: item.description }) });
+        notifications.show({
+          color: "green",
+          message: t("scanner.itemFound", { description: item.description }),
+        });
       } catch {
         playErrorBeep();
         notifications.show({
@@ -282,7 +289,7 @@ export default function Scanner() {
         setIsProcessing(false);
       }
     },
-    [lookupItem, mode, addOrIncrementScannedItem, t]
+    [lookupItem, mode, addOrIncrementScannedItem, t],
   );
 
   const handleConfirmCheckout = async () => {
@@ -300,7 +307,11 @@ export default function Scanner() {
 
       notifications.show({
         color: "green",
-        message: t("scanner.checkoutComplete", { count: result.total_unique_items, items: result.total_unique_items, total: result.total_quantity }),
+        message: t("scanner.checkoutComplete", {
+          count: result.total_unique_items,
+          items: result.total_unique_items,
+          total: result.total_quantity,
+        }),
       });
 
       handleReset();
@@ -334,7 +345,7 @@ export default function Scanner() {
 
   const projectSelectData = useMemo(
     () => activeProjects.map((p) => ({ value: p.project_id, label: p.project_name })),
-    [activeProjects]
+    [activeProjects],
   );
 
   const returnAllocationsSelectData = useMemo(
@@ -343,14 +354,16 @@ export default function Scanner() {
         value: a.project_id,
         label: t("scanner.allocatedOption", { name: a.project_name, quantity: a.allocated_quantity }),
       })),
-    [returnAllocations, t]
+    [returnAllocations, t],
   );
 
   return (
     <Stack gap="md" maw={512} mx="auto">
       {mode === "return" && scannedItem ? (
         <Stack gap="lg">
-          <Text size="lg" fw={600}>{t("scanner.returnDetails")}</Text>
+          <Text size="lg" fw={600}>
+            {t("scanner.returnDetails")}
+          </Text>
 
           <Card withBorder variant="glass">
             <Card.Section p="md" pb="xs">
@@ -360,9 +373,17 @@ export default function Scanner() {
               </Group>
             </Card.Section>
             <Card.Section p="md" pt={0}>
-              <div style={{ borderRadius: "var(--mantine-radius-xl)", backgroundColor: "var(--mantine-color-gray-light-hover)", padding: 16 }}>
+              <div
+                style={{
+                  borderRadius: "var(--mantine-radius-xl)",
+                  backgroundColor: "var(--mantine-color-gray-light-hover)",
+                  padding: 16,
+                }}
+              >
                 <Text fw={600}>{scannedItem.description}</Text>
-                <Text size="sm" c="dimmed" ff="monospace" mt={4}>{scannedItem.item_code}</Text>
+                <Text size="sm" c="dimmed" ff="monospace" mt={4}>
+                  {scannedItem.item_code}
+                </Text>
                 <Text size="sm" c="dimmed" mt="sm">
                   {t("scanner.currentInventory")} <strong>{scannedItem.amount}</strong> {t("scanner.units")}
                 </Text>
@@ -382,16 +403,29 @@ export default function Scanner() {
             </Card.Section>
             <Card.Section p="md" pt={0}>
               {allocationsLoading ? (
-                <Text size="sm" c="dimmed">{t("scanner.loadingAllocated")}</Text>
+                <Text size="sm" c="dimmed">
+                  {t("scanner.loadingAllocated")}
+                </Text>
               ) : !returnAllocations || returnAllocations.length === 0 ? (
-                <div style={{ borderRadius: "var(--mantine-radius-xl)", border: "1px solid var(--mantine-color-orange-light)", backgroundColor: "var(--mantine-color-orange-light-hover)", padding: 16 }}>
-                  <Text size="sm" c="orange">{t("scanner.noActiveAllocations")}</Text>
+                <div
+                  style={{
+                    borderRadius: "var(--mantine-radius-xl)",
+                    border: "1px solid var(--mantine-color-orange-light)",
+                    backgroundColor: "var(--mantine-color-orange-light-hover)",
+                    padding: 16,
+                  }}
+                >
+                  <Text size="sm" c="orange">
+                    {t("scanner.noActiveAllocations")}
+                  </Text>
                 </div>
               ) : (
                 <Stack gap="md">
                   <Select
                     label={`${projectLabel || t("scanner.project")} *`}
-                    placeholder={t("scanner.selectAllocation", { project: (projectLabel || t("scanner.projectLower")).toLowerCase() })}
+                    placeholder={t("scanner.selectAllocation", {
+                      project: (projectLabel || t("scanner.projectLower")).toLowerCase(),
+                    })}
                     data={returnAllocationsSelectData}
                     value={selectedProjectId}
                     onChange={(v) => setSelectedProjectId(v || "")}
@@ -409,7 +443,10 @@ export default function Scanner() {
                     }}
                     description={
                       selectedReturnAllocation
-                        ? t("scanner.allocatedToThis", { project: projectLabel || t("scanner.projectLower"), quantity: selectedReturnAllocation.allocated_quantity })
+                        ? t("scanner.allocatedToThis", {
+                            project: projectLabel || t("scanner.projectLower"),
+                            quantity: selectedReturnAllocation.allocated_quantity,
+                          })
                         : undefined
                     }
                   />
@@ -454,7 +491,15 @@ export default function Scanner() {
         </Card>
       )}
 
-      <Group gap={4} p={4} style={{ borderRadius: "var(--mantine-radius-lg)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-card)" }}>
+      <Group
+        gap={4}
+        p={4}
+        style={{
+          borderRadius: "var(--mantine-radius-lg)",
+          border: "1px solid var(--mantine-color-default-border)",
+          backgroundColor: "var(--mantine-color-card)",
+        }}
+      >
         <Button
           variant={mode === "checkout" ? "filled" : "subtle"}
           size="compact-sm"
@@ -499,7 +544,9 @@ export default function Scanner() {
               <Stack gap="sm">
                 <Select
                   label={projectLabel || t("scanner.project")}
-                  placeholder={t("scanner.selectProject", { project: (projectLabel || t("scanner.projectLower")).toLowerCase() })}
+                  placeholder={t("scanner.selectProject", {
+                    project: (projectLabel || t("scanner.projectLower")).toLowerCase(),
+                  })}
                   data={projectSelectData}
                   value={selectedProjectId}
                   onChange={(v) => setSelectedProjectId(v || "")}
@@ -507,8 +554,17 @@ export default function Scanner() {
                 />
 
                 {activeProjects.length === 0 && (
-                  <div style={{ borderRadius: "var(--mantine-radius-lg)", border: "1px solid var(--mantine-color-orange-light)", backgroundColor: "var(--mantine-color-orange-light-hover)", padding: 12 }}>
-                    <Text size="sm" c="orange">{t("scanner.noActiveProjects")}</Text>
+                  <div
+                    style={{
+                      borderRadius: "var(--mantine-radius-lg)",
+                      border: "1px solid var(--mantine-color-orange-light)",
+                      backgroundColor: "var(--mantine-color-orange-light-hover)",
+                      padding: 12,
+                    }}
+                  >
+                    <Text size="sm" c="orange">
+                      {t("scanner.noActiveProjects")}
+                    </Text>
                   </div>
                 )}
 

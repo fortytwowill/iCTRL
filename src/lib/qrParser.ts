@@ -3,7 +3,7 @@
  * Supports formats like "Project: PRJ001", "Item code: ITEM123"
  */
 
-export type QRType = 'project' | 'item' | 'unknown';
+export type QRType = "project" | "item" | "unknown";
 
 export interface ParsedQR {
   type: QRType;
@@ -13,15 +13,8 @@ export interface ParsedQR {
 
 // Default label mappings for each step type
 const DEFAULT_LABEL_PATTERNS: Record<QRType, RegExp[]> = {
-  project: [
-    /^Project\s*:\s*(.+)$/i,
-    /^Projet\s*:\s*(.+)$/i,
-  ],
-  item: [
-    /^Item\s*code\s*:\s*(.+)$/i,
-    /^Item\s*:\s*(.+)$/i,
-    /^Code\s*:\s*(.+)$/i,
-  ],
+  project: [/^Project\s*:\s*(.+)$/i, /^Projet\s*:\s*(.+)$/i],
+  item: [/^Item\s*code\s*:\s*(.+)$/i, /^Item\s*:\s*(.+)$/i, /^Code\s*:\s*(.+)$/i],
   unknown: [],
 };
 
@@ -33,13 +26,10 @@ let LABEL_PATTERNS: Record<QRType, RegExp[]> = { ...DEFAULT_LABEL_PATTERNS };
  * e.g., "Job", "Work Order", "Asset", etc.
  */
 export function setProjectLabelPatterns(customLabel: string): void {
-  const escapedLabel = customLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escapedLabel = customLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   LABEL_PATTERNS = {
     ...DEFAULT_LABEL_PATTERNS,
-    project: [
-      new RegExp(`^${escapedLabel}\\s*:\\s*(.+)$`, 'i'),
-      ...DEFAULT_LABEL_PATTERNS.project,
-    ],
+    project: [new RegExp(`^${escapedLabel}\\s*:\\s*(.+)$`, "i"), ...DEFAULT_LABEL_PATTERNS.project],
   };
 }
 
@@ -66,7 +56,7 @@ export function parseQRCode(raw: string): ParsedQR {
 
   // Try to match against known patterns
   for (const [type, patterns] of Object.entries(LABEL_PATTERNS) as [QRType, RegExp[]][]) {
-    if (type === 'unknown') continue;
+    if (type === "unknown") continue;
 
     for (const pattern of patterns) {
       const match = trimmed.match(pattern);
@@ -84,7 +74,7 @@ export function parseQRCode(raw: string): ParsedQR {
   // This allows backward compatibility with plain barcodes
   // Still normalize the value to uppercase
   return {
-    type: 'unknown',
+    type: "unknown",
     value: normalizeValue(trimmed),
     raw: trimmed,
   };
@@ -96,16 +86,16 @@ export function parseQRCode(raw: string): ParsedQR {
  */
 export function validateQRForStep(
   parsed: ParsedQR,
-  expectedStep: 'items'
+  expectedStep: "items",
 ): { valid: boolean; error?: string } {
   const stepToType: Record<string, QRType> = {
-    items: 'item',
+    items: "item",
   };
 
   const expectedType = stepToType[expectedStep];
 
   // If QR has a recognized type, it must match the expected step
-  if (parsed.type !== 'unknown') {
+  if (parsed.type !== "unknown") {
     if (parsed.type === expectedType) {
       return { valid: true };
     }
@@ -146,7 +136,7 @@ export function playSuccessBeep(): void {
     gainNode.connect(audioContext.destination);
 
     oscillator.frequency.value = 1200; // Higher frequency for success
-    oscillator.type = 'sine';
+    oscillator.type = "sine";
 
     gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
     gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
@@ -155,7 +145,7 @@ export function playSuccessBeep(): void {
     oscillator.stop(audioContext.currentTime + 0.15);
   } catch (e) {
     // Audio not supported or blocked
-    console.warn('Could not play beep sound:', e);
+    console.warn("Could not play beep sound:", e);
   }
 }
 
@@ -174,7 +164,7 @@ export function playErrorBeep(): void {
     gainNode.connect(audioContext.destination);
 
     oscillator.frequency.value = 300; // Lower frequency for error
-    oscillator.type = 'sine';
+    oscillator.type = "sine";
 
     gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
     gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
@@ -182,6 +172,6 @@ export function playErrorBeep(): void {
     oscillator.start(audioContext.currentTime);
     oscillator.stop(audioContext.currentTime + 0.3);
   } catch (e) {
-    console.warn('Could not play beep sound:', e);
+    console.warn("Could not play beep sound:", e);
   }
 }

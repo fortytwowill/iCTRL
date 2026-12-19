@@ -10,13 +10,7 @@ import LabelFormatSettings from "@/components/profile/LabelFormatSettings";
 
 export default function ProfileSettings() {
   const { t } = useTranslation();
-  const {
-    profile,
-    organizationName,
-    isLoading,
-    updateProfileName,
-    changePassword,
-  } = useAuth();
+  const { profile, organizationName, isLoading, updateProfileName, changePassword } = useAuth();
 
   const [nameValue, setNameValue] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -146,7 +140,12 @@ export default function ProfileSettings() {
                 placeholder={t("profile.yourName")}
               />
               <Group justify="flex-end">
-                <Button onClick={handleSaveName} loading={isSavingName} disabled={!canSaveName} leftSection={<Save size={16} />}>
+                <Button
+                  onClick={handleSaveName}
+                  loading={isSavingName}
+                  disabled={!canSaveName}
+                  leftSection={<Save size={16} />}
+                >
                   {t("profile.saveChanges")}
                 </Button>
               </Group>
@@ -188,11 +187,18 @@ export default function ProfileSettings() {
           />
 
           {passwordValidationMessage && (
-            <Text size="sm" c="red">{passwordValidationMessage}</Text>
+            <Text size="sm" c="red">
+              {passwordValidationMessage}
+            </Text>
           )}
 
           <Group justify="flex-end">
-            <Button onClick={handleChangePassword} loading={isChangingPassword} disabled={!canChangePassword} leftSection={<Lock size={16} />}>
+            <Button
+              onClick={handleChangePassword}
+              loading={isChangingPassword}
+              disabled={!canChangePassword}
+              leftSection={<Lock size={16} />}
+            >
               {t("profile.updatePassword")}
             </Button>
           </Group>

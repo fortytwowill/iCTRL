@@ -76,9 +76,7 @@ describe("BarcodeScanner with no usable camera", () => {
     fireEvent.click(button);
 
     await waitFor(() => {
-      expect(
-        screen.queryByText("Camera access denied or unavailable"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText("Camera access denied or unavailable")).not.toBeInTheDocument();
     });
     expect(screen.getByPlaceholderText("Scan or enter code...")).toBeInTheDocument();
   });

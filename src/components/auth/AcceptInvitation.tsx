@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Anchor,
@@ -13,17 +13,17 @@ import {
   Text,
   TextInput,
   Title,
-} from '@mantine/core';
-import { useForm } from '@mantine/form';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BrandMark } from '@/components/common/BrandMark';
-import { LoadingScreen } from '@/components/common/LoadingScreen';
-import { PasswordRules } from '@/components/auth/PasswordRules';
-import { ThemeToggle } from '@/components/theme-toggle';
-import { useAuth } from '@/contexts/AuthContext';
-import { getLoginMode } from '@/lib/authNavigation';
-import { passwordPolicyBreach, signInPasswordBreach } from '@/lib/passwordPolicy';
-import { useTranslation } from 'react-i18next';
+} from "@mantine/core";
+import { useForm } from "@mantine/form";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { BrandMark } from "@/components/common/BrandMark";
+import { LoadingScreen } from "@/components/common/LoadingScreen";
+import { PasswordRules } from "@/components/auth/PasswordRules";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { useAuth } from "@/contexts/AuthContext";
+import { getLoginMode } from "@/lib/authNavigation";
+import { passwordPolicyBreach, signInPasswordBreach } from "@/lib/passwordPolicy";
+import { useTranslation } from "react-i18next";
 
 /**
  * Redeems an emailed invitation.
@@ -45,8 +45,7 @@ export default function AcceptInvitation() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, isLoading, signIn, signUp, signOut, acceptInvitation, pendingInvitationToken } =
-    useAuth();
+  const { user, isLoading, signIn, signUp, signOut, acceptInvitation, pendingInvitationToken } = useAuth();
 
   /**
    * Three sources, most explicit first: `?invitation=` is what the invitation
@@ -55,7 +54,7 @@ export default function AcceptInvitation() {
    * magic-link round trip through the mail client.
    */
   const invitationToken =
-    searchParams.get('invitation') ?? searchParams.get('token') ?? pendingInvitationToken;
+    searchParams.get("invitation") ?? searchParams.get("token") ?? pendingInvitationToken;
 
   /**
    * Which form opens first.
@@ -68,9 +67,7 @@ export default function AcceptInvitation() {
    * (server/routes/invitations.ts), and this reads it the same way
    * pages/Login.tsx reads its own `?mode=`.
    */
-  const [activeTab, setActiveTab] = useState<'signin' | 'signup'>(
-    getLoginMode(searchParams.get('mode')),
-  );
+  const [activeTab, setActiveTab] = useState<"signin" | "signup">(getLoginMode(searchParams.get("mode")));
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [redemptionError, setRedemptionError] = useState<string | null>(null);
@@ -95,23 +92,23 @@ export default function AcceptInvitation() {
         setRedemptionError(error.message);
         return;
       }
-      navigate('/', { replace: true });
+      navigate("/", { replace: true });
     });
   }, [user, invitationToken, acceptInvitation, navigate]);
 
   const signInForm = useForm({
-    initialValues: { email: '', password: '' },
+    initialValues: { email: "", password: "" },
     validate: {
-      email: (value) => (/^\S+@\S+$/.test(value) ? null : t('auth.invalidEmail')),
+      email: (value) => (/^\S+@\S+$/.test(value) ? null : t("auth.invalidEmail")),
       password: (value) => signInPasswordBreach(value),
     },
   });
 
   const signUpForm = useForm({
-    initialValues: { name: '', email: '', password: '' },
+    initialValues: { name: "", email: "", password: "" },
     validate: {
-      name: (value) => (value.length > 0 ? null : t('auth.nameRequired')),
-      email: (value) => (/^\S+@\S+$/.test(value) ? null : t('auth.invalidEmail')),
+      name: (value) => (value.length > 0 ? null : t("auth.nameRequired")),
+      email: (value) => (/^\S+@\S+$/.test(value) ? null : t("auth.invalidEmail")),
       // Same full policy as /sign-up/email on the server and as Login's sign-up
       // form, so a password this form accepts never fails at registration.
       password: (value) => passwordPolicyBreach(value),
@@ -123,7 +120,7 @@ export default function AcceptInvitation() {
     setFormError(null);
     const { error } = await signIn(values.email, values.password);
     setIsSubmitting(false);
-    if (error) setFormError(error.message || t('auth.signInFailed'));
+    if (error) setFormError(error.message || t("auth.signInFailed"));
   };
 
   const handleSignUp = async (values: typeof signUpForm.values) => {
@@ -131,7 +128,7 @@ export default function AcceptInvitation() {
     setFormError(null);
     const { error } = await signUp(values.email, values.password, values.name);
     setIsSubmitting(false);
-    if (error) setFormError(error.message || t('auth.signUpFailed'));
+    if (error) setFormError(error.message || t("auth.signUpFailed"));
   };
 
   /** Lets someone who signed in with the wrong account try the invited one. */
@@ -159,40 +156,38 @@ export default function AcceptInvitation() {
       <Stack align="center" gap="sm" mb="lg">
         <BrandMark size={48} />
         <Title order={2} ta="center">
-          {t('auth.inviteTitle')}
+          {t("auth.inviteTitle")}
         </Title>
       </Stack>
 
       {!invitationToken ? (
         <Stack>
-          <Alert color="red">
-            {t('auth.inviteNoCode')}
-          </Alert>
-          <Anchor size="sm" component="button" type="button" ta="start" onClick={() => navigate('/login')}>
-            {t('auth.goToSignIn')}
+          <Alert color="red">{t("auth.inviteNoCode")}</Alert>
+          <Anchor size="sm" component="button" type="button" ta="start" onClick={() => navigate("/login")}>
+            {t("auth.goToSignIn")}
           </Anchor>
         </Stack>
       ) : redemptionError ? (
         <Stack>
           <Alert color="red">{redemptionError}</Alert>
           <Text size="sm" c="dimmed">
-            {t('auth.inviteWrongAccountText')}
+            {t("auth.inviteWrongAccountText")}
           </Text>
           <Button variant="default" onClick={handleUseAnotherAccount}>
-            {t('auth.signOutUseAnother')}
+            {t("auth.signOutUseAnother")}
           </Button>
         </Stack>
       ) : user ? (
         <Center py="xl">
           <Stack align="center" gap="md">
             <Loader />
-            <Text c="dimmed">{t('auth.acceptingInvitation')}</Text>
+            <Text c="dimmed">{t("auth.acceptingInvitation")}</Text>
           </Stack>
         </Center>
       ) : (
         <Stack>
           <Text size="sm" c="dimmed">
-            {t('auth.inviteInstruction')}
+            {t("auth.inviteInstruction")}
           </Text>
 
           {formError && <Alert color="red">{formError}</Alert>}
@@ -202,29 +197,29 @@ export default function AcceptInvitation() {
               password manager filled the wrong email/password pair. */}
           <Tabs
             value={activeTab}
-            onChange={(val) => setActiveTab(val as 'signin' | 'signup')}
+            onChange={(val) => setActiveTab(val as "signin" | "signup")}
             keepMounted={false}
           >
             <Tabs.List grow mb="md">
-              <Tabs.Tab value="signin">{t('common.signIn')}</Tabs.Tab>
-              <Tabs.Tab value="signup">{t('auth.createAccount')}</Tabs.Tab>
+              <Tabs.Tab value="signin">{t("common.signIn")}</Tabs.Tab>
+              <Tabs.Tab value="signup">{t("auth.createAccount")}</Tabs.Tab>
             </Tabs.List>
 
             <Tabs.Panel value="signin">
               <form onSubmit={signInForm.onSubmit(handleSignIn)}>
                 <Stack>
                   <TextInput
-                    label={t('auth.emailLabel')}
-                    placeholder={t('auth.emailPlaceholder')}
-                    {...signInForm.getInputProps('email')}
+                    label={t("auth.emailLabel")}
+                    placeholder={t("auth.emailPlaceholder")}
+                    {...signInForm.getInputProps("email")}
                   />
                   <PasswordInput
-                    label={t('auth.passwordLabel')}
-                    placeholder={t('auth.passwordPlaceholder')}
-                    {...signInForm.getInputProps('password')}
+                    label={t("auth.passwordLabel")}
+                    placeholder={t("auth.passwordPlaceholder")}
+                    {...signInForm.getInputProps("password")}
                   />
                   <Button type="submit" loading={isSubmitting}>
-                    {t('auth.signInAndJoin')}
+                    {t("auth.signInAndJoin")}
                   </Button>
                 </Stack>
               </form>
@@ -234,24 +229,24 @@ export default function AcceptInvitation() {
               <form onSubmit={signUpForm.onSubmit(handleSignUp)}>
                 <Stack>
                   <TextInput
-                    label={t('auth.nameLabel')}
-                    placeholder={t('auth.namePlaceholder')}
-                    {...signUpForm.getInputProps('name')}
+                    label={t("auth.nameLabel")}
+                    placeholder={t("auth.namePlaceholder")}
+                    {...signUpForm.getInputProps("name")}
                   />
                   <TextInput
-                    label={t('auth.emailLabel')}
-                    placeholder={t('auth.emailPlaceholder')}
-                    {...signUpForm.getInputProps('email')}
+                    label={t("auth.emailLabel")}
+                    placeholder={t("auth.emailPlaceholder")}
+                    {...signUpForm.getInputProps("email")}
                   />
                   <PasswordInput
-                    label={t('auth.passwordLabel')}
-                    placeholder={t('auth.createPasswordPlaceholder')}
-                    {...signUpForm.getInputProps('password')}
+                    label={t("auth.passwordLabel")}
+                    placeholder={t("auth.createPasswordPlaceholder")}
+                    {...signUpForm.getInputProps("password")}
                     description={<PasswordRules value={signUpForm.values.password} />}
                     inputWrapperOrder={["label", "input", "description", "error"]}
                   />
                   <Button type="submit" loading={isSubmitting}>
-                    {t('auth.createAccountAndJoin')}
+                    {t("auth.createAccountAndJoin")}
                   </Button>
                 </Stack>
               </form>
@@ -261,9 +256,15 @@ export default function AcceptInvitation() {
       )}
 
       <Group justify="center" gap={0} mt="lg">
-        <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" p="xs">{t('common.terms')}</Anchor>
-        <Text size="sm" c="dimmed" aria-hidden="true">·</Text>
-        <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" p="xs">{t('common.privacy')}</Anchor>
+        <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" p="xs">
+          {t("common.terms")}
+        </Anchor>
+        <Text size="sm" c="dimmed" aria-hidden="true">
+          ·
+        </Text>
+        <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" p="xs">
+          {t("common.privacy")}
+        </Anchor>
       </Group>
     </Box>
   );

@@ -75,17 +75,14 @@ describe("requireOrgWrite", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it.each(["user", "admin", "owner", "master_admin"])(
-    "allows a member whose role is %j",
-    async (role) => {
-      selectRows.mockResolvedValue([{ role }]);
+  it.each(["user", "admin", "owner", "master_admin"])("allows a member whose role is %j", async (role) => {
+    selectRows.mockResolvedValue([{ role }]);
 
-      const { res, next } = await run();
+    const { res, next } = await run();
 
-      expect(next).toHaveBeenCalledTimes(1);
-      expect(res.statusCode).toBe(0);
-    },
-  );
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(res.statusCode).toBe(0);
+  });
 
   it("refuses a caller with no membership row for the active organisation", async () => {
     // A member removed from the organisation keeps activeOrganizationId in

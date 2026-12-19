@@ -5,8 +5,7 @@ import { render, screen } from "@/test/render";
 
 /** Only the rule rows carry this text, so a count finds the rendered rows. */
 const rowCount = (text: string) =>
-  screen.queryAllByText((_, element) => element?.tagName === "SPAN" && element.textContent === text)
-    .length;
+  screen.queryAllByText((_, element) => element?.tagName === "SPAN" && element.textContent === text).length;
 
 describe("PASSWORD_RULES", () => {
   it("agrees with the policy it displays", () => {

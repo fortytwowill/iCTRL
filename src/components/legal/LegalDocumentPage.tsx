@@ -25,8 +25,12 @@ export function LegalDocumentPage({ title, kicker, summary, contactLine, childre
             <Group gap="sm">
               <BrandMark />
               <div>
-                <Text size="sm" fw={500} c="dimmed">iCTRL</Text>
-                <Text size="lg" fw={600}>{title}</Text>
+                <Text size="sm" fw={500} c="dimmed">
+                  iCTRL
+                </Text>
+                <Text size="lg" fw={600}>
+                  {title}
+                </Text>
               </div>
             </Group>
           </Link>
@@ -38,7 +42,9 @@ export function LegalDocumentPage({ title, kicker, summary, contactLine, childre
         <Card withBorder padding={0}>
           <Card.Section p="xl" bg="var(--mantine-color-gray-0)">
             <Stack gap="md" maw={800}>
-              <Text size="xs" fw={700} tt="uppercase" c="blue">{kicker}</Text>
+              <Text size="xs" fw={700} tt="uppercase" c="blue">
+                {kicker}
+              </Text>
               <Title order={2}>{title}</Title>
               <Text size="sm" c="dimmed" maw={600}>
                 {summary}

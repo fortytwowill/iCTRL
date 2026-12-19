@@ -1,14 +1,14 @@
-import { useRef, useState } from 'react';
-import { Card, Textarea, Button, Stack, Text } from '@mantine/core';
-import { Sparkles } from 'lucide-react';
-import { streamAIAnswer } from '@/lib/aiAssistant';
-import { useAIAssistant } from '@/hooks/useAIAssistant';
-import { notifications } from '@mantine/notifications';
-import { useTranslation } from 'react-i18next';
+import { useRef, useState } from "react";
+import { Card, Textarea, Button, Stack, Text } from "@mantine/core";
+import { Sparkles } from "lucide-react";
+import { streamAIAnswer } from "@/lib/aiAssistant";
+import { useAIAssistant } from "@/hooks/useAIAssistant";
+import { notifications } from "@mantine/notifications";
+import { useTranslation } from "react-i18next";
 
 export function AskAICard() {
   const { t } = useTranslation();
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -25,14 +25,14 @@ export function AskAICard() {
 
     try {
       const result = await streamAIAnswer(
-        [{ role: 'user', content: prompt }],
+        [{ role: "user", content: prompt }],
         // Render each delta as it lands: the answer grows in place instead of
         // appearing once the full completion has been buffered.
-        (delta) => setResponse((prev) => (prev ?? '') + delta),
+        (delta) => setResponse((prev) => (prev ?? "") + delta),
         controller.signal,
       );
       if (result.ok === false) {
-        notifications.show({ title: t('misc.error'), message: result.error, color: 'red' });
+        notifications.show({ title: t("misc.error"), message: result.error, color: "red" });
         setResponse(null);
       }
     } finally {
@@ -57,14 +57,21 @@ export function AskAICard() {
               disabled={loading}
               minRows={2}
             />
-            <Button type="submit" loading={loading} fullWidth rightSection={!loading && <Sparkles size={14} />}>
-              {t('misc.askAI')}
+            <Button
+              type="submit"
+              loading={loading}
+              fullWidth
+              rightSection={!loading && <Sparkles size={14} />}
+            >
+              {t("misc.askAI")}
             </Button>
           </Stack>
         </form>
 
         {response && (
-          <Text size="sm" mt="md">{response}</Text>
+          <Text size="sm" mt="md">
+            {response}
+          </Text>
         )}
       </Stack>
     </Card>

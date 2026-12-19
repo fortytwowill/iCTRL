@@ -64,12 +64,7 @@ async function findOrgMemberByEmail(organizationId: string, normalizedEmail: str
     .select({ id: member.id })
     .from(member)
     .innerJoin(user, eq(member.userId, user.id))
-    .where(
-      and(
-        eq(member.organizationId, organizationId),
-        sql`lower(${user.email}) = ${normalizedEmail}`,
-      ),
-    )
+    .where(and(eq(member.organizationId, organizationId), sql`lower(${user.email}) = ${normalizedEmail}`))
     .limit(1);
 
   return existing;
@@ -120,12 +115,7 @@ router.get("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
     const rows = await db
       .select(invitationColumns)
       .from(invitation)
-      .where(
-        and(
-          eq(invitation.organizationId, req.organizationId!),
-          eq(invitation.status, "pending"),
-        ),
-      )
+      .where(and(eq(invitation.organizationId, req.organizationId!), eq(invitation.status, "pending")))
       .orderBy(desc(invitation.createdAt));
 
     res.json(rows);

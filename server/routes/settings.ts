@@ -56,10 +56,7 @@ function parseSettingValue(value: string | null): unknown {
  * keys must survive. The unique index on (organization_id, key) is the conflict
  * target.
  */
-async function upsertSettings(
-  organizationId: string,
-  entries: [string, unknown][],
-): Promise<void> {
+async function upsertSettings(organizationId: string, entries: [string, unknown][]): Promise<void> {
   for (const [key, value] of entries) {
     const encoded = JSON.stringify(value ?? null);
     await db
@@ -96,7 +93,13 @@ function firstIssueMessage(error: z.ZodError): string {
  * case-insensitively: a stored `Email` row is the same credential as `email`,
  * and a case variant in a PUT must not slip past the guard either.
  */
-const PROTECTED_KEYS = new Set(["email", SMS_SETTINGS_KEY, ALERT_SETTINGS_KEY, AI_SETTINGS_KEY, SENTRY_SETTINGS_KEY]);
+const PROTECTED_KEYS = new Set([
+  "email",
+  SMS_SETTINGS_KEY,
+  ALERT_SETTINGS_KEY,
+  AI_SETTINGS_KEY,
+  SENTRY_SETTINGS_KEY,
+]);
 
 /**
  * Derived, never stored: true when the organisation's assistant is on and fully
@@ -268,8 +271,7 @@ interface StoredEmailConfig {
  * hands its mail to SMTP_URL without consulting this setting at all.
  */
 const DISPLAY_NAME_ADDRESS = /^[^<>]*<([^<>]+)>$/;
-const FROM_ADDRESS_RULE =
-  'From must be an email address, optionally as "Name <address@domain>"';
+const FROM_ADDRESS_RULE = 'From must be an email address, optionally as "Name <address@domain>"';
 
 function isUsableFromAddress(from: string): boolean {
   const bracketed = DISPLAY_NAME_ADDRESS.exec(from.trim());
@@ -296,73 +298,85 @@ function emailView(c: StoredEmailConfig) {
   };
 }
 
-router.get("/email", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
-  try {
-    res.json(emailView(await readEmail(req.organizationId!)));
-  } catch (error) {
-    sendRouteError(res, error, "GET /api/settings/email", "Failed to fetch email settings");
-  }
-});
-
-router.put("/email", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
-  try {
-    const current = await readEmail(req.organizationId!);
-    const next: StoredEmailConfig = { ...current };
-
-    // An omitted key keeps the stored one; an explicit empty string clears it.
-    if (typeof req.body?.resendApiKey === "string") {
-      const key = req.body.resendApiKey.trim();
-      if (key) next.resendApiKey = key;
-      else delete next.resendApiKey;
+router.get(
+  "/email",
+  requireAuth,
+  requireOrg,
+  requireOrgMasterAdmin,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      res.json(emailView(await readEmail(req.organizationId!)));
+    } catch (error) {
+      sendRouteError(res, error, "GET /api/settings/email", "Failed to fetch email settings");
     }
-    if (typeof req.body?.from === "string") {
-      const from = req.body.from.trim();
-      // An empty From clears it, which is how a deployment goes back to
-      // SMTP_URL; anything else has to be an address a provider would take.
-      if (from !== "" && !isUsableFromAddress(from)) {
-        res.status(400).json({ error: FROM_ADDRESS_RULE });
+  },
+);
+
+router.put(
+  "/email",
+  requireAuth,
+  requireOrg,
+  requireOrgMasterAdmin,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const current = await readEmail(req.organizationId!);
+      const next: StoredEmailConfig = { ...current };
+
+      // An omitted key keeps the stored one; an explicit empty string clears it.
+      if (typeof req.body?.resendApiKey === "string") {
+        const key = req.body.resendApiKey.trim();
+        if (key) next.resendApiKey = key;
+        else delete next.resendApiKey;
+      }
+      if (typeof req.body?.from === "string") {
+        const from = req.body.from.trim();
+        // An empty From clears it, which is how a deployment goes back to
+        // SMTP_URL; anything else has to be an address a provider would take.
+        if (from !== "" && !isUsableFromAddress(from)) {
+          res.status(400).json({ error: FROM_ADDRESS_RULE });
+          return;
+        }
+        next.from = from;
+      }
+      // Only stock alert emails are switched by `enabled`. Invitations, sign-in
+      // links and password resets must keep working whatever it says.
+      if (req.body?.enabled !== undefined) {
+        if (typeof req.body.enabled !== "boolean") {
+          res.status(400).json({ error: "enabled must be true or false" });
+          return;
+        }
+        next.enabled = req.body.enabled;
+      }
+      if (req.body?.alertRecipients !== undefined) {
+        const parsed = parseRecipients(
+          req.body.alertRecipients,
+          (entry) => z.string().email().safeParse(entry).success,
+          (entry) => `"${entry}" is not a valid email address`,
+        );
+        if (!parsed.ok) {
+          res.status(400).json({ error: parsed.error });
+          return;
+        }
+        next.alertRecipients = parsed.list;
+      }
+      if (next.enabled && (next.alertRecipients?.length ?? 0) === 0) {
+        res.status(400).json({ error: "Add at least one alert recipient before turning email alerts on" });
         return;
       }
-      next.from = from;
-    }
-    // Only stock alert emails are switched by `enabled`. Invitations, sign-in
-    // links and password resets must keep working whatever it says.
-    if (req.body?.enabled !== undefined) {
-      if (typeof req.body.enabled !== "boolean") {
-        res.status(400).json({ error: "enabled must be true or false" });
-        return;
-      }
-      next.enabled = req.body.enabled;
-    }
-    if (req.body?.alertRecipients !== undefined) {
-      const parsed = parseRecipients(
-        req.body.alertRecipients,
-        (entry) => z.string().email().safeParse(entry).success,
-        (entry) => `"${entry}" is not a valid email address`,
-      );
-      if (!parsed.ok) {
-        res.status(400).json({ error: parsed.error });
-        return;
-      }
-      next.alertRecipients = parsed.list;
-    }
-    if (next.enabled && (next.alertRecipients?.length ?? 0) === 0) {
-      res.status(400).json({ error: "Add at least one alert recipient before turning email alerts on" });
-      return;
-    }
 
-    await upsertSettings(req.organizationId!, [[EMAIL_KEY, next]]);
-    // The cached GET filters protected keys out, but the invalidation keeps
-    // the rule "a settings write drops the org's cache entry" without
-    // exceptions to remember.
-    invalidateCache(`settings:${req.organizationId!}`);
+      await upsertSettings(req.organizationId!, [[EMAIL_KEY, next]]);
+      // The cached GET filters protected keys out, but the invalidation keeps
+      // the rule "a settings write drops the org's cache entry" without
+      // exceptions to remember.
+      invalidateCache(`settings:${req.organizationId!}`);
 
-    // Deliberately echoes the same shape as GET: never the key itself.
-    res.json(emailView(next));
-  } catch (error) {
-    sendRouteError(res, error, "PUT /api/settings/email", "Failed to update email settings");
-  }
-});
+      // Deliberately echoes the same shape as GET: never the key itself.
+      res.json(emailView(next));
+    } catch (error) {
+      sendRouteError(res, error, "PUT /api/settings/email", "Failed to update email settings");
+    }
+  },
+);
 
 /** `body[field]` trimmed when it is a string; undefined when absent or not a string. */
 function trimmedField(body: Record<string, unknown>, field: string): string | undefined {
@@ -385,79 +399,94 @@ function smsView(c: SmsConfig) {
  * back: GET reports only whether an Auth Token is stored, and an omitted
  * `authToken` on PUT keeps it.
  */
-router.get("/sms", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
-  try {
-    res.json(smsView(await readSmsConfig(req.organizationId!)));
-  } catch (error) {
-    sendRouteError(res, error, "GET /api/settings/sms", "Failed to fetch SMS settings");
-  }
-});
+router.get(
+  "/sms",
+  requireAuth,
+  requireOrg,
+  requireOrgMasterAdmin,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      res.json(smsView(await readSmsConfig(req.organizationId!)));
+    } catch (error) {
+      sendRouteError(res, error, "GET /api/settings/sms", "Failed to fetch SMS settings");
+    }
+  },
+);
 
-router.put("/sms", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
-  try {
-    const org = req.organizationId!;
-    const body = asRecord(req.body);
-    const next = await readSmsConfig(org);
+router.put(
+  "/sms",
+  requireAuth,
+  requireOrg,
+  requireOrgMasterAdmin,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const org = req.organizationId!;
+      const body = asRecord(req.body);
+      const next = await readSmsConfig(org);
 
-    if (body.enabled !== undefined) {
-      if (typeof body.enabled !== "boolean") {
-        res.status(400).json({ error: "enabled must be true or false" });
+      if (body.enabled !== undefined) {
+        if (typeof body.enabled !== "boolean") {
+          res.status(400).json({ error: "enabled must be true or false" });
+          return;
+        }
+        next.enabled = body.enabled;
+      }
+      const accountSid = trimmedField(body, "accountSid");
+      if (accountSid !== undefined) {
+        if (accountSid !== "" && !ACCOUNT_SID_PATTERN.test(accountSid)) {
+          res.status(400).json({ error: "Account SID is AC followed by 32 hexadecimal characters" });
+          return;
+        }
+        next.accountSid = accountSid;
+      }
+      const authToken = trimmedField(body, "authToken");
+      if (authToken !== undefined) {
+        if (authToken.length > 200) {
+          res.status(400).json({ error: "Auth Token is too long" });
+          return;
+        }
+        next.authToken = authToken;
+      }
+      const recipients = body.alertRecipients;
+      if (recipients !== undefined) {
+        const parsed = parseRecipients(
+          recipients,
+          (entry) => PHONE_PATTERN.test(entry),
+          () => "Phone numbers must be in international format, e.g. +15551234567",
+        );
+        if (!parsed.ok) {
+          res.status(400).json({ error: parsed.error });
+          return;
+        }
+        next.alertRecipients = parsed.list;
+      }
+      const fromNumber = trimmedField(body, "fromNumber");
+      if (fromNumber !== undefined) {
+        if (fromNumber !== "" && !PHONE_PATTERN.test(fromNumber)) {
+          res.status(400).json({ error: "Phone numbers must be in international format, e.g. +15551234567" });
+          return;
+        }
+        next.fromNumber = fromNumber;
+      }
+      if (
+        next.enabled &&
+        !(next.accountSid && next.authToken && next.fromNumber && next.alertRecipients.length > 0)
+      ) {
+        res.status(400).json({
+          error:
+            "Fill in the Account SID, Auth Token, From number and at least one alert recipient number before turning SMS on",
+        });
         return;
       }
-      next.enabled = body.enabled;
-    }
-    const accountSid = trimmedField(body, "accountSid");
-    if (accountSid !== undefined) {
-      if (accountSid !== "" && !ACCOUNT_SID_PATTERN.test(accountSid)) {
-        res.status(400).json({ error: "Account SID is AC followed by 32 hexadecimal characters" });
-        return;
-      }
-      next.accountSid = accountSid;
-    }
-    const authToken = trimmedField(body, "authToken");
-    if (authToken !== undefined) {
-      if (authToken.length > 200) {
-        res.status(400).json({ error: "Auth Token is too long" });
-        return;
-      }
-      next.authToken = authToken;
-    }
-    const recipients = body.alertRecipients;
-    if (recipients !== undefined) {
-      const parsed = parseRecipients(
-        recipients,
-        (entry) => PHONE_PATTERN.test(entry),
-        () => "Phone numbers must be in international format, e.g. +15551234567",
-      );
-      if (!parsed.ok) {
-        res.status(400).json({ error: parsed.error });
-        return;
-      }
-      next.alertRecipients = parsed.list;
-    }
-    const fromNumber = trimmedField(body, "fromNumber");
-    if (fromNumber !== undefined) {
-      if (fromNumber !== "" && !PHONE_PATTERN.test(fromNumber)) {
-        res.status(400).json({ error: "Phone numbers must be in international format, e.g. +15551234567" });
-        return;
-      }
-      next.fromNumber = fromNumber;
-    }
-    if (next.enabled && !(next.accountSid && next.authToken && next.fromNumber && next.alertRecipients.length > 0)) {
-      res.status(400).json({
-        error:
-          "Fill in the Account SID, Auth Token, From number and at least one alert recipient number before turning SMS on",
-      });
-      return;
-    }
 
-    await upsertSettings(org, [[SMS_SETTINGS_KEY, next]]);
-    invalidateCache(`settings:${org}`);
-    res.json(smsView(next));
-  } catch (error) {
-    sendRouteError(res, error, "PUT /api/settings/sms", "Failed to update SMS settings");
-  }
-});
+      await upsertSettings(org, [[SMS_SETTINGS_KEY, next]]);
+      invalidateCache(`settings:${org}`);
+      res.json(smsView(next));
+    } catch (error) {
+      sendRouteError(res, error, "PUT /api/settings/sms", "Failed to update SMS settings");
+    }
+  },
+);
 
 function isAlertKind(key: string): key is AlertKind {
   // ALERT_KINDS is a readonly tuple of strings; widened only to ask `includes` about an arbitrary string.
@@ -483,113 +512,137 @@ async function channelReadiness(org: string) {
  * the page whether a channel has anywhere to send, so it can disable the
  * switches rather than let an admin tick a box that does nothing.
  */
-router.get("/alerts", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
-  try {
-    const org = req.organizationId!;
-    const stored = await readSettingObject(org, ALERT_SETTINGS_KEY);
-    res.json({ rules: alertRulesFrom(stored), ...(await channelReadiness(org)) });
-  } catch (error) {
-    sendRouteError(res, error, "GET /api/settings/alerts", "Failed to fetch alert settings");
-  }
-});
-
-router.put("/alerts", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
-  try {
-    const org = req.organizationId!;
-    const incoming = asRecord(req.body).rules;
-    if (incoming === null || typeof incoming !== "object" || Array.isArray(incoming)) {
-      res.status(400).json({ error: "rules must be an object" });
-      return;
+router.get(
+  "/alerts",
+  requireAuth,
+  requireOrg,
+  requireOrgMasterAdmin,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const org = req.organizationId!;
+      const stored = await readSettingObject(org, ALERT_SETTINGS_KEY);
+      res.json({ rules: alertRulesFrom(stored), ...(await channelReadiness(org)) });
+    } catch (error) {
+      sendRouteError(res, error, "GET /api/settings/alerts", "Failed to fetch alert settings");
     }
+  },
+);
 
-    const rules = alertRulesFrom(await readSettingObject(org, ALERT_SETTINGS_KEY));
-    for (const [key, value] of Object.entries(incoming)) {
-      if (!isAlertKind(key)) {
-        res.status(400).json({ error: `Unknown alert type: ${key}` });
+router.put(
+  "/alerts",
+  requireAuth,
+  requireOrg,
+  requireOrgMasterAdmin,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const org = req.organizationId!;
+      const incoming = asRecord(req.body).rules;
+      if (incoming === null || typeof incoming !== "object" || Array.isArray(incoming)) {
+        res.status(400).json({ error: "rules must be an object" });
         return;
       }
-      const channels = asRecord(value);
-      if (typeof channels.email !== "boolean" || typeof channels.sms !== "boolean") {
-        res.status(400).json({ error: `Alert "${key}" needs true or false for email and sms` });
-        return;
+
+      const rules = alertRulesFrom(await readSettingObject(org, ALERT_SETTINGS_KEY));
+      for (const [key, value] of Object.entries(incoming)) {
+        if (!isAlertKind(key)) {
+          res.status(400).json({ error: `Unknown alert type: ${key}` });
+          return;
+        }
+        const channels = asRecord(value);
+        if (typeof channels.email !== "boolean" || typeof channels.sms !== "boolean") {
+          res.status(400).json({ error: `Alert "${key}" needs true or false for email and sms` });
+          return;
+        }
+        rules[key] = { email: channels.email, sms: channels.sms };
       }
-      rules[key] = { email: channels.email, sms: channels.sms };
+
+      await upsertSettings(org, [[ALERT_SETTINGS_KEY, rules]]);
+      invalidateCache(`settings:${org}`);
+
+      res.json({ rules, ...(await channelReadiness(org)) });
+    } catch (error) {
+      sendRouteError(res, error, "PUT /api/settings/alerts", "Failed to update alert settings");
     }
-
-    await upsertSettings(org, [[ALERT_SETTINGS_KEY, rules]]);
-    invalidateCache(`settings:${org}`);
-
-    res.json({ rules, ...(await channelReadiness(org)) });
-  } catch (error) {
-    sendRouteError(res, error, "PUT /api/settings/alerts", "Failed to update alert settings");
-  }
-});
+  },
+);
 
 function aiView(c: AiConfig) {
   return { enabled: c.enabled, endpoint: c.endpoint, model: c.model, hasApiKey: Boolean(c.apiKey) };
 }
 
 /** The AI assistant's provider settings. The API key never travels back; an omitted `apiKey` keeps it. */
-router.get("/ai-assistant", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
-  try {
-    res.json(aiView(await readAiConfig(req.organizationId!)));
-  } catch (error) {
-    sendRouteError(res, error, "GET /api/settings/ai-assistant", "Failed to fetch AI assistant settings");
-  }
-});
+router.get(
+  "/ai-assistant",
+  requireAuth,
+  requireOrg,
+  requireOrgMasterAdmin,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      res.json(aiView(await readAiConfig(req.organizationId!)));
+    } catch (error) {
+      sendRouteError(res, error, "GET /api/settings/ai-assistant", "Failed to fetch AI assistant settings");
+    }
+  },
+);
 
-router.put("/ai-assistant", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
-  try {
-    const org = req.organizationId!;
-    const body = asRecord(req.body);
-    const next = await readAiConfig(org);
+router.put(
+  "/ai-assistant",
+  requireAuth,
+  requireOrg,
+  requireOrgMasterAdmin,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const org = req.organizationId!;
+      const body = asRecord(req.body);
+      const next = await readAiConfig(org);
 
-    if (body.enabled !== undefined) {
-      if (typeof body.enabled !== "boolean") {
-        res.status(400).json({ error: "enabled must be true or false" });
+      if (body.enabled !== undefined) {
+        if (typeof body.enabled !== "boolean") {
+          res.status(400).json({ error: "enabled must be true or false" });
+          return;
+        }
+        next.enabled = body.enabled;
+      }
+      const endpoint = trimmedField(body, "endpoint");
+      if (endpoint !== undefined) {
+        const problem = endpoint === "" ? null : aiEndpointProblem(endpoint);
+        if (problem) {
+          res.status(400).json({ error: problem });
+          return;
+        }
+        next.endpoint = endpoint.replace(/\/+$/, "");
+      }
+      const model = trimmedField(body, "model");
+      if (model !== undefined) {
+        if (model.length > 200) {
+          res.status(400).json({ error: "Model name is too long" });
+          return;
+        }
+        next.model = model;
+      }
+      const apiKey = trimmedField(body, "apiKey");
+      if (apiKey !== undefined) {
+        if (apiKey.length > 500) {
+          res.status(400).json({ error: "API key is too long" });
+          return;
+        }
+        next.apiKey = apiKey;
+      }
+      if (next.enabled && !(next.endpoint && next.model && next.apiKey)) {
+        res.status(400).json({
+          error: "Fill in the endpoint, model and API key before turning the AI assistant on",
+        });
         return;
       }
-      next.enabled = body.enabled;
-    }
-    const endpoint = trimmedField(body, "endpoint");
-    if (endpoint !== undefined) {
-      const problem = endpoint === "" ? null : aiEndpointProblem(endpoint);
-      if (problem) {
-        res.status(400).json({ error: problem });
-        return;
-      }
-      next.endpoint = endpoint.replace(/\/+$/, "");
-    }
-    const model = trimmedField(body, "model");
-    if (model !== undefined) {
-      if (model.length > 200) {
-        res.status(400).json({ error: "Model name is too long" });
-        return;
-      }
-      next.model = model;
-    }
-    const apiKey = trimmedField(body, "apiKey");
-    if (apiKey !== undefined) {
-      if (apiKey.length > 500) {
-        res.status(400).json({ error: "API key is too long" });
-        return;
-      }
-      next.apiKey = apiKey;
-    }
-    if (next.enabled && !(next.endpoint && next.model && next.apiKey)) {
-      res.status(400).json({
-        error: "Fill in the endpoint, model and API key before turning the AI assistant on",
-      });
-      return;
-    }
 
-    await upsertSettings(org, [[AI_SETTINGS_KEY, next]]);
-    invalidateCache(`settings:${org}`);
-    res.json(aiView(next));
-  } catch (error) {
-    sendRouteError(res, error, "PUT /api/settings/ai-assistant", "Failed to update AI assistant settings");
-  }
-});
+      await upsertSettings(org, [[AI_SETTINGS_KEY, next]]);
+      invalidateCache(`settings:${org}`);
+      res.json(aiView(next));
+    } catch (error) {
+      sendRouteError(res, error, "PUT /api/settings/ai-assistant", "Failed to update AI assistant settings");
+    }
+  },
+);
 
 /**
  * Error reporting (Sentry). A DSN is public by design (it ships in browser code), so
@@ -608,26 +661,34 @@ router.get("/sentry", requireAuth, requireOrg, async (req: AuthRequest, res: Res
   }
 });
 
-router.put("/sentry", requireAuth, requireOrg, requireOrgMasterAdmin, async (req: AuthRequest, res: Response) => {
-  try {
-    const org = req.organizationId!;
-    const dsn = trimmedField(asRecord(req.body), "dsn");
-    if (dsn === undefined) {
-      res.status(400).json({ error: "dsn must be a string; send an empty one to turn error reporting off" });
-      return;
-    }
-    if (dsn !== "" && !isUsableSentryDsn(dsn)) {
-      res.status(400).json({ error: SENTRY_DSN_RULE });
-      return;
-    }
+router.put(
+  "/sentry",
+  requireAuth,
+  requireOrg,
+  requireOrgMasterAdmin,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const org = req.organizationId!;
+      const dsn = trimmedField(asRecord(req.body), "dsn");
+      if (dsn === undefined) {
+        res
+          .status(400)
+          .json({ error: "dsn must be a string; send an empty one to turn error reporting off" });
+        return;
+      }
+      if (dsn !== "" && !isUsableSentryDsn(dsn)) {
+        res.status(400).json({ error: SENTRY_DSN_RULE });
+        return;
+      }
 
-    await upsertSettings(org, [[SENTRY_SETTINGS_KEY, { dsn }]]);
-    invalidateCache(`settings:${org}`);
-    rememberSentryDsn(org, dsn);
-    res.json({ dsn });
-  } catch (error) {
-    sendRouteError(res, error, "PUT /api/settings/sentry", "Failed to update error reporting settings");
-  }
-});
+      await upsertSettings(org, [[SENTRY_SETTINGS_KEY, { dsn }]]);
+      invalidateCache(`settings:${org}`);
+      rememberSentryDsn(org, dsn);
+      res.json({ dsn });
+    } catch (error) {
+      sendRouteError(res, error, "PUT /api/settings/sentry", "Failed to update error reporting settings");
+    }
+  },
+);
 
 export default router;

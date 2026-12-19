@@ -43,13 +43,13 @@ function renderLogin(entry: Entry) {
   return render(
     <AuthProvider>
       <MemoryRouter initialEntries={[entry as never]}>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/" element={<div>ROOT SENTINEL</div>} />
-        <Route path="/locations" element={<div>LOCATIONS SENTINEL</div>} />
-        <Route path="/logs/input" element={<div>INPUT LOGS SENTINEL</div>} />
-        <Route path="*" element={<div>NOT FOUND SENTINEL</div>} />
-      </Routes>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/" element={<div>ROOT SENTINEL</div>} />
+          <Route path="/locations" element={<div>LOCATIONS SENTINEL</div>} />
+          <Route path="/logs/input" element={<div>INPUT LOGS SENTINEL</div>} />
+          <Route path="*" element={<div>NOT FOUND SENTINEL</div>} />
+        </Routes>
       </MemoryRouter>
     </AuthProvider>,
   );
@@ -169,18 +169,17 @@ describe("where the login form lands after authenticating", () => {
     });
   });
 
-  it.each([
-    "//evil.example",
-    "https%3A%2F%2Fevil.example",
-    "%2Flogin",
-  ])("refuses %j as a destination and falls back to the root", async (next) => {
-    renderLogin(`/login?next=${next}`);
-    await signIn();
+  it.each(["//evil.example", "https%3A%2F%2Fevil.example", "%2Flogin"])(
+    "refuses %j as a destination and falls back to the root",
+    async (next) => {
+      renderLogin(`/login?next=${next}`);
+      await signIn();
 
-    await waitFor(() => {
-      expect(screen.getByText("ROOT SENTINEL")).toBeInTheDocument();
-    });
-  });
+      await waitFor(() => {
+        expect(screen.getByText("ROOT SENTINEL")).toBeInTheDocument();
+      });
+    },
+  );
 
   it("stays on the form when the credentials are refused", async () => {
     signInEmail.mockResolvedValue({ error: { message: "Invalid email or password" } });

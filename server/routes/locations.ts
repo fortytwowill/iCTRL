@@ -26,11 +26,7 @@ const DUPLICATE_NAME_MESSAGE = "A location with that name already exists";
  * index's refusal of the second is caught in the handlers and answered 409 as
  * well.
  */
-async function isNameTaken(
-  organizationId: string,
-  name: string,
-  exceptId?: string,
-): Promise<boolean> {
+async function isNameTaken(organizationId: string, name: string, exceptId?: string): Promise<boolean> {
   const conditions = [
     eq(locations.organizationId, organizationId),
     sql`lower(${locations.name}) = lower(${name})`,
@@ -139,12 +135,7 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
     const [updated] = await db
       .update(locations)
       .set(updates)
-      .where(
-        and(
-          eq(locations.id, String(req.params.id)),
-          eq(locations.organizationId, req.organizationId!),
-        ),
-      )
+      .where(and(eq(locations.id, String(req.params.id)), eq(locations.organizationId, req.organizationId!)))
       .returning(locationColumns);
 
     if (!updated) {
@@ -189,12 +180,7 @@ router.delete("/:id", async (req: AuthRequest, res: Response) => {
     const blocking = await db
       .select({ itemCode: items.itemCode })
       .from(items)
-      .where(
-        and(
-          eq(items.organizationId, req.organizationId!),
-          eq(items.locationId, locationId),
-        ),
-      )
+      .where(and(eq(items.organizationId, req.organizationId!), eq(items.locationId, locationId)))
       .limit(REPORTED_BLOCKING_ITEMS + 1);
 
     if (blocking.length > 0) {
@@ -214,12 +200,7 @@ router.delete("/:id", async (req: AuthRequest, res: Response) => {
 
     const [deleted] = await db
       .delete(locations)
-      .where(
-        and(
-          eq(locations.id, locationId),
-          eq(locations.organizationId, req.organizationId!),
-        ),
-      )
+      .where(and(eq(locations.id, locationId), eq(locations.organizationId, req.organizationId!)))
       .returning({ id: locations.id });
 
     if (!deleted) {

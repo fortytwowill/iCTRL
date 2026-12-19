@@ -1,13 +1,13 @@
-import express, { Router, type NextFunction, type Request, type Response } from 'express';
-import { and, eq } from 'drizzle-orm';
-import { db } from '../db/index.js';
-import { invitation, member, organization, user as userTable } from '../db/schema.js';
-import { requireAuth, type AuthRequest } from '../lib/auth-middleware.js';
-import { isAssignableOrgRole, ORG_CREATOR_ROLE } from '../lib/org-roles.js';
-import { auth } from '../src/auth/index.js';
-import { logError } from '../lib/error-reporting.js';
-import { isUniqueViolation } from '../lib/unique-violation.js';
-import { z } from 'zod';
+import express, { Router, type NextFunction, type Request, type Response } from "express";
+import { and, eq } from "drizzle-orm";
+import { db } from "../db/index.js";
+import { invitation, member, organization, user as userTable } from "../db/schema.js";
+import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
+import { isAssignableOrgRole, ORG_CREATOR_ROLE } from "../lib/org-roles.js";
+import { auth } from "../src/auth/index.js";
+import { logError } from "../lib/error-reporting.js";
+import { isUniqueViolation } from "../lib/unique-violation.js";
+import { z } from "zod";
 
 const router = Router();
 
@@ -46,8 +46,8 @@ function parseJson(value: string | null): unknown {
  * `{"newPassword":"alllowercase1"}` answered 200 and stored a password the
  * product's own stated rules reject.
  */
-export { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from '../lib/password-policy.js';
-import { passwordPolicyBreach } from '../lib/password-policy.js';
+export { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from "../lib/password-policy.js";
+import { passwordPolicyBreach } from "../lib/password-policy.js";
 import { sendRouteError } from "../lib/route-errors.js";
 
 /**
@@ -74,7 +74,7 @@ function enforcePasswordPolicy(req: Request, res: Response, next: NextFunction) 
   const breach = passwordPolicyBreach(body?.newPassword);
 
   if (breach) {
-    res.status(400).json({ message: breach, code: 'PASSWORD_POLICY_NOT_MET' });
+    res.status(400).json({ message: breach, code: "PASSWORD_POLICY_NOT_MET" });
     return;
   }
 
@@ -104,8 +104,8 @@ function revokeOtherSessions(req: Request, _res: Response, next: NextFunction) {
  * in-process `auth.api` callers. The two guards use the same
  * `passwordPolicyBreach` rule.
  */
-router.post('/change-password', express.json(), enforcePasswordPolicy, revokeOtherSessions);
-router.post('/reset-password', express.json(), enforcePasswordPolicy);
+router.post("/change-password", express.json(), enforcePasswordPolicy, revokeOtherSessions);
+router.post("/reset-password", express.json(), enforcePasswordPolicy);
 
 /**
  * Better Auth's set-active plugin clears `activeOrganizationId` in the session
@@ -117,12 +117,12 @@ router.post('/reset-password', express.json(), enforcePasswordPolicy);
  * including the session update and cookie. `organizationSlug` is resolved here
  * because the plugin accepts it as an alternative to the id.
  */
-router.post('/organization/set-active', express.json(), requireAuth, async (req: AuthRequest, res, next) => {
+router.post("/organization/set-active", express.json(), requireAuth, async (req: AuthRequest, res, next) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    let organizationId = typeof body.organizationId === 'string' ? body.organizationId : null;
+    let organizationId = typeof body.organizationId === "string" ? body.organizationId : null;
 
-    if (!organizationId && typeof body.organizationSlug === 'string') {
+    if (!organizationId && typeof body.organizationSlug === "string") {
       const [row] = await db
         .select({ id: organization.id })
         .from(organization)
@@ -133,8 +133,8 @@ router.post('/organization/set-active', express.json(), requireAuth, async (req:
 
     if (!organizationId) {
       res.status(400).json({
-        code: 'INVALID_ORGANIZATION',
-        message: 'organizationId or organizationSlug is required',
+        code: "INVALID_ORGANIZATION",
+        message: "organizationId or organizationSlug is required",
       });
       return;
     }
@@ -147,8 +147,8 @@ router.post('/organization/set-active', express.json(), requireAuth, async (req:
 
     if (!membership) {
       res.status(403).json({
-        code: 'USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION',
-        message: 'You are not a member of this organization',
+        code: "USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION",
+        message: "You are not a member of this organization",
       });
       return;
     }
@@ -184,7 +184,7 @@ const offset = z.coerce.number().nonnegative();
 const labelFormatSchema = z.object({
   id: z.string(),
   name: z.string(),
-  unit: z.enum(['in', 'mm']),
+  unit: z.enum(["in", "mm"]),
   sheet: z.object({ width: dimension, height: dimension }),
   label: z.object({ width: dimension, height: dimension }),
   grid: z.object({ columns: dimension, rows: dimension }),
@@ -193,7 +193,7 @@ const labelFormatSchema = z.object({
 });
 
 const profileUpdateSchema = z.object({
-  name: z.string().trim().min(1, 'Display name cannot be empty').optional(),
+  name: z.string().trim().min(1, "Display name cannot be empty").optional(),
   image: z.string().nullable().optional(),
   labelFormat: labelFormatSchema.nullable().optional(),
 });
@@ -201,13 +201,13 @@ const profileUpdateSchema = z.object({
 /** `sheet.width: ...` — the field first, so the client can say where to look. */
 function firstIssueMessage(error: z.ZodError): string {
   const issue = error.issues[0];
-  if (!issue) return 'Invalid request body';
-  const path = issue.path.join('.');
+  if (!issue) return "Invalid request body";
+  const path = issue.path.join(".");
   return path ? `${path}: ${issue.message}` : issue.message;
 }
 
 // GET /api/auth/me — the caller, their active organisation, and their membership
-router.get('/me', requireAuth, async (req: AuthRequest, res) => {
+router.get("/me", requireAuth, async (req: AuthRequest, res) => {
   try {
     const userId = req.user!.id;
     const orgId = req.organizationId;
@@ -271,7 +271,7 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
             email: profile.email,
             image: profile.image,
             labelFormat: parseJson(profile.label_format),
-            isPlatformAdmin: profile.role === 'platform_admin',
+            isPlatformAdmin: profile.role === "platform_admin",
           }
         : null,
       organization: activeOrg,
@@ -283,7 +283,7 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
 });
 
 // PATCH /api/auth/profile — display name, avatar, and label geometry
-router.patch('/profile', express.json(), requireAuth, async (req: AuthRequest, res) => {
+router.patch("/profile", express.json(), requireAuth, async (req: AuthRequest, res) => {
   try {
     const userId = req.user!.id;
 
@@ -304,22 +304,18 @@ router.patch('/profile', express.json(), requireAuth, async (req: AuthRequest, r
     }
 
     if (Object.keys(updates).length === 0) {
-      return res.status(400).json({ error: 'No supported fields to update' });
+      return res.status(400).json({ error: "No supported fields to update" });
     }
 
-    const [updated] = await db
-      .update(userTable)
-      .set(updates)
-      .where(eq(userTable.id, userId))
-      .returning({
-        id: userTable.id,
-        name: userTable.name,
-        email: userTable.email,
-        image: userTable.image,
-        label_format: userTable.labelFormat,
-      });
+    const [updated] = await db.update(userTable).set(updates).where(eq(userTable.id, userId)).returning({
+      id: userTable.id,
+      name: userTable.name,
+      email: userTable.email,
+      image: userTable.image,
+      label_format: userTable.labelFormat,
+    });
 
-    if (!updated) return res.status(404).json({ error: 'User not found' });
+    if (!updated) return res.status(404).json({ error: "User not found" });
 
     res.json({
       user: {
@@ -336,38 +332,36 @@ router.patch('/profile', express.json(), requireAuth, async (req: AuthRequest, r
 });
 
 // POST /api/auth/invitations/accept
-router.post('/invitations/accept', express.json(), requireAuth, async (req: AuthRequest, res) => {
+router.post("/invitations/accept", express.json(), requireAuth, async (req: AuthRequest, res) => {
   try {
     const userId = req.user!.id;
     const { invitationId } = req.body ?? {};
 
-    if (!invitationId || typeof invitationId !== 'string') {
-      return res.status(400).json({ error: 'Invitation ID is required' });
+    if (!invitationId || typeof invitationId !== "string") {
+      return res.status(400).json({ error: "Invitation ID is required" });
     }
 
     const [invite] = await db
       .select()
       .from(invitation)
-      .where(and(eq(invitation.id, invitationId), eq(invitation.status, 'pending')))
+      .where(and(eq(invitation.id, invitationId), eq(invitation.status, "pending")))
       .limit(1);
 
     if (!invite) {
-      return res.status(404).json({ error: 'Invitation not found or already processed' });
+      return res.status(404).json({ error: "Invitation not found or already processed" });
     }
 
     // An invitation is addressed to exactly one email. Without this check any
     // authenticated caller holding a pending invitation id could join the
     // invited organization at the invited role.
-    const inviteEmail = (invite.email ?? '').trim().toLowerCase();
-    const callerEmail = (req.user!.email ?? '').trim().toLowerCase();
+    const inviteEmail = (invite.email ?? "").trim().toLowerCase();
+    const callerEmail = (req.user!.email ?? "").trim().toLowerCase();
     if (!inviteEmail || inviteEmail !== callerEmail) {
-      return res
-        .status(403)
-        .json({ error: 'This invitation was issued to a different account' });
+      return res.status(403).json({ error: "This invitation was issued to a different account" });
     }
 
     if (invite.expiresAt && new Date(invite.expiresAt) < new Date()) {
-      return res.status(410).json({ error: 'This invitation has expired' });
+      return res.status(410).json({ error: "This invitation has expired" });
     }
 
     // The invited role is written straight to `member.role` below, so it has to
@@ -380,18 +374,12 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
     // configured `creatorRole`. An `owner` invitation issued there and redeemed
     // here would land the caller in ORG_ADMIN_ROLES, which is an escalation past
     // anything this product offers. A missing role stays the ordinary default.
-    const invitedRole = invite.role ?? 'user';
+    const invitedRole = invite.role ?? "user";
     if (!isAssignableOrgRole(invitedRole)) {
       // Left pending on purpose: consuming it would discard the evidence and
       // burn a link an administrator may still want to inspect or cancel.
-      console.error(
-        'Refused invitation %s: role %j is not assignable',
-        invitationId,
-        invite.role,
-      );
-      return res
-        .status(403)
-        .json({ error: 'This invitation is not valid for this organization' });
+      console.error("Refused invitation %s: role %j is not assignable", invitationId, invite.role);
+      return res.status(403).json({ error: "This invitation is not valid for this organization" });
     }
 
     // Joining and marking the invitation used must not come apart: a membership
@@ -403,8 +391,8 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
       const [locked] = await tx
         .select({ id: invitation.id })
         .from(invitation)
-        .where(and(eq(invitation.id, invitationId), eq(invitation.status, 'pending')))
-        .for('update')
+        .where(and(eq(invitation.id, invitationId), eq(invitation.status, "pending")))
+        .for("update")
         .limit(1);
 
       if (!locked) return false;
@@ -412,9 +400,7 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
       const [existing] = await tx
         .select({ id: member.id })
         .from(member)
-        .where(
-          and(eq(member.userId, userId), eq(member.organizationId, invite.organizationId)),
-        )
+        .where(and(eq(member.userId, userId), eq(member.organizationId, invite.organizationId)))
         .limit(1);
 
       if (!existing) {
@@ -429,13 +415,13 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
 
       await tx
         .update(invitation)
-        .set({ status: 'accepted' })
-        .where(and(eq(invitation.id, invitationId), eq(invitation.status, 'pending')));
+        .set({ status: "accepted" })
+        .where(and(eq(invitation.id, invitationId), eq(invitation.status, "pending")));
       return true;
     });
 
     if (!accepted) {
-      return res.status(404).json({ error: 'Invitation not found or already processed' });
+      return res.status(404).json({ error: "Invitation not found or already processed" });
     }
 
     // Joining is not enough: the session still has no active organisation, so
@@ -449,10 +435,10 @@ router.post('/invitations/accept', express.json(), requireAuth, async (req: Auth
     } catch (error) {
       // The membership is real either way; the client can still select the
       // organisation itself, so this must not fail the acceptance.
-      logError('Could not set the active organization after accepting:', error, invite.organizationId);
+      logError("Could not set the active organization after accepting:", error, invite.organizationId);
     }
 
-    res.json({ success: true, message: 'Invitation accepted', organizationId: invite.organizationId });
+    res.json({ success: true, message: "Invitation accepted", organizationId: invite.organizationId });
   } catch (error) {
     sendRouteError(res, error, "POST /api/auth/invitations/accept", "Failed to accept invitation");
   }
@@ -466,29 +452,30 @@ const ORGANIZATION_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 // Owns the endpoint so a concurrent duplicate slug answers 400 instead of
 // letting the organization_slug_unique violation escape Better Auth as a 500.
 // Better Auth's own route is blocked in auth-surface-guard.ts.
-router.post('/organization/create', express.json(), requireAuth, async (req: AuthRequest, res) => {
+router.post("/organization/create", express.json(), requireAuth, async (req: AuthRequest, res) => {
   try {
     const body = req.body ?? {};
-    const name = typeof body.name === 'string' ? body.name.trim() : '';
-    const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const slug = typeof body.slug === "string" ? body.slug.trim() : "";
     if (!name || !slug) {
       return res.status(400).json({
-        code: 'INVALID_ORGANIZATION',
-        message: 'Organization name and slug are required',
+        code: "INVALID_ORGANIZATION",
+        message: "Organization name and slug are required",
       });
     }
     if (!ORGANIZATION_SLUG_PATTERN.test(slug)) {
       return res.status(400).json({
-        code: 'INVALID_ORGANIZATION',
-        message: 'Organization slug may only contain lowercase letters, numbers and hyphens (1-64 characters)',
+        code: "INVALID_ORGANIZATION",
+        message:
+          "Organization slug may only contain lowercase letters, numbers and hyphens (1-64 characters)",
       });
     }
 
-    const logo = typeof body.logo === 'string' ? body.logo : null;
+    const logo = typeof body.logo === "string" ? body.logo : null;
     const metadata =
       body.metadata === undefined
         ? null
-        : typeof body.metadata === 'string'
+        : typeof body.metadata === "string"
           ? body.metadata
           : JSON.stringify(body.metadata);
 
@@ -533,14 +520,14 @@ router.post('/organization/create', express.json(), requireAuth, async (req: Aut
         return { org, creator };
       })
       .catch((error) => {
-        if (isUniqueViolation(error, 'organization_slug_unique')) return null;
+        if (isUniqueViolation(error, "organization_slug_unique")) return null;
         throw error;
       });
 
     if (!created) {
       return res.status(400).json({
-        code: 'ORGANIZATION_ALREADY_EXISTS',
-        message: 'Organization already exists',
+        code: "ORGANIZATION_ALREADY_EXISTS",
+        message: "Organization already exists",
       });
     }
 
@@ -551,11 +538,7 @@ router.post('/organization/create', express.json(), requireAuth, async (req: Aut
           body: { organizationId: created.org.id },
         });
       } catch (error) {
-        logError(
-          'Could not set the active organization after creating it:',
-          error,
-          created.org.id,
-        );
+        logError("Could not set the active organization after creating it:", error, created.org.id);
       }
     }
 

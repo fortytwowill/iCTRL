@@ -1,4 +1,4 @@
-import { addDays, format, isValid, parseISO, startOfDay } from 'date-fns';
+import { addDays, format, isValid, parseISO, startOfDay } from "date-fns";
 import i18n from "@/i18n";
 
 export interface LogPeriod {
@@ -34,10 +34,7 @@ export interface LogYearRange {
  * The inclusive year range the period picker offers, padded either side of the
  * years it was given. `fallbackYear` is used when no year is known at all.
  */
-export function getLogPeriodYearRange(
-  years: readonly number[],
-  fallbackYear: number
-): LogYearRange {
+export function getLogPeriodYearRange(years: readonly number[], fallbackYear: number): LogYearRange {
   const known = years.length ? years : [fallbackYear];
   return {
     minYear: Math.min(...known) - LOG_PERIOD_YEAR_PADDING,
@@ -58,7 +55,7 @@ export function isLogDayWithinYears(day: string, range: LogYearRange): boolean {
   return year >= range.minYear && year <= range.maxYear;
 }
 
-const LOG_DATE_FORMAT = 'yyyy-MM-dd';
+const LOG_DATE_FORMAT = "yyyy-MM-dd";
 const LOG_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -82,9 +79,9 @@ export function parseLogDate(value: string): Date | undefined {
  * repeated form showed up on every one of them.
  */
 export function formatLogDayRange(startDate: string, endDate: string): string {
-  const start = format(parseISO(startDate), 'MMM d, yyyy');
+  const start = format(parseISO(startDate), "MMM d, yyyy");
   if (startDate === endDate) return start;
-  return `${start} – ${format(parseISO(endDate), 'MMM d, yyyy')}`;
+  return `${start} – ${format(parseISO(endDate), "MMM d, yyyy")}`;
 }
 
 /**

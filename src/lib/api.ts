@@ -5,7 +5,7 @@
  * 'include'` cannot carry a session cookie across without explicit CORS — and
  * 3001 is not this server's port any more.
  */
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
+const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
 /**
  * Shapes below mirror what `server/routes/auth.ts` actually sends, which is
@@ -15,42 +15,42 @@ const API_BASE = import.meta.env.VITE_API_URL || '/api';
  * of being typed as present and arriving undefined.
  */
 export interface MeResponse {
- user?: {
-  id: string;
-  name?: string | null;
-  email?: string | null;
-  image?: string | null;
-  /**
-   * Parsed from `user.label_format` by GET /api/auth/me. Typed as unknown
-   * because the column holds free-form JSON; AuthContext validates it.
-   */
-  labelFormat?: unknown;
- } | null;
- organization?: { id: string; name?: string | null } | null;
- membership?: { id: string; organization_id: string; user_id: string; role: string } | null;
+  user?: {
+    id: string;
+    name?: string | null;
+    email?: string | null;
+    image?: string | null;
+    /**
+     * Parsed from `user.label_format` by GET /api/auth/me. Typed as unknown
+     * because the column holds free-form JSON; AuthContext validates it.
+     */
+    labelFormat?: unknown;
+  } | null;
+  organization?: { id: string; name?: string | null } | null;
+  membership?: { id: string; organization_id: string; user_id: string; role: string } | null;
 }
 
 export interface ProfileResponse {
- user?: { id: string; name?: string | null; email?: string | null; image?: string | null } | null;
+  user?: { id: string; name?: string | null; email?: string | null; image?: string | null } | null;
 }
 
 /** A member of the current organisation, as GET /api/users returns them. */
 export interface OrganizationMember {
- id: string;
- user_id: string;
- full_name: string | null;
- email: string | null;
- role: string;
- created_at: string | null;
+  id: string;
+  user_id: string;
+  full_name: string | null;
+  email: string | null;
+  role: string;
+  created_at: string | null;
 }
 
 export interface OrganizationInvitation {
- id: string;
- email: string;
- role: string;
- status: string;
- expires_at: string | null;
- created_at: string | null;
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+  expires_at: string | null;
+  created_at: string | null;
 }
 
 /**
@@ -59,8 +59,8 @@ export interface OrganizationInvitation {
  * delivered" rather than implying the whole thing failed.
  */
 export interface InviteResult {
- code?: "already_pending" | "email_failed";
- invitation?: OrganizationInvitation;
+  code?: "already_pending" | "email_failed";
+  invitation?: OrganizationInvitation;
 }
 
 /**
@@ -77,16 +77,16 @@ export const REQUEST_TIMEOUT_MS = 15_000;
  * shape, an HTML error page from a proxy for instance.
  */
 export async function failWithServerReason(res: Response, fallback: string): Promise<never> {
- const reason = await res
-  .json()
-  .then((body: unknown) => {
-   if (!body || typeof body !== "object") return null;
-   if ("error" in body && typeof body.error === "string") return body.error;
-   if ("message" in body && typeof body.message === "string") return body.message;
-   return null;
-  })
-  .catch(() => null);
- throw new Error(reason || fallback);
+  const reason = await res
+    .json()
+    .then((body: unknown) => {
+      if (!body || typeof body !== "object") return null;
+      if ("error" in body && typeof body.error === "string") return body.error;
+      if ("message" in body && typeof body.message === "string") return body.message;
+      return null;
+    })
+    .catch(() => null);
+  throw new Error(reason || fallback);
 }
 
 export function errorMessage(error: unknown): string {
@@ -94,52 +94,52 @@ export function errorMessage(error: unknown): string {
 }
 
 async function fetchAuth<T>(url: string, options?: RequestInit): Promise<T> {
- const res = await fetch(`${API_BASE}${url}`, {
- ...options,
- signal: options?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
- headers: {
- 'Content-Type': 'application/json',
- ...options?.headers,
- },
- credentials: 'include',
- });
+  const res = await fetch(`${API_BASE}${url}`, {
+    ...options,
+    signal: options?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+    credentials: "include",
+  });
 
- if (!res.ok) await failWithServerReason(res, `HTTP ${res.status}`);
+  if (!res.ok) await failWithServerReason(res, `HTTP ${res.status}`);
 
- return res.json();
+  return res.json();
 }
 
 export const api = {
- users: {
- list: () => fetchAuth<OrganizationMember[]>('/users'),
- updateRole: (userId: string, role: string) =>
- fetchAuth<OrganizationMember>(`/users/${userId}/role`, {
- method: 'PATCH',
- body: JSON.stringify({ role }),
- }),
- // Removes the membership, not the person: they may belong to other orgs.
- remove: (userId: string) => fetchAuth<{ success?: boolean }>(`/users/${userId}`, { method: 'DELETE' }),
- },
- invitations: {
- list: () => fetchAuth<OrganizationInvitation[]>('/invitations'),
- create: (email: string, role: string) =>
- fetchAuth<InviteResult>('/invitations', { method: 'POST', body: JSON.stringify({ email, role }) }),
- remove: (id: string) => fetchAuth<{ success?: boolean }>(`/invitations/${id}`, { method: 'DELETE' }),
- },
- auth: {
-  me: () => fetchAuth<MeResponse>('/auth/me'),
-  updateProfile: (data: Record<string, unknown>) =>
-   fetchAuth<ProfileResponse>('/auth/profile', { method: 'PATCH', body: JSON.stringify(data) }),
-  createOrganization: (data: { name: string; slug: string }) =>
-   fetchAuth<{ id: string; name?: string | null; slug?: string | null }>(
-    '/auth/organization/create',
-    { method: 'POST', body: JSON.stringify(data) },
-   ),
-  // The server route reads `invitationId` from the body, not `token`.
-  acceptInvitation: (invitationId: string) =>
-   fetchAuth<{ success?: boolean }>('/auth/invitations/accept', {
-    method: 'POST',
-    body: JSON.stringify({ invitationId }),
-   }),
- },
+  users: {
+    list: () => fetchAuth<OrganizationMember[]>("/users"),
+    updateRole: (userId: string, role: string) =>
+      fetchAuth<OrganizationMember>(`/users/${userId}/role`, {
+        method: "PATCH",
+        body: JSON.stringify({ role }),
+      }),
+    // Removes the membership, not the person: they may belong to other orgs.
+    remove: (userId: string) => fetchAuth<{ success?: boolean }>(`/users/${userId}`, { method: "DELETE" }),
+  },
+  invitations: {
+    list: () => fetchAuth<OrganizationInvitation[]>("/invitations"),
+    create: (email: string, role: string) =>
+      fetchAuth<InviteResult>("/invitations", { method: "POST", body: JSON.stringify({ email, role }) }),
+    remove: (id: string) => fetchAuth<{ success?: boolean }>(`/invitations/${id}`, { method: "DELETE" }),
+  },
+  auth: {
+    me: () => fetchAuth<MeResponse>("/auth/me"),
+    updateProfile: (data: Record<string, unknown>) =>
+      fetchAuth<ProfileResponse>("/auth/profile", { method: "PATCH", body: JSON.stringify(data) }),
+    createOrganization: (data: { name: string; slug: string }) =>
+      fetchAuth<{ id: string; name?: string | null; slug?: string | null }>("/auth/organization/create", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    // The server route reads `invitationId` from the body, not `token`.
+    acceptInvitation: (invitationId: string) =>
+      fetchAuth<{ success?: boolean }>("/auth/invitations/accept", {
+        method: "POST",
+        body: JSON.stringify({ invitationId }),
+      }),
+  },
 };

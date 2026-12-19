@@ -204,17 +204,16 @@ describe("PUT /api/settings/email", () => {
     expect(upserted).toHaveLength(0);
   });
 
-  it.each([
-    "no-reply@example.test",
-    "iCTRL <no-reply@example.test>",
-    "  no-reply@example.test  ",
-  ])("accepts the From address %j", async (from) => {
-    const response = await put({ from });
+  it.each(["no-reply@example.test", "iCTRL <no-reply@example.test>", "  no-reply@example.test  "])(
+    "accepts the From address %j",
+    async (from) => {
+      const response = await put({ from });
 
-    expect(response.status).toBe(200);
-    expect(upserted).toHaveLength(1);
-    expect(upserted[0][1]).toEqual({ from: from.trim() });
-  });
+      expect(response.status).toBe(200);
+      expect(upserted).toHaveLength(1);
+      expect(upserted[0][1]).toEqual({ from: from.trim() });
+    },
+  );
 
   it("still lets an empty From clear the stored one", async () => {
     rows.push({ key: "email", value: JSON.stringify({ resendApiKey: "re_k", from: "a@b.test" }) });
@@ -224,7 +223,12 @@ describe("PUT /api/settings/email", () => {
     expect(response.status).toBe(200);
     expect(upserted).toEqual([["email", { resendApiKey: "re_k", from: "" }]]);
     // Still never echoed back to the browser.
-    expect(await response.json()).toEqual({ hasResendApiKey: true, from: "", enabled: false, alertRecipients: [] });
+    expect(await response.json()).toEqual({
+      hasResendApiKey: true,
+      from: "",
+      enabled: false,
+      alertRecipients: [],
+    });
   });
 
   it("still keeps the stored key when only the From address is saved", async () => {
@@ -233,9 +237,7 @@ describe("PUT /api/settings/email", () => {
     const response = await put({ from: "iCTRL <no-reply@example.test>" });
 
     expect(response.status).toBe(200);
-    expect(upserted).toEqual([
-      ["email", { resendApiKey: "re_k", from: "iCTRL <no-reply@example.test>" }],
-    ]);
+    expect(upserted).toEqual([["email", { resendApiKey: "re_k", from: "iCTRL <no-reply@example.test>" }]]);
   });
 });
 

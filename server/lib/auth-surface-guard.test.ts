@@ -3,10 +3,7 @@ import { describe, expect, it } from "vitest";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import {
-  BLOCKED_AUTH_SUBPATHS,
-  blockReimplementedAuthRoutes,
-} from "./auth-surface-guard.js";
+import { BLOCKED_AUTH_SUBPATHS, blockReimplementedAuthRoutes } from "./auth-surface-guard.js";
 
 /**
  * `server/index.ts` mounts better-auth's whole plugin surface with
@@ -32,14 +29,12 @@ function startServer() {
     reached.push(req.path);
     res.json({ reached: true });
   });
-  return new Promise<{ server: Server; port: number; reached: string[] }>(
-    (resolve) => {
-      const server = app.listen(0, () => {
-        const { port } = server.address() as AddressInfo;
-        resolve({ server, port, reached });
-      });
-    },
-  );
+  return new Promise<{ server: Server; port: number; reached: string[] }>((resolve) => {
+    const server = app.listen(0, () => {
+      const { port } = server.address() as AddressInfo;
+      resolve({ server, port, reached });
+    });
+  });
 }
 
 async function withServer<T>(

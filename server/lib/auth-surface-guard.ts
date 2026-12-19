@@ -110,18 +110,12 @@ function normalise(path: string) {
     // Malformed percent-encoding: compare what arrived.
   }
   const lowered = decoded.toLowerCase();
-  return lowered.length > 1 && lowered.endsWith("/")
-    ? lowered.slice(0, -1)
-    : lowered;
+  return lowered.length > 1 && lowered.endsWith("/") ? lowered.slice(0, -1) : lowered;
 }
 
 const blocked = new Set(BLOCKED_AUTH_SUBPATHS.map(normalise));
 
-export function blockReimplementedAuthRoutes(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+export function blockReimplementedAuthRoutes(req: Request, res: Response, next: NextFunction) {
   if (!blocked.has(normalise(req.path))) {
     return next();
   }

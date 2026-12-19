@@ -110,9 +110,7 @@ describe("the organisation creator's membership", () => {
     // 1. requireOrgAdmin reads the caller's own membership.
     selectQueue.push([{ role: "admin" }]);
     // 2. findOrgMember reads the target's.
-    selectQueue.push([
-      { id: "member-creator", user_id: "creator-user", role: "master_admin" },
-    ]);
+    selectQueue.push([{ id: "member-creator", user_id: "creator-user", role: "master_admin" }]);
   }
 
   it("cannot be demoted by an organisation admin", async () => {
@@ -174,9 +172,7 @@ describe("the organisation creator's membership", () => {
     // Two master_admin memberships are reachable through better-auth's own
     // organisation creation, so the guard must not be a caller-role comparison.
     selectQueue.push([{ role: "master_admin" }]);
-    selectQueue.push([
-      { id: "member-creator", user_id: "creator-user", role: "master_admin" },
-    ]);
+    selectQueue.push([{ id: "member-creator", user_id: "creator-user", role: "master_admin" }]);
 
     const response = await fetch(`http://127.0.0.1:${port}/api/users/creator-user`, {
       method: "DELETE",
@@ -205,9 +201,7 @@ describe("the organisation creator's membership", () => {
 
 describe("ORG_CREATOR_ROLE", () => {
   it("matches the configured creatorRole and is not assignable", async () => {
-    const { ORG_CREATOR_ROLE, ASSIGNABLE_ORG_ROLES, ORG_ADMIN_ROLES } = await import(
-      "../lib/org-roles.js"
-    );
+    const { ORG_CREATOR_ROLE, ASSIGNABLE_ORG_ROLES, ORG_ADMIN_ROLES } = await import("../lib/org-roles.js");
 
     // `server/src/auth/index.ts` passes `creatorRole: "master_admin"`. If that
     // changes, this constant has to change with it or the guard protects

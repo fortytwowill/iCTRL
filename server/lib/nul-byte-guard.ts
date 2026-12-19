@@ -10,9 +10,7 @@ function hasNul(value: unknown): boolean {
   if (typeof value === "string") return value.includes("\u0000");
   if (Array.isArray(value)) return value.some(hasNul);
   if (value && typeof value === "object") {
-    return Object.entries(value).some(
-      ([key, nested]) => key.includes("\u0000") || hasNul(nested),
-    );
+    return Object.entries(value).some(([key, nested]) => key.includes("\u0000") || hasNul(nested));
   }
   return false;
 }

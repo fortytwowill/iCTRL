@@ -6,10 +6,7 @@
     // log in docs/CONTEXT.md has rows several hundred characters long, so
     // padding every other row out to match them would make the source
     // unreadable and rewrite the whole table on each new entry.
-    "MD060": { "style": "compact" }
+    "MD060": { "style": "compact" },
   },
-  "globs": [
-    "README.md",
-    "docs/**/*.md"
-  ]
+  "globs": ["README.md", "docs/**/*.md"],
 }

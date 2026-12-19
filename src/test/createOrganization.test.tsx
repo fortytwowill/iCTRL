@@ -20,8 +20,7 @@ vi.mock("@/lib/authClient", () => ({
 }));
 
 vi.mock("@/lib/api", () => ({
-  errorMessage: (error: unknown) =>
-    error instanceof Error ? error.message : String(error),
+  errorMessage: (error: unknown) => (error instanceof Error ? error.message : String(error)),
   api: {
     auth: {
       me: vi.fn(),
@@ -108,9 +107,7 @@ describe("creating the first organisation after sign-in", () => {
   it("sends a signed-in user with no organisation to the create screen", async () => {
     renderAt("/");
 
-    expect(
-      await screen.findByRole("heading", { name: "Create your organisation" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Create your organisation" })).toBeInTheDocument();
     expect(screen.queryByText("APP SENTINEL")).toBeNull();
   });
 
@@ -178,9 +175,7 @@ describe("creating the first organisation after sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create organisation" }));
 
     expect(await screen.findByText("Organization already exists")).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Create your organisation" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Create your organisation" })).toBeInTheDocument();
     expect(screen.queryByText("APP SENTINEL")).toBeNull();
   });
 
@@ -201,9 +196,7 @@ describe("creating the first organisation after sign-in", () => {
     expect(screen.queryByRole("heading", { name: "Create your organisation" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(
-      await screen.findByRole("heading", { name: "Create your organisation" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Create your organisation" })).toBeInTheDocument();
   });
 
   it("shows the retry screen instead of the form if /me fails on the direct route", async () => {

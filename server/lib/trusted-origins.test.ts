@@ -1,10 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_DEV_ORIGIN,
-  parseTrustedOrigins,
-  resolveCorsOrigins,
-} from "./trusted-origins.js";
+import { DEFAULT_DEV_ORIGIN, parseTrustedOrigins, resolveCorsOrigins } from "./trusted-origins.js";
 
 /**
  * `cors({ origin: true })` reflects whatever `Origin` the request carries and,
@@ -27,9 +23,10 @@ describe("parseTrustedOrigins", () => {
   });
 
   it("trims whitespace and drops empty entries", () => {
-    expect(
-      parseTrustedOrigins(" https://a.example , ,, https://b.example "),
-    ).toEqual(["https://a.example", "https://b.example"]);
+    expect(parseTrustedOrigins(" https://a.example , ,, https://b.example ")).toEqual([
+      "https://a.example",
+      "https://b.example",
+    ]);
   });
 
   it("returns an empty list for an absent or blank value", () => {
@@ -40,9 +37,7 @@ describe("parseTrustedOrigins", () => {
   });
 
   it("de-duplicates repeated origins", () => {
-    expect(
-      parseTrustedOrigins("https://a.example,https://a.example"),
-    ).toEqual(["https://a.example"]);
+    expect(parseTrustedOrigins("https://a.example,https://a.example")).toEqual(["https://a.example"]);
   });
 });
 
@@ -70,16 +65,14 @@ describe("resolveCorsOrigins", () => {
     // same-origin requests need no CORS headers at all, so an empty list is
     // not an outage: it refuses only genuine cross-origin callers.
     for (const trustedOrigins of [undefined, "", "   "]) {
-      expect(
-        resolveCorsOrigins({ trustedOrigins, isProduction: true }),
-      ).toEqual([]);
+      expect(resolveCorsOrigins({ trustedOrigins, isProduction: true })).toEqual([]);
     }
   });
 
   it("falls back to the dev origin outside production", () => {
-    expect(
-      resolveCorsOrigins({ trustedOrigins: undefined, isProduction: false }),
-    ).toEqual([DEFAULT_DEV_ORIGIN]);
+    expect(resolveCorsOrigins({ trustedOrigins: undefined, isProduction: false })).toEqual([
+      DEFAULT_DEV_ORIGIN,
+    ]);
   });
 
   it("never returns a value that would reflect any origin", () => {

@@ -10,11 +10,9 @@ export const opsEn = {
     categoryADescription:
       "High-value, critical items. Typically 10-20% of items representing 70-80% of value.",
     categoryB: "Category B",
-    categoryBDescription:
-      "Medium-value items. Typically 30% of items representing 15-25% of value.",
+    categoryBDescription: "Medium-value items. Typically 30% of items representing 15-25% of value.",
     categoryC: "Category C",
-    categoryCDescription:
-      "Low-value, high-volume items. Typically 50% of items representing 5% of value.",
+    categoryCDescription: "Low-value, high-volume items. Typically 50% of items representing 5% of value.",
     abcThresholdsTitle: "ABC Curve Thresholds",
     abcThresholdsDescription:
       'Set the percentage of optimal inventory at which items are flagged as "Low Stock" based on their ABC classification.',
@@ -154,8 +152,7 @@ export const opsEn = {
     usersCount: "users",
     cancelInvitationTitle: "Cancel invitation",
     cancelInvitationFor: "Cancel invitation for {{email}}",
-    cancelInvitationMessage:
-      "Cancel the invitation for {{email}}? The link they were sent stops working.",
+    cancelInvitationMessage: "Cancel the invitation for {{email}}? The link they were sent stops working.",
     removeUserTitle: "Remove user",
     removeUserMessage:
       "Remove {{name}} from the organization? This permanently deletes their access account.",
@@ -261,7 +258,7 @@ export const opsEn = {
       return: "Return",
       checkout: "Checkout",
       adjustment_in: "Adjustment",
-            adjustment_out: "Adjustment",
+      adjustment_out: "Adjustment",
     },
     inputTitle: "Input Logs",
     outputTitle: "Output Logs",
@@ -360,7 +357,8 @@ export const opsFr = {
       "Le seuil B ({{b}} %) ne doit pas dépasser le seuil C ({{c}} %) : un article de classe C dispose de la marge la plus large.",
     saveThresholds: "Enregistrer les seuils",
     howAbcWorks: "Comment fonctionne l'analyse ABC",
-    abcIntro: "L'analyse ABC est une méthode de catégorisation de l'inventaire qui divise les articles en trois catégories :",
+    abcIntro:
+      "L'analyse ABC est une méthode de catégorisation de l'inventaire qui divise les articles en trois catégories :",
     aItems: "Articles A :",
     aItemsDescription: "Articles très importants qui exigent un contrôle strict et une attention fréquente.",
     bItems: "Articles B :",
@@ -373,24 +371,29 @@ export const opsFr = {
     masterAdminOnly: "Seul l'administrateur principal de l'organisation peut voir cette page.",
     email: {
       title: "Courriel sortant",
-      noProviderKeyBefore: "Aucune clé de fournisseur n'est enregistrée. Le courrier est transmis au serveur SMTP local nommé par",
+      noProviderKeyBefore:
+        "Aucune clé de fournisseur n'est enregistrée. Le courrier est transmis au serveur SMTP local nommé par",
       noProviderKeyAfter:
         ", ce qui convient au développement, mais n'atteindra pas une vraie boîte de réception une fois déployé.",
       sendEmailAlerts: "Envoyer les alertes par courriel",
       sendEmailAlertsDescription:
         "Ne concerne que les courriels d'alerte de stock. Les invitations, les liens de connexion et les réinitialisations de mot de passe sont toujours envoyés.",
       resendApiKey: "Clé API Resend",
-      apiKeySaved: "Une clé est enregistrée. Laissez le champ vide pour la conserver, ou collez-en une nouvelle pour la remplacer.",
+      apiKeySaved:
+        "Une clé est enregistrée. Laissez le champ vide pour la conserver, ou collez-en une nouvelle pour la remplacer.",
       apiKeyCreate: "Créez-en une sur resend.com, puis collez-la ici.",
       fromAddress: "Adresse d'expédition",
       fromAddressDescription: "Elle doit appartenir à un domaine vérifié auprès du fournisseur.",
-      fromAddressRule: 'Il doit s\'agir d\'une adresse courriel, éventuellement sous la forme "Nom <adresse@domaine>".',
+      fromAddressRule:
+        "Il doit s'agir d'une adresse courriel, éventuellement sous la forme \"Nom <adresse@domaine>\".",
       fromAddressPlaceholder: "iCTRL <no-reply@your-domain.com>",
       alertEmailRecipients: "Destinataires des alertes courriel",
-      alertEmailRecipientsDescription: "Chaque adresse reçoit chaque courriel d'alerte, dans un message séparé.",
+      alertEmailRecipientsDescription:
+        "Chaque adresse reçoit chaque courriel d'alerte, dans un message séparé.",
       noRecipientRule: "Ajoutez au moins un destinataire d'alerte avant d'activer les alertes courriel.",
       recipientRule: "Il doit s'agir d'une seule adresse courriel.",
-      keysNoteBefore: "Les clés sont stockées pour cette organisation et ne sont jamais renvoyées au navigateur. Voir",
+      keysNoteBefore:
+        "Les clés sont stockées pour cette organisation et ne sont jamais renvoyées au navigateur. Voir",
       resendDocs: "la documentation de Resend",
     },
     sms: {
@@ -398,7 +401,8 @@ export const opsFr = {
       sendSmsAlerts: "Envoyer les alertes par SMS",
       accountSid: "Account SID",
       authToken: "Jeton d'authentification",
-      tokenSaved: "Un jeton est enregistré. Laissez le champ vide pour le conserver, ou collez-en un nouveau pour le remplacer.",
+      tokenSaved:
+        "Un jeton est enregistré. Laissez le champ vide pour le conserver, ou collez-en un nouveau pour le remplacer.",
       tokenShownInConsole: "Affiché à côté de l'Account SID dans la console Twilio.",
       fromNumber: "Numéro d'envoi",
       fromNumberDescription: "Un numéro Twilio dont vous êtes propriétaire, au format international.",
@@ -430,7 +434,8 @@ export const opsFr = {
       endpointRule: "Le point de terminaison doit être une URL http(s) comme https://api.openai.com/v1",
       model: "Modèle",
       apiKey: "Clé API",
-      apiKeySaved: "Une clé est enregistrée. Laissez le champ vide pour la conserver, ou collez-en une nouvelle pour la remplacer.",
+      apiKeySaved:
+        "Une clé est enregistrée. Laissez le champ vide pour la conserver, ou collez-en une nouvelle pour la remplacer.",
       apiKeyCreate: "Créez-en une auprès de votre fournisseur, puis collez-la ici.",
       apiKeyLocalNote: "Les serveurs locaux qui ignorent les clés acceptent n'importe quelle valeur.",
     },
@@ -447,9 +452,15 @@ export const opsFr = {
       bySms: "{{label}} par SMS",
       kinds: {
         out_of_stock: { label: "Rupture de stock", description: "Un article atteint zéro." },
-        low_stock: { label: "Stock faible", description: "Un article descend à son niveau de stock faible ABC." },
+        low_stock: {
+          label: "Stock faible",
+          description: "Un article descend à son niveau de stock faible ABC.",
+        },
         overstock: { label: "Surstock", description: "Un article dépasse son niveau optimal." },
-        back_in_stock: { label: "De retour en stock", description: "Un article à zéro reçoit à nouveau du stock." },
+        back_in_stock: {
+          label: "De retour en stock",
+          description: "Un article à zéro reçoit à nouveau du stock.",
+        },
         item_added: { label: "Article ajouté", description: "Un nouvel article est créé." },
         item_removed: { label: "Article supprimé", description: "Un article est supprimé." },
         checkout_recorded: { label: "Sortie enregistrée", description: "Chaque sortie." },
@@ -470,7 +481,8 @@ export const opsFr = {
     masterAdminOnly: "Vous devez être administrateur principal pour gérer les rôles des utilisateurs.",
     title: "Gestion des utilisateurs",
     inviteUser: "Inviter un utilisateur",
-    masterAdminNotice: "L'administrateur principal est réservé au propriétaire de l'organisation et ne peut pas être réaffecté.",
+    masterAdminNotice:
+      "L'administrateur principal est réservé au propriétaire de l'organisation et ne peut pas être réaffecté.",
     pendingInvitations: "Invitations en attente",
     organizationUsers: "Utilisateurs de l'organisation",
     noUsersFound: "Aucun utilisateur trouvé dans votre organisation.",
@@ -515,7 +527,8 @@ export const opsFr = {
     inviteRoleReadOnly: "Lecture seule (consultation uniquement)",
     inviteRoleUser: "Utilisateur (peut sortir des articles)",
     inviteRoleAdmin: "Administrateur",
-    inviteRoleNote: "Le rôle sélectionné sera appliqué automatiquement lorsque l'utilisateur invité terminera son inscription.",
+    inviteRoleNote:
+      "Le rôle sélectionné sera appliqué automatiquement lorsque l'utilisateur invité terminera son inscription.",
     sendInvitation: "Envoyer l'invitation",
     goBack: "Retour",
   },
@@ -595,7 +608,7 @@ export const opsFr = {
       return: "Retour",
       checkout: "Sortie",
       adjustment_in: "Ajustement",
-            adjustment_out: "Ajustement",
+      adjustment_out: "Ajustement",
     },
     inputTitle: "Journal des entrées",
     outputTitle: "Journal des sorties",

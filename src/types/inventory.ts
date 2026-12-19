@@ -1,4 +1,4 @@
-export type ABCClassification = 'A' | 'B' | 'C';
+export type ABCClassification = "A" | "B" | "C";
 
 export interface Category {
   id: string;
@@ -62,12 +62,12 @@ export interface Project {
  *   than one so an upward correction never lands on the outgoing side.
  */
 export const ENTRY_TYPES = {
-  added_item: { label: 'Added Item', side: 'restock', project: false, correction: false },
-  restock: { label: 'Restock', side: 'restock', project: false, correction: false },
-  return: { label: 'Return', side: 'restock', project: true, correction: false },
-  checkout: { label: 'Checkout', side: 'checkout', project: true, correction: false },
-  adjustment_in: { label: 'Adjustment', side: 'restock', project: false, correction: true },
-  adjustment_out: { label: 'Adjustment', side: 'checkout', project: false, correction: true },
+  added_item: { label: "Added Item", side: "restock", project: false, correction: false },
+  restock: { label: "Restock", side: "restock", project: false, correction: false },
+  return: { label: "Return", side: "restock", project: true, correction: false },
+  checkout: { label: "Checkout", side: "checkout", project: true, correction: false },
+  adjustment_in: { label: "Adjustment", side: "restock", project: false, correction: true },
+  adjustment_out: { label: "Adjustment", side: "checkout", project: false, correction: true },
 } as const;
 
 export type EntryType = keyof typeof ENTRY_TYPES;
@@ -85,7 +85,7 @@ export interface TransactionLog {
   project_id: string | null;
   item_code: string;
   quantity: number;
-  transaction_type: 'checkout' | 'restock';
+  transaction_type: "checkout" | "restock";
   entry_type: EntryType | null;
   created_at: string;
   profile?: { id: string; full_name: string | null } | null;
@@ -127,15 +127,15 @@ export const DEFAULT_ABC_THRESHOLDS: ABCThresholds = { A: 10, B: 15, C: 20 };
 
 /** Stock events an organisation can be alerted about. Must match ALERT_KINDS in server/lib/stock-rules.ts (src/test/stockStatusParity.test.ts checks). */
 export const ALERT_KINDS = [
-  'out_of_stock',
-  'low_stock',
-  'overstock',
-  'back_in_stock',
-  'item_added',
-  'item_removed',
-  'checkout_recorded',
-  'return_recorded',
-  'restock_received',
+  "out_of_stock",
+  "low_stock",
+  "overstock",
+  "back_in_stock",
+  "item_added",
+  "item_removed",
+  "checkout_recorded",
+  "return_recorded",
+  "restock_received",
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
@@ -158,7 +158,7 @@ export interface Settings {
  */
 function resolveThreshold(item: Item, thresholds: ABCThresholds): number {
   const configured = thresholds[item.abc_curve];
-  if (typeof configured === 'number' && Number.isFinite(configured)) return configured;
+  if (typeof configured === "number" && Number.isFinite(configured)) return configured;
   return DEFAULT_ABC_THRESHOLDS[item.abc_curve] ?? DEFAULT_ABC_THRESHOLDS.C;
 }
 
@@ -175,11 +175,11 @@ export function isOverstock(item: Item): boolean {
   return item.amount > item.optimal_inventory;
 }
 export interface Location {
-id: string;
-organization_id: string;
-name: string;
-address: string | null;
-is_active: boolean;
-created_at: string;
-updated_at: string;
+  id: string;
+  organization_id: string;
+  name: string;
+  address: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
 }

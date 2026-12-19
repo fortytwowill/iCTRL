@@ -12,16 +12,10 @@ interface ScannedItemsListProps {
   onRemove: (itemCode: string) => void;
 }
 
-export function ScannedItemsList({
-  items,
-  onUpdateQuantity,
-  onRemove,
-}: ScannedItemsListProps) {
+export function ScannedItemsList({ items, onUpdateQuantity, onRemove }: ScannedItemsListProps) {
   const { t } = useTranslation();
   if (items.length === 0) {
-    return (
-      <EmptyState message={t("scanner.noItemsScannedYet")} />
-    );
+    return <EmptyState message={t("scanner.noItemsScannedYet")} />;
   }
 
   return (
@@ -35,11 +29,19 @@ export function ScannedItemsList({
           gap="xs"
           direction={{ base: "column", xs: "row" }}
           align={{ base: "stretch", xs: "center" }}
-          style={{ borderRadius: "var(--mantine-radius-lg)", border: "1px solid var(--mantine-color-default-border)", backgroundColor: "var(--mantine-color-card)" }}
+          style={{
+            borderRadius: "var(--mantine-radius-lg)",
+            border: "1px solid var(--mantine-color-default-border)",
+            backgroundColor: "var(--mantine-color-card)",
+          }}
         >
           <div style={{ flex: 1, minWidth: 0 }}>
-            <Text size="sm" fw={500} truncate>{item.description}</Text>
-            <Text size="xs" c="dimmed" ff="monospace">{item.item_code}</Text>
+            <Text size="sm" fw={500} truncate>
+              {item.description}
+            </Text>
+            <Text size="xs" c="dimmed" ff="monospace">
+              {item.item_code}
+            </Text>
             <Text size="xs" c="dimmed" mt={4}>
               {t("scanner.available")} <strong>{item.amount}</strong>
             </Text>
@@ -57,7 +59,9 @@ export function ScannedItemsList({
             >
               <Minus size={12} />
             </Button>
-            <Text size="sm" fw={700} w={24} ta="center">{quantity}</Text>
+            <Text size="sm" fw={700} w={24} ta="center">
+              {quantity}
+            </Text>
             <Button
               variant="default"
               size="compact-sm"
@@ -84,8 +88,14 @@ export function ScannedItemsList({
         </Flex>
       ))}
 
-      <Group justify="space-between" pt="xs" style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}>
-        <Text size="sm" c="dimmed">{t("scanner.totalItemsLabel")}</Text>
+      <Group
+        justify="space-between"
+        pt="xs"
+        style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}
+      >
+        <Text size="sm" c="dimmed">
+          {t("scanner.totalItemsLabel")}
+        </Text>
         <Text size="sm" fw={700}>
           {items.reduce((sum, { quantity }) => sum + quantity, 0)}
         </Text>

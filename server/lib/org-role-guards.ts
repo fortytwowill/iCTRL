@@ -16,9 +16,7 @@ function requireOrgRoles(allowed: readonly string[], refusal: string) {
       const [caller] = await db
         .select({ role: member.role })
         .from(member)
-        .where(
-          and(eq(member.userId, req.userId!), eq(member.organizationId, req.organizationId!)),
-        )
+        .where(and(eq(member.userId, req.userId!), eq(member.organizationId, req.organizationId!)))
         .limit(1);
 
       if (!caller || !allowed.includes(caller.role)) {

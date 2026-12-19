@@ -90,8 +90,7 @@ vi.mock("../db/index.js", () => ({
             insertedLogs.push(values);
             return {
               returning: async () => [values],
-              then: (resolve: (v: unknown) => void) =>
-                Promise.resolve().then(() => resolve(undefined)),
+              then: (resolve: (v: unknown) => void) => Promise.resolve().then(() => resolve(undefined)),
             };
           },
         }),

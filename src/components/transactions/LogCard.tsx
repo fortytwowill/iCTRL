@@ -32,7 +32,18 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
   return (
     <Card withBorder padding="md" className={motionClasses.hoverCard}>
       <Group align="flex-start" gap="md" wrap="nowrap">
-        <div style={{ width: 40, height: 40, borderRadius: "var(--mantine-radius-md)", backgroundColor: `var(--mantine-color-${tone}-light)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <div
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: "var(--mantine-radius-md)",
+            backgroundColor: `var(--mantine-color-${tone}-light)`,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+          }}
+        >
           {icon}
         </div>
 
@@ -56,7 +67,13 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
                   {format(new Date(log.created_at), "MMM d, yyyy h:mm a", { locale: dateLocale })}
                 </Text>
                 {onEdit && (
-                  <Button variant="default" size="compact-sm" onClick={onEdit} leftSection={<Pencil size={14} />} className={surfaces.touchTarget}>
+                  <Button
+                    variant="default"
+                    size="compact-sm"
+                    onClick={onEdit}
+                    leftSection={<Pencil size={14} />}
+                    className={surfaces.touchTarget}
+                  >
                     {t("logs.edit")}
                   </Button>
                 )}
@@ -69,12 +86,16 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
               </Text>
               <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
                 <User size={12} style={{ flexShrink: 0 }} />
-                <Text size="sm" c="dimmed" truncate>{log.profile?.full_name || userFallback}</Text>
+                <Text size="sm" c="dimmed" truncate>
+                  {log.profile?.full_name || userFallback}
+                </Text>
               </Group>
               {projectName && (
                 <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
                   <FolderKanban size={12} style={{ flexShrink: 0 }} />
-                  <Text size="sm" c="dimmed" truncate>{projectName}</Text>
+                  <Text size="sm" c="dimmed" truncate>
+                    {projectName}
+                  </Text>
                 </Group>
               )}
               {/* `default`, not `light color="gray"`. Mantine v9 made the light
@@ -82,10 +103,14 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
                   near-black card in dark mode. The default variant is the
                   theme-aware neutral and reads in both schemes. */}
               {log.items?.category && (
-                <Badge variant="default" size="xs">{log.items.category}</Badge>
+                <Badge variant="default" size="xs">
+                  {log.items.category}
+                </Badge>
               )}
               {log.items?.locations?.name && (
-                <Badge variant="default" size="xs">{log.items.locations.name}</Badge>
+                <Badge variant="default" size="xs">
+                  {log.items.locations.name}
+                </Badge>
               )}
             </Group>
           </Stack>

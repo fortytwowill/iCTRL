@@ -42,7 +42,9 @@ describe("server stockStatus matches the dashboard", () => {
         const item = { amount, optimal_inventory: optimal, abc_curve: curve } as Item;
         const dashboard =
           amount === 0 ? "out" : isLowStock(item, thresholds) ? "low" : isOverstock(item) ? "over" : "ok";
-        expect(stockStatus({ amount, optimalInventory: optimal, abcCurve: curve }, thresholds)).toBe(dashboard);
+        expect(stockStatus({ amount, optimalInventory: optimal, abcCurve: curve }, thresholds)).toBe(
+          dashboard,
+        );
       });
     }
   }

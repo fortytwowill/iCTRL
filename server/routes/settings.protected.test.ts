@@ -39,7 +39,9 @@ vi.mock("../db/index.js", () => ({
   },
 }));
 
-vi.mock("../db/schema.js", () => ({ settings: { key: "key", value: "value", organizationId: "organization_id" } }));
+vi.mock("../db/schema.js", () => ({
+  settings: { key: "key", value: "value", organizationId: "organization_id" },
+}));
 
 vi.mock("../lib/auth-middleware.js", () => ({
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {

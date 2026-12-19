@@ -47,12 +47,15 @@ export function meetsPasswordPolicy(value: string): boolean {
  * messages above: both can be on screen at once.
  */
 export const PASSWORD_RULES = [
-  { id: "length", label: `${MIN_PASSWORD_LENGTH} or more characters`, met: (value: string) => value.length >= MIN_PASSWORD_LENGTH },
+  {
+    id: "length",
+    label: `${MIN_PASSWORD_LENGTH} or more characters`,
+    met: (value: string) => value.length >= MIN_PASSWORD_LENGTH,
+  },
   { id: "lowercase", label: "A lowercase letter", met: (value: string) => /[a-z]/.test(value) },
   { id: "uppercase", label: "An uppercase letter", met: (value: string) => /[A-Z]/.test(value) },
   { id: "number", label: "A number", met: (value: string) => /\d/.test(value) },
 ] as const;
-
 
 /**
  * Sign-in only rejects input too short to be a stored password. It must not

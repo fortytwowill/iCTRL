@@ -127,9 +127,7 @@ describe("DELETE /api/locations/:id", () => {
   });
 
   it("says how many items are in the way without listing all of them", async () => {
-    selectQueue.push(
-      Array.from({ length: 6 }, (_, i) => ({ itemCode: `ITEM-${i}` })),
-    );
+    selectQueue.push(Array.from({ length: 6 }, (_, i) => ({ itemCode: `ITEM-${i}` })));
 
     const response = await del();
     const body = (await response.json()) as { error?: string };

@@ -130,14 +130,8 @@ async function seedInventory(api: APIRequestContext, origin: string) {
   }
 
   const projects: Array<{ project_id?: string; projectId?: string }> = [];
-  for (const projectName of [
-    "Harbourfront Retrofit",
-    "Depot Expansion",
-    "Transit Yard Maintenance",
-  ]) {
-    const created = await expectOk(
-      post(api, "/api/projects", { project_name: projectName }, origin),
-    );
+  for (const projectName of ["Harbourfront Retrofit", "Depot Expansion", "Transit Yard Maintenance"]) {
+    const created = await expectOk(post(api, "/api/projects", { project_name: projectName }, origin));
     projects.push((await created.json()) as { project_id?: string; projectId?: string });
   }
 
@@ -145,18 +139,162 @@ async function seedInventory(api: APIRequestContext, origin: string) {
   // stay integers on purpose rather than carrying cents that would be lost.
   // restock_level never exceeds optimal_inventory: the API refuses that.
   const items = [
-    { item_code: "FST-0041", description: "Hex bolt M10x60, zinc plated", category: "Fasteners", amount: 420, optimal_inventory: 300, restock_level: 120, unit_value: 1, abc_curve: "A", vendor: "Northline Supply", vendor_code: "NL-88410", location: "Main Depot" },
-    { item_code: "FST-0058", description: "Lock washer M10, stainless", category: "Fasteners", amount: 900, optimal_inventory: 1000, restock_level: 300, unit_value: 1, abc_curve: "C", vendor: "Northline Supply", vendor_code: "NL-88522", location: "Main Depot" },
-    { item_code: "FST-0112", description: "Anchor bolt 12x100, galvanized", category: "Fasteners", amount: 150, optimal_inventory: 200, restock_level: 80, unit_value: 3, abc_curve: "B", vendor: "Pacific Hardware", vendor_code: "PH-2207", location: "North Yard" },
-    { item_code: "PWR-0113", description: "Cordless impact driver, 18V", category: "Power Tools", amount: 12, optimal_inventory: 15, restock_level: 6, unit_value: 289, abc_curve: "B", vendor: "Pacific Hardware", vendor_code: "PH-5113", location: "Main Depot" },
-    { item_code: "PWR-0127", description: "Rotary hammer drill, SDS-plus", category: "Power Tools", amount: 4, optimal_inventory: 6, restock_level: 2, unit_value: 412, abc_curve: "A", vendor: "Pacific Hardware", vendor_code: "PH-5127", location: "Main Depot" },
-    { item_code: "PWR-0140", description: "Angle grinder, 125 mm", category: "Power Tools", amount: 9, optimal_inventory: 10, restock_level: 4, unit_value: 135, abc_curve: "B", vendor: "Pacific Hardware", vendor_code: "PH-5140", location: "North Yard" },
-    { item_code: "SAF-0007", description: "Hi-vis vest, class 2, size L", category: "Safety Gear", amount: 60, optimal_inventory: 40, restock_level: 25, unit_value: 18, abc_curve: "C", vendor: "Northline Supply", vendor_code: "NL-30007", location: "Main Depot" },
-    { item_code: "SAF-0015", description: "Hard hat, vented, white", category: "Safety Gear", amount: 35, optimal_inventory: 40, restock_level: 15, unit_value: 24, abc_curve: "B", vendor: "Northline Supply", vendor_code: "NL-30015", location: "North Yard" },
-    { item_code: "SAF-0022", description: "Safety glasses, clear, anti-fog", category: "Safety Gear", amount: 18, optimal_inventory: 100, restock_level: 40, unit_value: 6, abc_curve: "C", vendor: "Northline Supply", vendor_code: "NL-30022", location: "Main Depot" },
-    { item_code: "ELC-0009", description: "Extension cord 15 m, 12 AWG", category: "Electrical", amount: 22, optimal_inventory: 25, restock_level: 10, unit_value: 47, abc_curve: "B", vendor: "Pacific Hardware", vendor_code: "PH-7009", location: "North Yard" },
-    { item_code: "ELC-0031", description: "LED work light, 5000 lm", category: "Electrical", amount: 14, optimal_inventory: 12, restock_level: 5, unit_value: 96, abc_curve: "A", vendor: "Pacific Hardware", vendor_code: "PH-7031", location: "Main Depot" },
-    { item_code: "ELC-0044", description: "Cable ties 300 mm, pack of 100", category: "Electrical", amount: 30, optimal_inventory: 60, restock_level: 20, unit_value: 9, abc_curve: "C", vendor: "Northline Supply", vendor_code: "NL-41044", location: "North Yard" },
+    {
+      item_code: "FST-0041",
+      description: "Hex bolt M10x60, zinc plated",
+      category: "Fasteners",
+      amount: 420,
+      optimal_inventory: 300,
+      restock_level: 120,
+      unit_value: 1,
+      abc_curve: "A",
+      vendor: "Northline Supply",
+      vendor_code: "NL-88410",
+      location: "Main Depot",
+    },
+    {
+      item_code: "FST-0058",
+      description: "Lock washer M10, stainless",
+      category: "Fasteners",
+      amount: 900,
+      optimal_inventory: 1000,
+      restock_level: 300,
+      unit_value: 1,
+      abc_curve: "C",
+      vendor: "Northline Supply",
+      vendor_code: "NL-88522",
+      location: "Main Depot",
+    },
+    {
+      item_code: "FST-0112",
+      description: "Anchor bolt 12x100, galvanized",
+      category: "Fasteners",
+      amount: 150,
+      optimal_inventory: 200,
+      restock_level: 80,
+      unit_value: 3,
+      abc_curve: "B",
+      vendor: "Pacific Hardware",
+      vendor_code: "PH-2207",
+      location: "North Yard",
+    },
+    {
+      item_code: "PWR-0113",
+      description: "Cordless impact driver, 18V",
+      category: "Power Tools",
+      amount: 12,
+      optimal_inventory: 15,
+      restock_level: 6,
+      unit_value: 289,
+      abc_curve: "B",
+      vendor: "Pacific Hardware",
+      vendor_code: "PH-5113",
+      location: "Main Depot",
+    },
+    {
+      item_code: "PWR-0127",
+      description: "Rotary hammer drill, SDS-plus",
+      category: "Power Tools",
+      amount: 4,
+      optimal_inventory: 6,
+      restock_level: 2,
+      unit_value: 412,
+      abc_curve: "A",
+      vendor: "Pacific Hardware",
+      vendor_code: "PH-5127",
+      location: "Main Depot",
+    },
+    {
+      item_code: "PWR-0140",
+      description: "Angle grinder, 125 mm",
+      category: "Power Tools",
+      amount: 9,
+      optimal_inventory: 10,
+      restock_level: 4,
+      unit_value: 135,
+      abc_curve: "B",
+      vendor: "Pacific Hardware",
+      vendor_code: "PH-5140",
+      location: "North Yard",
+    },
+    {
+      item_code: "SAF-0007",
+      description: "Hi-vis vest, class 2, size L",
+      category: "Safety Gear",
+      amount: 60,
+      optimal_inventory: 40,
+      restock_level: 25,
+      unit_value: 18,
+      abc_curve: "C",
+      vendor: "Northline Supply",
+      vendor_code: "NL-30007",
+      location: "Main Depot",
+    },
+    {
+      item_code: "SAF-0015",
+      description: "Hard hat, vented, white",
+      category: "Safety Gear",
+      amount: 35,
+      optimal_inventory: 40,
+      restock_level: 15,
+      unit_value: 24,
+      abc_curve: "B",
+      vendor: "Northline Supply",
+      vendor_code: "NL-30015",
+      location: "North Yard",
+    },
+    {
+      item_code: "SAF-0022",
+      description: "Safety glasses, clear, anti-fog",
+      category: "Safety Gear",
+      amount: 18,
+      optimal_inventory: 100,
+      restock_level: 40,
+      unit_value: 6,
+      abc_curve: "C",
+      vendor: "Northline Supply",
+      vendor_code: "NL-30022",
+      location: "Main Depot",
+    },
+    {
+      item_code: "ELC-0009",
+      description: "Extension cord 15 m, 12 AWG",
+      category: "Electrical",
+      amount: 22,
+      optimal_inventory: 25,
+      restock_level: 10,
+      unit_value: 47,
+      abc_curve: "B",
+      vendor: "Pacific Hardware",
+      vendor_code: "PH-7009",
+      location: "North Yard",
+    },
+    {
+      item_code: "ELC-0031",
+      description: "LED work light, 5000 lm",
+      category: "Electrical",
+      amount: 14,
+      optimal_inventory: 12,
+      restock_level: 5,
+      unit_value: 96,
+      abc_curve: "A",
+      vendor: "Pacific Hardware",
+      vendor_code: "PH-7031",
+      location: "Main Depot",
+    },
+    {
+      item_code: "ELC-0044",
+      description: "Cable ties 300 mm, pack of 100",
+      category: "Electrical",
+      amount: 30,
+      optimal_inventory: 60,
+      restock_level: 20,
+      unit_value: 9,
+      abc_curve: "C",
+      vendor: "Northline Supply",
+      vendor_code: "NL-41044",
+      location: "North Yard",
+    },
   ];
 
   for (const { vendor, location, ...item } of items) {
@@ -203,9 +341,6 @@ async function seedInventory(api: APIRequestContext, origin: string) {
 
 async function expectOk(pending: ReturnType<APIRequestContext["post"]>) {
   const response = await pending;
-  expect(
-    response.ok(),
-    `${response.url()} -> ${response.status()}: ${await response.text()}`,
-  ).toBe(true);
+  expect(response.ok(), `${response.url()} -> ${response.status()}: ${await response.text()}`).toBe(true);
   return response;
 }

@@ -1,13 +1,21 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MapPin, Plus, Pencil, Trash2, Search } from "lucide-react";
-import { Button, Card, TextInput, Switch, Table, Badge, Skeleton, Modal, Text, Group, Stack, ActionIcon } from "@mantine/core";
 import {
-  useLocations,
-  useCreateLocation,
-  useUpdateLocation,
-  useDeleteLocation,
-} from "@/hooks/useInventory";
+  Button,
+  Card,
+  TextInput,
+  Switch,
+  Table,
+  Badge,
+  Skeleton,
+  Modal,
+  Text,
+  Group,
+  Stack,
+  ActionIcon,
+} from "@mantine/core";
+import { useLocations, useCreateLocation, useUpdateLocation, useDeleteLocation } from "@/hooks/useInventory";
 import type { Location } from "@/types/inventory";
 import { EmptyState } from "@/components/common/EmptyState";
 import surfaces from "@/components/ui/surfaces.module.css";
@@ -147,7 +155,7 @@ export default function Locations() {
               w={256}
             />
           </Group>
-          
+
           {isLoading ? (
             <Stack gap="xs">
               {[1, 2, 3].map((i) => (
@@ -207,7 +215,11 @@ export default function Locations() {
         </Stack>
       </Card>
 
-      <Modal opened={dialogOpen} onClose={() => setDialogOpen(false)} title={editingLocation ? t("locations.editLocation") : t("locations.addLocation")}>
+      <Modal
+        opened={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        title={editingLocation ? t("locations.editLocation") : t("locations.addLocation")}
+      >
         <LocationForm
           location={editingLocation}
           onSubmit={handleSubmit}
@@ -215,14 +227,21 @@ export default function Locations() {
         />
       </Modal>
 
-      <Modal opened={!!deleteTarget} onClose={() => setDeleteTarget(null)} title={t("locations.deleteLocation")} variant="sheet">
+      <Modal
+        opened={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        title={t("locations.deleteLocation")}
+        variant="sheet"
+      >
         <Stack gap="md">
-          <Text>
-            {t("locations.deleteConfirm", { name: deleteTarget?.name ?? "" })}
-          </Text>
+          <Text>{t("locations.deleteConfirm", { name: deleteTarget?.name ?? "" })}</Text>
           <Group justify="flex-end" gap="sm">
-            <Button variant="default" onClick={() => setDeleteTarget(null)}>{t("common.cancel")}</Button>
-            <Button color="red" onClick={confirmDelete}>{t("locations.deleteBtn")}</Button>
+            <Button variant="default" onClick={() => setDeleteTarget(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button color="red" onClick={confirmDelete}>
+              {t("locations.deleteBtn")}
+            </Button>
           </Group>
         </Stack>
       </Modal>

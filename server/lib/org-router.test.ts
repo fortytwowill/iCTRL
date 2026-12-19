@@ -26,7 +26,11 @@ vi.mock("./auth-middleware.js", () => ({
 }));
 
 vi.mock("./org-write-guard.js", () => ({
-  requireOrgWrite: (_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }, next: () => void) => {
+  requireOrgWrite: (
+    _req: unknown,
+    res: { status: (n: number) => { json: (b: unknown) => void } },
+    next: () => void,
+  ) => {
     calls.push("write");
     if (!writeAllowed) {
       res.status(403).json({ error: "read only" });

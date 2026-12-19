@@ -125,7 +125,9 @@ describe("SMS, alerts and alert email settings", () => {
   });
 
   it("stores de-duplicated recipient numbers", async () => {
-    const response = await put("/sms", { alertRecipients: ["+15551230001", " +15551230001 ", "+15551230002"] });
+    const response = await put("/sms", {
+      alertRecipients: ["+15551230001", " +15551230001 ", "+15551230002"],
+    });
 
     expect(response.status).toBe(200);
     expect(upserted[0][1]).toMatchObject({ alertRecipients: ["+15551230001", "+15551230002"] });
@@ -213,7 +215,10 @@ describe("SMS, alerts and alert email settings", () => {
     ["a malformed address", { alertRecipients: ["ops@example.test", "nope"] }],
     ["a string instead of a list", { alertRecipients: "ops@example.test" }],
     ["turning email alerts on with no recipient", { enabled: true }],
-    ["more recipients than the cap", { alertRecipients: Array.from({ length: 21 }, (_, i) => `u${i}@example.test`) }],
+    [
+      "more recipients than the cap",
+      { alertRecipients: Array.from({ length: 21 }, (_, i) => `u${i}@example.test`) },
+    ],
   ])("refuses %s", async (_label, body) => {
     expect((await put("/email", body)).status).toBe(400);
     expect(upserted).toEqual([]);

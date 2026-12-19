@@ -19,7 +19,8 @@ export const publicEn = {
     navigationLabel: "Navigation",
     accountLabel: "Account",
     heroTitle: "Track every item leaving the warehouse and tie it back to the work that used it.",
-    heroSubtitle: "iCTRL gives operations teams a clean dashboard, fast scanning workflows, and detailed logs — fully self-hosted, open source, no subscriptions.",
+    heroSubtitle:
+      "iCTRL gives operations teams a clean dashboard, fast scanning workflows, and detailed logs — fully self-hosted, open source, no subscriptions.",
     heroNote: "Unlimited users and items. MIT licensed. Deploy on your own infrastructure.",
     showcaseTitle: "Inventory built for the way jobs actually run.",
     showcase1Title: "Open Source",
@@ -41,13 +42,17 @@ export const publicEn = {
     impl4Desc: "Fast workflows using standard barcode scanners or mobile cameras.",
     faqTitle: "Questions teams ask before switching from spreadsheets and paper logs.",
     faq1Q: "Is iCTRL really free?",
-    faq1A: "Yes. iCTRL is open-source software released under the MIT license. You can deploy it on your own infrastructure without any licensing fees.",
+    faq1A:
+      "Yes. iCTRL is open-source software released under the MIT license. You can deploy it on your own infrastructure without any licensing fees.",
     faq2Q: "Do I need special hardware?",
-    faq2A: "No. iCTRL works with any standard USB barcode scanner. You can also use a smartphone camera for scanning via the web interface.",
+    faq2A:
+      "No. iCTRL works with any standard USB barcode scanner. You can also use a smartphone camera for scanning via the web interface.",
     faq3Q: "Can I migrate from my current spreadsheet?",
-    faq3A: "Not yet built in. You can add your items, vendors and locations through the inventory screens, then start tracking movements from there.",
+    faq3A:
+      "Not yet built in. You can add your items, vendors and locations through the inventory screens, then start tracking movements from there.",
     faq4Q: "How difficult is it to set up?",
-    faq4A: "If you are familiar with containers, you can have iCTRL running in minutes with Kiri and the provided Compose file.",
+    faq4A:
+      "If you are familiar with containers, you can have iCTRL running in minutes with Kiri and the provided Compose file.",
     footerCopyright: "© 2026 Capybara Corporation. MIT License.",
   },
   auth: {
@@ -63,7 +68,8 @@ export const publicEn = {
     resetLinkFailed: "Failed to send reset link",
     resetLinkSent: "If an account exists, a reset link has been sent.",
     passwordChanged: "Your password has been changed. Sign in with it below.",
-    resetLinkExpired: "This password reset link has expired or has already been used. Ask for a new one below.",
+    resetLinkExpired:
+      "This password reset link has expired or has already been used. Ask for a new one below.",
     backToSignIn: "Back to sign in",
     emailLabel: "Email",
     emailPlaceholder: "you@example.com",
@@ -79,7 +85,8 @@ export const publicEn = {
     forgotPassword: "Forgot password?",
     createAccount: "Create Account",
     inviteTitle: "Join your team on iCTRL",
-    inviteNoCode: "This link carries no invitation code, so there is nothing to accept. Ask whoever invited you to send the invitation again.",
+    inviteNoCode:
+      "This link carries no invitation code, so there is nothing to accept. Ask whoever invited you to send the invitation again.",
     goToSignIn: "Go to sign in",
     inviteWrongAccountText: "An invitation can only be accepted by the account it was addressed to.",
     signOutUseAnother: "Sign Out and Use Another Account",
@@ -136,13 +143,16 @@ export const publicEn = {
     readOnly: "This page is read-only.",
     backToSignIn: "Back to Sign In",
     privacyEffective: "Effective date: November 1, 2026 · Version: 20261101",
-    privacyIntroBefore: "This Privacy Policy describes how iCTRL (“we”, “our”, or “us”) handles information when you deploy and use the iCTRL self-hosted software (the “Software”). Because iCTRL is open-source and self-hosted,",
+    privacyIntroBefore:
+      "This Privacy Policy describes how iCTRL (“we”, “our”, or “us”) handles information when you deploy and use the iCTRL self-hosted software (the “Software”). Because iCTRL is open-source and self-hosted,",
     privacyIntroBold: "you control your own deployment and all data stored within it",
     privacyIntroAfter: ".",
     privacy1Title: "1. Self-Hosted Architecture",
-    privacy1Body: "iCTRL is designed to run on infrastructure that you own or operate. The Software does not transmit operational data, inventory records, user activity, or authentication credentials to any external server controlled by the iCTRL project. All data remains within your deployment boundary unless you explicitly configure third-party integrations.",
+    privacy1Body:
+      "iCTRL is designed to run on infrastructure that you own or operate. The Software does not transmit operational data, inventory records, user activity, or authentication credentials to any external server controlled by the iCTRL project. All data remains within your deployment boundary unless you explicitly configure third-party integrations.",
     privacy2Title: "2. Information Under Your Control",
-    privacy2Body: "When you deploy iCTRL, you may store the following categories of information in your own database:",
+    privacy2Body:
+      "When you deploy iCTRL, you may store the following categories of information in your own database:",
     privacy2Item1Bold: "Account information:",
     privacy2Item1Rest: "email addresses and hashed passwords for users of your instance",
     privacy2Item2Bold: "Organization data:",
@@ -153,13 +163,16 @@ export const publicEn = {
     privacy2Item4Rest: "check-in/check-out records, purchase orders, and audit trails",
     privacy2Item5Bold: "User-generated content:",
     privacy2Item5Rest: "labels, notes, bug reports, and uploaded screenshots",
-    privacy2Controller: "You are the data controller for all information stored in your iCTRL instance. You are responsible for complying with applicable privacy legislation (such as PIPEDA, GDPR, or CCPA) as it applies to your users and organization.",
+    privacy2Controller:
+      "You are the data controller for all information stored in your iCTRL instance. You are responsible for complying with applicable privacy legislation (such as PIPEDA, GDPR, or CCPA) as it applies to your users and organization.",
     privacy3Title: "3. Authentication and Session Data",
     privacy3Before: "iCTRL uses",
     privacy3Bold: "better-auth",
-    privacy3After: "to manage authentication, sessions, password resets, and organization membership. Session cookies are scoped to your deployment domain and are strictly necessary for the Software to function. You may configure session duration and cookie policies through environment variables in your deployment.",
+    privacy3After:
+      "to manage authentication, sessions, password resets, and organization membership. Session cookies are scoped to your deployment domain and are strictly necessary for the Software to function. You may configure session duration and cookie policies through environment variables in your deployment.",
     privacy4Title: "4. Optional Third-Party Integrations",
-    privacy4Body: "iCTRL includes optional integrations that you may configure at the platform-admin level. These integrations are disabled by default and only transmit data when you explicitly provide credentials:",
+    privacy4Body:
+      "iCTRL includes optional integrations that you may configure at the platform-admin level. These integrations are disabled by default and only transmit data when you explicitly provide credentials:",
     privacyTableHeader1: "Integration",
     privacyTableHeader2: "Purpose",
     privacyTableHeader3: "Data Transmitted",
@@ -170,20 +183,25 @@ export const publicEn = {
     privacyTable1Col4: "Ensure your provider complies with applicable privacy laws",
     privacyTable2Col1: "Twilio (SMS)",
     privacyTable2Col2: "Stock alert text messages, when an organisation turns them on",
-    privacyTable2Col3: "The alert recipients' phone numbers and alert content (item codes, descriptions, quantities)",
+    privacyTable2Col3:
+      "The alert recipients' phone numbers and alert content (item codes, descriptions, quantities)",
     privacyTable2Col4: "Obtain each recipient's consent before sending SMS",
     privacyTable3Col1: "AI provider your organisation configures (OpenAI-compatible)",
     privacyTable3Col2: "Optional AI assistant that answers inventory questions",
-    privacyTable3Col3: "Questions you ask, the conversation so far, and a snapshot of the organisation's inventory: items, stock levels, recent movements, open checkouts and projects",
+    privacyTable3Col3:
+      "Questions you ask, the conversation so far, and a snapshot of the organisation's inventory: items, stock levels, recent movements, open checkouts and projects",
     privacyTable3Col4: "Review the provider's data-use terms before enabling",
     privacyTable4Col1: "Sentry (error reporting), when an organisation turns it on",
     privacyTable4Col2: "Diagnosing application errors",
-    privacyTable4Col3: "Error type, message and code location. Email addresses, phone numbers and link tokens are removed first",
+    privacyTable4Col3:
+      "Error type, message and code location. Email addresses, phone numbers and link tokens are removed first",
     privacyTable4Col4: "Use a Sentry project you control and review its data retention",
-    privacy4After: "If you do not configure these integrations, iCTRL operates entirely offline with no external data transmission beyond your own network.",
+    privacy4After:
+      "If you do not configure these integrations, iCTRL operates entirely offline with no external data transmission beyond your own network.",
     privacy5Title: "5. Analytics and Telemetry",
     privacy5Bold: "iCTRL does not include any built-in analytics, telemetry, or tracking.",
-    privacy5Rest: "The Software does not phone home, does not collect usage statistics, and does not embed third-party tracking scripts. Your deployment's logs and database are the only records of activity.",
+    privacy5Rest:
+      "The Software does not phone home, does not collect usage statistics, and does not embed third-party tracking scripts. Your deployment's logs and database are the only records of activity.",
     privacy6Title: "6. Data Security",
     privacy6Intro: "You are responsible for securing your own deployment. We recommend:",
     privacy6Item1: "deploying behind a reverse proxy with TLS termination (HTTPS),",
@@ -194,35 +212,49 @@ export const publicEn = {
     privacy6Item5Before: "maintaining regular database backups via",
     privacy6Item5After: ".",
     privacy7Title: "7. Data Retention and Deletion",
-    privacy7Before: "Because you control the database, you control retention. You may delete any user, organization, or record at any time through the application interface or directly via SQL. To fully purge an instance, delete the PostgreSQL volume and the application's",
+    privacy7Before:
+      "Because you control the database, you control retention. You may delete any user, organization, or record at any time through the application interface or directly via SQL. To fully purge an instance, delete the PostgreSQL volume and the application's",
     privacy7After: "volume.",
     privacy8Title: "8. Children's Privacy",
-    privacy8Body: "iCTRL is a business tool intended for use by organizations and their adult employees. The Software does not knowingly target or collect information from children.",
+    privacy8Body:
+      "iCTRL is a business tool intended for use by organizations and their adult employees. The Software does not knowingly target or collect information from children.",
     privacy9Title: "9. Changes to This Policy",
-    privacy9Body: "This Privacy Policy reflects the design of iCTRL as a self-hosted, open-source project. If the project's architecture changes in a future release, this policy will be updated in the repository. You can review the history of this document at any time on GitHub.",
+    privacy9Body:
+      "This Privacy Policy reflects the design of iCTRL as a self-hosted, open-source project. If the project's architecture changes in a future release, this policy will be updated in the repository. You can review the history of this document at any time on GitHub.",
     privacy10Title: "10. Contact",
     privacy10BeforeLink: "For questions about this Privacy Policy or the iCTRL project, open an issue on the",
     privacy10LinkText: "iCTRL GitHub repository",
     privacy10AfterLink: ".",
     privacy10SecondBeforeBold: "For privacy requests related to",
     privacy10SecondBold: "your specific deployment",
-    privacy10SecondAfterBold: ", contact the administrator of your organization's iCTRL instance — they are the data controller for your information.",
+    privacy10SecondAfterBold:
+      ", contact the administrator of your organization's iCTRL instance — they are the data controller for your information.",
     terms1Title: "1. Acceptance of Terms",
-    terms1Body: "By accessing or using iCTRL (\"the Software\"), you agree to be bound by these Terms and Conditions. If you do not agree to these terms, do not use the Software.",
+    terms1Body:
+      'By accessing or using iCTRL ("the Software"), you agree to be bound by these Terms and Conditions. If you do not agree to these terms, do not use the Software.',
     terms2Title: "2. License",
-    terms2Body: "iCTRL is released under the MIT License. You are free to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to the conditions of the MIT License.",
+    terms2Body:
+      "iCTRL is released under the MIT License. You are free to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to the conditions of the MIT License.",
     terms3Title: "3. Self-Hosting Responsibility",
-    terms3Body: "iCTRL is designed to be self-hosted. You are solely responsible for the security, maintenance, backups, availability, and legal and regulatory compliance of your own deployment, and for any data you process with it. Capybara Corporation and the contributors operate nothing on your behalf and have no access to, control over, or responsibility for your instance.",
+    terms3Body:
+      "iCTRL is designed to be self-hosted. You are solely responsible for the security, maintenance, backups, availability, and legal and regulatory compliance of your own deployment, and for any data you process with it. Capybara Corporation and the contributors operate nothing on your behalf and have no access to, control over, or responsibility for your instance.",
     terms4Title: "4. Data Privacy",
-    terms4Body: "All data stored in your iCTRL instance remains under your control. The Software does not transmit operational data to external servers unless you explicitly configure third-party integrations.",
+    terms4Body:
+      "All data stored in your iCTRL instance remains under your control. The Software does not transmit operational data to external servers unless you explicitly configure third-party integrations.",
     terms5Title: "5. Disclaimer of Warranty",
-    terms5Body1: "THE SOFTWARE IS PROVIDED \"AS IS\" AND \"AS AVAILABLE\", WITHOUT WARRANTY OR GUARANTEE OF ANY KIND, EXPRESS, IMPLIED OR STATUTORY, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, ACCURACY AND NONINFRINGEMENT.",
-    terms5Body2: "NOTHING IS GUARANTEED. CAPYBARA CORPORATION AND THE CONTRIBUTORS DO NOT WARRANT THAT THE SOFTWARE WILL MEET YOUR REQUIREMENTS, OR THAT ITS OPERATION WILL BE UNINTERRUPTED, TIMELY, SECURE, ACCURATE OR ERROR-FREE, OR THAT ANY DEFECT WILL BE CORRECTED. NO ADVICE OR INFORMATION, WHETHER ORAL OR WRITTEN, CREATES ANY WARRANTY. YOU USE THE SOFTWARE ENTIRELY AT YOUR OWN RISK.",
+    terms5Body1:
+      'THE SOFTWARE IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OR GUARANTEE OF ANY KIND, EXPRESS, IMPLIED OR STATUTORY, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, ACCURACY AND NONINFRINGEMENT.',
+    terms5Body2:
+      "NOTHING IS GUARANTEED. CAPYBARA CORPORATION AND THE CONTRIBUTORS DO NOT WARRANT THAT THE SOFTWARE WILL MEET YOUR REQUIREMENTS, OR THAT ITS OPERATION WILL BE UNINTERRUPTED, TIMELY, SECURE, ACCURATE OR ERROR-FREE, OR THAT ANY DEFECT WILL BE CORRECTED. NO ADVICE OR INFORMATION, WHETHER ORAL OR WRITTEN, CREATES ANY WARRANTY. YOU USE THE SOFTWARE ENTIRELY AT YOUR OWN RISK.",
     terms6Title: "6. Limitation of Liability",
-    terms6Body1: "TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL CAPYBARA CORPORATION, THE AUTHORS, THE COPYRIGHT HOLDERS OR ANY CONTRIBUTOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, PUNITIVE OR CONSEQUENTIAL, AND WHETHER IN AN ACTION OF CONTRACT, TORT, NEGLIGENCE, STRICT LIABILITY OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
-    terms6Body2: "THIS EXCLUSION APPLIES WITHOUT LIMITATION TO LOSS OF DATA, LOSS OF PROFITS, LOSS OF REVENUE, LOSS OF GOODWILL, BUSINESS INTERRUPTION, SECURITY BREACH OF YOUR DEPLOYMENT, REGULATORY PENALTY, AND THE COST OF SUBSTITUTE GOODS OR SERVICES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE AND EVEN IF A REMEDY FAILS OF ITS ESSENTIAL PURPOSE.",
-    terms6Body3: "Some jurisdictions do not allow the exclusion of certain warranties or the limitation of liability for certain damages. Where such law applies, the exclusions and limitations above are limited to the maximum extent that law permits, and nothing in these terms excludes liability that cannot lawfully be excluded.",
-    terms6Body2b: "YOU AGREE TO INDEMNIFY AND HOLD HARMLESS CAPYBARA CORPORATION AND THE CONTRIBUTORS AGAINST ANY CLAIM ARISING FROM YOUR DEPLOYMENT OR YOUR USE OF THE SOFTWARE.",
+    terms6Body1:
+      "TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL CAPYBARA CORPORATION, THE AUTHORS, THE COPYRIGHT HOLDERS OR ANY CONTRIBUTOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, PUNITIVE OR CONSEQUENTIAL, AND WHETHER IN AN ACTION OF CONTRACT, TORT, NEGLIGENCE, STRICT LIABILITY OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
+    terms6Body2:
+      "THIS EXCLUSION APPLIES WITHOUT LIMITATION TO LOSS OF DATA, LOSS OF PROFITS, LOSS OF REVENUE, LOSS OF GOODWILL, BUSINESS INTERRUPTION, SECURITY BREACH OF YOUR DEPLOYMENT, REGULATORY PENALTY, AND THE COST OF SUBSTITUTE GOODS OR SERVICES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE AND EVEN IF A REMEDY FAILS OF ITS ESSENTIAL PURPOSE.",
+    terms6Body3:
+      "Some jurisdictions do not allow the exclusion of certain warranties or the limitation of liability for certain damages. Where such law applies, the exclusions and limitations above are limited to the maximum extent that law permits, and nothing in these terms excludes liability that cannot lawfully be excluded.",
+    terms6Body2b:
+      "YOU AGREE TO INDEMNIFY AND HOLD HARMLESS CAPYBARA CORPORATION AND THE CONTRIBUTORS AGAINST ANY CLAIM ARISING FROM YOUR DEPLOYMENT OR YOUR USE OF THE SOFTWARE.",
     terms7Title: "7. Contact",
     terms7Body: "For questions about these terms, please open an issue on the iCTRL GitHub repository.",
   },
@@ -248,8 +280,10 @@ export const publicFr = {
     navigationLabel: "Navigation",
     accountLabel: "Compte",
     heroTitle: "Suivez chaque article qui quitte l’entrepôt et reliez-le au travail qui l’a utilisé.",
-    heroSubtitle: "iCTRL offre aux équipes opérationnelles un tableau de bord clair, des flux de scan rapides et des journaux détaillés — entièrement auto-hébergé, open source, sans abonnement.",
-    heroNote: "Utilisateurs et articles illimités. Sous licence MIT. Déployez sur votre propre infrastructure.",
+    heroSubtitle:
+      "iCTRL offre aux équipes opérationnelles un tableau de bord clair, des flux de scan rapides et des journaux détaillés — entièrement auto-hébergé, open source, sans abonnement.",
+    heroNote:
+      "Utilisateurs et articles illimités. Sous licence MIT. Déployez sur votre propre infrastructure.",
     showcaseTitle: "Un inventaire pensé pour la façon dont les chantiers fonctionnent vraiment.",
     showcase1Title: "Open Source",
     showcase1Desc: "Entièrement auto-hébergé, sans frais d’abonnement ni limites cachées.",
@@ -270,13 +304,17 @@ export const publicFr = {
     impl4Desc: "Des flux rapides avec des lecteurs de codes-barres standard ou la caméra d’un cellulaire.",
     faqTitle: "Les questions que les équipes se posent avant de quitter les tableurs et les journaux papier.",
     faq1Q: "iCTRL est-il vraiment gratuit ?",
-    faq1A: "Oui. iCTRL est un logiciel open source publié sous licence MIT. Vous pouvez le déployer sur votre propre infrastructure sans frais de licence.",
+    faq1A:
+      "Oui. iCTRL est un logiciel open source publié sous licence MIT. Vous pouvez le déployer sur votre propre infrastructure sans frais de licence.",
     faq2Q: "Faut-il du matériel spécial ?",
-    faq2A: "Non. iCTRL fonctionne avec n’importe quel lecteur de codes-barres USB standard. Vous pouvez aussi utiliser la caméra d’un téléphone via l’interface web.",
+    faq2A:
+      "Non. iCTRL fonctionne avec n’importe quel lecteur de codes-barres USB standard. Vous pouvez aussi utiliser la caméra d’un téléphone via l’interface web.",
     faq3Q: "Puis-je migrer depuis mon tableur actuel ?",
-    faq3A: "Pas encore intégré. Vous pouvez ajouter vos articles, fournisseurs et emplacements depuis les écrans d’inventaire, puis suivre les mouvements à partir de là.",
+    faq3A:
+      "Pas encore intégré. Vous pouvez ajouter vos articles, fournisseurs et emplacements depuis les écrans d’inventaire, puis suivre les mouvements à partir de là.",
     faq4Q: "Est-ce difficile à installer ?",
-    faq4A: "Si vous connaissez les conteneurs, vous pouvez faire tourner iCTRL en quelques minutes avec Kiri et le fichier Compose fourni.",
+    faq4A:
+      "Si vous connaissez les conteneurs, vous pouvez faire tourner iCTRL en quelques minutes avec Kiri et le fichier Compose fourni.",
     footerCopyright: "© 2026 Capybara Corporation. Licence MIT.",
   },
   auth: {
@@ -292,7 +330,8 @@ export const publicFr = {
     resetLinkFailed: "Impossible d’envoyer le lien de réinitialisation",
     resetLinkSent: "Si un compte existe, un lien de réinitialisation a été envoyé.",
     passwordChanged: "Votre mot de passe a été modifié. Connectez-vous ci-dessous avec celui-ci.",
-    resetLinkExpired: "Ce lien de réinitialisation de mot de passe a expiré ou a déjà été utilisé. Demandez-en un nouveau ci-dessous.",
+    resetLinkExpired:
+      "Ce lien de réinitialisation de mot de passe a expiré ou a déjà été utilisé. Demandez-en un nouveau ci-dessous.",
     backToSignIn: "Retour à la connexion",
     emailLabel: "Adresse courriel",
     emailPlaceholder: "vous@exemple.com",
@@ -308,22 +347,27 @@ export const publicFr = {
     forgotPassword: "Mot de passe oublié ?",
     createAccount: "Créer un compte",
     inviteTitle: "Rejoignez votre équipe sur iCTRL",
-    inviteNoCode: "Ce lien ne contient aucun code d’invitation, il n’y a donc rien à accepter. Demandez à la personne qui vous a invité de renvoyer l’invitation.",
+    inviteNoCode:
+      "Ce lien ne contient aucun code d’invitation, il n’y a donc rien à accepter. Demandez à la personne qui vous a invité de renvoyer l’invitation.",
     goToSignIn: "Aller à la connexion",
-    inviteWrongAccountText: "Une invitation ne peut être acceptée que par le compte auquel elle était adressée.",
+    inviteWrongAccountText:
+      "Une invitation ne peut être acceptée que par le compte auquel elle était adressée.",
     signOutUseAnother: "Se déconnecter et utiliser un autre compte",
     acceptingInvitation: "Acceptation de votre invitation...",
-    inviteInstruction: "Connectez-vous ou créez un compte avec l’adresse à laquelle l’invitation a été envoyée.",
+    inviteInstruction:
+      "Connectez-vous ou créez un compte avec l’adresse à laquelle l’invitation a été envoyée.",
     signInAndJoin: "Se connecter et rejoindre",
     orgCreateTitle: "Créez votre organisation",
-    orgCreateDescription: "Votre compte est prêt. Créez une organisation pour commencer à suivre l’inventaire.",
+    orgCreateDescription:
+      "Votre compte est prêt. Créez une organisation pour commencer à suivre l’inventaire.",
     orgNameLabel: "Nom de l’organisation",
     orgNamePlaceholder: "Entrepôt Acme",
     orgNameRequired: "Le nom de l’organisation est requis",
     orgSlugLabel: "Identifiant de l’organisation",
     orgSlugPlaceholder: "entrepot-acme",
     orgSlugHelp: "Lettres minuscules, chiffres et traits d’union. Utilisé dans l’URL de l’organisation.",
-    orgSlugInvalid: "Utilisez des lettres minuscules, des chiffres et des traits d’union (par exemple entrepot-acme)",
+    orgSlugInvalid:
+      "Utilisez des lettres minuscules, des chiffres et des traits d’union (par exemple entrepot-acme)",
     orgCreateButton: "Créer l’organisation",
     orgCreateFailed: "Impossible de créer l’organisation",
     createAccountAndJoin: "Créer un compte et rejoindre",
@@ -365,13 +409,16 @@ export const publicFr = {
     readOnly: "Cette page est en lecture seule.",
     backToSignIn: "Retour à la connexion",
     privacyEffective: "Date d’entrée en vigueur : 1er novembre 2026 · Version : 20261101",
-    privacyIntroBefore: "La présente Politique de confidentialité décrit la façon dont iCTRL (« nous », « notre » ou « nos ») traite les informations lorsque vous déployez et utilisez le logiciel auto-hébergé iCTRL (le « Logiciel »). Comme iCTRL est open source et auto-hébergé,",
+    privacyIntroBefore:
+      "La présente Politique de confidentialité décrit la façon dont iCTRL (« nous », « notre » ou « nos ») traite les informations lorsque vous déployez et utilisez le logiciel auto-hébergé iCTRL (le « Logiciel »). Comme iCTRL est open source et auto-hébergé,",
     privacyIntroBold: "vous contrôlez votre propre déploiement et toutes les données qui y sont stockées",
     privacyIntroAfter: ".",
     privacy1Title: "1. Architecture auto-hébergée",
-    privacy1Body: "iCTRL est conçu pour fonctionner sur une infrastructure que vous possédez ou exploitez. Le Logiciel ne transmet aucune donnée opérationnelle, aucun registre d’inventaire, aucune activité utilisateur ni aucun identifiant d’authentification à un serveur externe contrôlé par le projet iCTRL. Toutes les données restent dans le périmètre de votre déploiement, sauf si vous configurez explicitement des intégrations tierces.",
+    privacy1Body:
+      "iCTRL est conçu pour fonctionner sur une infrastructure que vous possédez ou exploitez. Le Logiciel ne transmet aucune donnée opérationnelle, aucun registre d’inventaire, aucune activité utilisateur ni aucun identifiant d’authentification à un serveur externe contrôlé par le projet iCTRL. Toutes les données restent dans le périmètre de votre déploiement, sauf si vous configurez explicitement des intégrations tierces.",
     privacy2Title: "2. Informations sous votre contrôle",
-    privacy2Body: "Lorsque vous déployez iCTRL, vous pouvez stocker les catégories d’informations suivantes dans votre propre base de données :",
+    privacy2Body:
+      "Lorsque vous déployez iCTRL, vous pouvez stocker les catégories d’informations suivantes dans votre propre base de données :",
     privacy2Item1Bold: "Informations de compte :",
     privacy2Item1Rest: "adresses courriel et mots de passe hachés des utilisateurs de votre instance",
     privacy2Item2Bold: "Données de l’organisation :",
@@ -382,78 +429,106 @@ export const publicFr = {
     privacy2Item4Rest: "registres d’entrée/sortie, bons de commande et journaux d’audit",
     privacy2Item5Bold: "Contenu généré par les utilisateurs :",
     privacy2Item5Rest: "étiquettes, notes, rapports de bogues et captures d’écran téléversées",
-    privacy2Controller: "Vous êtes le responsable du traitement de toutes les informations stockées dans votre instance iCTRL. Vous êtes responsable du respect des lois applicables en matière de confidentialité (telles que la LPRPDE, le RGPD ou le CCPA) pour vos utilisateurs et votre organisation.",
+    privacy2Controller:
+      "Vous êtes le responsable du traitement de toutes les informations stockées dans votre instance iCTRL. Vous êtes responsable du respect des lois applicables en matière de confidentialité (telles que la LPRPDE, le RGPD ou le CCPA) pour vos utilisateurs et votre organisation.",
     privacy3Title: "3. Authentification et données de session",
     privacy3Before: "iCTRL utilise",
     privacy3Bold: "better-auth",
-    privacy3After: "pour gérer l’authentification, les sessions, les réinitialisations de mot de passe et l’appartenance à l’organisation. Les cookies de session sont limités au domaine de votre déploiement et sont strictement nécessaires au fonctionnement du Logiciel. Vous pouvez configurer la durée des sessions et les politiques de cookies via des variables d’environnement dans votre déploiement.",
+    privacy3After:
+      "pour gérer l’authentification, les sessions, les réinitialisations de mot de passe et l’appartenance à l’organisation. Les cookies de session sont limités au domaine de votre déploiement et sont strictement nécessaires au fonctionnement du Logiciel. Vous pouvez configurer la durée des sessions et les politiques de cookies via des variables d’environnement dans votre déploiement.",
     privacy4Title: "4. Intégrations tierces facultatives",
-    privacy4Body: "iCTRL inclut des intégrations facultatives que vous pouvez configurer au niveau de l’administrateur de la plateforme. Ces intégrations sont désactivées par défaut et ne transmettent des données que lorsque vous fournissez explicitement des identifiants :",
+    privacy4Body:
+      "iCTRL inclut des intégrations facultatives que vous pouvez configurer au niveau de l’administrateur de la plateforme. Ces intégrations sont désactivées par défaut et ne transmettent des données que lorsque vous fournissez explicitement des identifiants :",
     privacyTableHeader1: "Intégration",
     privacyTableHeader2: "Objectif",
     privacyTableHeader3: "Données transmises",
     privacyTableHeader4: "Votre responsabilité",
     privacyTable1Col1: "SMTP / fournisseur de messagerie",
-    privacyTable1Col2: "Courriels transactionnels (invitations, réinitialisations de mot de passe, rapports programmés, alertes de stock)",
+    privacyTable1Col2:
+      "Courriels transactionnels (invitations, réinitialisations de mot de passe, rapports programmés, alertes de stock)",
     privacyTable1Col3: "Adresses des destinataires, contenu des courriels",
-    privacyTable1Col4: "Vérifiez que votre fournisseur respecte les lois applicables en matière de confidentialité",
+    privacyTable1Col4:
+      "Vérifiez que votre fournisseur respecte les lois applicables en matière de confidentialité",
     privacyTable2Col1: "Twilio (SMS)",
     privacyTable2Col2: "Messages d’alerte de stock, lorsqu’une organisation les active",
-    privacyTable2Col3: "Numéros de téléphone des destinataires des alertes et contenu des alertes (codes articles, descriptions, quantités)",
+    privacyTable2Col3:
+      "Numéros de téléphone des destinataires des alertes et contenu des alertes (codes articles, descriptions, quantités)",
     privacyTable2Col4: "Obtenez le consentement de chaque destinataire avant d’envoyer des SMS",
     privacyTable3Col1: "Fournisseur d’IA configuré par votre organisation (compatible OpenAI)",
     privacyTable3Col2: "Assistant IA facultatif qui répond aux questions d’inventaire",
-    privacyTable3Col3: "Questions que vous posez, conversation en cours et instantané de l’inventaire de l’organisation : articles, niveaux de stock, mouvements récents, sorties ouvertes et projets",
+    privacyTable3Col3:
+      "Questions que vous posez, conversation en cours et instantané de l’inventaire de l’organisation : articles, niveaux de stock, mouvements récents, sorties ouvertes et projets",
     privacyTable3Col4: "Consultez les conditions d’utilisation des données du fournisseur avant d’activer",
     privacyTable4Col1: "Sentry (signalement d’erreurs), lorsqu’une organisation l’active",
     privacyTable4Col2: "Diagnostic des erreurs applicatives",
-    privacyTable4Col3: "Type d’erreur, message et emplacement du code. Les adresses courriel, numéros de téléphone et jetons de lien sont d’abord supprimés",
-    privacyTable4Col4: "Utilisez un projet Sentry que vous contrôlez et consultez sa conservation des données",
-    privacy4After: "Si vous ne configurez pas ces intégrations, iCTRL fonctionne entièrement hors ligne, sans aucune transmission externe au-delà de votre propre réseau.",
+    privacyTable4Col3:
+      "Type d’erreur, message et emplacement du code. Les adresses courriel, numéros de téléphone et jetons de lien sont d’abord supprimés",
+    privacyTable4Col4:
+      "Utilisez un projet Sentry que vous contrôlez et consultez sa conservation des données",
+    privacy4After:
+      "Si vous ne configurez pas ces intégrations, iCTRL fonctionne entièrement hors ligne, sans aucune transmission externe au-delà de votre propre réseau.",
     privacy5Title: "5. Analyses et télémétrie",
     privacy5Bold: "iCTRL n’inclut aucune analyse, télémétrie ni suivi intégrés.",
-    privacy5Rest: "Le Logiciel ne téléphone pas à la maison, ne collecte pas de statistiques d’utilisation et n’intègre aucun script de suivi tiers. Les journaux et la base de données de votre déploiement sont les seuls registres d’activité.",
+    privacy5Rest:
+      "Le Logiciel ne téléphone pas à la maison, ne collecte pas de statistiques d’utilisation et n’intègre aucun script de suivi tiers. Les journaux et la base de données de votre déploiement sont les seuls registres d’activité.",
     privacy6Title: "6. Sécurité des données",
     privacy6Intro: "Vous êtes responsable de la sécurité de votre propre déploiement. Nous recommandons :",
     privacy6Item1: "de le déployer derrière un proxy inverse avec terminaison TLS (HTTPS),",
     privacy6Item2: "de limiter l’accès à la base de données au seul conteneur applicatif,",
-    privacy6Item3Before: "d’utiliser des mots de passe forts et uniques et de faire tourner la variable d’environnement",
+    privacy6Item3Before:
+      "d’utiliser des mots de passe forts et uniques et de faire tourner la variable d’environnement",
     privacy6Item3After: "périodiquement,",
     privacy6Item4: "de garder vos images de conteneur et vos dépendances à jour,",
     privacy6Item5Before: "de maintenir des sauvegardes régulières de la base de données via",
     privacy6Item5After: ".",
     privacy7Title: "7. Conservation et suppression des données",
-    privacy7Before: "Comme vous contrôlez la base de données, vous contrôlez la conservation. Vous pouvez supprimer tout utilisateur, organisation ou enregistrement à tout moment via l’interface applicative ou directement en SQL. Pour purger entièrement une instance, supprimez le volume PostgreSQL et le volume",
+    privacy7Before:
+      "Comme vous contrôlez la base de données, vous contrôlez la conservation. Vous pouvez supprimer tout utilisateur, organisation ou enregistrement à tout moment via l’interface applicative ou directement en SQL. Pour purger entièrement une instance, supprimez le volume PostgreSQL et le volume",
     privacy7After: "de l’application.",
     privacy8Title: "8. Confidentialité des enfants",
-    privacy8Body: "iCTRL est un outil professionnel destiné aux organisations et à leurs employés adultes. Le Logiciel ne cible pas sciemment les enfants et ne collecte pas d’informations auprès d’eux.",
+    privacy8Body:
+      "iCTRL est un outil professionnel destiné aux organisations et à leurs employés adultes. Le Logiciel ne cible pas sciemment les enfants et ne collecte pas d’informations auprès d’eux.",
     privacy9Title: "9. Modifications de la présente politique",
-    privacy9Body: "La présente Politique de confidentialité reflète la conception d’iCTRL en tant que projet open source auto-hébergé. Si l’architecture du projet change dans une future version, cette politique sera mise à jour dans le dépôt. Vous pouvez consulter l’historique de ce document à tout moment sur GitHub.",
+    privacy9Body:
+      "La présente Politique de confidentialité reflète la conception d’iCTRL en tant que projet open source auto-hébergé. Si l’architecture du projet change dans une future version, cette politique sera mise à jour dans le dépôt. Vous pouvez consulter l’historique de ce document à tout moment sur GitHub.",
     privacy10Title: "10. Contact",
-    privacy10BeforeLink: "Pour toute question sur la présente Politique de confidentialité ou le projet iCTRL, ouvrez un ticket sur le",
+    privacy10BeforeLink:
+      "Pour toute question sur la présente Politique de confidentialité ou le projet iCTRL, ouvrez un ticket sur le",
     privacy10LinkText: "dépôt GitHub d’iCTRL",
     privacy10AfterLink: ".",
     privacy10SecondBeforeBold: "Pour les demandes de confidentialité liées à",
     privacy10SecondBold: "votre déploiement précis",
-    privacy10SecondAfterBold: ", contactez l’administrateur de l’instance iCTRL de votre organisation — c’est lui le responsable du traitement de vos informations.",
+    privacy10SecondAfterBold:
+      ", contactez l’administrateur de l’instance iCTRL de votre organisation — c’est lui le responsable du traitement de vos informations.",
     terms1Title: "1. Acceptation des conditions",
-    terms1Body: "En accédant à iCTRL (« le Logiciel ») ou en l’utilisant, vous acceptez d’être lié par les présentes Conditions d’utilisation. Si vous n’acceptez pas ces conditions, n’utilisez pas le Logiciel.",
+    terms1Body:
+      "En accédant à iCTRL (« le Logiciel ») ou en l’utilisant, vous acceptez d’être lié par les présentes Conditions d’utilisation. Si vous n’acceptez pas ces conditions, n’utilisez pas le Logiciel.",
     terms2Title: "2. Licence",
-    terms2Body: "iCTRL est publié sous licence MIT. Vous êtes libre d’utiliser, de copier, de modifier, de fusionner, de publier, de distribuer, de concéder des sous-licences et/ou de vendre des copies du Logiciel, sous réserve des conditions de la licence MIT.",
+    terms2Body:
+      "iCTRL est publié sous licence MIT. Vous êtes libre d’utiliser, de copier, de modifier, de fusionner, de publier, de distribuer, de concéder des sous-licences et/ou de vendre des copies du Logiciel, sous réserve des conditions de la licence MIT.",
     terms3Title: "3. Responsabilité de l’auto-hébergement",
-    terms3Body: "iCTRL est conçu pour être auto-hébergé. Vous êtes seul responsable de la sécurité, de la maintenance, des sauvegardes, de la disponibilité et de la conformité légale et réglementaire de votre propre déploiement, ainsi que de toute donnée que vous y traitez. Capybara Corporation et les contributeurs n’exploitent rien en votre nom et n’ont aucun accès, aucun contrôle ni aucune responsabilité sur votre instance.",
+    terms3Body:
+      "iCTRL est conçu pour être auto-hébergé. Vous êtes seul responsable de la sécurité, de la maintenance, des sauvegardes, de la disponibilité et de la conformité légale et réglementaire de votre propre déploiement, ainsi que de toute donnée que vous y traitez. Capybara Corporation et les contributeurs n’exploitent rien en votre nom et n’ont aucun accès, aucun contrôle ni aucune responsabilité sur votre instance.",
     terms4Title: "4. Confidentialité des données",
-    terms4Body: "Toutes les données stockées dans votre instance iCTRL restent sous votre contrôle. Le Logiciel ne transmet aucune donnée opérationnelle à des serveurs externes, sauf si vous configurez explicitement des intégrations tierces.",
+    terms4Body:
+      "Toutes les données stockées dans votre instance iCTRL restent sous votre contrôle. Le Logiciel ne transmet aucune donnée opérationnelle à des serveurs externes, sauf si vous configurez explicitement des intégrations tierces.",
     terms5Title: "5. Exclusion de garantie",
-    terms5Body1: "LE LOGICIEL EST FOURNI « TEL QUEL » ET « SELON DISPONIBILITÉ », SANS GARANTIE NI GARANTIE D’AUCUNE SORTE, EXPRESSE, IMPLICITE OU LÉGALE, Y COMPRIS MAIS SANS S’Y LIMITER LES GARANTIES DE QUALITÉ MARCHANDE, D’ADAPTATION À UN USAGE PARTICULIER, DE TITRE, D’EXACTITUDE ET DE NON-CONTREFAÇON.",
-    terms5Body2: "RIEN N’EST GARANTI. CAPYBARA CORPORATION ET LES CONTRIBUTEURS NE GARANTISSENT PAS QUE LE LOGICIEL RÉPONDRA À VOS BESOINS, NI QUE SON FONCTIONNEMENT SERA ININTERROMPU, SÉCURISÉ, EXACT OU SANS ERREUR, NI QU’UN DÉFAUT SERA CORRIGÉ. AUCUN CONSEIL NI AUCUNE INFORMATION, ORALE OU ÉCRITE, NE CRÉE DE GARANTIE. VOUS UTILISEZ LE LOGICIEL ENTIÈREMENT À VOS RISQUES ET PÉRILS.",
+    terms5Body1:
+      "LE LOGICIEL EST FOURNI « TEL QUEL » ET « SELON DISPONIBILITÉ », SANS GARANTIE NI GARANTIE D’AUCUNE SORTE, EXPRESSE, IMPLICITE OU LÉGALE, Y COMPRIS MAIS SANS S’Y LIMITER LES GARANTIES DE QUALITÉ MARCHANDE, D’ADAPTATION À UN USAGE PARTICULIER, DE TITRE, D’EXACTITUDE ET DE NON-CONTREFAÇON.",
+    terms5Body2:
+      "RIEN N’EST GARANTI. CAPYBARA CORPORATION ET LES CONTRIBUTEURS NE GARANTISSENT PAS QUE LE LOGICIEL RÉPONDRA À VOS BESOINS, NI QUE SON FONCTIONNEMENT SERA ININTERROMPU, SÉCURISÉ, EXACT OU SANS ERREUR, NI QU’UN DÉFAUT SERA CORRIGÉ. AUCUN CONSEIL NI AUCUNE INFORMATION, ORALE OU ÉCRITE, NE CRÉE DE GARANTIE. VOUS UTILISEZ LE LOGICIEL ENTIÈREMENT À VOS RISQUES ET PÉRILS.",
     terms6Title: "6. Limitation de responsabilité",
-    terms6Body1: "DANS LA MESURE MAXIMALE PERMISE PAR LA LOI APPLICABLE, CAPYBARA CORPORATION, LES AUTEURS, LES TITULAIRES DE DROITS D’AUTEUR OU AUCUN CONTRIBUTEUR NE POURRONT EN AUCUN CAS ÊTRE TENUS RESPONSABLES DE TOUTE RÉCLAMATION, DE TOUT DOMMAGE OU DE TOUTE AUTRE RESPONSABILITÉ, QU’ILS SOIENT DIRECTS, INDIRECTS, ACCESSOIRES, SPÉCIAUX, EXEMPLAIRES, PUNITIFS OU CONSÉCUTIFS, ET QU’ILS DÉCOULENT D’UNE ACTION EN CONTRAT, EN RESPONSABILITÉ DÉLICTUELLE, EN NÉGLIGENCE, EN RESPONSABILITÉ STRICTE OU AUTRE, SURVENANT DU LOGICIEL OU EN LIEN AVEC CELUI-CI OU DE SON UTILISATION OU D’AUTRES OPÉRATIONS LE CONCERNANT.",
-    terms6Body2: "CETTE EXCLUSION S’APPLIQUE SANS LIMITATION À LA PERTE DE DONNÉES, À LA PERTE DE PROFITS, DE REVENUS OU DE CLIENTÈLE, À L’INTERRUPTION D’ACTIVITÉ, À LA VIOLATION DE LA SÉCURITÉ DE VOTRE DÉPLOIEMENT, À UNE SANCTION RÉGLEMENTAIRE ET AU COÛT DE BIENS OU SERVICES DE SUBSTITUTION, MÊME SI UN TEL DOMMAGE A ÉTÉ SIGNALÉ ET MÊME SI UN RECOURS ESSENTIEL ÉCHOUE À ATTEINDRE SON OBJECTIF.",
-    terms6Body3: "Certaines juridictions n’autorisent pas l’exclusion de certaines garanties ou la limitation de responsabilité pour certains dommages. Là où une telle loi s’applique, les exclusions et limitations ci-dessus sont limitées au maximum permis par cette loi, et rien dans les présentes conditions n’exclut une responsabilité qui ne peut légalement être exclue.",
-    terms6Body2b: "VOUS ACCEPTEZ D’INDEMNISER ET DE DÉGAGER DE TOUTE RESPONSABILITÉ CAPYBARA CORPORATION ET LES CONTRIBUTEURS CONTRE TOUTE RÉCLAMATION DÉCOULANT DE VOTRE DÉPLOIEMENT OU DE VOTRE UTILISATION DU LOGICIEL.",
+    terms6Body1:
+      "DANS LA MESURE MAXIMALE PERMISE PAR LA LOI APPLICABLE, CAPYBARA CORPORATION, LES AUTEURS, LES TITULAIRES DE DROITS D’AUTEUR OU AUCUN CONTRIBUTEUR NE POURRONT EN AUCUN CAS ÊTRE TENUS RESPONSABLES DE TOUTE RÉCLAMATION, DE TOUT DOMMAGE OU DE TOUTE AUTRE RESPONSABILITÉ, QU’ILS SOIENT DIRECTS, INDIRECTS, ACCESSOIRES, SPÉCIAUX, EXEMPLAIRES, PUNITIFS OU CONSÉCUTIFS, ET QU’ILS DÉCOULENT D’UNE ACTION EN CONTRAT, EN RESPONSABILITÉ DÉLICTUELLE, EN NÉGLIGENCE, EN RESPONSABILITÉ STRICTE OU AUTRE, SURVENANT DU LOGICIEL OU EN LIEN AVEC CELUI-CI OU DE SON UTILISATION OU D’AUTRES OPÉRATIONS LE CONCERNANT.",
+    terms6Body2:
+      "CETTE EXCLUSION S’APPLIQUE SANS LIMITATION À LA PERTE DE DONNÉES, À LA PERTE DE PROFITS, DE REVENUS OU DE CLIENTÈLE, À L’INTERRUPTION D’ACTIVITÉ, À LA VIOLATION DE LA SÉCURITÉ DE VOTRE DÉPLOIEMENT, À UNE SANCTION RÉGLEMENTAIRE ET AU COÛT DE BIENS OU SERVICES DE SUBSTITUTION, MÊME SI UN TEL DOMMAGE A ÉTÉ SIGNALÉ ET MÊME SI UN RECOURS ESSENTIEL ÉCHOUE À ATTEINDRE SON OBJECTIF.",
+    terms6Body3:
+      "Certaines juridictions n’autorisent pas l’exclusion de certaines garanties ou la limitation de responsabilité pour certains dommages. Là où une telle loi s’applique, les exclusions et limitations ci-dessus sont limitées au maximum permis par cette loi, et rien dans les présentes conditions n’exclut une responsabilité qui ne peut légalement être exclue.",
+    terms6Body2b:
+      "VOUS ACCEPTEZ D’INDEMNISER ET DE DÉGAGER DE TOUTE RESPONSABILITÉ CAPYBARA CORPORATION ET LES CONTRIBUTEURS CONTRE TOUTE RÉCLAMATION DÉCOULANT DE VOTRE DÉPLOIEMENT OU DE VOTRE UTILISATION DU LOGICIEL.",
     terms7Title: "7. Contact",
-    terms7Body: "Pour toute question sur ces conditions, veuillez ouvrir un ticket sur le dépôt GitHub d’iCTRL.",
+    terms7Body:
+      "Pour toute question sur ces conditions, veuillez ouvrir un ticket sur le dépôt GitHub d’iCTRL.",
   },
 };
 export const publicArea = { en: publicEn, fr: publicFr };

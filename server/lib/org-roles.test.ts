@@ -12,12 +12,9 @@ describe("canWriteOrgData", () => {
     },
   );
 
-  it.each(["user", "admin", "owner", "master_admin"])(
-    "allows a member whose role is %j",
-    (role) => {
-      expect(canWriteOrgData(role)).toBe(true);
-    },
-  );
+  it.each(["user", "admin", "owner", "master_admin"])("allows a member whose role is %j", (role) => {
+    expect(canWriteOrgData(role)).toBe(true);
+  });
 
   it("shares normalisation with the creator check", () => {
     expect(isOrgCreatorRole(" MASTER-ADMIN ")).toBe(true);

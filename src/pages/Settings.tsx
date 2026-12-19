@@ -1,7 +1,12 @@
 import { useState, useEffect } from "react";
 import { Settings as SettingsIcon, Save, Building2 } from "lucide-react";
 import { Button, Card, TextInput, Text, Title, Stack, Group, Skeleton, NumberInput } from "@mantine/core";
-import { useABCThresholds, useUpdateABCThresholds, useProjectLabel, useUpdateProjectLabel } from "@/hooks/useInventory";
+import {
+  useABCThresholds,
+  useUpdateABCThresholds,
+  useProjectLabel,
+  useUpdateProjectLabel,
+} from "@/hooks/useInventory";
 import { ABCThresholds, DEFAULT_ABC_THRESHOLDS } from "@/types/inventory";
 import { useTranslation } from "react-i18next";
 import UserManagement from "@/components/UserManagement";
@@ -37,11 +42,7 @@ export function describeThresholdProblem(
 ): string | null {
   for (const curve of ["A", "B", "C"] as const) {
     const value = thresholds[curve];
-    if (
-      !Number.isFinite(value) ||
-      value < MIN_THRESHOLD_PERCENT ||
-      value > MAX_THRESHOLD_PERCENT
-    ) {
+    if (!Number.isFinite(value) || value < MIN_THRESHOLD_PERCENT || value > MAX_THRESHOLD_PERCENT) {
       return translate("settings.thresholdRangeProblem", {
         curve,
         min: MIN_THRESHOLD_PERCENT,
@@ -67,9 +68,9 @@ export default function Settings() {
   const { data: projectLabel, isLoading: labelLoading } = useProjectLabel();
   const updateThresholds = useUpdateABCThresholds();
   const updateProjectLabel = useUpdateProjectLabel();
-  
+
   const [formData, setFormData] = useState<ABCThresholds>(DEFAULT_ABC_THRESHOLDS);
-  
+
   const [labelValue, setLabelValue] = useState("Projects");
 
   useEffect(() => {
@@ -77,7 +78,7 @@ export default function Settings() {
       setFormData(thresholds);
     }
   }, [thresholds]);
-  
+
   useEffect(() => {
     if (projectLabel) {
       setLabelValue(projectLabel);
@@ -93,29 +94,29 @@ export default function Settings() {
     if (thresholdProblem) return;
     updateThresholds.mutate(formData);
   };
-  
+
   const handleSaveLabel = () => {
     updateProjectLabel.mutate(labelValue);
   };
 
   const abcInfo = [
     {
-      curve: 'A' as const,
+      curve: "A" as const,
       name: t("settings.categoryA"),
       description: t("settings.categoryADescription"),
-      color: 'red',
+      color: "red",
     },
     {
-      curve: 'B' as const,
+      curve: "B" as const,
       name: t("settings.categoryB"),
       description: t("settings.categoryBDescription"),
-      color: 'orange',
+      color: "orange",
     },
     {
-      curve: 'C' as const,
+      curve: "C" as const,
       name: t("settings.categoryC"),
       description: t("settings.categoryCDescription"),
-      color: 'gray',
+      color: "gray",
     },
   ];
 
@@ -146,8 +147,8 @@ export default function Settings() {
                 maw={320}
                 mb="md"
               />
-              <Button 
-                onClick={handleSaveLabel} 
+              <Button
+                onClick={handleSaveLabel}
                 loading={updateProjectLabel.isPending}
                 disabled={updateProjectLabel.isPending || labelValue === projectLabel || !canAdminister}
                 leftSection={<Save size={16} />}
@@ -179,9 +180,18 @@ export default function Settings() {
           ) : (
             <>
               {abcInfo.map((info) => (
-                <Card key={info.curve} withBorder padding="md" bg={`var(--mantine-color-${info.color}-light)`}>
-                  <Text fw={600} c={info.color}>{info.name}</Text>
-                  <Text size="sm" c="dimmed" mb="sm">{info.description}</Text>
+                <Card
+                  key={info.curve}
+                  withBorder
+                  padding="md"
+                  bg={`var(--mantine-color-${info.color}-light)`}
+                >
+                  <Text fw={600} c={info.color}>
+                    {info.name}
+                  </Text>
+                  <Text size="sm" c="dimmed" mb="sm">
+                    {info.description}
+                  </Text>
                   <NumberInput
                     label={t("settings.lowStockThreshold")}
                     min={1}
@@ -190,7 +200,7 @@ export default function Settings() {
                     onChange={(val) =>
                       setFormData((f) => ({
                         ...f,
-                        [info.curve]: typeof val === 'number' ? val : 0,
+                        [info.curve]: typeof val === "number" ? val : 0,
                       }))
                     }
                     w={120}
@@ -200,7 +210,9 @@ export default function Settings() {
               ))}
 
               {thresholdProblem && (
-                <Text size="sm" c="red">{thresholdProblem}</Text>
+                <Text size="sm" c="red">
+                  {thresholdProblem}
+                </Text>
               )}
               <Group justify="flex-end" pt="md">
                 <Button
@@ -226,9 +238,30 @@ export default function Settings() {
             {t("settings.abcIntro")}
           </Text>
           <ul style={{ paddingLeft: 20 }}>
-            <li><Text component="span" size="sm" c="red" fw={600}>{t("settings.aItems")}</Text> <Text component="span" size="sm" c="dimmed">{t("settings.aItemsDescription")}</Text></li>
-            <li><Text component="span" size="sm" c="orange" fw={600}>{t("settings.bItems")}</Text> <Text component="span" size="sm" c="dimmed">{t("settings.bItemsDescription")}</Text></li>
-            <li><Text component="span" size="sm" fw={600}>{t("settings.cItems")}</Text> <Text component="span" size="sm" c="dimmed">{t("settings.cItemsDescription")}</Text></li>
+            <li>
+              <Text component="span" size="sm" c="red" fw={600}>
+                {t("settings.aItems")}
+              </Text>{" "}
+              <Text component="span" size="sm" c="dimmed">
+                {t("settings.aItemsDescription")}
+              </Text>
+            </li>
+            <li>
+              <Text component="span" size="sm" c="orange" fw={600}>
+                {t("settings.bItems")}
+              </Text>{" "}
+              <Text component="span" size="sm" c="dimmed">
+                {t("settings.bItemsDescription")}
+              </Text>
+            </li>
+            <li>
+              <Text component="span" size="sm" fw={600}>
+                {t("settings.cItems")}
+              </Text>{" "}
+              <Text component="span" size="sm" c="dimmed">
+                {t("settings.cItemsDescription")}
+              </Text>
+            </li>
           </ul>
         </Stack>
       </Card>

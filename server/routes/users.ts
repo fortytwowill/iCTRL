@@ -99,158 +99,126 @@ router.get("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
   }
 });
 
-router.patch(
-  "/:userId/role",
-  requireAuth,
-  requireOrg,
-  requireOrgAdmin,
-  async (req: AuthRequest, res) => {
-    try {
-      const { role } = req.body ?? {};
+router.patch("/:userId/role", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthRequest, res) => {
+  try {
+    const { role } = req.body ?? {};
 
-      if (typeof role !== "string" || !ASSIGNABLE_ORG_ROLES.includes(role)) {
-        res.status(400).json({
-          error: `Role must be one of: ${ASSIGNABLE_ORG_ROLES.join(", ")}`,
-        });
-        return;
-      }
-
-      const target = await findOrgMember(
-        req.organizationId!,
-        toRouteParam(req.params.userId),
-      );
-
-      if (!target) {
-        res.status(404).json({ error: "Member not found in this organization" });
-        return;
-      }
-
-      // Covers self-demotion and self-promotion in one rule: an admin changing
-      // their own standing is either locking themselves out or escalating past
-      // the role they were granted.
-      if (target.user_id === req.userId) {
-        res.status(400).json({ error: "You cannot change your own role" });
-        return;
-      }
-
-      // Checked before the last-administrator rule, which cannot catch this:
-      // demoting the creator leaves the demoting admin behind as an
-      // administrator, so the count never reaches zero.
-      // Authority here is ordered, not flat: `ORG_ADMIN_ROLES` says who may
-      // manage members, but the creator sits above the roles an administrator
-      // was granted, so this refuses outright rather than comparing the
-      // caller's own role.
-      if (isOrgCreatorRole(target.role)) {
-        res
-          .status(403)
-          .json({ error: "The organization creator's role cannot be changed" });
-        return;
-      }
-
-      const isTargetAdmin = ORG_ADMIN_ROLES.includes(target.role);
-      const isNewRoleAdmin = ORG_ADMIN_ROLES.includes(role);
-
-      // The count and the write are one transaction: checking outside it lets
-      // two concurrent demotions both pass a check that is already stale.
-      const demotingAnAdmin = isTargetAdmin && !isNewRoleAdmin;
-      const lastAdmin = await db.transaction(async (tx) => {
-        if (demotingAnAdmin) {
-          const remaining = await countOtherOrgAdmins(req.organizationId!, target.id, tx);
-          if (remaining === 0) return true;
-        }
-
-        await tx
-          .update(member)
-          .set({ role })
-          .where(
-            and(eq(member.id, target.id), eq(member.organizationId, req.organizationId!)),
-          );
-        return false;
+    if (typeof role !== "string" || !ASSIGNABLE_ORG_ROLES.includes(role)) {
+      res.status(400).json({
+        error: `Role must be one of: ${ASSIGNABLE_ORG_ROLES.join(", ")}`,
       });
-
-      if (lastAdmin) {
-        res
-          .status(400)
-          .json({ error: "This organization must keep at least one administrator" });
-        return;
-      }
-
-      const [updated] = await selectOrgMembers()
-        .where(
-          and(eq(member.id, target.id), eq(member.organizationId, req.organizationId!)),
-        )
-        .limit(1);
-
-      res.json(updated);
-    } catch (error) {
-      sendRouteError(res, error, "PATCH /api/users/:userId/role", "Failed to update member role");
+      return;
     }
-  },
-);
 
-router.delete(
-  "/:userId",
-  requireAuth,
-  requireOrg,
-  requireOrgAdmin,
-  async (req: AuthRequest, res) => {
-    try {
-      const target = await findOrgMember(
-        req.organizationId!,
-        toRouteParam(req.params.userId),
-      );
+    const target = await findOrgMember(req.organizationId!, toRouteParam(req.params.userId));
 
-      if (!target) {
-        res.status(404).json({ error: "Member not found in this organization" });
-        return;
-      }
-
-      if (target.user_id === req.userId) {
-        res.status(400).json({ error: "You cannot remove yourself from the organization" });
-        return;
-      }
-
-      // Removal is the same loss as demotion and is equally irreversible: a
-      // re-invitation can only carry an ASSIGNABLE_ORG_ROLES role.
-      if (isOrgCreatorRole(target.role)) {
-        res
-          .status(403)
-          .json({ error: "The organization creator cannot be removed" });
-        return;
-      }
-
-      // Same reasoning as the role change: the last-admin count only means
-      // something if it is taken under a lock in the transaction that writes.
-      const removingAnAdmin = ORG_ADMIN_ROLES.includes(target.role);
-      const lastAdmin = await db.transaction(async (tx) => {
-        if (removingAnAdmin) {
-          const remaining = await countOtherOrgAdmins(req.organizationId!, target.id, tx);
-          if (remaining === 0) return true;
-        }
-
-        // Only the membership goes. The user record is shared: the same
-        // account may be a member of other organisations, and deleting it
-        // here would cascade their sessions and history away from those too.
-        await tx
-          .delete(member)
-          .where(
-            and(eq(member.id, target.id), eq(member.organizationId, req.organizationId!)),
-          );
-        return false;
-      });
-
-      if (lastAdmin) {
-        res
-          .status(400)
-          .json({ error: "This organization must keep at least one administrator" });
-        return;
-      }
-
-      res.json({ success: true });
-    } catch (error) {
-      sendRouteError(res, error, "DELETE /api/users/:userId", "Failed to remove member");
+    if (!target) {
+      res.status(404).json({ error: "Member not found in this organization" });
+      return;
     }
-  },
-);
+
+    // Covers self-demotion and self-promotion in one rule: an admin changing
+    // their own standing is either locking themselves out or escalating past
+    // the role they were granted.
+    if (target.user_id === req.userId) {
+      res.status(400).json({ error: "You cannot change your own role" });
+      return;
+    }
+
+    // Checked before the last-administrator rule, which cannot catch this:
+    // demoting the creator leaves the demoting admin behind as an
+    // administrator, so the count never reaches zero.
+    // Authority here is ordered, not flat: `ORG_ADMIN_ROLES` says who may
+    // manage members, but the creator sits above the roles an administrator
+    // was granted, so this refuses outright rather than comparing the
+    // caller's own role.
+    if (isOrgCreatorRole(target.role)) {
+      res.status(403).json({ error: "The organization creator's role cannot be changed" });
+      return;
+    }
+
+    const isTargetAdmin = ORG_ADMIN_ROLES.includes(target.role);
+    const isNewRoleAdmin = ORG_ADMIN_ROLES.includes(role);
+
+    // The count and the write are one transaction: checking outside it lets
+    // two concurrent demotions both pass a check that is already stale.
+    const demotingAnAdmin = isTargetAdmin && !isNewRoleAdmin;
+    const lastAdmin = await db.transaction(async (tx) => {
+      if (demotingAnAdmin) {
+        const remaining = await countOtherOrgAdmins(req.organizationId!, target.id, tx);
+        if (remaining === 0) return true;
+      }
+
+      await tx
+        .update(member)
+        .set({ role })
+        .where(and(eq(member.id, target.id), eq(member.organizationId, req.organizationId!)));
+      return false;
+    });
+
+    if (lastAdmin) {
+      res.status(400).json({ error: "This organization must keep at least one administrator" });
+      return;
+    }
+
+    const [updated] = await selectOrgMembers()
+      .where(and(eq(member.id, target.id), eq(member.organizationId, req.organizationId!)))
+      .limit(1);
+
+    res.json(updated);
+  } catch (error) {
+    sendRouteError(res, error, "PATCH /api/users/:userId/role", "Failed to update member role");
+  }
+});
+
+router.delete("/:userId", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthRequest, res) => {
+  try {
+    const target = await findOrgMember(req.organizationId!, toRouteParam(req.params.userId));
+
+    if (!target) {
+      res.status(404).json({ error: "Member not found in this organization" });
+      return;
+    }
+
+    if (target.user_id === req.userId) {
+      res.status(400).json({ error: "You cannot remove yourself from the organization" });
+      return;
+    }
+
+    // Removal is the same loss as demotion and is equally irreversible: a
+    // re-invitation can only carry an ASSIGNABLE_ORG_ROLES role.
+    if (isOrgCreatorRole(target.role)) {
+      res.status(403).json({ error: "The organization creator cannot be removed" });
+      return;
+    }
+
+    // Same reasoning as the role change: the last-admin count only means
+    // something if it is taken under a lock in the transaction that writes.
+    const removingAnAdmin = ORG_ADMIN_ROLES.includes(target.role);
+    const lastAdmin = await db.transaction(async (tx) => {
+      if (removingAnAdmin) {
+        const remaining = await countOtherOrgAdmins(req.organizationId!, target.id, tx);
+        if (remaining === 0) return true;
+      }
+
+      // Only the membership goes. The user record is shared: the same
+      // account may be a member of other organisations, and deleting it
+      // here would cascade their sessions and history away from those too.
+      await tx
+        .delete(member)
+        .where(and(eq(member.id, target.id), eq(member.organizationId, req.organizationId!)));
+      return false;
+    });
+
+    if (lastAdmin) {
+      res.status(400).json({ error: "This organization must keep at least one administrator" });
+      return;
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    sendRouteError(res, error, "DELETE /api/users/:userId", "Failed to remove member");
+  }
+});
 
 export default router;

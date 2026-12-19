@@ -1,11 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { defaultStatements } from "better-auth/plugins/admin/access";
-import {
-  ADMIN_PLUGIN_ADMIN_ROLES,
-  ADMIN_PLUGIN_ROLES,
-  PLATFORM_ADMIN_ROLE,
-} from "./access-control.js";
+import { ADMIN_PLUGIN_ADMIN_ROLES, ADMIN_PLUGIN_ROLES, PLATFORM_ADMIN_ROLE } from "./access-control.js";
 
 /**
  * These tests guard the platform-admin boundary.
@@ -24,19 +20,15 @@ import {
  */
 
 /** Every statement the admin plugin can ask `authorize` about. */
-const ALL_ADMIN_PERMISSIONS: ReadonlyArray<readonly [string, string]> =
-  Object.entries(defaultStatements).flatMap(([resource, actions]) =>
-    (actions as readonly string[]).map(
-      (action) => [resource, action] as readonly [string, string],
-    ),
-  );
+const ALL_ADMIN_PERMISSIONS: ReadonlyArray<readonly [string, string]> = Object.entries(
+  defaultStatements,
+).flatMap(([resource, actions]) =>
+  (actions as readonly string[]).map((action) => [resource, action] as readonly [string, string]),
+);
 
 describe("admin plugin role map", () => {
   it("exposes exactly the platform_admin and user roles", () => {
-    expect(Object.keys(ADMIN_PLUGIN_ROLES).sort()).toEqual([
-      PLATFORM_ADMIN_ROLE,
-      "user",
-    ]);
+    expect(Object.keys(ADMIN_PLUGIN_ROLES).sort()).toEqual([PLATFORM_ADMIN_ROLE, "user"]);
   });
 
   it("treats only platform_admin as an administrator role", () => {
@@ -55,13 +47,10 @@ describe("admin plugin role map", () => {
 });
 
 describe("the ordinary `user` platform role", () => {
-  it.each(ALL_ADMIN_PERMISSIONS)(
-    "is denied %s:%s",
-    (resource, action) => {
-      const result = ADMIN_PLUGIN_ROLES.user.authorize({ [resource]: [action] });
-      expect(result.success).toBe(false);
-    },
-  );
+  it.each(ALL_ADMIN_PERMISSIONS)("is denied %s:%s", (resource, action) => {
+    const result = ADMIN_PLUGIN_ROLES.user.authorize({ [resource]: [action] });
+    expect(result.success).toBe(false);
+  });
 
   it("is denied a request combining several statements", () => {
     const result = ADMIN_PLUGIN_ROLES.user.authorize({

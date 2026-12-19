@@ -124,13 +124,12 @@ describe("ABC thresholds on the Management page", () => {
 });
 
 describe("isUsableFromAddress", () => {
-  it.each([
-    "no-reply@example.test",
-    "iCTRL <no-reply@example.test>",
-    "  no-reply@example.test  ",
-  ])("accepts %j", (value) => {
-    expect(isUsableFromAddress(value)).toBe(true);
-  });
+  it.each(["no-reply@example.test", "iCTRL <no-reply@example.test>", "  no-reply@example.test  "])(
+    "accepts %j",
+    (value) => {
+      expect(isUsableFromAddress(value)).toBe(true);
+    },
+  );
 
   it.each([
     "this is not an address <<>>",

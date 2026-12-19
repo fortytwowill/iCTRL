@@ -50,6 +50,7 @@ export function toRouteParam(value: string | string[] | undefined): string {
 /** A repeated query param arrives as string[]; a single one as string. */
 export function toStringList(value: unknown): string[] {
   if (typeof value === "string") return value.trim() === "" ? [] : [value];
-  if (Array.isArray(value)) return value.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "");
+  if (Array.isArray(value))
+    return value.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "");
   return [];
 }

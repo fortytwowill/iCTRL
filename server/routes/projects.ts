@@ -40,8 +40,7 @@ router.get("/", async (req: AuthRequest, res: Response) => {
 
 router.post("/", async (req: AuthRequest, res: Response) => {
   try {
-    const projectName =
-      typeof req.body?.project_name === "string" ? req.body.project_name.trim() : "";
+    const projectName = typeof req.body?.project_name === "string" ? req.body.project_name.trim() : "";
     if (!projectName) {
       res.status(400).json({ error: "project_name is required" });
       return;
@@ -85,10 +84,7 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
       .update(projects)
       .set(updates)
       .where(
-        and(
-          eq(projects.projectId, String(req.params.id)),
-          eq(projects.organizationId, req.organizationId!),
-        ),
+        and(eq(projects.projectId, String(req.params.id)), eq(projects.organizationId, req.organizationId!)),
       )
       .returning(projectColumns);
 
@@ -134,7 +130,9 @@ router.delete("/:id", async (req: AuthRequest, res: Response) => {
         )
         .limit(1);
       if (history) {
-        throw new ConflictError("This project has ledger history and cannot be deleted. Mark it inactive instead.");
+        throw new ConflictError(
+          "This project has ledger history and cannot be deleted. Mark it inactive instead.",
+        );
       }
 
       const [row] = await tx.delete(projects).where(projectRow).returning({ project_id: projects.projectId });

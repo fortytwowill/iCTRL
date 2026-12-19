@@ -148,9 +148,7 @@ export async function bootstrapAccount(
     const created = await post("/api/auth/organization/create", { name: acc.orgName, slug });
     if (!created.ok) return { error: `org create ${created.status}: ${await created.text()}`, id: "" };
 
-    const list = await fetch("/api/auth/organization/list", { credentials: "include" }).then((r) =>
-      r.json(),
-    );
+    const list = await fetch("/api/auth/organization/list", { credentials: "include" }).then((r) => r.json());
     const id = Array.isArray(list) ? (list[0]?.id as string | undefined) : undefined;
     if (!id) return { error: "no organisation after create", id: "" };
 
@@ -215,10 +213,46 @@ export async function seedInventory(page: Page): Promise<{ projectId?: string }>
     // unit_value is a whole number of currency units in the schema, so these
     // stay integers rather than carrying cents that would be lost.
     const items = [
-      { item_code: "FST-0041", description: "Hex bolt M10x60, zinc plated", category: "Fasteners", amount: 420, optimal_inventory: 300, restock_level: 120, unit_value: 1, abc_curve: "A" },
-      { item_code: "PWR-0113", description: "Cordless impact driver, 18V", category: "Power Tools", amount: 12, optimal_inventory: 15, restock_level: 6, unit_value: 289, abc_curve: "B" },
-      { item_code: "SAF-0007", description: "Hi-vis vest, class 2, size L", category: "Safety Gear", amount: 60, optimal_inventory: 40, restock_level: 25, unit_value: 18, abc_curve: "C" },
-      { item_code: "LOW-0001", description: "Low stock probe item", category: "Fasteners", amount: 2, optimal_inventory: 50, restock_level: 20, unit_value: 5, abc_curve: "C" },
+      {
+        item_code: "FST-0041",
+        description: "Hex bolt M10x60, zinc plated",
+        category: "Fasteners",
+        amount: 420,
+        optimal_inventory: 300,
+        restock_level: 120,
+        unit_value: 1,
+        abc_curve: "A",
+      },
+      {
+        item_code: "PWR-0113",
+        description: "Cordless impact driver, 18V",
+        category: "Power Tools",
+        amount: 12,
+        optimal_inventory: 15,
+        restock_level: 6,
+        unit_value: 289,
+        abc_curve: "B",
+      },
+      {
+        item_code: "SAF-0007",
+        description: "Hi-vis vest, class 2, size L",
+        category: "Safety Gear",
+        amount: 60,
+        optimal_inventory: 40,
+        restock_level: 25,
+        unit_value: 18,
+        abc_curve: "C",
+      },
+      {
+        item_code: "LOW-0001",
+        description: "Low stock probe item",
+        category: "Fasteners",
+        amount: 2,
+        optimal_inventory: 50,
+        restock_level: 20,
+        unit_value: 5,
+        abc_curve: "C",
+      },
     ];
     for (const item of items) {
       await check(`item ${item.item_code}`, await post("/api/inventory/items", item));
@@ -267,12 +301,15 @@ export const ORG_SCOPED_READS = [
 export type Probe = { path: string; status: number; body: string };
 
 export async function probeAll(page: Page, paths: readonly string[]): Promise<Probe[]> {
-  return page.evaluate(async (list) => {
-    const out: Array<{ path: string; status: number; body: string }> = [];
-    for (const path of list) {
-      const response = await fetch(path, { credentials: "include" });
-      out.push({ path, status: response.status, body: (await response.text()).slice(0, 200) });
-    }
-    return out;
-  }, [...paths]);
+  return page.evaluate(
+    async (list) => {
+      const out: Array<{ path: string; status: number; body: string }> = [];
+      for (const path of list) {
+        const response = await fetch(path, { credentials: "include" });
+        out.push({ path, status: response.status, body: (await response.text()).slice(0, 200) });
+      }
+      return out;
+    },
+    [...paths],
+  );
 }

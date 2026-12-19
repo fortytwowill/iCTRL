@@ -4,12 +4,7 @@ import { Alert, Anchor, Stack, Text } from "@mantine/core";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useItems, useABCThresholds } from "@/hooks/useInventory";
-import {
-  isLowStock,
-  DEFAULT_ABC_THRESHOLDS,
-  type ABCThresholds,
-  type Item,
-} from "@/types/inventory";
+import { isLowStock, DEFAULT_ABC_THRESHOLDS, type ABCThresholds, type Item } from "@/types/inventory";
 import { dashboardStockFilterPath } from "@/lib/stockFilter";
 
 /**
@@ -65,9 +60,7 @@ export function LowStockBanner() {
     if (!items) return 0;
     // Items at zero are out of stock, not low: the dashboard counts them
     // separately and lumping them together would overstate this banner.
-    return (items as Item[]).filter(
-      (item) => item.amount > 0 && isLowStock(item, activeThresholds),
-    ).length;
+    return (items as Item[]).filter((item) => item.amount > 0 && isLowStock(item, activeThresholds)).length;
   }, [items, activeThresholds]);
 
   if (isLoading || dismissed || lowStockCount === 0) {
@@ -91,13 +84,7 @@ export function LowStockBanner() {
           {t("misc.lowStockTitle", { count: lowStockCount })}
         </Text>
         <Text size="sm" c="yellow.7">
-          <Anchor
-            component={Link}
-            to={LOW_STOCK_DASHBOARD_PATH}
-            fw={600}
-            c="yellow.8"
-            underline="always"
-          >
+          <Anchor component={Link} to={LOW_STOCK_DASHBOARD_PATH} fw={600} c="yellow.8" underline="always">
             {t("misc.viewItems")}
           </Anchor>
         </Text>

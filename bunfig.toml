@@ -8,3 +8,16 @@ env = false
 linker = "isolated"
 # A newly published version waits one day before it can be installed.
 minimumReleaseAge = 86400
+
+[fmt]
+# Match the existing code style: 2-space indent, double quotes, semicolons,
+# trailing commas; lines rarely exceed 110 columns.
+printWidth = 110
+
+[test]
+# Mirror vitest.config.ts: jsdom for UI tests, server suites opt into node via
+# their @vitest-environment pragma. Playwright specs live under tests/visual.
+environment = "jsdom"
+globals = "vitest"
+preload = ["./src/test/bun-setup.ts", "./src/test/setup.ts"]
+pathIgnorePatterns = ["tests/visual/**", "verify-live-admin.spec.ts"]

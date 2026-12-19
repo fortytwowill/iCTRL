@@ -18,14 +18,14 @@ export const MIN_PASSWORD_LENGTH = 10;
 
 /** The rule `value` breaks, or null when it satisfies all of them. */
 export function passwordPolicyBreach(value: unknown): string | null {
-  if (typeof value !== 'string' || value === '') {
-    return 'A new password is required.';
+  if (typeof value !== "string" || value === "") {
+    return "A new password is required.";
   }
   if (value.length < MIN_PASSWORD_LENGTH) {
     return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
   }
   if (!/[a-z]/.test(value) || !/[A-Z]/.test(value) || !/\d/.test(value)) {
-    return 'Password must include at least one uppercase letter, one lowercase letter, and one number.';
+    return "Password must include at least one uppercase letter, one lowercase letter, and one number.";
   }
   return null;
 }

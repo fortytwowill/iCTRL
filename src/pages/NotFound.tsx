@@ -31,7 +31,8 @@ const NotFound = () => {
           {t("notFound.title")}
         </Title>
         <Text c="dimmed">
-          {t("notFound.messageBefore")} <Code style={{ wordBreak: "break-all" }}>{location.pathname}</Code>{t("notFound.messageAfter")}
+          {t("notFound.messageBefore")} <Code style={{ wordBreak: "break-all" }}>{location.pathname}</Code>
+          {t("notFound.messageAfter")}
         </Text>
         <Group justify="center" gap="sm" mt="xs">
           {canGoBack && (

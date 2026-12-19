@@ -115,9 +115,7 @@ async function sendViaSmtp(url: string, from: string, message: OutboundMessage) 
  * The deployment's own transport, from the environment only. Nothing a tenant
  * can write influences it.
  */
-type DeploymentTransport =
-  | { kind: "resend"; apiKey: string }
-  | { kind: "smtp"; url: string };
+type DeploymentTransport = { kind: "resend"; apiKey: string } | { kind: "smtp"; url: string };
 
 function deploymentTransport(): DeploymentTransport | null {
   const apiKey = process.env.RESEND_API_KEY?.trim();
@@ -129,11 +127,7 @@ function deploymentTransport(): DeploymentTransport | null {
   return null;
 }
 
-async function sendVia(
-  transport: DeploymentTransport,
-  from: string,
-  message: OutboundMessage,
-) {
+async function sendVia(transport: DeploymentTransport, from: string, message: OutboundMessage) {
   if (transport.kind === "resend") {
     await sendViaResend(transport.apiKey, from, message);
     return;
@@ -149,10 +143,7 @@ async function sendVia(
  * safe because the message concerns that organisation and is addressed to
  * someone it is inviting. Account-level mail must use sendAccountEmail instead.
  */
-export async function sendEmail(
-  message: OutboundMessage,
-  organizationId?: string | null,
-): Promise<void> {
+export async function sendEmail(message: OutboundMessage, organizationId?: string | null): Promise<void> {
   const config = await readEmailConfig(organizationId);
   const from = config?.from?.trim() || DEFAULT_FROM;
 

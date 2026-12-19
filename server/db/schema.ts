@@ -96,17 +96,14 @@ export const verification = pgTable(
   (table) => [index("verification_identifier_idx").on(table.identifier)],
 );
 
-export const organization = pgTable(
-  "organization",
-  {
-    id: text("id").primaryKey(),
-    name: text("name").notNull(),
-    slug: text("slug").notNull().unique(),
-    logo: text("logo"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-    metadata: text("metadata"),
-  }
-);
+export const organization = pgTable("organization", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  logo: text("logo"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  metadata: text("metadata"),
+});
 
 export const member = pgTable(
   "member",
@@ -216,198 +213,258 @@ export const invitationRelations = relations(invitation, ({ one }) => ({
 // Column names stay snake_case because the client reads these fields verbatim
 // off the JSON (item.item_code, log.entry_type), with no mapping layer.
 
-export const vendors = pgTable('vendors', {
-  id: text('id').primaryKey(),
-  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  contactInfo: text('contact_info'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
-}, (table) => ({
-  orgIdx: index('vendors_org_idx').on(table.organizationId),
-  // Composite foreign-key target for items(organization_id, vendor_id).
-  orgIdUidx: uniqueIndex('vendors_org_id_uidx').on(table.organizationId, table.id),
-  orgNameIdx: uniqueIndex('vendors_org_name_idx').on(table.organizationId, table.name),
-}));
+export const vendors = pgTable(
+  "vendors",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    contactInfo: text("contact_info"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => ({
+    orgIdx: index("vendors_org_idx").on(table.organizationId),
+    // Composite foreign-key target for items(organization_id, vendor_id).
+    orgIdUidx: uniqueIndex("vendors_org_id_uidx").on(table.organizationId, table.id),
+    orgNameIdx: uniqueIndex("vendors_org_name_idx").on(table.organizationId, table.name),
+  }),
+);
 
-export const categories = pgTable('categories', {
-  id: text('id').primaryKey(),
-  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  description: text('description'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
-}, (table) => ({
-  orgNameIdx: uniqueIndex('categories_org_name_idx').on(table.organizationId, table.name),
-}));
+export const categories = pgTable(
+  "categories",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => ({
+    orgNameIdx: uniqueIndex("categories_org_name_idx").on(table.organizationId, table.name),
+  }),
+);
 
-export const locations = pgTable('locations', {
-  id: text('id').primaryKey(),
-  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  address: text('address'),
-  // Locations are retired, not deleted: transaction history still points at
-  // them. src/pages/Locations.tsx has always had an Active switch and badge
-  // bound to this field.
-  isActive: boolean('is_active').default(true).notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
-}, (table) => ({
-  // Same rule `categories` has always had: a name is how a location is
-  // identified everywhere it is displayed, so two of them inside one
-  // organisation cannot be told apart. The route checks first and answers 409
-  // (server/routes/locations.ts); this index is what makes the rule true even
-  // for a caller that races it.
-  orgNameIdx: uniqueIndex('locations_org_name_idx').on(table.organizationId, table.name),
-  orgIdx: index('locations_org_idx').on(table.organizationId),
-  // Composite foreign-key target for items(organization_id, location_id).
-  orgIdUidx: uniqueIndex('locations_org_id_uidx').on(table.organizationId, table.id),
-}));
+export const locations = pgTable(
+  "locations",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    address: text("address"),
+    // Locations are retired, not deleted: transaction history still points at
+    // them. src/pages/Locations.tsx has always had an Active switch and badge
+    // bound to this field.
+    isActive: boolean("is_active").default(true).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => ({
+    // Same rule `categories` has always had: a name is how a location is
+    // identified everywhere it is displayed, so two of them inside one
+    // organisation cannot be told apart. The route checks first and answers 409
+    // (server/routes/locations.ts); this index is what makes the rule true even
+    // for a caller that races it.
+    orgNameIdx: uniqueIndex("locations_org_name_idx").on(table.organizationId, table.name),
+    orgIdx: index("locations_org_idx").on(table.organizationId),
+    // Composite foreign-key target for items(organization_id, location_id).
+    orgIdUidx: uniqueIndex("locations_org_id_uidx").on(table.organizationId, table.id),
+  }),
+);
 
-export const projects = pgTable('projects', {
-  projectId: text('project_id').primaryKey(),
-  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
-  projectName: text('project_name').notNull(),
-  isActive: boolean('is_active').default(true).notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
-}, (table) => ({
-  orgIdx: index('projects_org_idx').on(table.organizationId),
-  // Composite foreign-key target for transaction_logs(organization_id, project_id).
-  orgProjectIdUidx: uniqueIndex('projects_org_project_id_uidx').on(
-    table.organizationId,
-    table.projectId,
-  ),
-  orgNameIdx: uniqueIndex('projects_org_name_idx').on(table.organizationId, table.projectName),
-}));
+export const projects = pgTable(
+  "projects",
+  {
+    projectId: text("project_id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    projectName: text("project_name").notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => ({
+    orgIdx: index("projects_org_idx").on(table.organizationId),
+    // Composite foreign-key target for transaction_logs(organization_id, project_id).
+    orgProjectIdUidx: uniqueIndex("projects_org_project_id_uidx").on(table.organizationId, table.projectId),
+    orgNameIdx: uniqueIndex("projects_org_name_idx").on(table.organizationId, table.projectName),
+  }),
+);
 
 // Stock is identified by item_code, which is what gets printed on a label and
 // read by the scanner. The surrogate id exists so the code can be corrected
 // without breaking the ledger's foreign keys.
-export const items = pgTable('items', {
-  id: text('id').primaryKey(),
-  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
-  itemCode: text('item_code').notNull(),
-  description: text('description').notNull().default(''),
-  category: text('category').notNull().default(''),
-  vendorCode: text('vendor_code'),
-  vendorId: text('vendor_id').references(() => vendors.id, { onDelete: 'set null' }),
-  locationId: text('location_id').references(() => locations.id, { onDelete: 'set null' }),
-  amount: integer('amount').default(0).notNull(),
-  initialQuantity: integer('initial_quantity').default(0).notNull(),
-  restockLevel: integer('restock_level').default(0).notNull(),
-  // 'A' | 'B' | 'C'. Drives the low-stock threshold together with the org's
-  // ABC settings; see isLowStock in src/types/inventory.ts.
-  abcCurve: text('abc_curve').default('C').notNull(),
-  optimalInventory: integer('optimal_inventory').default(0).notNull(),
-  unitValue: integer('unit_value').default(0).notNull(),
-  reorderPoint: integer('reorder_point'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
-}, (table) => ({
-  // An item code must be unique inside an organisation but may repeat across
-  // organisations, which is also what the scanner lookup assumes.
-  orgCodeIdx: uniqueIndex('items_org_code_idx').on(table.organizationId, table.itemCode),
-  // Scanners uppercase codes, so two codes differing only in case are the same
-  // item on the shelf. The exact-case index above stays as the FK target.
-  orgCodeLowerIdx: uniqueIndex('items_org_code_lower_idx').on(table.organizationId, sql`lower(${table.itemCode})`),
-  orgIdx: index('items_org_idx').on(table.organizationId),
-  // DELETE /api/locations/:id checks what still points here before refusing,
-  // and the location filter narrows by this pair.
-  orgLocationIdx: index('items_org_location_idx').on(table.organizationId, table.locationId),
-  // GET /api/inventory/categories walks the distinct category values per org.
-  orgCategoryIdx: index('items_org_category_idx').on(table.organizationId, table.category),
-  // Backstop for the application checks in server/routes/inventory.ts: no
-  // route writes a negative amount, and a bug that tried would now fail its
-  // transaction instead of storing it.
-  amountNonNegative: check('items_amount_nonnegative', sql`${table.amount} >= 0`),
-  // A referenced vendor or location must belong to the same organization.
-  // The single-column references above still handle ON DELETE SET NULL.
-  orgVendorFk: foreignKey({
-    name: 'items_org_vendor_fk',
-    columns: [table.organizationId, table.vendorId],
-    foreignColumns: [vendors.organizationId, vendors.id],
+export const items = pgTable(
+  "items",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    itemCode: text("item_code").notNull(),
+    description: text("description").notNull().default(""),
+    category: text("category").notNull().default(""),
+    vendorCode: text("vendor_code"),
+    vendorId: text("vendor_id").references(() => vendors.id, { onDelete: "set null" }),
+    locationId: text("location_id").references(() => locations.id, { onDelete: "set null" }),
+    amount: integer("amount").default(0).notNull(),
+    initialQuantity: integer("initial_quantity").default(0).notNull(),
+    restockLevel: integer("restock_level").default(0).notNull(),
+    // 'A' | 'B' | 'C'. Drives the low-stock threshold together with the org's
+    // ABC settings; see isLowStock in src/types/inventory.ts.
+    abcCurve: text("abc_curve").default("C").notNull(),
+    optimalInventory: integer("optimal_inventory").default(0).notNull(),
+    unitValue: integer("unit_value").default(0).notNull(),
+    reorderPoint: integer("reorder_point"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => ({
+    // An item code must be unique inside an organisation but may repeat across
+    // organisations, which is also what the scanner lookup assumes.
+    orgCodeIdx: uniqueIndex("items_org_code_idx").on(table.organizationId, table.itemCode),
+    // Scanners uppercase codes, so two codes differing only in case are the same
+    // item on the shelf. The exact-case index above stays as the FK target.
+    orgCodeLowerIdx: uniqueIndex("items_org_code_lower_idx").on(
+      table.organizationId,
+      sql`lower(${table.itemCode})`,
+    ),
+    orgIdx: index("items_org_idx").on(table.organizationId),
+    // DELETE /api/locations/:id checks what still points here before refusing,
+    // and the location filter narrows by this pair.
+    orgLocationIdx: index("items_org_location_idx").on(table.organizationId, table.locationId),
+    // GET /api/inventory/categories walks the distinct category values per org.
+    orgCategoryIdx: index("items_org_category_idx").on(table.organizationId, table.category),
+    // Backstop for the application checks in server/routes/inventory.ts: no
+    // route writes a negative amount, and a bug that tried would now fail its
+    // transaction instead of storing it.
+    amountNonNegative: check("items_amount_nonnegative", sql`${table.amount} >= 0`),
+    // A referenced vendor or location must belong to the same organization.
+    // The single-column references above still handle ON DELETE SET NULL.
+    orgVendorFk: foreignKey({
+      name: "items_org_vendor_fk",
+      columns: [table.organizationId, table.vendorId],
+      foreignColumns: [vendors.organizationId, vendors.id],
+    }),
+    orgLocationFk: foreignKey({
+      name: "items_org_location_fk",
+      columns: [table.organizationId, table.locationId],
+      foreignColumns: [locations.organizationId, locations.id],
+    }),
   }),
-  orgLocationFk: foreignKey({
-    name: 'items_org_location_fk',
-    columns: [table.organizationId, table.locationId],
-    foreignColumns: [locations.organizationId, locations.id],
-  }),
-}));
+);
 
 // Append-only ledger. Rows are never updated in place by stock movements; an
 // edit from the logs screen is a correction, not a new movement.
-export const transactionLogs = pgTable('transaction_logs', {
-  id: text('id').primaryKey(),
-  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
-  itemCode: text('item_code').notNull(),
-  projectId: text('project_id').references(() => projects.projectId, { onDelete: 'set null' }),
-  userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
-  quantity: integer('quantity').notNull(),
-  // The row's kind and its side ('checkout' | 'restock') are declared together
-  // in server/lib/entry-types.ts, which also says which kinds move a project's
-  // allocation. Routes write both columns through ledgerEntry(); never set them
-  // by hand. entry_type is null only on rows that predate it.
-  transactionType: text('transaction_type').notNull(),
-  entryType: text('entry_type'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-}, (table) => ({
-  orgCreatedIdx: index('transaction_logs_org_created_idx').on(table.organizationId, table.createdAt),
-  orgItemIdx: index('transaction_logs_org_item_idx').on(table.organizationId, table.itemCode),
-  // The outstanding-balance read (POST /return, PATCH /logs/:id) and the
-  // returns/allocations grouping both filter (org, item) and slice by
-  // project; this index keeps that scan to the item's own rows.
-  orgItemProjectIdx: index('transaction_logs_org_item_project_idx').on(
-    table.organizationId,
-    table.itemCode,
-    table.projectId,
-  ),
-  // The ledger code must exist in the caller's own organization. Renames
-  // cascade; deleting an item with history is refused until the history is
-  // removed through the route.
-  orgItemFk: foreignKey({
-    name: 'transaction_logs_org_item_fk',
-    columns: [table.organizationId, table.itemCode],
-    foreignColumns: [items.organizationId, items.itemCode],
-  }).onUpdate('cascade'),
-  // A referenced project must belong to the same organization. The
-  // single-column reference above still handles ON DELETE SET NULL.
-  orgProjectFk: foreignKey({
-    name: 'transaction_logs_org_project_fk',
-    columns: [table.organizationId, table.projectId],
-    foreignColumns: [projects.organizationId, projects.projectId],
+export const transactionLogs = pgTable(
+  "transaction_logs",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    itemCode: text("item_code").notNull(),
+    projectId: text("project_id").references(() => projects.projectId, { onDelete: "set null" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    quantity: integer("quantity").notNull(),
+    // The row's kind and its side ('checkout' | 'restock') are declared together
+    // in server/lib/entry-types.ts, which also says which kinds move a project's
+    // allocation. Routes write both columns through ledgerEntry(); never set them
+    // by hand. entry_type is null only on rows that predate it.
+    transactionType: text("transaction_type").notNull(),
+    entryType: text("entry_type"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    orgCreatedIdx: index("transaction_logs_org_created_idx").on(table.organizationId, table.createdAt),
+    orgItemIdx: index("transaction_logs_org_item_idx").on(table.organizationId, table.itemCode),
+    // The outstanding-balance read (POST /return, PATCH /logs/:id) and the
+    // returns/allocations grouping both filter (org, item) and slice by
+    // project; this index keeps that scan to the item's own rows.
+    orgItemProjectIdx: index("transaction_logs_org_item_project_idx").on(
+      table.organizationId,
+      table.itemCode,
+      table.projectId,
+    ),
+    // The ledger code must exist in the caller's own organization. Renames
+    // cascade; deleting an item with history is refused until the history is
+    // removed through the route.
+    orgItemFk: foreignKey({
+      name: "transaction_logs_org_item_fk",
+      columns: [table.organizationId, table.itemCode],
+      foreignColumns: [items.organizationId, items.itemCode],
+    }).onUpdate("cascade"),
+    // A referenced project must belong to the same organization. The
+    // single-column reference above still handles ON DELETE SET NULL.
+    orgProjectFk: foreignKey({
+      name: "transaction_logs_org_project_fk",
+      columns: [table.organizationId, table.projectId],
+      foreignColumns: [projects.organizationId, projects.projectId],
+    }),
   }),
-}));
+);
 
 // Generic per-organisation key-value store. `value` is JSON text so a setting
 // can hold a scalar (the Projects label) or an object (ABC thresholds, the
 // outbound email configuration) without a migration per setting.
-export const settings = pgTable('settings', {
-  id: text('id').primaryKey(),
-  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
-  key: text('key').notNull(),
-  value: text('value'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
-}, (table) => ({
-  orgKeyIdx: uniqueIndex('settings_org_key_idx').on(table.organizationId, table.key),
-}));
+export const settings = pgTable(
+  "settings",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    value: text("value"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => ({
+    orgKeyIdx: uniqueIndex("settings_org_key_idx").on(table.organizationId, table.key),
+  }),
+);
 
-export const bugReports = pgTable('bug_reports', {
-  id: text('id').primaryKey(),
-  organizationId: text('organization_id').references(() => organization.id, { onDelete: 'cascade' }),
-  userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
-  title: text('title').notNull(),
-  description: text('description').notNull(),
+export const bugReports = pgTable("bug_reports", {
+  id: text("id").primaryKey(),
+  organizationId: text("organization_id").references(() => organization.id, { onDelete: "cascade" }),
+  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
   // Where the reporter was when they hit it; far more useful than a title.
-  pageUrl: text('page_url'),
+  pageUrl: text("page_url"),
   // Optional screenshot: bytes as base64 text (drizzle-orm 0.45 pg-core has
   // no bytea helper — verified in installed node_modules), mime sniffed
   // server-side from magic bytes, never the client-supplied header.
-  screenshotMime: text('screenshot_mime'),
-  screenshotData: text('screenshot_data'),
-  screenshotSize: integer('screenshot_size'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  screenshotMime: text("screenshot_mime"),
+  screenshotData: text("screenshot_data"),
+  screenshotSize: integer("screenshot_size"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 // --- Domain relations ---
@@ -419,7 +476,10 @@ export const itemsRelations = relations(items, ({ one }) => ({
 }));
 
 export const transactionLogsRelations = relations(transactionLogs, ({ one }) => ({
-  organization: one(organization, { fields: [transactionLogs.organizationId], references: [organization.id] }),
+  organization: one(organization, {
+    fields: [transactionLogs.organizationId],
+    references: [organization.id],
+  }),
   project: one(projects, { fields: [transactionLogs.projectId], references: [projects.projectId] }),
   user: one(user, { fields: [transactionLogs.userId], references: [user.id] }),
 }));

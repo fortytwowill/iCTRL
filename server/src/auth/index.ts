@@ -8,28 +8,16 @@ import { db } from "../../db/index.js";
 import { sendAccountEmail } from "../../lib/email.js";
 import { runBackground } from "../../lib/background.js";
 import { resolveInitialOrganizationId } from "../../lib/initial-organization.js";
-import {
-  MIN_PASSWORD_LENGTH,
-  passwordPolicyBreach,
-} from "../../lib/password-policy.js";
-import {
-  DEFAULT_DEV_ORIGIN,
-  parseTrustedOrigins,
-  resolveAppOrigin,
-} from "../../lib/trusted-origins.js";
+import { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from "../../lib/password-policy.js";
+import { DEFAULT_DEV_ORIGIN, parseTrustedOrigins, resolveAppOrigin } from "../../lib/trusted-origins.js";
 export { resolveAppOrigin };
-import {
-  ADMIN_PLUGIN_ADMIN_ROLES,
-  ADMIN_PLUGIN_ROLES,
-} from "./access-control.js";
+import { ADMIN_PLUGIN_ADMIN_ROLES, ADMIN_PLUGIN_ROLES } from "./access-control.js";
 
 const serverUrl = process.env.BETTER_AUTH_URL || `http://localhost:${process.env.PORT || 3101}`;
 const secret = process.env.BETTER_AUTH_SECRET;
 
 if (!secret) {
-  throw new Error(
-    "BETTER_AUTH_SECRET is required. Generate one with: openssl rand -base64 32",
-  );
+  throw new Error("BETTER_AUTH_SECRET is required. Generate one with: openssl rand -base64 32");
 }
 
 const appOrigin = resolveAppOrigin({
@@ -42,11 +30,7 @@ const appOrigin = resolveAppOrigin({
  * The query parameters better-auth resolves against its own `baseURL` before
  * redirecting. They are the application's URLs, not the API's.
  */
-const CALLBACK_PARAMS = [
-  "callbackURL",
-  "newUserCallbackURL",
-  "errorCallbackURL",
-] as const;
+const CALLBACK_PARAMS = ["callbackURL", "newUserCallbackURL", "errorCallbackURL"] as const;
 
 /**
  * Makes an emailed link's callback parameters absolute against the web
@@ -92,9 +76,7 @@ export function withAbsoluteCallbacks(url: string, origin: string): string {
  * would make every verified sign-in redirect to an error instead.
  */
 export function authTrustedOrigins(): string[] {
-  const configured = parseTrustedOrigins(
-    process.env.BETTER_AUTH_TRUSTED_ORIGINS,
-  );
+  const configured = parseTrustedOrigins(process.env.BETTER_AUTH_TRUSTED_ORIGINS);
 
   const origins = configured.length > 0 ? configured : [DEFAULT_DEV_ORIGIN];
   return [...new Set([serverUrl, appOrigin, ...origins])];
@@ -102,11 +84,7 @@ export function authTrustedOrigins(): string[] {
 
 export const passwordPolicyHook = createAuthMiddleware(async (ctx) => {
   const path = ctx.path;
-  if (
-    path !== "/sign-up/email" &&
-    path !== "/admin/create-user" &&
-    path !== "/admin/set-user-password"
-  ) {
+  if (path !== "/sign-up/email" && path !== "/admin/create-user" && path !== "/admin/set-user-password") {
     return;
   }
   const body = ctx.body as Record<string, unknown> | undefined;
@@ -135,9 +113,7 @@ export const auth = betterAuth({
         before: async (session) => ({
           data: {
             ...session,
-            activeOrganizationId: await resolveInitialOrganizationId(
-              session.userId,
-            ),
+            activeOrganizationId: await resolveInitialOrganizationId(session.userId),
           },
         }),
       },

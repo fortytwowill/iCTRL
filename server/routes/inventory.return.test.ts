@@ -169,9 +169,7 @@ describe("POST /api/inventory/return", () => {
     const response = await postReturn({ item_code: "AAA", quantity: 5 });
 
     expect(response.status).toBe(400);
-    expect(((await response.json()) as { error: string }).error).toMatch(
-      /project_id is required/i,
-    );
+    expect(((await response.json()) as { error: string }).error).toMatch(/project_id is required/i);
     expect(insertedLogs).toHaveLength(0);
     expect(itemUpdates).toHaveLength(0);
   });
@@ -186,9 +184,7 @@ describe("POST /api/inventory/return", () => {
     });
 
     expect(response.status).toBe(400);
-    expect(((await response.json()) as { error: string }).error).toMatch(
-      /unknown project_id/i,
-    );
+    expect(((await response.json()) as { error: string }).error).toMatch(/unknown project_id/i);
     expect(insertedLogs).toHaveLength(0);
   });
 
@@ -203,9 +199,7 @@ describe("POST /api/inventory/return", () => {
     });
 
     expect(response.status).toBe(400);
-    expect(((await response.json()) as { error: string }).error).toMatch(
-      /3 outstanding/,
-    );
+    expect(((await response.json()) as { error: string }).error).toMatch(/3 outstanding/);
     expect(insertedLogs).toHaveLength(0);
     expect(itemUpdates).toHaveLength(0);
   });

@@ -1,34 +1,34 @@
-import 'dotenv/config';
-import compression from 'compression';
-import { startTracing } from './lib/tracing.js';
-import { recordRequestDuration, startDurationLogging } from './lib/request-metrics.js';
-import path from 'node:path';
-import express from 'express';
-import cors from 'cors';
-import { toNodeHandler } from 'better-auth/node';
-import { auth, authTrustedOrigins } from './src/auth/index.js';
-import { blockReimplementedAuthRoutes } from './lib/auth-surface-guard.js';
-import { limitAuthBody } from './lib/auth-body-limit.js';
-import { clientIp, trustProxySetting } from './lib/client-ip.js';
-import { createOriginGuard } from './lib/origin-guard.js';
-import { rejectNulBytes } from './lib/nul-byte-guard.js';
-import { resolveCorsOrigins } from './lib/trusted-origins.js';
-import authRouter from './routes/auth.js';
-import inventoryRouter from './routes/inventory.js';
-import categoriesRouter from './routes/categories.js';
-import locationsRouter from './routes/locations.js';
-import vendorsRouter from './routes/vendors.js';
-import projectsRouter from './routes/projects.js';
-import settingsRouter from './routes/settings.js';
-import usersRouter from './routes/users.js';
-import invitationsRouter from './routes/invitations.js';
-import bugReportsRouter from './routes/bug-reports.js';
-import aiRouter from './routes/ai.js';
+import "dotenv/config";
+import compression from "compression";
+import { startTracing } from "./lib/tracing.js";
+import { recordRequestDuration, startDurationLogging } from "./lib/request-metrics.js";
+import path from "node:path";
+import express from "express";
+import cors from "cors";
+import { toNodeHandler } from "better-auth/node";
+import { auth, authTrustedOrigins } from "./src/auth/index.js";
+import { blockReimplementedAuthRoutes } from "./lib/auth-surface-guard.js";
+import { limitAuthBody } from "./lib/auth-body-limit.js";
+import { clientIp, trustProxySetting } from "./lib/client-ip.js";
+import { createOriginGuard } from "./lib/origin-guard.js";
+import { rejectNulBytes } from "./lib/nul-byte-guard.js";
+import { resolveCorsOrigins } from "./lib/trusted-origins.js";
+import authRouter from "./routes/auth.js";
+import inventoryRouter from "./routes/inventory.js";
+import categoriesRouter from "./routes/categories.js";
+import locationsRouter from "./routes/locations.js";
+import vendorsRouter from "./routes/vendors.js";
+import projectsRouter from "./routes/projects.js";
+import settingsRouter from "./routes/settings.js";
+import usersRouter from "./routes/users.js";
+import invitationsRouter from "./routes/invitations.js";
+import bugReportsRouter from "./routes/bug-reports.js";
+import aiRouter from "./routes/ai.js";
 
 const app = express();
 const PORT = process.env.PORT || 3101;
 
-app.set('trust proxy', trustProxySetting());
+app.set("trust proxy", trustProxySetting());
 
 // Tracing first, so the http instrumentation wraps the listen call below.
 startTracing();
@@ -49,7 +49,7 @@ startDurationLogging();
  * refuses cross-origin callers and leaves the same-origin SPA unaffected,
  * because same-origin requests never consult CORS.
  */
-const isProduction = process.env.NODE_ENV === 'production';
+const isProduction = process.env.NODE_ENV === "production";
 const allowedOrigins = resolveCorsOrigins({
   trustedOrigins: process.env.BETTER_AUTH_TRUSTED_ORIGINS,
   isProduction,
@@ -57,9 +57,9 @@ const allowedOrigins = resolveCorsOrigins({
 
 if (isProduction && allowedOrigins.length === 0) {
   console.warn(
-    'BETTER_AUTH_TRUSTED_ORIGINS is not set: cross-origin browser requests ' +
-      'will be refused. Set it if the SPA is served from a different origin ' +
-      'than this API.',
+    "BETTER_AUTH_TRUSTED_ORIGINS is not set: cross-origin browser requests " +
+      "will be refused. Set it if the SPA is served from a different origin " +
+      "than this API.",
   );
 }
 
@@ -74,7 +74,7 @@ app.use(compression());
 // line summarises, and how a slow dependency gets noticed at all.
 app.use((_req, res, next) => {
   const startedAt = Date.now();
-  res.on('finish', () => recordRequestDuration(Date.now() - startedAt));
+  res.on("finish", () => recordRequestDuration(Date.now() - startedAt));
   next();
 });
 
@@ -114,58 +114,55 @@ app.use(createOriginGuard(authTrustedOrigins()));
  * the product with no body cap at all. It reads headers only, so it leaves the
  * raw stream intact as well. See lib/auth-body-limit.ts.
  */
-app.use('/api/auth', limitAuthBody);
-app.use('/api/auth', authRouter);
-app.use('/api/auth', blockReimplementedAuthRoutes);
-app.use('/api/auth', toNodeHandler(auth));
+app.use("/api/auth", limitAuthBody);
+app.use("/api/auth", authRouter);
+app.use("/api/auth", blockReimplementedAuthRoutes);
+app.use("/api/auth", toNodeHandler(auth));
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: "1mb" }));
 app.use(rejectNulBytes);
 
-app.use('/api/inventory', inventoryRouter);
-app.use('/api/categories', categoriesRouter);
-app.use('/api/locations', locationsRouter);
-app.use('/api/vendors', vendorsRouter);
-app.use('/api/projects', projectsRouter);
-app.use('/api/settings', settingsRouter);
-app.use('/api/users', usersRouter);
-app.use('/api/invitations', invitationsRouter);
-app.use('/api/bug-reports', bugReportsRouter);
-app.use('/api/ai', aiRouter);
+app.use("/api/inventory", inventoryRouter);
+app.use("/api/categories", categoriesRouter);
+app.use("/api/locations", locationsRouter);
+app.use("/api/vendors", vendorsRouter);
+app.use("/api/projects", projectsRouter);
+app.use("/api/settings", settingsRouter);
+app.use("/api/users", usersRouter);
+app.use("/api/invitations", invitationsRouter);
+app.use("/api/bug-reports", bugReportsRouter);
+app.use("/api/ai", aiRouter);
 
-app.get('/api/health', (_req, res) => {
+app.get("/api/health", (_req, res) => {
   res.json({ ok: true, timestamp: new Date().toISOString() });
 });
 
 // Any other /api path is a missing endpoint, not the SPA. Without this the
 // catch-all below would answer with index.html and the client would try to
 // parse HTML as JSON.
-app.use('/api', (_req, res) => {
-  res.status(404).json({ error: 'Not found' });
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "Not found" });
 });
 
-if (process.env.NODE_ENV === 'production') {
+if (process.env.NODE_ENV === "production") {
   // Absolute, so the server does not depend on the directory it was started
   // from. Express 5 dropped the bare '*' route pattern — it throws at startup
   // — so the SPA fallback is a middleware rather than a wildcard GET.
-  const distDir = path.resolve(process.cwd(), 'dist');
+  const distDir = path.resolve(process.cwd(), "dist");
   // Vite fingerprints everything under /assets, so their names change with
   // their content: they can be cached forever, and repeat visits skip the
   // revalidation round-trip entirely.
-  app.use(
-    '/assets',
-    express.static(path.join(distDir, 'assets'), { immutable: true, maxAge: '1y' }),
-  );
+  app.use("/assets", express.static(path.join(distDir, "assets"), { immutable: true, maxAge: "1y" }));
   // index.html and anything else in dist must revalidate on every load, or a
   // deploy would hand out HTML that references already-gone chunk names.
   app.use(
     express.static(distDir, {
-      setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache'),
+      setHeaders: (res) => res.setHeader("Cache-Control", "no-cache"),
     }),
   );
   app.use((_req, res) => {
-    res.setHeader('Cache-Control', 'no-cache');
-    res.sendFile(path.join(distDir, 'index.html'));
+    res.setHeader("Cache-Control", "no-cache");
+    res.sendFile(path.join(distDir, "index.html"));
   });
 }
 

@@ -5,8 +5,7 @@ import { appArea } from "./locales/areas/app";
 import { opsArea } from "./locales/areas/ops";
 
 const areas = [publicArea, appArea, opsArea];
-const merge = (lang: "en" | "fr") =>
-  Object.assign({}, ...areas.map((a) => a[lang]));
+const merge = (lang: "en" | "fr") => Object.assign({}, ...areas.map((a) => a[lang]));
 
 function safeStorage(): Storage | undefined {
   try {
@@ -22,7 +21,7 @@ try {
 } catch {
   // ponytail: blocked storage (sandboxed iframe, cookies off) must not crash import
 }
-const detected = (typeof navigator !== "undefined" ? navigator.language ?? "en" : "en").split("-")[0];
+const detected = (typeof navigator !== "undefined" ? (navigator.language ?? "en") : "en").split("-")[0];
 const initial = saved && ["en", "fr"].includes(saved) ? saved : detected;
 
 void i18n.use(initReactI18next).init({
