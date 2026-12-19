@@ -82,6 +82,19 @@ function enforcePasswordPolicy(req: Request, res: Response, next: NextFunction) 
 }
 
 /**
+ * A password change must end every other session. Better Auth only does that
+ * when the request body carries `revokeOtherSessions: true`; the SPA never sent
+ * it, so a stolen session cookie survived the victim rotating their password.
+ * Forced here, whatever the client sent, so no caller can opt out. Mutating
+ * `req.body` is enough: the hand-off to Better Auth re-serialises it (see
+ * enforcePasswordPolicy).
+ */
+function revokeOtherSessions(req: Request, _res: Response, next: NextFunction) {
+  (req.body as Record<string, unknown>).revokeOtherSessions = true;
+  next();
+}
+
+/**
  * The two HTTP endpoints that take a new password under `newPassword`. Better
  * Auth answers both; this router only vets the value and hands the request on.
  *
@@ -93,7 +106,7 @@ function enforcePasswordPolicy(req: Request, res: Response, next: NextFunction) 
  * instance in server/src/auth/index.ts; `passwordPolicyBreach` above is
  * exported for it.
  */
-router.post('/change-password', express.json(), enforcePasswordPolicy);
+router.post('/change-password', express.json(), enforcePasswordPolicy, revokeOtherSessions);
 router.post('/reset-password', express.json(), enforcePasswordPolicy);
 
 /**

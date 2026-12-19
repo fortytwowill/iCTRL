@@ -6,24 +6,9 @@ import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middlewar
 import { requireOrgAdmin } from "../lib/org-role-guards.js";
 import { toRouteParam } from "../lib/request-values.js";
 import { sendRouteError } from "../lib/route-errors.js";
-import { ASSIGNABLE_ORG_ROLES, ORG_ADMIN_ROLES, ORG_CREATOR_ROLE } from "../lib/org-roles.js";
+import { ASSIGNABLE_ORG_ROLES, ORG_ADMIN_ROLES, isOrgCreatorRole } from "../lib/org-roles.js";
 
 const router = Router();
-
-/**
- * Whether the membership being acted on is the organisation creator's.
- *
- * Authority here is ordered, not flat: `ORG_ADMIN_ROLES` says who may manage
- * members, but it does not say that every manager may manage every member. The
- * creator sits above the roles an administrator was granted, and nothing in the
- * application can write `ORG_CREATOR_ROLE` back, so both routes below refuse
- * outright rather than comparing the caller's own role — an `admin` has no
- * standing to do this, and the creator's own attempts are already refused by
- * the self-change rules.
- */
-function isOrgCreator(role: string) {
-  return role === ORG_CREATOR_ROLE;
-}
 
 /** Explicit snake_case projection; the client reads these keys verbatim. */
 function selectOrgMembers() {
@@ -151,7 +136,11 @@ router.patch(
       // Checked before the last-administrator rule, which cannot catch this:
       // demoting the creator leaves the demoting admin behind as an
       // administrator, so the count never reaches zero.
-      if (isOrgCreator(target.role)) {
+      // Authority here is ordered, not flat: `ORG_ADMIN_ROLES` says who may
+      // manage members, but the creator sits above the roles an administrator
+      // was granted, so this refuses outright rather than comparing the
+      // caller's own role.
+      if (isOrgCreatorRole(target.role)) {
         res
           .status(403)
           .json({ error: "The organization creator's role cannot be changed" });
@@ -223,7 +212,7 @@ router.delete(
 
       // Removal is the same loss as demotion and is equally irreversible: a
       // re-invitation can only carry an ASSIGNABLE_ORG_ROLES role.
-      if (isOrgCreator(target.role)) {
+      if (isOrgCreatorRole(target.role)) {
         res
           .status(403)
           .json({ error: "The organization creator cannot be removed" });

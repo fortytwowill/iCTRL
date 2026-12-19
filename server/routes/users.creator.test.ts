@@ -145,6 +145,31 @@ describe("the organisation creator's membership", () => {
     expect(writes).toEqual([]);
   });
 
+  // member.role is free text; a creator row written by another producer must
+  // stay protected whatever its spelling.
+  it.each(["MASTER_ADMIN", "master_admin ", "Master-Admin"])(
+    "stays protected when stored as %j",
+    async (storedRole) => {
+      selectQueue.push([{ role: "admin" }]);
+      selectQueue.push([{ id: "member-creator", user_id: "creator-user", role: storedRole }]);
+
+      const demote = await fetch(`http://127.0.0.1:${port}/api/users/creator-user/role`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: "read_only" }),
+      });
+      expect(demote.status).toBe(403);
+
+      selectQueue.push([{ role: "admin" }]);
+      selectQueue.push([{ id: "member-creator", user_id: "creator-user", role: storedRole }]);
+      const remove = await fetch(`http://127.0.0.1:${port}/api/users/creator-user`, {
+        method: "DELETE",
+      });
+      expect(remove.status).toBe(403);
+      expect(writes).toEqual([]);
+    },
+  );
+
   it("is refused even when the caller is themselves a master_admin", async () => {
     // Two master_admin memberships are reachable through better-auth's own
     // organisation creation, so the guard must not be a caller-role comparison.
