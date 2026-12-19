@@ -153,7 +153,7 @@ describe("the organisation creator's membership", () => {
       selectQueue.push([{ role: "admin" }]);
       selectQueue.push([{ id: "member-creator", user_id: "creator-user", role: storedRole }]);
 
-      const demote = await fetch(`http://127.0.0.1:${port}/api/users/creator-user/role`, {
+      const demote = await fetch(new URL(`http://127.0.0.1:${port}/api/users/creator-user/role`), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ role: "read_only" }),
@@ -162,7 +162,7 @@ describe("the organisation creator's membership", () => {
 
       selectQueue.push([{ role: "admin" }]);
       selectQueue.push([{ id: "member-creator", user_id: "creator-user", role: storedRole }]);
-      const remove = await fetch(`http://127.0.0.1:${port}/api/users/creator-user`, {
+      const remove = await fetch(new URL(`http://127.0.0.1:${port}/api/users/creator-user`), {
         method: "DELETE",
       });
       expect(remove.status).toBe(403);

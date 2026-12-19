@@ -155,7 +155,7 @@ describe("POST /api/auth/change-password session revocation", () => {
     ["omitted", {}],
     ["false", { revokeOtherSessions: false }],
   ])("forces revokeOtherSessions when the client sent it %s", async (_label, extra) => {
-    const response = await fetch(`http://127.0.0.1:${port}/api/auth/change-password`, {
+    const response = await fetch(new URL(`http://127.0.0.1:${port}/api/auth/change-password`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ currentPassword: "Old-Password-1", newPassword: "Str0ngPassword", ...extra }),
