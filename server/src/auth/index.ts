@@ -97,6 +97,10 @@ export const passwordPolicyHook = createAuthMiddleware(async (ctx) => {
   }
 });
 
+// The visual audit bootstraps dozens of disposable accounts from one loopback
+// IP; rate limiting would reject its own fixtures rather than test the UI.
+const visualAudit = process.env.VISUAL_AUDIT === "1";
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg" }),
   baseURL: serverUrl,
@@ -130,7 +134,7 @@ export const auth = betterAuth({
   // problems. Express replaces X-Forwarded-For with its own trusted client
   // address (server/index.ts), so the key cannot be spoofed by a caller.
   rateLimit: {
-    enabled: true,
+    enabled: !visualAudit,
     customRules: {
       "/sign-up/email": { window: 60, max: 10 },
       "/request-password-reset": { window: 60, max: 5 },
