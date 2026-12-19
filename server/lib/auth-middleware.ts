@@ -86,12 +86,7 @@ export async function requireOrg(req: AuthRequest, res: Response, next: NextFunc
     const [caller] = await db
       .select({ role: member.role })
       .from(member)
-      .where(
-        and(
-          eq(member.userId, req.userId!),
-          eq(member.organizationId, req.organizationId),
-        ),
-      )
+      .where(and(eq(member.userId, req.userId!), eq(member.organizationId, req.organizationId)))
       .limit(1);
 
     if (!caller) {

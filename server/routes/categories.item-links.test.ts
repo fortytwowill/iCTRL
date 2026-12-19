@@ -38,8 +38,7 @@ const dbMock = {
         }
         return {
           returning: async () => [{ id: "cat-1", name: values.name ?? "Tools" }],
-          then: (resolve: (v: unknown) => void) =>
-            resolve([{ id: "cat-1", name: values.name ?? "Tools" }]),
+          then: (resolve: (v: unknown) => void) => resolve([{ id: "cat-1", name: values.name ?? "Tools" }]),
         };
       },
     }),

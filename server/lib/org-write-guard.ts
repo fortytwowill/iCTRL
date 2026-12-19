@@ -25,29 +25,18 @@ import { logError } from "./error-reporting.js";
  * `member` row but leaves `activeOrganizationId` in the session, so requireOrg
  * alone would still admit them.
  */
-export async function requireOrgWrite(
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction,
-) {
+export async function requireOrgWrite(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const [caller] = await db
       .select({ role: member.role })
       .from(member)
-      .where(
-        and(
-          eq(member.userId, req.userId!),
-          eq(member.organizationId, req.organizationId!),
-        ),
-      )
+      .where(and(eq(member.userId, req.userId!), eq(member.organizationId, req.organizationId!)))
       .limit(1);
 
     // No row means the caller is not a member of the organisation their session
     // still points at, which is a refusal rather than a missing role.
     if (!caller || !canWriteOrgData(caller.role)) {
-      res
-        .status(403)
-        .json({ error: "Your role does not allow changes in this organization" });
+      res.status(403).json({ error: "Your role does not allow changes in this organization" });
       return;
     }
 

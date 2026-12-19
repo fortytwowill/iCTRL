@@ -4,9 +4,7 @@ describe("i18n init with throwing localStorage getter", () => {
   it("imports cleanly and translates when accessing localStorage throws", async () => {
     const globalDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
     const hasWindow = typeof window !== "undefined";
-    const windowDescriptor = hasWindow
-      ? Object.getOwnPropertyDescriptor(window, "localStorage")
-      : undefined;
+    const windowDescriptor = hasWindow ? Object.getOwnPropertyDescriptor(window, "localStorage") : undefined;
 
     const throwing: PropertyDescriptor = {
       configurable: true,

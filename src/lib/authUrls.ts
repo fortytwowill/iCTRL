@@ -1,11 +1,6 @@
 const DEFAULT_PUBLIC_APP_URL = "https://ictrl.app";
 
-const LOCAL_DEVELOPMENT_HOSTNAMES = new Set([
-  "localhost",
-  "127.0.0.1",
-  "0.0.0.0",
-  "[::1]",
-]);
+const LOCAL_DEVELOPMENT_HOSTNAMES = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]);
 
 type ResolvePublicAppUrlOptions = {
   configuredUrl?: string | null;
@@ -56,10 +51,7 @@ export function resolvePublicAppUrl({
   return DEFAULT_PUBLIC_APP_URL;
 }
 
-export function buildPublicAppUrl(
-  path: string,
-  options?: ResolvePublicAppUrlOptions,
-): string {
+export function buildPublicAppUrl(path: string, options?: ResolvePublicAppUrlOptions): string {
   const normalizedPath = path.startsWith("/") ? path.slice(1) : path;
   return new URL(normalizedPath, `${resolvePublicAppUrl(options)}/`).toString();
 }

@@ -28,13 +28,7 @@ export function getSafePathFromLocation(locationLike: LocationLike | null | unde
   return getSafeInternalPath(`${pathname}${search ?? ""}${hash ?? ""}`);
 }
 
-export function buildLoginHref({
-  mode,
-  next,
-}: {
-  mode?: LoginMode;
-  next?: string | null;
-}): string {
+export function buildLoginHref({ mode, next }: { mode?: LoginMode; next?: string | null }): string {
   const params = new URLSearchParams();
   if (mode && mode !== "signin") {
     params.set("mode", mode);

@@ -52,13 +52,7 @@ type Route = {
 };
 
 /** Routes the responsive projects re-run at every viewport width. */
-const RESPONSIVE_ROUTES = new Set([
-  "landing",
-  "login",
-  "dashboard",
-  "logs-input",
-  "admin-accounts",
-]);
+const RESPONSIVE_ROUTES = new Set(["landing", "login", "dashboard", "logs-input", "admin-accounts"]);
 
 /** Playwright project `grep` tag; see the responsive projects in playwright.config.ts. */
 function responsiveTag(route: Route) {
@@ -175,9 +169,7 @@ async function visit(page: Page, route: Route, problems: string[]) {
       "in vite.config.ts.",
   ).toBe(true);
 
-  const rootLength = await page.evaluate(
-    () => document.getElementById("root")?.innerHTML.length ?? 0,
-  );
+  const rootLength = await page.evaluate(() => document.getElementById("root")?.innerHTML.length ?? 0);
   expect(rootLength, `${route.path} rendered an empty #root`).toBeGreaterThan(
     route.minRootLength ?? MIN_ROOT_LENGTH,
   );
@@ -227,9 +219,7 @@ test.describe("authenticated routes", () => {
         await visit(page, route, problems);
 
         expect(
-          await page.evaluate(() =>
-            document.documentElement.getAttribute("data-mantine-color-scheme"),
-          ),
+          await page.evaluate(() => document.documentElement.getAttribute("data-mantine-color-scheme")),
         ).toBe(scheme);
 
         await testInfo.attach(`auth-${route.name}-${scheme}.png`, {

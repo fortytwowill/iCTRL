@@ -85,20 +85,14 @@ export function LogListPage({
   }, [totalPages]);
 
   const exportDisabled =
-    logsQuery.isPending ||
-    logsQuery.isFetching ||
-    logsQuery.isError ||
-    isExporting ||
-    !logs?.length;
+    logsQuery.isPending || logsQuery.isFetching || logsQuery.isError || isExporting || !logs?.length;
 
   const handleExport = async () => {
     if (!logs || logs.length === 0 || isExporting) return;
     // Named by the calendar days the user picked, not by the instants sent to
     // the API: the filename should read in the same days the picker showed,
     // while the query itself uses local-midnight instants (getLogPeriodBounds).
-    const filename = period
-      ? `${kind}_logs_${period.startDate}_to_${period.endDate}`
-      : `${kind}_logs`;
+    const filename = period ? `${kind}_logs_${period.startDate}_to_${period.endDate}` : `${kind}_logs`;
     setIsExporting(true);
     try {
       // ExcelJS is ~277 kB gzipped; load it only when an export is asked for.
@@ -122,9 +116,17 @@ export function LogListPage({
     <Stack gap="lg">
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <div style={{ minWidth: 0 }}>
-          <Text size="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>{title}</Text>
+          <Text size="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
+            {title}
+          </Text>
         </div>
-        <Button onClick={handleExport} loading={isExporting} disabled={exportDisabled} leftSection={<Download size={16} />} style={{ flexShrink: 0 }}>
+        <Button
+          onClick={handleExport}
+          loading={isExporting}
+          disabled={exportDisabled}
+          leftSection={<Download size={16} />}
+          style={{ flexShrink: 0 }}
+        >
           {t("logs.exportExcel")}
         </Button>
       </Group>
@@ -133,14 +135,28 @@ export function LogListPage({
         <Stack gap="sm">
           <Group gap="xs">
             <Filter size={16} color="var(--mantine-color-dimmed)" />
-            <Text size="sm" fw={500}>{t("logs.filters")}</Text>
+            <Text size="sm" fw={500}>
+              {t("logs.filters")}
+            </Text>
             {hasFilters && (
-              <Button variant="subtle" size="compact-sm" onClick={onClear} leftSection={<X size={12} />} className={surfaces.touchTarget}>
+              <Button
+                variant="subtle"
+                size="compact-sm"
+                onClick={onClear}
+                leftSection={<X size={12} />}
+                className={surfaces.touchTarget}
+              >
                 {t("logs.clear")}
               </Button>
             )}
           </Group>
-          <div style={{ display: "grid", gap: "var(--mantine-spacing-sm)", gridTemplateColumns: `repeat(auto-fit, minmax(${filterMinWidth}px, 1fr))` }}>
+          <div
+            style={{
+              display: "grid",
+              gap: "var(--mantine-spacing-sm)",
+              gridTemplateColumns: `repeat(auto-fit, minmax(${filterMinWidth}px, 1fr))`,
+            }}
+          >
             {filters}
             <LogPeriodPicker
               value={period}
@@ -148,7 +164,9 @@ export function LogListPage({
               bounds={boundsQuery.data}
               isLoading={boundsQuery.isLoading}
               error={boundsQuery.error}
-              onRetry={() => { void boundsQuery.refetch(); }}
+              onRetry={() => {
+                void boundsQuery.refetch();
+              }}
             />
           </div>
         </Stack>
@@ -161,7 +179,10 @@ export function LogListPage({
           </Text>
           <PageSizeSelector
             pageSize={pageSize}
-            onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
           />
         </Group>
       )}
@@ -173,7 +194,12 @@ export function LogListPage({
               <Text size="sm" c="dimmed" ta="center">
                 {t("logs.loadFailed")}
               </Text>
-              <Button variant="default" size="xs" onClick={() => logsQuery.refetch()} className={surfaces.touchTarget}>
+              <Button
+                variant="default"
+                size="xs"
+                onClick={() => logsQuery.refetch()}
+                className={surfaces.touchTarget}
+              >
                 {t("logs.retry")}
               </Button>
             </Stack>
@@ -187,8 +213,16 @@ export function LogListPage({
         ) : totalLogs === 0 ? (
           <Card withBorder padding="md">
             <EmptyState
-              message={kind === "input" ? t("logs.noInputTransactionsFound") : t("logs.noOutputTransactionsFound")}
-              action={hasFilters ? <Button variant="default" onClick={onClear}>{t("logs.clearFilters")}</Button> : undefined}
+              message={
+                kind === "input" ? t("logs.noInputTransactionsFound") : t("logs.noOutputTransactionsFound")
+              }
+              action={
+                hasFilters ? (
+                  <Button variant="default" onClick={onClear}>
+                    {t("logs.clearFilters")}
+                  </Button>
+                ) : undefined
+              }
             />
           </Card>
         ) : (
@@ -214,7 +248,9 @@ export function LogListPage({
         open={Boolean(editingLog)}
         log={editingLog}
         projectLabel={projectLabel || t("logs.projectFallback")}
-        onOpenChange={(open) => { if (!open) setEditingLog(null); }}
+        onOpenChange={(open) => {
+          if (!open) setEditingLog(null);
+        }}
       />
     </Stack>
   );

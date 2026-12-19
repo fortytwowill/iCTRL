@@ -10,9 +10,7 @@ import { bootstrapAccount, drain, gotoApp, seedInventory, watch, withoutStatus }
  * reporting none, with the modal saying only "This action cannot be undone".
  */
 
-test("a location still assigned to inventory cannot be deleted, and the UI says why", async ({
-  page,
-}) => {
+test("a location still assigned to inventory cannot be deleted, and the UI says why", async ({ page }) => {
   const problems = watch(page);
   await bootstrapAccount(page, "locdel");
   await seedInventory(page);
@@ -47,9 +45,7 @@ test("a location still assigned to inventory cannot be deleted, and the UI says 
   const item = await page.evaluate(async () =>
     fetch("/api/inventory/items/FST-0041", { credentials: "include" }).then((r) => r.json()),
   );
-  expect(item.location_id, "the item lost its location on the way to the refusal").toBe(
-    setup.depotId,
-  );
+  expect(item.location_id, "the item lost its location on the way to the refusal").toBe(setup.depotId);
 
   await gotoApp(page, "/locations");
   const row = page.getByText("Main Depot").first();

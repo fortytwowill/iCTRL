@@ -15,16 +15,38 @@ export function ThemeToggle() {
   const change = (value: string) => {
     const apply = () => setColorScheme(value as "light" | "dark" | "auto");
     // Browsers without View Transitions, and anyone who asked for less motion, get the plain swap.
-    if (!reduceMotion && "startViewTransition" in document) document.startViewTransition(() => flushSync(apply));
+    if (!reduceMotion && "startViewTransition" in document)
+      document.startViewTransition(() => flushSync(apply));
     else apply();
   };
 
   return (
     <SegmentedControl
       data={[
-        { value: "light", label: <Center><Sun size={16} /></Center> },
-        { value: "auto", label: <Center><Monitor size={16} /></Center> },
-        { value: "dark", label: <Center><Moon size={16} /></Center> },
+        {
+          value: "light",
+          label: (
+            <Center>
+              <Sun size={16} />
+            </Center>
+          ),
+        },
+        {
+          value: "auto",
+          label: (
+            <Center>
+              <Monitor size={16} />
+            </Center>
+          ),
+        },
+        {
+          value: "dark",
+          label: (
+            <Center>
+              <Moon size={16} />
+            </Center>
+          ),
+        },
       ]}
       value={colorScheme}
       onChange={change}

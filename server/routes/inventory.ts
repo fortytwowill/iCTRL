@@ -1,5 +1,20 @@
 import type { Response } from "express";
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { db } from "../db/index.js";
 import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
@@ -10,7 +25,14 @@ import { PROJECT_ENTRY_TYPES, ledgerEntry, movesProjectAllocation } from "../lib
 import { dispatchStockAlerts } from "../lib/stock-alerts.js";
 import type { StockChange, StockLevels } from "../lib/stock-rules.js";
 import { ConflictError, RequestError, sendRouteError } from "../lib/route-errors.js";
-import { INT4_MAX, toDate, toInt, toRouteParam, toStringList, toTrimmedString } from "../lib/request-values.js";
+import {
+  INT4_MAX,
+  toDate,
+  toInt,
+  toRouteParam,
+  toStringList,
+  toTrimmedString,
+} from "../lib/request-values.js";
 
 /** Postgres foreign_key_violation (23503), wrapped by drizzle like 23505. */
 function isForeignKeyViolation(error: unknown, constraint: string): boolean {
@@ -31,9 +53,12 @@ const RESERVED_ITEM_CODE_MESSAGE = 'item_code cannot be "." or ".."';
 // and notifications; beyond this no operator can review what they checked out.
 const MAX_BATCH_LINES = 200;
 const RESERVED_CODES: Record<string, true> = { ".": true, "..": true };
-const EXPECTED_AMOUNT_REQUIRED_MESSAGE = "expected_amount is required with amount: send the amount you last loaded";
-const LOG_ITEM_CHANGED_MESSAGE = "This movement's item changed while it was being edited. Reload and try again.";
-const UNBALANCED_MOVE_MESSAGE = "This change would leave a project with more of this item returned than checked out. Record a new movement instead of moving this one.";
+const EXPECTED_AMOUNT_REQUIRED_MESSAGE =
+  "expected_amount is required with amount: send the amount you last loaded";
+const LOG_ITEM_CHANGED_MESSAGE =
+  "This movement's item changed while it was being edited. Reload and try again.";
+const UNBALANCED_MOVE_MESSAGE =
+  "This change would leave a project with more of this item returned than checked out. Record a new movement instead of moving this one.";
 
 /**
  * Low stock is a percentage of optimal_inventory (isLowStock in
@@ -247,10 +272,7 @@ router.get("/", async (req: AuthRequest, res: Response) => {
         .from(items)
         .leftJoin(
           vendors,
-          and(
-            eq(vendors.id, items.vendorId),
-            eq(vendors.organizationId, req.organizationId!),
-          ),
+          and(eq(vendors.id, items.vendorId), eq(vendors.organizationId, req.organizationId!)),
         )
         .where(eq(items.organizationId, req.organizationId!))
         .orderBy(asc(items.itemCode))
@@ -273,13 +295,7 @@ router.get("/items/:itemCode", async (req: AuthRequest, res: Response) => {
     const [row] = await db
       .select({ ...ITEM_FIELDS, vendors: VENDOR_FIELDS })
       .from(items)
-      .leftJoin(
-        vendors,
-        and(
-          eq(vendors.id, items.vendorId),
-          eq(vendors.organizationId, req.organizationId!),
-        ),
-      )
+      .leftJoin(vendors, and(eq(vendors.id, items.vendorId), eq(vendors.organizationId, req.organizationId!)))
       .where(
         and(
           eq(items.organizationId, req.organizationId!),
@@ -704,17 +720,12 @@ router.delete("/items/:itemCode", async (req: AuthRequest, res: Response) => {
           and(
             eq(transactionLogs.organizationId, organizationId),
             eq(transactionLogs.itemCode, itemCode),
-            or(
-              isNull(transactionLogs.entryType),
-              ne(transactionLogs.entryType, "added_item"),
-            ),
+            or(isNull(transactionLogs.entryType), ne(transactionLogs.entryType, "added_item")),
           ),
         )
         .limit(1);
       if (movement) {
-        throw new ConflictError(
-          "This item has movement history and cannot be deleted. Retire it instead.",
-        );
+        throw new ConflictError("This item has movement history and cannot be deleted. Retire it instead.");
       }
 
       // Deleted before the item because transaction_logs_org_item_fk refuses an
@@ -724,10 +735,7 @@ router.delete("/items/:itemCode", async (req: AuthRequest, res: Response) => {
       await tx
         .delete(transactionLogs)
         .where(
-          and(
-            eq(transactionLogs.organizationId, organizationId),
-            eq(transactionLogs.itemCode, itemCode),
-          ),
+          and(eq(transactionLogs.organizationId, organizationId), eq(transactionLogs.itemCode, itemCode)),
         );
 
       const [row] = await tx
@@ -817,22 +825,14 @@ router.post("/restock", async (req: AuthRequest, res: Response) => {
           amount: sql`${items.amount} + ${quantity}`,
           ...(restockLevel === null ? {} : { restockLevel }),
         })
-        .where(
-          and(
-            eq(items.organizationId, req.organizationId!),
-            eq(items.itemCode, itemCode),
-          ),
-        )
+        .where(and(eq(items.organizationId, req.organizationId!), eq(items.itemCode, itemCode)))
         .returning(ITEM_FIELDS);
 
       if (!updated) throw new RequestError(`Unknown item ${itemCode}`);
 
       // Checked after the update and inside the transaction: the ceiling is the
       // item's own optimal level, and throwing here rolls the increment back.
-      if (
-        restockLevel !== null &&
-        restockLevelExceedsOptimal(restockLevel, updated.optimal_inventory)
-      ) {
+      if (restockLevel !== null && restockLevelExceedsOptimal(restockLevel, updated.optimal_inventory)) {
         throw new RequestError(RESTOCK_LEVEL_MESSAGE);
       }
 
@@ -889,24 +889,15 @@ router.get("/logs", async (req: AuthRequest, res: Response) => {
         .from(transactionLogs)
         .leftJoin(
           items,
-          and(
-            eq(items.organizationId, req.organizationId!),
-            eq(items.itemCode, transactionLogs.itemCode),
-          ),
+          and(eq(items.organizationId, req.organizationId!), eq(items.itemCode, transactionLogs.itemCode)),
         )
         .leftJoin(
           vendors,
-          and(
-            eq(vendors.id, items.vendorId),
-            eq(vendors.organizationId, req.organizationId!),
-          ),
+          and(eq(vendors.id, items.vendorId), eq(vendors.organizationId, req.organizationId!)),
         )
         .leftJoin(
           locations,
-          and(
-            eq(locations.id, items.locationId),
-            eq(locations.organizationId, req.organizationId!),
-          ),
+          and(eq(locations.id, items.locationId), eq(locations.organizationId, req.organizationId!)),
         )
         .leftJoin(
           projects,
@@ -927,10 +918,7 @@ router.get("/logs", async (req: AuthRequest, res: Response) => {
         .from(transactionLogs)
         .leftJoin(
           items,
-          and(
-            eq(items.organizationId, req.organizationId!),
-            eq(items.itemCode, transactionLogs.itemCode),
-          ),
+          and(eq(items.organizationId, req.organizationId!), eq(items.itemCode, transactionLogs.itemCode)),
         )
         .where(and(...filters.conditions)),
     ]);
@@ -974,17 +962,10 @@ router.get("/logs/date-bounds", async (req: AuthRequest, res: Response) => {
         .from(transactionLogs)
         .leftJoin(
           items,
-          and(
-            eq(items.organizationId, req.organizationId!),
-            eq(items.itemCode, transactionLogs.itemCode),
-          ),
+          and(eq(items.organizationId, req.organizationId!), eq(items.itemCode, transactionLogs.itemCode)),
         )
         .where(and(...filters.conditions))
-        .orderBy(
-          direction === "asc"
-            ? asc(transactionLogs.createdAt)
-            : desc(transactionLogs.createdAt),
-        )
+        .orderBy(direction === "asc" ? asc(transactionLogs.createdAt) : desc(transactionLogs.createdAt))
         .limit(1);
 
     const [earliestRows, latestRows] = await Promise.all([boundsQuery("asc"), boundsQuery("desc")]);
@@ -1015,11 +996,7 @@ router.patch("/logs/:id", async (req: AuthRequest, res: Response) => {
     // in as a new compensating movement instead. Only the fields that cannot
     // touch stock — which project the movement was for, and when it happened —
     // are editable here.
-    if (
-      body.quantity !== undefined ||
-      body.item_code !== undefined ||
-      body.entry_type !== undefined
-    ) {
+    if (body.quantity !== undefined || body.item_code !== undefined || body.entry_type !== undefined) {
       res.status(400).json({
         error:
           "quantity, item_code and entry_type cannot be edited on a transaction log. Record a compensating movement (a return or a restock) instead.",
@@ -1077,8 +1054,7 @@ router.patch("/logs/:id", async (req: AuthRequest, res: Response) => {
       // lock every movement of this item already takes, so no return can land
       // between the check below and the commit. entry_type cannot change (it is
       // refused above), so reading it before the lock is safe.
-      const movesBalance =
-        patch.projectId !== undefined && movesProjectAllocation(log.entryType);
+      const movesBalance = patch.projectId !== undefined && movesProjectAllocation(log.entryType);
 
       let previousProjectId: string | null = null;
       if (movesBalance) {
@@ -1203,12 +1179,7 @@ router.post("/checkout-batch", async (req: AuthRequest, res: Response) => {
             abcCurve: items.abcCurve,
           })
           .from(items)
-          .where(
-            and(
-              eq(items.organizationId, organizationId),
-              eq(items.itemCode, line.itemCode),
-            ),
-          )
+          .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, line.itemCode)))
           .limit(1)
           // Locks the row for the life of the transaction so a concurrent
           // checkout cannot spend the same units between check and decrement.
@@ -1224,12 +1195,7 @@ router.post("/checkout-batch", async (req: AuthRequest, res: Response) => {
         await tx
           .update(items)
           .set({ amount: sql`${items.amount} - ${line.quantity}` })
-          .where(
-            and(
-              eq(items.organizationId, organizationId),
-              eq(items.itemCode, line.itemCode),
-            ),
-          );
+          .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, line.itemCode)));
 
         await tx.insert(transactionLogs).values({
           id: crypto.randomUUID(),
@@ -1245,7 +1211,11 @@ router.post("/checkout-batch", async (req: AuthRequest, res: Response) => {
         changes.push({
           itemCode: line.itemCode,
           description: stock.description,
-          before: { amount: stock.amount, optimalInventory: stock.optimalInventory, abcCurve: stock.abcCurve },
+          before: {
+            amount: stock.amount,
+            optimalInventory: stock.optimalInventory,
+            abcCurve: stock.abcCurve,
+          },
           after: {
             amount: stock.amount - line.quantity,
             optimalInventory: stock.optimalInventory,
@@ -1344,9 +1314,7 @@ router.post("/return", async (req: AuthRequest, res: Response) => {
       // out of this project can come back to it.
       const outstanding = await outstandingFor(tx, organizationId, itemCode, projectId);
       if (quantity > outstanding) {
-        throw new RequestError(
-          `Cannot return ${quantity} of ${itemCode}: ${outstanding} outstanding`,
-        );
+        throw new RequestError(`Cannot return ${quantity} of ${itemCode}: ${outstanding} outstanding`);
       }
 
       const [updated] = await tx
@@ -1433,7 +1401,12 @@ router.get("/returns/allocations", async (req: AuthRequest, res: Response) => {
 
     res.json(rows);
   } catch (error) {
-    sendRouteError(res, error, "GET /api/inventory/returns/allocations", "Failed to fetch return allocations");
+    sendRouteError(
+      res,
+      error,
+      "GET /api/inventory/returns/allocations",
+      "Failed to fetch return allocations",
+    );
   }
 });
 

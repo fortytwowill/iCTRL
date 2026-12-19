@@ -22,7 +22,10 @@ describe("ledger entry kinds", () => {
 
   it("write each kind on its own side of the ledger", () => {
     expect(ledgerEntry("return")).toEqual({ transactionType: "restock", entryType: "return" });
-    expect(ledgerEntry("adjustment_out")).toEqual({ transactionType: "checkout", entryType: "adjustment_out" });
+    expect(ledgerEntry("adjustment_out")).toEqual({
+      transactionType: "checkout",
+      entryType: "adjustment_out",
+    });
   });
 
   it("let only checkouts and returns move a project's allocation", () => {

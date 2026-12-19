@@ -159,9 +159,7 @@ describe("Dashboard filters", () => {
       expect(screen.getByText("ITEM-0001")).toBeInTheDocument();
     });
     // Nothing filtered out, so the full inventory is still paginated.
-    expect(
-      screen.getByText(`Showing 1-${PAGE_SIZE} of ${ITEM_COUNT} items`),
-    ).toBeInTheDocument();
+    expect(screen.getByText(`Showing 1-${PAGE_SIZE} of ${ITEM_COUNT} items`)).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Stock")).toHaveValue("");
   });
 
@@ -171,9 +169,7 @@ describe("Dashboard filters", () => {
     await chooseOption("Stock", "Low Stock");
 
     await waitFor(() => {
-      expect(screen.getByTestId("search-probe")).toHaveTextContent(
-        `${SEARCH_PROBE_PREFIX}?stock=low`,
-      );
+      expect(screen.getByTestId("search-probe")).toHaveTextContent(`${SEARCH_PROBE_PREFIX}?stock=low`);
     });
     expect(screen.queryByText("ITEM-0001")).not.toBeInTheDocument();
   });
@@ -203,13 +199,9 @@ describe("Dashboard filters", () => {
     // At 100px the 22px clear button sat at the horizontal centre of the ABC
     // input, so a click aimed at the control cleared the filter.
     for (const placeholder of ["Category", "ABC", "Stock", "Location"]) {
-      expect(inlineWidthOf(placeholder)).toBeGreaterThanOrEqual(
-        MIN_CLEARABLE_SELECT_WIDTH,
-      );
+      expect(inlineWidthOf(placeholder)).toBeGreaterThanOrEqual(MIN_CLEARABLE_SELECT_WIDTH);
     }
-    expect(FILTER_SELECT_WIDTHS.abc).toBeGreaterThanOrEqual(
-      MIN_CLEARABLE_SELECT_WIDTH,
-    );
+    expect(FILTER_SELECT_WIDTHS.abc).toBeGreaterThanOrEqual(MIN_CLEARABLE_SELECT_WIDTH);
   });
 
   it("returns to page 1 when the Location filter changes", async () => {
@@ -254,13 +246,9 @@ describe("Dashboard filters", () => {
 
     await openSelect("Location");
 
-    expect(
-      screen.getByRole("option", { name: "Warehouse", hidden: true }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Warehouse", hidden: true })).toBeInTheDocument();
     // Retired means kept for history, not offered for new work.
-    expect(
-      screen.queryByRole("option", { name: "Old Annex", hidden: true }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Old Annex", hidden: true })).not.toBeInTheDocument();
   });
 
   it("navigates to Locations through the router instead of reloading", async () => {

@@ -13,7 +13,9 @@ export function LanguageSwitcher({ style, width }: { style?: CSSProperties; widt
     <Select
       data={LANGUAGES}
       value={i18n.language}
-      onChange={(v) => { if (v) void i18n.changeLanguage(v); }}
+      onChange={(v) => {
+        if (v) void i18n.changeLanguage(v);
+      }}
       aria-label={t("misc.language")}
       allowDeselect={false}
       size="sm"

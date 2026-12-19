@@ -34,7 +34,10 @@ async function loadSheet(bytes: Buffer, sheetName: string) {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(bytes as unknown as Parameters<typeof workbook.xlsx.load>[0]);
   const sheet = workbook.getWorksheet(sheetName);
-  if (!sheet) throw new Error(`sheet "${sheetName}" missing; found: ${workbook.worksheets.map((w) => w.name).join(", ")}`);
+  if (!sheet)
+    throw new Error(
+      `sheet "${sheetName}" missing; found: ${workbook.worksheets.map((w) => w.name).join(", ")}`,
+    );
   return sheet;
 }
 
@@ -76,20 +79,48 @@ function log(overrides: Partial<TransactionLog>): TransactionLog {
     entry_type: "checkout",
     created_at: new Date(2026, 0, 5, 9, 4, 7).toISOString(),
     profile: { id: "user-1", full_name: "Ana" },
-    projects: { project_id: "project-1", project_name: "Alpha", is_active: true, created_at: "", updated_at: "" },
+    projects: {
+      project_id: "project-1",
+      project_name: "Alpha",
+      is_active: true,
+      created_at: "",
+      updated_at: "",
+    },
     items: item({}),
     ...overrides,
   };
 }
 
 const LOG_HEADER = [
-  "Transaction ID", "Date", "Time", "Item Code", "Vendor Name", "Vendor Code", "Description",
-  "Category", "Quantity", "Unit Value", "Total Value", "ABC Curve", "Person", "Project", "Type",
+  "Transaction ID",
+  "Date",
+  "Time",
+  "Item Code",
+  "Vendor Name",
+  "Vendor Code",
+  "Description",
+  "Category",
+  "Quantity",
+  "Unit Value",
+  "Total Value",
+  "ABC Curve",
+  "Person",
+  "Project",
+  "Type",
 ];
 
 const INVENTORY_HEADER = [
-  "Code", "Vendor Name", "Vendor Code", "Description", "Category", "ABC", "Qty", "Initial",
-  "Optimal", "TT Value", "Status",
+  "Code",
+  "Vendor Name",
+  "Vendor Code",
+  "Description",
+  "Category",
+  "ABC",
+  "Qty",
+  "Initial",
+  "Optimal",
+  "TT Value",
+  "Status",
 ];
 
 afterEach(() => {
@@ -110,8 +141,22 @@ describe("exportLogsToExcel round-trip", () => {
       quantity: 2,
       item_code: "PL-200",
       profile: null,
-      projects: { project_id: "project-2", project_name: "Beta", is_active: true, created_at: "", updated_at: "" },
-      items: item({ item_code: "PL-200", description: "Plate", category: "Steel", vendors: null, vendor_code: null, unit_value: 4, abc_curve: "B" }),
+      projects: {
+        project_id: "project-2",
+        project_name: "Beta",
+        is_active: true,
+        created_at: "",
+        updated_at: "",
+      },
+      items: item({
+        item_code: "PL-200",
+        description: "Plate",
+        category: "Steel",
+        vendors: null,
+        vendor_code: null,
+        unit_value: 4,
+        abc_curve: "B",
+      }),
     }),
     log({
       id: "log-adjustment",
@@ -124,7 +169,9 @@ describe("exportLogsToExcel round-trip", () => {
   ];
 
   it("writes a Transactions sheet with the exact 15-column header and the project label", async () => {
-    const { bytes, filename } = await captureExport(() => exportLogsToExcel(logs, "transaction_logs", "Site"));
+    const { bytes, filename } = await captureExport(() =>
+      exportLogsToExcel(logs, "transaction_logs", "Site"),
+    );
     const sheet = await loadSheet(bytes, "Transactions");
 
     expect(filename).toMatch(/^transaction_logs_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.xlsx$/);
@@ -139,20 +186,59 @@ describe("exportLogsToExcel round-trip", () => {
 
     // Checkout: 3 × 12.5 = 37.5 total, labelled Output, named person and project.
     expect(rowValues(sheet, 2, 15)).toEqual([
-      "log-checkout", "2026-01-05", "09:04:07", "HX-100", "Acme", "AC-9", "Hex bolt",
-      "Fasteners", 3, 12.5, 37.5, "A", "Ana", "Alpha", "Output",
+      "log-checkout",
+      "2026-01-05",
+      "09:04:07",
+      "HX-100",
+      "Acme",
+      "AC-9",
+      "Hex bolt",
+      "Fasteners",
+      3,
+      12.5,
+      37.5,
+      "A",
+      "Ana",
+      "Alpha",
+      "Output",
     ]);
 
     // Return: 2 × 4 = 8, labelled Return, no profile → Unknown, no vendor → blank.
     expect(rowValues(sheet, 3, 15)).toEqual([
-      "log-return", "2026-01-05", "09:04:07", "PL-200", "", "", "Plate",
-      "Steel", 2, 4, 8, "B", "Unknown", "Beta", "Return",
+      "log-return",
+      "2026-01-05",
+      "09:04:07",
+      "PL-200",
+      "",
+      "",
+      "Plate",
+      "Steel",
+      2,
+      4,
+      8,
+      "B",
+      "Unknown",
+      "Beta",
+      "Return",
     ]);
 
     // Correction: 4 × 2.5 = 10, labelled Adjustment (not Input), no project → Unknown.
     expect(rowValues(sheet, 4, 15)).toEqual([
-      "log-adjustment", "2026-01-05", "09:04:07", "HX-100", "Acme", "AC-9", "Hex bolt",
-      "Fasteners", 4, 2.5, 10, "C", "Ana", "Unknown", "Adjustment",
+      "log-adjustment",
+      "2026-01-05",
+      "09:04:07",
+      "HX-100",
+      "Acme",
+      "AC-9",
+      "Hex bolt",
+      "Fasteners",
+      4,
+      2.5,
+      10,
+      "C",
+      "Ana",
+      "Unknown",
+      "Adjustment",
     ]);
   });
 });
@@ -160,16 +246,45 @@ describe("exportLogsToExcel round-trip", () => {
 describe("exportDashboardInventoryToExcel round-trip", () => {
   const items: Item[] = [
     // 3 ≤ ceil(50 × 10%) = 5 → Low Stock (≤5); TT 3 × 2 = 6.
-    item({ item_code: "HX-100", amount: 3, optimal_inventory: 50, unit_value: 2, abc_curve: "A", initial_quantity: 60 }),
+    item({
+      item_code: "HX-100",
+      amount: 3,
+      optimal_inventory: 50,
+      unit_value: 2,
+      abc_curve: "A",
+      initial_quantity: 60,
+    }),
     // Zero on hand → Out of Stock; no vendor and empty category render as "-".
     item({
-      item_code: "PL-200", amount: 0, optimal_inventory: 10, unit_value: 9, abc_curve: "C",
-      initial_quantity: 7, vendors: null, vendor_code: null, category: "", description: "Plate",
+      item_code: "PL-200",
+      amount: 0,
+      optimal_inventory: 10,
+      unit_value: 9,
+      abc_curve: "C",
+      initial_quantity: 7,
+      vendors: null,
+      vendor_code: null,
+      category: "",
+      description: "Plate",
     }),
     // 80 > optimal 40 → Overstock; TT 80 × 1.5 = 120.
-    item({ item_code: "WS-300", amount: 80, optimal_inventory: 40, unit_value: 1.5, abc_curve: "B", initial_quantity: 0 }),
+    item({
+      item_code: "WS-300",
+      amount: 80,
+      optimal_inventory: 40,
+      unit_value: 1.5,
+      abc_curve: "B",
+      initial_quantity: 0,
+    }),
     // 20 > ceil(40 × 15%) = 6 and ≤ 40 → In Stock; TT 20 × 1.5 = 30.
-    item({ item_code: "GR-400", amount: 20, optimal_inventory: 40, unit_value: 1.5, abc_curve: "B", initial_quantity: 0 }),
+    item({
+      item_code: "GR-400",
+      amount: 20,
+      optimal_inventory: 40,
+      unit_value: 1.5,
+      abc_curve: "B",
+      initial_quantity: 0,
+    }),
   ];
   const thresholds = { A: 10, B: 15, C: 20 };
 
@@ -188,16 +303,56 @@ describe("exportDashboardInventoryToExcel round-trip", () => {
     expect(sheet.rowCount).toBe(items.length + 1);
 
     expect(rowValues(sheet, 2, 11)).toEqual([
-      "HX-100", "Acme", "AC-9", "Hex bolt", "Fasteners", "A", 3, 60, 50, 6, "Low Stock (≤5)",
+      "HX-100",
+      "Acme",
+      "AC-9",
+      "Hex bolt",
+      "Fasteners",
+      "A",
+      3,
+      60,
+      50,
+      6,
+      "Low Stock (≤5)",
     ]);
     expect(rowValues(sheet, 3, 11)).toEqual([
-      "PL-200", "-", "-", "Plate", "-", "C", 0, 7, 10, 0, "Out of Stock",
+      "PL-200",
+      "-",
+      "-",
+      "Plate",
+      "-",
+      "C",
+      0,
+      7,
+      10,
+      0,
+      "Out of Stock",
     ]);
     expect(rowValues(sheet, 4, 11)).toEqual([
-      "WS-300", "Acme", "AC-9", "Hex bolt", "Fasteners", "B", 80, 0, 40, 120, "Overstock",
+      "WS-300",
+      "Acme",
+      "AC-9",
+      "Hex bolt",
+      "Fasteners",
+      "B",
+      80,
+      0,
+      40,
+      120,
+      "Overstock",
     ]);
     expect(rowValues(sheet, 5, 11)).toEqual([
-      "GR-400", "Acme", "AC-9", "Hex bolt", "Fasteners", "B", 20, 0, 40, 30, "In Stock",
+      "GR-400",
+      "Acme",
+      "AC-9",
+      "Hex bolt",
+      "Fasteners",
+      "B",
+      20,
+      0,
+      40,
+      30,
+      "In Stock",
     ]);
   });
 });

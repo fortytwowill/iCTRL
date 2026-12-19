@@ -27,8 +27,8 @@ const API_ORIGIN = "http://localhost:3101";
 const APP_ORIGIN = "http://localhost:8080";
 const VERIFY_URL = `${API_ORIGIN}/api/auth/magic-link/verify?token=abc123&callbackURL=%2F`;
 
-let resolveAppOrigin: typeof import("./index.js")["resolveAppOrigin"];
-let withAbsoluteCallbacks: typeof import("./index.js")["withAbsoluteCallbacks"];
+let resolveAppOrigin: (typeof import("./index.js"))["resolveAppOrigin"];
+let withAbsoluteCallbacks: (typeof import("./index.js"))["withAbsoluteCallbacks"];
 
 beforeAll(async () => {
   const mod = await import("./index.js");

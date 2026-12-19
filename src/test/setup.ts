@@ -57,52 +57,52 @@ const hasWindow = typeof window !== "undefined";
 if (!hasWindow) {
   // Nothing further to install for node-environment suites.
 } else {
-Object.defineProperty(window, "localStorage", {
-  value: storage,
-  writable: true,
-  configurable: true,
-  enumerable: true,
-});
+  Object.defineProperty(window, "localStorage", {
+    value: storage,
+    writable: true,
+    configurable: true,
+    enumerable: true,
+  });
 
-// jsdom ships no ResizeObserver. Mantine's FloatingIndicator (used by Tabs,
-// SegmentedControl and the AppShell nav) constructs one in a layout effect, so
-// without this every render of those components throws an unhandled error that
-// escapes the test and can mark unrelated suites as failed.
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
+  // jsdom ships no ResizeObserver. Mantine's FloatingIndicator (used by Tabs,
+  // SegmentedControl and the AppShell nav) constructs one in a layout effect, so
+  // without this every render of those components throws an unhandled error that
+  // escapes the test and can mark unrelated suites as failed.
+  class NoopResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
 
-if (!("ResizeObserver" in window)) {
-  (window as unknown as Record<string, unknown>).ResizeObserver = NoopResizeObserver;
-  (globalThis as Record<string, unknown>).ResizeObserver = NoopResizeObserver;
-}
+  if (!("ResizeObserver" in window)) {
+    (window as unknown as Record<string, unknown>).ResizeObserver = NoopResizeObserver;
+    (globalThis as Record<string, unknown>).ResizeObserver = NoopResizeObserver;
+  }
 
-Object.defineProperty(window, "matchMedia", {
-  writable: true,
-  value: (query: string) => {
-    const listeners = new Set<(event: { matches: boolean }) => void>();
-    return {
-      matches: false,
-      media: query,
-      onchange: null,
-      // Route the deprecated MediaQueryList API into the same set as
-      // addEventListener so legacy-API consumers receive change events.
-      addListener: (cb: (event: { matches: boolean }) => void) => {
-        listeners.add(cb);
-      },
-      removeListener: (cb: (event: { matches: boolean }) => void) => {
-        listeners.delete(cb);
-      },
-      addEventListener: (_: string, cb: (event: { matches: boolean }) => void) => {
-        listeners.add(cb);
-      },
-      removeEventListener: (_: string, cb: (event: { matches: boolean }) => void) => {
-        listeners.delete(cb);
-      },
-      dispatchEvent: () => false,
-    };
-  },
-});
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: (query: string) => {
+      const listeners = new Set<(event: { matches: boolean }) => void>();
+      return {
+        matches: false,
+        media: query,
+        onchange: null,
+        // Route the deprecated MediaQueryList API into the same set as
+        // addEventListener so legacy-API consumers receive change events.
+        addListener: (cb: (event: { matches: boolean }) => void) => {
+          listeners.add(cb);
+        },
+        removeListener: (cb: (event: { matches: boolean }) => void) => {
+          listeners.delete(cb);
+        },
+        addEventListener: (_: string, cb: (event: { matches: boolean }) => void) => {
+          listeners.add(cb);
+        },
+        removeEventListener: (_: string, cb: (event: { matches: boolean }) => void) => {
+          listeners.delete(cb);
+        },
+        dispatchEvent: () => false,
+      };
+    },
+  });
 }

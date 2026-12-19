@@ -1,0 +1,6 @@
+# Documentation uses markdownlint conventions, not Prettier tables.
+/*.md
+docs/
+
+# Drizzle-generated migration snapshots and journal.
+server/drizzle/meta/

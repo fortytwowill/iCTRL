@@ -5,7 +5,13 @@ import { db } from "../db/index.js";
 import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { readAbcThresholds } from "../lib/abc-thresholds.js";
-import { AiProviderError, aiConfigReady, readAiConfig, streamChatCompletion, type AiMessage } from "../lib/ai-provider.js";
+import {
+  AiProviderError,
+  aiConfigReady,
+  readAiConfig,
+  streamChatCompletion,
+  type AiMessage,
+} from "../lib/ai-provider.js";
 import { OUTSTANDING_QUANTITY } from "../lib/ledger.js";
 import { PROJECT_ENTRY_TYPES } from "../lib/entry-types.js";
 import { stockStatus, type StockStatus } from "../lib/stock-rules.js";
@@ -79,7 +85,10 @@ async function buildInventorySnapshot(organizationId: string, timeZone: string):
         .orderBy(asc(items.itemCode))
         .limit(SNAPSHOT_ITEM_LIMIT);
 
-      const [totals] = await tx.select({ total: count() }).from(items).where(eq(items.organizationId, organizationId));
+      const [totals] = await tx
+        .select({ total: count() })
+        .from(items)
+        .where(eq(items.organizationId, organizationId));
 
       const movements = await tx
         .select({
@@ -113,7 +122,10 @@ async function buildInventorySnapshot(organizationId: string, timeZone: string):
           and(eq(projects.organizationId, organizationId), eq(projects.projectId, transactionLogs.projectId)),
         )
         .where(
-          and(eq(transactionLogs.organizationId, organizationId), inArray(transactionLogs.entryType, PROJECT_ENTRY_TYPES)),
+          and(
+            eq(transactionLogs.organizationId, organizationId),
+            inArray(transactionLogs.entryType, PROJECT_ENTRY_TYPES),
+          ),
         )
         .groupBy(projects.projectId, projects.projectName, transactionLogs.itemCode)
         .having(sql`${OUTSTANDING_QUANTITY} > 0`)
@@ -241,7 +253,8 @@ router.post("/chat", requireAuth, requireOrg, async (req: AuthRequest, res: Resp
     const config = await readAiConfig(organizationId);
     if (!aiConfigReady(config)) {
       res.status(409).json({
-        error: "The AI assistant is not set up for this organization. A master admin can set it up in Configurations.",
+        error:
+          "The AI assistant is not set up for this organization. A master admin can set it up in Configurations.",
       });
       return;
     }
@@ -274,14 +287,12 @@ router.post("/chat", requireAuth, requireOrg, async (req: AuthRequest, res: Resp
       return;
     }
 
-    res
-      .status(200)
-      .set({
-        "Content-Type": "application/x-ndjson; charset=utf-8",
-        // no-transform keeps compression() from buffering tokens.
-        "Cache-Control": "no-cache, no-transform",
-        "X-Accel-Buffering": "no",
-      });
+    res.status(200).set({
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      // no-transform keeps compression() from buffering tokens.
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+    });
     res.flushHeaders();
 
     const send = (event: object) => res.write(`${JSON.stringify(event)}\n`);

@@ -78,8 +78,7 @@ describe("AuthContext.changePassword", () => {
     changePassword.mockResolvedValue({
       data: null,
       error: {
-        message:
-          "Password must include at least one uppercase letter, one lowercase letter, and one number.",
+        message: "Password must include at least one uppercase letter, one lowercase letter, and one number.",
         code: "PASSWORD_POLICY_NOT_MET",
       },
     });

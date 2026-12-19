@@ -11,9 +11,7 @@ test("a first sign-in creates its organisation through the UI", async ({ page })
   await bootstrapAccount(page, "create-org", { signUpOnly: true });
 
   await gotoApp(page, "/");
-  await expect(
-    page.getByRole("heading", { name: "Create your organisation" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your organisation" })).toBeVisible();
 
   const suffix = String(Date.now());
   const orgName = `Onboarding Depot ${suffix}`;
@@ -53,14 +51,10 @@ test("a failed /api/auth/me shows retry instead of organisation creation", async
   await expect(
     page.getByText("We could not load your organisation. Check your connection and try again."),
   ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Create your organisation" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Create your organisation" })).toHaveCount(0);
 
   failMe = false;
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Create your organisation" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your organisation" })).toBeVisible();
   drain(problems);
 });

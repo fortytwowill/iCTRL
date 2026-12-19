@@ -163,11 +163,7 @@ export function TransactionLogEditDialog({
             clearButtonProps={{ size: "md" }}
             required={isProjectEditable}
             disabled={!isProjectEditable}
-            description={
-              isProjectEditable
-                ? undefined
-                : t("logs.onlyCheckoutReturnProject")
-            }
+            description={isProjectEditable ? undefined : t("logs.onlyCheckoutReturnProject")}
           />
 
           <Group justify="flex-end" gap="sm" mt="md">

@@ -54,6 +54,7 @@ const serverEnv = {
   BETTER_AUTH_TRUSTED_ORIGINS: `${WEB_URL},http://localhost:${WEB_PORT}`,
   PORT: String(API_PORT),
   EMAIL_FROM: "visual-audit@example.invalid",
+  VISUAL_AUDIT: "1",
 };
 
 export default defineConfig({

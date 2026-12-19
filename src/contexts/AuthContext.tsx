@@ -2,11 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useState, ReactNode 
 import { z } from "zod";
 import { authClient } from "@/lib/authClient";
 import {
- api,
- type InviteResult,
- type MeResponse,
- type OrganizationInvitation,
- type OrganizationMember,
+  api,
+  type InviteResult,
+  type MeResponse,
+  type OrganizationInvitation,
+  type OrganizationMember,
 } from "@/lib/api";
 
 export type UserRole = "admin" | "user" | "master_admin" | "read_only";
@@ -19,22 +19,22 @@ export type UserRole = "admin" | "user" | "master_admin" | "read_only";
  * print code that consumes it.
  */
 export interface LabelFormatConfig {
- id: string;
- name: string;
- unit: "in" | "mm";
- sheet: { width: number; height: number };
- label: { width: number; height: number };
- grid: { columns: number; rows: number };
- margins: { top: number; bottom: number; left: number; right: number };
- gap: { horizontal: number; vertical: number };
+  id: string;
+  name: string;
+  unit: "in" | "mm";
+  sheet: { width: number; height: number };
+  label: { width: number; height: number };
+  grid: { columns: number; rows: number };
+  margins: { top: number; bottom: number; left: number; right: number };
+  gap: { horizontal: number; vertical: number };
 }
 
 export interface Profile {
- id: string;
- userId: string;
- displayName: string | null;
- labelFormat: LabelFormatConfig | null;
- isPlatformAdmin: boolean;
+  id: string;
+  userId: string;
+  displayName: string | null;
+  labelFormat: LabelFormatConfig | null;
+  isPlatformAdmin: boolean;
 }
 
 const orgRoleSchema = z.enum(["admin", "user", "master_admin", "read_only"]);
@@ -57,71 +57,71 @@ const dimension = z.coerce.number().positive();
 const offset = z.coerce.number().nonnegative();
 
 const labelFormatSchema = z.object({
- id: z.string(),
- name: z.string(),
- unit: z.enum(["in", "mm"]),
- sheet: z.object({ width: dimension, height: dimension }),
- label: z.object({ width: dimension, height: dimension }),
- grid: z.object({ columns: dimension, rows: dimension }),
- margins: z.object({
- top: offset,
- bottom: offset,
- left: offset,
- right: offset,
- }),
- gap: z.object({ horizontal: offset, vertical: offset }),
+  id: z.string(),
+  name: z.string(),
+  unit: z.enum(["in", "mm"]),
+  sheet: z.object({ width: dimension, height: dimension }),
+  label: z.object({ width: dimension, height: dimension }),
+  grid: z.object({ columns: dimension, rows: dimension }),
+  margins: z.object({
+    top: offset,
+    bottom: offset,
+    left: offset,
+    right: offset,
+  }),
+  gap: z.object({ horizontal: offset, vertical: offset }),
 });
 
 function isLabelFormatConfig(value: unknown): value is LabelFormatConfig {
- return labelFormatSchema.safeParse(value).success;
+  return labelFormatSchema.safeParse(value).success;
 }
 
 export interface OrganizationUser {
- id: string;
- organizationId: string;
- userId: string;
- role: UserRole;
- createdAt: Date;
- updatedAt: Date;
+  id: string;
+  organizationId: string;
+  userId: string;
+  role: UserRole;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface AuthContextType {
- user: any | null;
- session: any | null;
- profile: Profile | null;
- currentOrg: any | null;
- currentOrgUser: OrganizationUser | null;
- isLoading: boolean;
- sessionLoadFailed: boolean;
- retrySession: () => Promise<void>;
- signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
- signUp: (email: string, password: string, name: string) => Promise<{ error: Error | null }>;
- signOut: () => Promise<void>;
- updateProfile: (updates: Partial<Profile>) => Promise<{ error: Error | null }>;
- acceptInvitation: (token: string) => Promise<{ error: Error | null }>;
- createOrganization: (name: string, slug: string) => Promise<{ error: Error | null }>;
- canWrite: boolean;
- isReadOnly: boolean;
- isAdmin: boolean;
- organizationName: string | null;
- updateProfileName: (name: string) => Promise<{ error: Error | null }>;
- changePassword: (currentPassword: string, newPassword: string) => Promise<{ error: Error | null }>;
- requiresInvitationCompletion: boolean;
- pendingInvitationToken: string | null;
+  user: any | null;
+  session: any | null;
+  profile: Profile | null;
+  currentOrg: any | null;
+  currentOrgUser: OrganizationUser | null;
+  isLoading: boolean;
+  sessionLoadFailed: boolean;
+  retrySession: () => Promise<void>;
+  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  signUp: (email: string, password: string, name: string) => Promise<{ error: Error | null }>;
+  signOut: () => Promise<void>;
+  updateProfile: (updates: Partial<Profile>) => Promise<{ error: Error | null }>;
+  acceptInvitation: (token: string) => Promise<{ error: Error | null }>;
+  createOrganization: (name: string, slug: string) => Promise<{ error: Error | null }>;
+  canWrite: boolean;
+  isReadOnly: boolean;
+  isAdmin: boolean;
+  organizationName: string | null;
+  updateProfileName: (name: string) => Promise<{ error: Error | null }>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<{ error: Error | null }>;
+  requiresInvitationCompletion: boolean;
+  pendingInvitationToken: string | null;
 
- // --- Organisation administration (consumed by UserManagement) ---
- /** True only for the organisation owner; the role cannot be reassigned. */
- isMasterAdmin: boolean;
- fetchOrganizationUsers: () => Promise<OrganizationMember[]>;
- fetchOrganizationInvitations: () => Promise<OrganizationInvitation[]>;
- inviteUser: (
- email: string,
- role: UserRole,
- ) => Promise<{ error: Error | null; code?: InviteResult["code"] }>;
- deleteInvitation: (invitationId: string) => Promise<{ error: Error | null }>;
- updateUserRole: (userId: string, role: UserRole) => Promise<{ error: Error | null }>;
- removeUser: (userId: string) => Promise<{ error: Error | null }>;
- updateLabelFormat: (labelFormat: LabelFormatConfig) => Promise<{ error: Error | null }>;
+  // --- Organisation administration (consumed by UserManagement) ---
+  /** True only for the organisation owner; the role cannot be reassigned. */
+  isMasterAdmin: boolean;
+  fetchOrganizationUsers: () => Promise<OrganizationMember[]>;
+  fetchOrganizationInvitations: () => Promise<OrganizationInvitation[]>;
+  inviteUser: (
+    email: string,
+    role: UserRole,
+  ) => Promise<{ error: Error | null; code?: InviteResult["code"] }>;
+  deleteInvitation: (invitationId: string) => Promise<{ error: Error | null }>;
+  updateUserRole: (userId: string, role: UserRole) => Promise<{ error: Error | null }>;
+  removeUser: (userId: string) => Promise<{ error: Error | null }>;
+  updateLabelFormat: (labelFormat: LabelFormatConfig) => Promise<{ error: Error | null }>;
 }
 
 /**
@@ -129,12 +129,12 @@ export interface AuthContextType {
  * screen down: the caller gets a typed error to show, not an exception.
  */
 async function guard(run: () => Promise<unknown>): Promise<{ error: Error | null }> {
- try {
- await run();
- return { error: null };
- } catch (e) {
- return { error: e instanceof Error ? e : new Error(String(e)) };
- }
+  try {
+    await run();
+    return { error: null };
+  } catch (e) {
+    return { error: e instanceof Error ? e : new Error(String(e)) };
+  }
 }
 
 /**
@@ -152,353 +152,354 @@ const PENDING_INVITATION_KEY = "ictrl.pendingInvitationToken";
  * never actually be accepted.
  */
 function captureInvitationFromUrl(): void {
- if (typeof window === "undefined") return;
- try {
- const fromUrl = new URLSearchParams(window.location.search).get("invitation");
- if (fromUrl) window.sessionStorage.setItem(PENDING_INVITATION_KEY, fromUrl);
- } catch {
- // A blocked sessionStorage must not stop the page rendering.
- }
+  if (typeof window === "undefined") return;
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get("invitation");
+    if (fromUrl) window.sessionStorage.setItem(PENDING_INVITATION_KEY, fromUrl);
+  } catch {
+    // A blocked sessionStorage must not stop the page rendering.
+  }
 }
 
 function readPendingInvitationToken(): string | null {
- if (typeof window === "undefined") return null;
- try {
- captureInvitationFromUrl();
- return window.sessionStorage.getItem(PENDING_INVITATION_KEY);
- } catch {
- return null;
- }
+  if (typeof window === "undefined") return null;
+  try {
+    captureInvitationFromUrl();
+    return window.sessionStorage.getItem(PENDING_INVITATION_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export function clearPendingInvitationToken(): void {
- if (typeof window === "undefined") return;
- try {
- window.sessionStorage.removeItem(PENDING_INVITATION_KEY);
- } catch {
- // Nothing to do; a stale token only costs one extra redirect.
- }
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(PENDING_INVITATION_KEY);
+  } catch {
+    // Nothing to do; a stale token only costs one extra redirect.
+  }
 }
 
 function toProfile(user: MeResponse["user"]): Profile | null {
- if (!user) return null;
- return {
- id: user.id,
- userId: user.id,
- displayName: user.name ?? null,
- /**
-  * GET /api/auth/me does return this (server/routes/auth.ts), and this
-  * mapper hardcoded null with a comment claiming it did not. Every
-  * consumer therefore read null: LabelFormatSettings highlighted the
-  * first predefined card whatever had been saved, and the dashboard's
-  * QR print used Avery 5160 for everyone. Validated rather than cast,
-  * because the column holds JSON written by an earlier form.
-  */
- labelFormat: isLabelFormatConfig(user.labelFormat) ? user.labelFormat : null,
- isPlatformAdmin: false,
- };
+  if (!user) return null;
+  return {
+    id: user.id,
+    userId: user.id,
+    displayName: user.name ?? null,
+    /**
+     * GET /api/auth/me does return this (server/routes/auth.ts), and this
+     * mapper hardcoded null with a comment claiming it did not. Every
+     * consumer therefore read null: LabelFormatSettings highlighted the
+     * first predefined card whatever had been saved, and the dashboard's
+     * QR print used Avery 5160 for everyone. Validated rather than cast,
+     * because the column holds JSON written by an earlier form.
+     */
+    labelFormat: isLabelFormatConfig(user.labelFormat) ? user.labelFormat : null,
+    isPlatformAdmin: false,
+  };
 }
 
 function toOrganizationUser(membership: MeResponse["membership"]): OrganizationUser | null {
- if (!membership) return null;
- const role = orgRoleSchema.safeParse(membership.role);
- return {
- id: membership.id,
- organizationId: membership.organization_id,
- userId: membership.user_id,
- role: role.success ? role.data : "user",
- createdAt: new Date(),
- updatedAt: new Date(),
- };
+  if (!membership) return null;
+  const role = orgRoleSchema.safeParse(membership.role);
+  return {
+    id: membership.id,
+    organizationId: membership.organization_id,
+    userId: membership.user_id,
+    role: role.success ? role.data : "user",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
- const [user, setUser] = useState<any | null>(null);
- const [session, setSession] = useState<any | null>(null);
- const [profile, setProfile] = useState<Profile | null>(null);
- const [currentOrg, setCurrentOrg] = useState<any | null>(null);
- const [currentOrgUser, setCurrentOrgUser] = useState<OrganizationUser | null>(null);
- const [isLoading, setIsLoading] = useState(true);
- const [sessionLoadFailed, setSessionLoadFailed] = useState(false);
+  const [user, setUser] = useState<any | null>(null);
+  const [session, setSession] = useState<any | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [currentOrg, setCurrentOrg] = useState<any | null>(null);
+  const [currentOrgUser, setCurrentOrgUser] = useState<OrganizationUser | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [sessionLoadFailed, setSessionLoadFailed] = useState(false);
 
- const loadSession = useCallback(async () => {
- try {
- const { data } = await authClient.getSession({ query: {} });
- if (data?.session) {
- setSession(data.session);
- setUser(data.user);
-   try {
-    const me = await api.auth.me();
-    setProfile(toProfile(me.user));
-    setCurrentOrg(me.organization ?? null);
-    setCurrentOrgUser(toOrganizationUser(me.membership));
-    setSessionLoadFailed(false);
-   } catch (e) {
-    console.error("Failed to fetch user details", e);
-    setSessionLoadFailed(true);
-   }
-  } else {
-   setSession(null);
-   setUser(null);
-   setProfile(null);
-   setCurrentOrg(null);
-   setCurrentOrgUser(null);
-   setSessionLoadFailed(false);
-  }
- } catch (e) {
- console.error("Failed to load session", e);
- } finally {
- setIsLoading(false);
- }
- }, []);
+  const loadSession = useCallback(async () => {
+    try {
+      const { data } = await authClient.getSession({ query: {} });
+      if (data?.session) {
+        setSession(data.session);
+        setUser(data.user);
+        try {
+          const me = await api.auth.me();
+          setProfile(toProfile(me.user));
+          setCurrentOrg(me.organization ?? null);
+          setCurrentOrgUser(toOrganizationUser(me.membership));
+          setSessionLoadFailed(false);
+        } catch (e) {
+          console.error("Failed to fetch user details", e);
+          setSessionLoadFailed(true);
+        }
+      } else {
+        setSession(null);
+        setUser(null);
+        setProfile(null);
+        setCurrentOrg(null);
+        setCurrentOrgUser(null);
+        setSessionLoadFailed(false);
+      }
+    } catch (e) {
+      console.error("Failed to load session", e);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-   loadSession();
+    loadSession();
   }, [loadSession]);
 
   const retrySession = useCallback(async () => {
-   setIsLoading(true);
-   await loadSession();
+    setIsLoading(true);
+    await loadSession();
   }, [loadSession]);
 
- /**
-  * better-auth answers refused credentials with an `error` object rather than
-  * throwing, so both of these used to report `{ error: null }` after a failed
-  * attempt: the caller had nothing to show and the form sat there looking as
-  * if the submit had never happened. The thrown case is still caught, for a
-  * network failure.
-  */
- const signIn = useCallback(async (email: string, password: string) => {
- try {
- const { error } = await authClient.signIn.email({ email, password });
- if (error) {
- return { error: new Error(error.message || "Sign in failed") };
- }
- await loadSession();
- return { error: null };
- } catch (e: any) {
- return { error: e };
- }
- }, [loadSession]);
+  /**
+   * better-auth answers refused credentials with an `error` object rather than
+   * throwing, so both of these used to report `{ error: null }` after a failed
+   * attempt: the caller had nothing to show and the form sat there looking as
+   * if the submit had never happened. The thrown case is still caught, for a
+   * network failure.
+   */
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      try {
+        const { error } = await authClient.signIn.email({ email, password });
+        if (error) {
+          return { error: new Error(error.message || "Sign in failed") };
+        }
+        await loadSession();
+        return { error: null };
+      } catch (e: any) {
+        return { error: e };
+      }
+    },
+    [loadSession],
+  );
 
- const signUp = useCallback(async (email: string, password: string, name: string) => {
- try {
- const { error } = await authClient.signUp.email({ email, password, name });
- if (error) {
- return { error: new Error(error.message || "Sign up failed") };
- }
- await loadSession();
- return { error: null };
- } catch (e: any) {
- return { error: e };
- }
- }, [loadSession]);
+  const signUp = useCallback(
+    async (email: string, password: string, name: string) => {
+      try {
+        const { error } = await authClient.signUp.email({ email, password, name });
+        if (error) {
+          return { error: new Error(error.message || "Sign up failed") };
+        }
+        await loadSession();
+        return { error: null };
+      } catch (e: any) {
+        return { error: e };
+      }
+    },
+    [loadSession],
+  );
 
- const signOut = useCallback(async () => {
- await authClient.signOut({});
- setUser(null);
- setSession(null);
-  setProfile(null);
-  setCurrentOrg(null);
-  setCurrentOrgUser(null);
-  setSessionLoadFailed(false);
- }, []);
+  const signOut = useCallback(async () => {
+    await authClient.signOut({});
+    setUser(null);
+    setSession(null);
+    setProfile(null);
+    setCurrentOrg(null);
+    setCurrentOrgUser(null);
+    setSessionLoadFailed(false);
+  }, []);
 
- const updateProfile = useCallback(async (updates: Partial<Profile>) => {
- try {
- // The endpoint accepts `name` / `image`; displayName is our name for it.
- const updated = await api.auth.updateProfile({
- ...(updates.displayName !== undefined ? { name: updates.displayName } : {}),
- });
- setProfile((current) => toProfile(updated.user) ?? current);
- return { error: null };
- } catch (e: any) {
- return { error: e };
- }
- }, []);
+  const updateProfile = useCallback(async (updates: Partial<Profile>) => {
+    try {
+      // The endpoint accepts `name` / `image`; displayName is our name for it.
+      const updated = await api.auth.updateProfile({
+        ...(updates.displayName !== undefined ? { name: updates.displayName } : {}),
+      });
+      setProfile((current) => toProfile(updated.user) ?? current);
+      return { error: null };
+    } catch (e: any) {
+      return { error: e };
+    }
+  }, []);
 
- const updateProfileName = useCallback(
- (name: string) => updateProfile({ displayName: name }),
- [updateProfile],
- );
+  const updateProfileName = useCallback(
+    (name: string) => updateProfile({ displayName: name }),
+    [updateProfile],
+  );
 
- const changePassword = useCallback(
- async (currentPassword: string, newPassword: string) => {
- try {
- // The better-auth client resolves with { data, error } and does not
- // throw, so the catch below never ran and this returned success for
- // every failure: a wrong current password, the server's own policy
- // refusal, everything. ProfileSettings then announced "Password
- // updated successfully." signIn and signUp above read `error` the same
- // way.
- const { error } = await authClient.changePassword({ currentPassword, newPassword });
- if (error) {
- return { error: new Error(error.message || "Password change failed") };
- }
- return { error: null };
- } catch (e: any) {
- return { error: e };
- }
- },
- [],
- );
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    try {
+      // The better-auth client resolves with { data, error } and does not
+      // throw, so the catch below never ran and this returned success for
+      // every failure: a wrong current password, the server's own policy
+      // refusal, everything. ProfileSettings then announced "Password
+      // updated successfully." signIn and signUp above read `error` the same
+      // way.
+      const { error } = await authClient.changePassword({ currentPassword, newPassword });
+      if (error) {
+        return { error: new Error(error.message || "Password change failed") };
+      }
+      return { error: null };
+    } catch (e: any) {
+      return { error: e };
+    }
+  }, []);
 
- const acceptInvitation = useCallback(async (token: string) => {
- try {
-  await api.auth.acceptInvitation(token);
-  // Drop the stored id before reloading: the membership now exists, and a
-  // leftover token would keep requiresInvitationCompletion true and bounce
-  // the user straight back to the accept screen.
-  clearPendingInvitationToken();
-  setPendingInvitationToken(null);
-  await loadSession();
-  return { error: null };
- } catch (e: any) {
-  return { error: e };
- }
- }, [loadSession]);
+  const acceptInvitation = useCallback(
+    async (token: string) => {
+      try {
+        await api.auth.acceptInvitation(token);
+        // Drop the stored id before reloading: the membership now exists, and a
+        // leftover token would keep requiresInvitationCompletion true and bounce
+        // the user straight back to the accept screen.
+        clearPendingInvitationToken();
+        setPendingInvitationToken(null);
+        await loadSession();
+        return { error: null };
+      } catch (e: any) {
+        return { error: e };
+      }
+    },
+    [loadSession],
+  );
 
- const createOrganization = useCallback(
- async (name: string, slug: string) => {
-  try {
-   await api.auth.createOrganization({ name, slug });
-   await loadSession();
-   return { error: null };
-  } catch (e: unknown) {
-   return { error: e instanceof Error ? e : new Error(String(e)) };
-  }
- },
- [loadSession],
- );
+  const createOrganization = useCallback(
+    async (name: string, slug: string) => {
+      try {
+        await api.auth.createOrganization({ name, slug });
+        await loadSession();
+        return { error: null };
+      } catch (e: unknown) {
+        return { error: e instanceof Error ? e : new Error(String(e)) };
+      }
+    },
+    [loadSession],
+  );
 
- const fetchOrganizationUsers = useCallback(async (): Promise<OrganizationMember[]> => {
- try {
- return await api.users.list();
- } catch {
- // UserManagement renders the list straight from this value, so an empty
- // array keeps the page usable instead of leaving it on a stuck spinner.
- return [];
- }
- }, []);
+  const fetchOrganizationUsers = useCallback(async (): Promise<OrganizationMember[]> => {
+    try {
+      return await api.users.list();
+    } catch {
+      // UserManagement renders the list straight from this value, so an empty
+      // array keeps the page usable instead of leaving it on a stuck spinner.
+      return [];
+    }
+  }, []);
 
- const fetchOrganizationInvitations = useCallback(async (): Promise<OrganizationInvitation[]> => {
- try {
- return await api.invitations.list();
- } catch {
- return [];
- }
- }, []);
+  const fetchOrganizationInvitations = useCallback(async (): Promise<OrganizationInvitation[]> => {
+    try {
+      return await api.invitations.list();
+    } catch {
+      return [];
+    }
+  }, []);
 
- const inviteUser = useCallback(
- async (email: string, role: UserRole) => {
- try {
- const result = await api.invitations.create(email, role);
- // The invitation may be stored and still undelivered; the caller needs
- // the code to tell those two outcomes apart.
- return { error: null, code: result.code };
- } catch (e) {
- return { error: e instanceof Error ? e : new Error(String(e)) };
- }
- },
- [],
- );
+  const inviteUser = useCallback(async (email: string, role: UserRole) => {
+    try {
+      const result = await api.invitations.create(email, role);
+      // The invitation may be stored and still undelivered; the caller needs
+      // the code to tell those two outcomes apart.
+      return { error: null, code: result.code };
+    } catch (e) {
+      return { error: e instanceof Error ? e : new Error(String(e)) };
+    }
+  }, []);
 
- const deleteInvitation = useCallback(
- (invitationId: string) => guard(() => api.invitations.remove(invitationId)),
- [],
- );
+  const deleteInvitation = useCallback(
+    (invitationId: string) => guard(() => api.invitations.remove(invitationId)),
+    [],
+  );
 
- const updateUserRole = useCallback(
- (userId: string, role: UserRole) => guard(() => api.users.updateRole(userId, role)),
- [],
- );
+  const updateUserRole = useCallback(
+    (userId: string, role: UserRole) => guard(() => api.users.updateRole(userId, role)),
+    [],
+  );
 
- const removeUser = useCallback((userId: string) => guard(() => api.users.remove(userId)), []);
+  const removeUser = useCallback((userId: string) => guard(() => api.users.remove(userId)), []);
 
- const updateLabelFormat = useCallback(
- async (labelFormat: LabelFormatConfig) => {
- const result = await guard(() => api.auth.updateProfile({ labelFormat }));
- if (!result.error) {
- setProfile((prev) => (prev ? { ...prev, labelFormat } : prev));
- }
- return result;
- },
- [],
- );
+  const updateLabelFormat = useCallback(async (labelFormat: LabelFormatConfig) => {
+    const result = await guard(() => api.auth.updateProfile({ labelFormat }));
+    if (!result.error) {
+      setProfile((prev) => (prev ? { ...prev, labelFormat } : prev));
+    }
+    return result;
+  }, []);
 
- // Local copy: the browser cannot import server/lib/org-roles.ts. Keep this
- // in lockstep with canWriteOrgData there, including the odd-spelling cases.
- const canWrite =
- !currentOrgUser?.role ||
- currentOrgUser.role.trim().toLowerCase().replace(/[\s-]+/g, "_") !== "read_only";
- const isReadOnly = !canWrite;
- const isAdmin = currentOrgUser?.role === "admin" || currentOrgUser?.role === "master_admin";
- const isMasterAdmin = currentOrgUser?.role === "master_admin";
- const organizationName =
- typeof currentOrg?.name === "string" ? currentOrg.name : null;
- /**
-  * Captured once, when the provider mounts: an invitation link is always a
-  * full page load, so the query string is there to read. This used to be
-  * re-read on every render, and because reading also captures from the URL it
-  * quietly re-stored the id that acceptInvitation had just cleared — a spent
-  * token then survived in the tab and bounced the next person who signed in
-  * without a membership to the accept screen.
-  */
- const [pendingInvitationToken, setPendingInvitationToken] = useState<string | null>(
- readPendingInvitationToken,
- );
- // Only a signed-in user who holds an invitation token but has no membership
- // yet is mid-flow. Without the token check an ordinary org-less user would be
- // redirected to accept-invitation forever.
- const requiresInvitationCompletion =
- Boolean(user) && !currentOrgUser && pendingInvitationToken !== null;
+  // Local copy: the browser cannot import server/lib/org-roles.ts. Keep this
+  // in lockstep with canWriteOrgData there, including the odd-spelling cases.
+  const canWrite =
+    !currentOrgUser?.role ||
+    currentOrgUser.role
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, "_") !== "read_only";
+  const isReadOnly = !canWrite;
+  const isAdmin = currentOrgUser?.role === "admin" || currentOrgUser?.role === "master_admin";
+  const isMasterAdmin = currentOrgUser?.role === "master_admin";
+  const organizationName = typeof currentOrg?.name === "string" ? currentOrg.name : null;
+  /**
+   * Captured once, when the provider mounts: an invitation link is always a
+   * full page load, so the query string is there to read. This used to be
+   * re-read on every render, and because reading also captures from the URL it
+   * quietly re-stored the id that acceptInvitation had just cleared — a spent
+   * token then survived in the tab and bounced the next person who signed in
+   * without a membership to the accept screen.
+   */
+  const [pendingInvitationToken, setPendingInvitationToken] = useState<string | null>(
+    readPendingInvitationToken,
+  );
+  // Only a signed-in user who holds an invitation token but has no membership
+  // yet is mid-flow. Without the token check an ordinary org-less user would be
+  // redirected to accept-invitation forever.
+  const requiresInvitationCompletion = Boolean(user) && !currentOrgUser && pendingInvitationToken !== null;
 
- return (
- <AuthContext.Provider
- value={{
- user,
- session,
- profile,
-  currentOrg,
-  currentOrgUser,
-  isLoading,
-  sessionLoadFailed,
-  retrySession,
- signIn,
- signUp,
-  signOut,
-  updateProfile,
-  acceptInvitation,
-  createOrganization,
-  canWrite,
- isReadOnly,
- isAdmin,
- organizationName,
- updateProfileName,
- changePassword,
- requiresInvitationCompletion,
- pendingInvitationToken,
- isMasterAdmin,
- fetchOrganizationUsers,
- fetchOrganizationInvitations,
- inviteUser,
- deleteInvitation,
- updateUserRole,
- removeUser,
- updateLabelFormat,
- }}
- >
- {children}
- </AuthContext.Provider>
- );
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        session,
+        profile,
+        currentOrg,
+        currentOrgUser,
+        isLoading,
+        sessionLoadFailed,
+        retrySession,
+        signIn,
+        signUp,
+        signOut,
+        updateProfile,
+        acceptInvitation,
+        createOrganization,
+        canWrite,
+        isReadOnly,
+        isAdmin,
+        organizationName,
+        updateProfileName,
+        changePassword,
+        requiresInvitationCompletion,
+        pendingInvitationToken,
+        isMasterAdmin,
+        fetchOrganizationUsers,
+        fetchOrganizationInvitations,
+        inviteUser,
+        deleteInvitation,
+        updateUserRole,
+        removeUser,
+        updateLabelFormat,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
- const context = useContext(AuthContext);
- if (context === undefined) {
- throw new Error("useAuth must be used within an AuthProvider");
- }
- return context;
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
 }

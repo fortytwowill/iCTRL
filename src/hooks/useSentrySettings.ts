@@ -42,7 +42,11 @@ export function useUpdateSentrySettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.sentrySettings.all });
-      notifications.show({ title: i18n.t("misc.saved"), message: i18n.t("misc.sentrySettingsUpdated"), color: "green" });
+      notifications.show({
+        title: i18n.t("misc.saved"),
+        message: i18n.t("misc.sentrySettingsUpdated"),
+        color: "green",
+      });
     },
     onError: (e: unknown) => {
       notifications.show({ title: i18n.t("misc.error"), message: errorMessage(e), color: "red" });

@@ -34,9 +34,7 @@ const LOG = {
 } as unknown as TransactionLog;
 
 function renderDialog(log: TransactionLog = LOG) {
-  return render(
-    <TransactionLogEditDialog open log={log} onOpenChange={() => {}} projectLabel="Project" />,
-  );
+  return render(<TransactionLogEditDialog open log={log} onOpenChange={() => {}} projectLabel="Project" />);
 }
 
 describe("the transaction log edit dialog", () => {

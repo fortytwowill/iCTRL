@@ -248,68 +248,68 @@ describe("POST /api/invitations", () => {
     expect(sentTo).toEqual(["reissued@example.com"]);
   });
 
-describe("invitation link origin", () => {
-  // Uses the server and mocks set up by the enclosing describe.
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  function queueFreshInvite() {
-    selectQueue.push([{ role: "admin" }]);
-    selectQueue.push([]);
-    selectQueue.push([]);
-  }
-
-  it("uses APP_URL, never the caller's Host header", async () => {
-    vi.stubEnv("APP_URL", "https://app.example/");
-    queueFreshInvite();
-
-    const response = await fetch(new URL(`http://127.0.0.1:${port}/api/invitations`), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Host: "evil.attacker.tld",
-      },
-      body: JSON.stringify({ email: "fresh@example.com", role: "user" }),
+  describe("invitation link origin", () => {
+    // Uses the server and mocks set up by the enclosing describe.
+    afterEach(() => {
+      vi.unstubAllEnvs();
     });
 
-    expect(response.status).toBe(201);
-    expect(sentMessages[0]).toContain("https://app.example/accept-invitation");
-    expect(sentMessages[0]).not.toContain("evil.attacker.tld");
-  });
+    function queueFreshInvite() {
+      selectQueue.push([{ role: "admin" }]);
+      selectQueue.push([]);
+      selectQueue.push([]);
+    }
 
-  it("refuses to send mail in production without a configured origin", async () => {
-    vi.stubEnv("APP_URL", undefined);
-    vi.stubEnv("BETTER_AUTH_URL", undefined);
-    vi.stubEnv("NODE_ENV", "production");
-    queueFreshInvite();
+    it("uses APP_URL, never the caller's Host header", async () => {
+      vi.stubEnv("APP_URL", "https://app.example/");
+      queueFreshInvite();
 
-    const response = await fetch(new URL(`http://127.0.0.1:${port}/api/invitations`), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "fresh@example.com", role: "user" }),
+      const response = await fetch(new URL(`http://127.0.0.1:${port}/api/invitations`), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Host: "evil.attacker.tld",
+        },
+        body: JSON.stringify({ email: "fresh@example.com", role: "user" }),
+      });
+
+      expect(response.status).toBe(201);
+      expect(sentMessages[0]).toContain("https://app.example/accept-invitation");
+      expect(sentMessages[0]).not.toContain("evil.attacker.tld");
     });
 
-    expect(response.status).toBe(500);
-    expect(sentMessages).toHaveLength(0);
-  });
+    it("refuses to send mail in production without a configured origin", async () => {
+      vi.stubEnv("APP_URL", undefined);
+      vi.stubEnv("BETTER_AUTH_URL", undefined);
+      vi.stubEnv("NODE_ENV", "production");
+      queueFreshInvite();
 
-  it("uses BETTER_AUTH_URL when APP_URL is absent", async () => {
-    vi.stubEnv("APP_URL", undefined);
-    vi.stubEnv("BETTER_AUTH_URL", "https://api.example");
-    vi.stubEnv("NODE_ENV", "production");
-    queueFreshInvite();
+      const response = await fetch(new URL(`http://127.0.0.1:${port}/api/invitations`), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "fresh@example.com", role: "user" }),
+      });
 
-    const response = await fetch(new URL(`http://127.0.0.1:${port}/api/invitations`), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "fresh@example.com", role: "user" }),
+      expect(response.status).toBe(500);
+      expect(sentMessages).toHaveLength(0);
     });
 
-    expect(response.status).toBe(201);
-    expect(sentMessages[0]).toContain("https://api.example/accept-invitation");
+    it("uses BETTER_AUTH_URL when APP_URL is absent", async () => {
+      vi.stubEnv("APP_URL", undefined);
+      vi.stubEnv("BETTER_AUTH_URL", "https://api.example");
+      vi.stubEnv("NODE_ENV", "production");
+      queueFreshInvite();
+
+      const response = await fetch(new URL(`http://127.0.0.1:${port}/api/invitations`), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "fresh@example.com", role: "user" }),
+      });
+
+      expect(response.status).toBe(201);
+      expect(sentMessages[0]).toContain("https://api.example/accept-invitation");
+    });
   });
-});
 
   it("reports already pending when a concurrent request wins the insert race", async () => {
     selectQueue.push([{ role: "admin" }]);

@@ -38,8 +38,7 @@ export const appEn = {
     outOfStock: "Out of Stock",
     inStock: "In Stock",
     totalValue: "Total Value",
-    searchPlaceholder:
-      "Search by item code, vendor name/code, description, category, ABC, quantity...",
+    searchPlaceholder: "Search by item code, vendor name/code, description, category, ABC, quantity...",
     clearSearch: "Clear search",
     category: "Category",
     abc: "ABC",
@@ -103,8 +102,7 @@ export const appEn = {
     noneYet: "No locations yet. Add one to get started.",
     editFor: "Edit {{name}}",
     deleteFor: "Delete {{name}}",
-    deleteConfirm:
-      'Are you sure you want to delete "{{name}}"? This action cannot be undone.',
+    deleteConfirm: 'Are you sure you want to delete "{{name}}"? This action cannot be undone.',
   },
   scanner: {
     undo: "Undo",
@@ -114,12 +112,9 @@ export const appEn = {
     removedItem: "Removed {{code}}",
     outOfStockBang: "Item out of stock!",
     itemFound: "Item found: {{description}}",
-    codeNotFound:
-      "Code {{code}} not found in the registry. Please check if the item is registered.",
-    checkoutComplete_one:
-      "Checkout complete: {{items}} item, {{total}} total.",
-    checkoutComplete_other:
-      "Checkout complete: {{items}} items, {{total}} total.",
+    codeNotFound: "Code {{code}} not found in the registry. Please check if the item is registered.",
+    checkoutComplete_one: "Checkout complete: {{items}} item, {{total}} total.",
+    checkoutComplete_other: "Checkout complete: {{items}} items, {{total}} total.",
     returnQuantityGreaterZero: "Return quantity must be greater than zero.",
     returnComplete: "Inventory return complete!",
     allocatedOption: "{{name}} ({{quantity}} allocated)",
@@ -130,8 +125,7 @@ export const appEn = {
     readyToReturn: "Ready to return",
     returnSetup: "Return Setup",
     loadingAllocated: "Loading allocated projects...",
-    noActiveAllocations:
-      "No active allocations found for this item. It cannot be returned yet.",
+    noActiveAllocations: "No active allocations found for this item. It cannot be returned yet.",
     project: "Project",
     projectLower: "project",
     selectAllocation: "Select {{project}} allocation...",
@@ -270,15 +264,12 @@ export const appFr = {
     tableView: "Vue tableau",
     gridView: "Vue grille",
     showing: "Affichage de {{shown}} sur {{total}} articles",
-    selectedForBulk_one:
-      "{{count}} article sélectionné pour l'impression QR en masse",
-    selectedForBulk_other:
-      "{{count}} articles sélectionnés pour l'impression QR en masse",
+    selectedForBulk_one: "{{count}} article sélectionné pour l'impression QR en masse",
+    selectedForBulk_other: "{{count}} articles sélectionnés pour l'impression QR en masse",
     noItemsMatch: "Aucun article ne correspond à vos filtres",
     noItemsInInventory: "Aucun article dans l'inventaire",
     clearFilters: "Effacer les filtres",
-    scrollSideways:
-      "Faites défiler le tableau latéralement pour voir plus de colonnes",
+    scrollSideways: "Faites défiler le tableau latéralement pour voir plus de colonnes",
     selectVisible: "Sélectionner les articles visibles",
     colCode: "Code",
     colVendorCode: "Code fournisseur",
@@ -294,10 +285,8 @@ export const appFr = {
     optimalWithValue: "Optimal : {{value}}",
     itemsLabel: "articles",
     exportFailedTitle: "Échec de l'exportation",
-    exportFailedMessage:
-      "L'exportation de l'inventaire a échoué. Veuillez réessayer.",
-    qrStillRendering:
-      "Les QR codes sont encore en cours de génération. Veuillez réessayer.",
+    exportFailedMessage: "L'exportation de l'inventaire a échoué. Veuillez réessayer.",
+    qrStillRendering: "Les QR codes sont encore en cours de génération. Veuillez réessayer.",
     printQrCodesDoc: "Imprimer les QR codes",
     qrCode: "QR Code",
     printQrCode: "Imprimer le QR code",
@@ -325,8 +314,7 @@ export const appFr = {
     noneYet: "Aucun emplacement pour le moment. Ajoutez-en un pour commencer.",
     editFor: "Modifier {{name}}",
     deleteFor: "Supprimer {{name}}",
-    deleteConfirm:
-      'Voulez-vous vraiment supprimer "{{name}}" ? Cette action est irréversible.',
+    deleteConfirm: 'Voulez-vous vraiment supprimer "{{name}}" ? Cette action est irréversible.',
   },
   scanner: {
     undo: "Annuler",
@@ -336,14 +324,10 @@ export const appFr = {
     removedItem: "{{code}} retiré",
     outOfStockBang: "Article en rupture de stock !",
     itemFound: "Article trouvé : {{description}}",
-    codeNotFound:
-      "Code {{code}} introuvable dans le registre. Vérifiez si l'article est enregistré.",
-    checkoutComplete_one:
-      "Sortie terminée : {{items}} article, {{total}} au total.",
-    checkoutComplete_other:
-      "Sortie terminée : {{items}} articles, {{total}} au total.",
-    returnQuantityGreaterZero:
-      "La quantité retournée doit être supérieure à zéro.",
+    codeNotFound: "Code {{code}} introuvable dans le registre. Vérifiez si l'article est enregistré.",
+    checkoutComplete_one: "Sortie terminée : {{items}} article, {{total}} au total.",
+    checkoutComplete_other: "Sortie terminée : {{items}} articles, {{total}} au total.",
+    returnQuantityGreaterZero: "La quantité retournée doit être supérieure à zéro.",
     returnComplete: "Retour en inventaire terminé !",
     allocatedOption: "{{name}} ({{quantity}} alloués)",
     returnDetails: "Détails du retour",
@@ -402,8 +386,7 @@ export const appFr = {
     confirmNewPassword: "Confirmer le nouveau mot de passe",
     confirmYourNewPassword: "Confirmez votre nouveau mot de passe",
     updatePassword: "Mettre à jour le mot de passe",
-    passwordsDifferent:
-      "Le nouveau mot de passe doit être différent du mot de passe actuel.",
+    passwordsDifferent: "Le nouveau mot de passe doit être différent du mot de passe actuel.",
     passwordsDoNotMatch: "Les mots de passe ne correspondent pas.",
     profileUpdated: "Profil mis à jour avec succès.",
     passwordUpdated: "Mot de passe mis à jour avec succès.",

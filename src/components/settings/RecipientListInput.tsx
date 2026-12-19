@@ -104,7 +104,9 @@ export function RecipientListInput({
       )}
 
       {values.length === 0 ? (
-        <Text size="xs" c="dimmed">{t("configuration.recipients.noneAdded")}</Text>
+        <Text size="xs" c="dimmed">
+          {t("configuration.recipients.noneAdded")}
+        </Text>
       ) : (
         <Stack gap={4} role="list">
           {values.map((entry) => (
@@ -125,7 +127,11 @@ export function RecipientListInput({
           ))}
         </Stack>
       )}
-      {error && <Text size="sm" c="red">{error}</Text>}
+      {error && (
+        <Text size="sm" c="red">
+          {error}
+        </Text>
+      )}
     </Stack>
   );
 }

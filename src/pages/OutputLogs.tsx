@@ -2,7 +2,13 @@ import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowDownLeft, Undo2 } from "lucide-react";
 import { Badge, Select } from "@mantine/core";
-import { useTransactionLogs, useTransactionLogDateBounds, useCategories, useProjects, useProjectLabel } from "@/hooks/useInventory";
+import {
+  useTransactionLogs,
+  useTransactionLogDateBounds,
+  useCategories,
+  useProjects,
+  useProjectLabel,
+} from "@/hooks/useInventory";
 import { LogCard } from "@/components/transactions/LogCard";
 import { LogListPage } from "@/components/transactions/LogListPage";
 import { type LogPeriod } from "@/lib/logPeriod";
@@ -29,18 +35,21 @@ export default function OutputLogs() {
   // This screen selects by entry type alone, with no transaction_type filter,
   // which is why an outbound correction has its own entry type: a shared
   // 'adjustment' would have put upward corrections on the outgoing screen too.
-  const entryTypes = useMemo((): ('checkout' | 'return' | 'adjustment_out')[] => {
+  const entryTypes = useMemo((): ("checkout" | "return" | "adjustment_out")[] => {
     if (entryTypeFilter === "checkout") return ["checkout"];
     if (entryTypeFilter === "return") return ["return"];
     if (entryTypeFilter === "adjustment_out") return ["adjustment_out"];
     return ["checkout", "return", "adjustment_out"];
   }, [entryTypeFilter]);
 
-  const nonDateFilters = useMemo(() => ({
-    entryTypes,
-    category: category && category !== "all" ? category : undefined,
-    projectId: projectId && projectId !== "all" ? projectId : undefined,
-  }), [entryTypes, category, projectId]);
+  const nonDateFilters = useMemo(
+    () => ({
+      entryTypes,
+      category: category && category !== "all" ? category : undefined,
+      projectId: projectId && projectId !== "all" ? projectId : undefined,
+    }),
+    [entryTypes, category, projectId],
+  );
 
   const logsQuery = useTransactionLogs({ ...nonDateFilters, period });
   const boundsQuery = useTransactionLogDateBounds(nonDateFilters);
@@ -72,16 +81,22 @@ export default function OutputLogs() {
 
           <Select
             value={category || "all"}
-            onChange={(value) => setCategory(value === "all" ? "" : (value || ""))}
-            data={[{ value: "all", label: t("logs.allCategories") }, ...(categories?.map((cat) => ({ value: cat.name, label: cat.name })) || [])]}
+            onChange={(value) => setCategory(value === "all" ? "" : value || "")}
+            data={[
+              { value: "all", label: t("logs.allCategories") },
+              ...(categories?.map((cat) => ({ value: cat.name, label: cat.name })) || []),
+            ]}
             placeholder={t("logs.allCategories")}
             allowDeselect={false}
           />
 
           <Select
             value={projectId || "all"}
-            onChange={(value) => setProjectId(value === "all" ? "" : (value || ""))}
-            data={[{ value: "all", label: t("logs.allProjects", { label: projectLabel || t("logs.projects") }) }, ...(projects?.map((proj) => ({ value: proj.project_id, label: proj.project_name })) || [])]}
+            onChange={(value) => setProjectId(value === "all" ? "" : value || "")}
+            data={[
+              { value: "all", label: t("logs.allProjects", { label: projectLabel || t("logs.projects") }) },
+              ...(projects?.map((proj) => ({ value: proj.project_id, label: proj.project_name })) || []),
+            ]}
             placeholder={t("logs.allProjects", { label: projectLabel || t("logs.projects") })}
             allowDeselect={false}
           />

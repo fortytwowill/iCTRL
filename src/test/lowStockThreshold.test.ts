@@ -60,9 +60,7 @@ describe("low-stock thresholds", () => {
     // value is absent rather than 0, which is the case the fallback is for.
     const partial = { B: 15, C: 20 } as unknown as ABCThresholds;
 
-    expect(getLowStockThreshold(makeItem({ abc_curve: "A" }), partial)).toBe(
-      DEFAULT_ABC_THRESHOLDS.A,
-    );
+    expect(getLowStockThreshold(makeItem({ abc_curve: "A" }), partial)).toBe(DEFAULT_ABC_THRESHOLDS.A);
   });
 
   it("reads an ordinary configured threshold unchanged", () => {

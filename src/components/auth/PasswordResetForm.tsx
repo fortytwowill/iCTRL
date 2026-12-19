@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { passwordPolicyBreach } from "@/lib/passwordPolicy";
-import { Alert, Button, PasswordInput, Stack, Text } from '@mantine/core';
-import { useForm } from '@mantine/form';
-import { PasswordRules } from '@/components/auth/PasswordRules';
-import { authClient } from '@/lib/authClient';
+import { Alert, Button, PasswordInput, Stack, Text } from "@mantine/core";
+import { useForm } from "@mantine/form";
+import { PasswordRules } from "@/components/auth/PasswordRules";
+import { authClient } from "@/lib/authClient";
 
 /** Mirrors the floor the sign-in and sign-up forms already enforce. */
 
@@ -29,14 +29,13 @@ export function PasswordResetForm({ token, onComplete }: PasswordResetFormProps)
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm({
-    initialValues: { newPassword: '', confirmPassword: '' },
+    initialValues: { newPassword: "", confirmPassword: "" },
     validate: {
-      newPassword: (value) =>
-        passwordPolicyBreach(value),
+      newPassword: (value) => passwordPolicyBreach(value),
       // Typing a new password blind is the one place a typo locks the account
       // out of the very credential that was being repaired.
       confirmPassword: (value, values) =>
-        value === values.newPassword ? null : t('auth.passwordsDontMatch'),
+        value === values.newPassword ? null : t("auth.passwordsDontMatch"),
     },
   });
 
@@ -49,12 +48,12 @@ export function PasswordResetForm({ token, onComplete }: PasswordResetFormProps)
         token,
       });
       if (res.error) {
-        setError(res.error.message || t('auth.resetFailed'));
+        setError(res.error.message || t("auth.resetFailed"));
         return;
       }
       onComplete();
     } catch (e) {
-      const message = e instanceof Error ? e.message : t('auth.unexpectedError');
+      const message = e instanceof Error ? e.message : t("auth.unexpectedError");
       setError(message);
     } finally {
       setIsSubmitting(false);
@@ -68,14 +67,14 @@ export function PasswordResetForm({ token, onComplete }: PasswordResetFormProps)
         <PasswordInput
           label={t("auth.newPasswordLabel")}
           placeholder={t("auth.newPasswordPlaceholder")}
-          {...form.getInputProps('newPassword')}
+          {...form.getInputProps("newPassword")}
           description={<PasswordRules value={form.values.newPassword} />}
           inputWrapperOrder={["label", "input", "description", "error"]}
         />
         <PasswordInput
           label={t("auth.confirmPasswordLabel")}
           placeholder={t("auth.confirmPasswordPlaceholder")}
-          {...form.getInputProps('confirmPassword')}
+          {...form.getInputProps("confirmPassword")}
         />
         <Button type="submit" loading={isSubmitting}>
           {t("auth.resetTitle")}

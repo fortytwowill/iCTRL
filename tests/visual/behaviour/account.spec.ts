@@ -62,10 +62,7 @@ test("inviting with the default role no longer 400s", async ({ page }) => {
   );
   expect(created?.role).toBe("read_only");
 
-  expect(
-    JSON.stringify(drain(problems)),
-    "the invitation still answers 400",
-  ).not.toContain("400");
+  expect(JSON.stringify(drain(problems)), "the invitation still answers 400").not.toContain("400");
 });
 
 test("the return allocation no longer reports the pre-return balance", async ({ page }) => {
@@ -76,7 +73,10 @@ test("the return allocation no longer reports the pre-return balance", async ({ 
 
   // 80 of FST-0041 are outstanding from the seed's checkout batch.
   await gotoApp(page, "/scanner");
-  await page.getByRole("button", { name: /Return/i }).first().click();
+  await page
+    .getByRole("button", { name: /Return/i })
+    .first()
+    .click();
 
   const returned = await page.evaluate(async (project) => {
     const response = await fetch("/api/inventory/return", {

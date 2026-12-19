@@ -1,7 +1,7 @@
-import 'dotenv/config';
-import { asc } from 'drizzle-orm';
-import { db } from '../server/db/index.js';
-import { categories, organization } from '../server/db/schema.js';
+import "dotenv/config";
+import { asc } from "drizzle-orm";
+import { db } from "../server/db/index.js";
+import { categories, organization } from "../server/db/schema.js";
 
 /**
  * Seeds the category list a development database needs.
@@ -15,14 +15,7 @@ import { categories, organization } from '../server/db/schema.js';
  * the earliest organisation once there is more than one, and picking wrong
  * would leave the account being used with an empty filter. Safe to re-run.
  */
-const CATEGORY_NAMES = [
-  'Adapters',
-  'Cables',
-  'Consumables',
-  'Docks',
-  'Peripherals',
-  'Storage',
-];
+const CATEGORY_NAMES = ["Adapters", "Cables", "Consumables", "Docks", "Peripherals", "Storage"];
 
 const orgs = await db
   .select({ id: organization.id, name: organization.name })
@@ -30,9 +23,7 @@ const orgs = await db
   .orderBy(asc(organization.createdAt));
 
 if (orgs.length === 0) {
-  console.error(
-    'No organisation found. Create one via POST /api/auth/organization/create, then re-run.',
-  );
+  console.error("No organisation found. Create one via POST /api/auth/organization/create, then re-run.");
   process.exit(1);
 }
 
@@ -51,7 +42,7 @@ for (const org of orgs) {
 
   console.log(
     `Seeded ${inserted.length} of ${CATEGORY_NAMES.length} categories into "${org.name}"` +
-      (inserted.length < CATEGORY_NAMES.length ? ' (the rest already existed)' : ''),
+      (inserted.length < CATEGORY_NAMES.length ? " (the rest already existed)" : ""),
   );
 }
 process.exit(0);

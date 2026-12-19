@@ -41,7 +41,9 @@
 /* Row and card hover feedback. Inline styles cannot express :hover, which is
    why the Tailwind `hover:` variants had no replacement during conversion. */
 .hoverCard {
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
 }
 
 .hoverCard:hover {

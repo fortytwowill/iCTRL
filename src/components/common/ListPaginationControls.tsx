@@ -28,15 +28,13 @@ interface PageNavigationProps {
 
 interface ListPaginationControlsProps extends PageSizeSelectorProps, PageNavigationProps {}
 
-export function PageSizeSelector({
-  pageSize,
-  onPageSizeChange,
-  justify,
-}: PageSizeSelectorProps) {
+export function PageSizeSelector({ pageSize, onPageSizeChange, justify }: PageSizeSelectorProps) {
   const { t } = useTranslation();
   return (
     <Group gap="xs" justify={justify}>
-      <Text size="sm" c="dimmed">{t("misc.rowsPerPage")}</Text>
+      <Text size="sm" c="dimmed">
+        {t("misc.rowsPerPage")}
+      </Text>
       <Select
         aria-label={t("misc.rowsPerPage")}
         value={String(pageSize)}
@@ -69,9 +67,20 @@ export function PageNavigation({
   const end = totalItems === 0 ? 0 : Math.min(page * pageSize, totalItems);
 
   return (
-    <div className={className} style={{ display: "flex", flexDirection: "column", gap: "var(--mantine-spacing-sm)", alignItems: "flex-start" }}>
+    <div
+      className={className}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--mantine-spacing-sm)",
+        alignItems: "flex-start",
+      }}
+    >
       <style>{`@media (min-width: 640px) { .page-nav-responsive { flex-direction: row !important; align-items: center !important; justify-content: space-between !important; } }`}</style>
-      <div className="page-nav-responsive" style={{ display: "flex", flexDirection: "column", gap: "var(--mantine-spacing-sm)", width: "100%" }}>
+      <div
+        className="page-nav-responsive"
+        style={{ display: "flex", flexDirection: "column", gap: "var(--mantine-spacing-sm)", width: "100%" }}
+      >
         <Text size="sm" c="dimmed">
           {t("misc.showingRange", { start, end, total: totalItems, itemLabel: itemLabel ?? t("misc.items") })}
         </Text>
@@ -115,7 +124,10 @@ export function ListPaginationControls({
   className,
 }: ListPaginationControlsProps) {
   return (
-    <div className={className} style={{ display: "flex", flexDirection: "column", gap: "var(--mantine-spacing-sm)" }}>
+    <div
+      className={className}
+      style={{ display: "flex", flexDirection: "column", gap: "var(--mantine-spacing-sm)" }}
+    >
       <PageSizeSelector pageSize={pageSize} onPageSizeChange={onPageSizeChange} />
       <PageNavigation
         totalItems={totalItems}

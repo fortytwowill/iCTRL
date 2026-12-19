@@ -5,10 +5,7 @@ export interface AIChatMessage {
 
 export type AIStreamResult = { ok: true } | { ok: false; error: string };
 
-type StreamEvent =
-  | { type: "delta"; text: string }
-  | { type: "done" }
-  | { type: "error"; message: string };
+type StreamEvent = { type: "delta"; text: string } | { type: "done" } | { type: "error"; message: string };
 
 /** One NDJSON line from POST /api/ai/chat; anything else is ignored. */
 function parseEvent(line: string): StreamEvent | null {

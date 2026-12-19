@@ -25,7 +25,9 @@ export default function LegalTerms() {
         <p>{t("legal.terms5Body2")}</p>
         <h2>{t("legal.terms6Title")}</h2>
         <p>{t("legal.terms6Body1")}</p>
-        <p>{t("legal.terms6Body2")} {t("legal.terms6Body2b")}</p>
+        <p>
+          {t("legal.terms6Body2")} {t("legal.terms6Body2b")}
+        </p>
         <p>{t("legal.terms6Body3")}</p>
         <h2>{t("legal.terms7Title")}</h2>
         <p>{t("legal.terms7Body")}</p>

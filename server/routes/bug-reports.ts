@@ -37,10 +37,26 @@ const screenshotUpload = multer({
 
 /** Identify an image by magic bytes; the multipart mimetype header is client-supplied and never trusted. */
 function sniffScreenshotMime(buf: Buffer): string | null {
-  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 && buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a) return "image/png";
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  )
+    return "image/png";
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
-  if (buf.length >= 6 && (buf.toString("ascii", 0, 6) === "GIF87a" || buf.toString("ascii", 0, 6) === "GIF89a")) return "image/gif";
-  if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  if (
+    buf.length >= 6 &&
+    (buf.toString("ascii", 0, 6) === "GIF87a" || buf.toString("ascii", 0, 6) === "GIF89a")
+  )
+    return "image/gif";
+  if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP")
+    return "image/webp";
   return null;
 }
 
@@ -76,9 +92,10 @@ router.post("/", requireAuth, parseScreenshot, async (req: AuthRequest, res) => 
 
     const trimmedDescription = description.trim().slice(0, MAX_DESCRIPTION_LENGTH);
     const trimmedTitle = typeof title === "string" ? title.trim() : "";
-    const resolvedTitle = (
-      trimmedTitle || trimmedDescription.slice(0, DERIVED_TITLE_LENGTH)
-    ).slice(0, MAX_TITLE_LENGTH);
+    const resolvedTitle = (trimmedTitle || trimmedDescription.slice(0, DERIVED_TITLE_LENGTH)).slice(
+      0,
+      MAX_TITLE_LENGTH,
+    );
 
     let screenshotMime: string | null = null;
     let screenshotData: string | null = null;
@@ -101,9 +118,7 @@ router.post("/", requireAuth, parseScreenshot, async (req: AuthRequest, res) => 
       title: resolvedTitle,
       description: trimmedDescription,
       pageUrl:
-        typeof pageUrl === "string" && pageUrl.trim()
-          ? pageUrl.trim().slice(0, MAX_PAGE_URL_LENGTH)
-          : null,
+        typeof pageUrl === "string" && pageUrl.trim() ? pageUrl.trim().slice(0, MAX_PAGE_URL_LENGTH) : null,
       screenshotMime,
       screenshotData,
       screenshotSize,
@@ -120,9 +135,7 @@ router.post("/", requireAuth, parseScreenshot, async (req: AuthRequest, res) => 
     // base64 data length instead of 0.
     const created = req.file
       ? await db.transaction(async (tx) => {
-          await tx.execute(
-            sql`select pg_advisory_xact_lock(hashtext(${req.userId!}))`,
-          );
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${req.userId!}))`);
           const [{ total }] = await tx
             .select({
               total: sql<number>`coalesce(sum(coalesce(${bugReports.screenshotSize}, length(${bugReports.screenshotData}) * 3 / 4)), 0)`,
@@ -132,10 +145,7 @@ router.post("/", requireAuth, parseScreenshot, async (req: AuthRequest, res) => 
           if (Number(total) + screenshotSize! > MAX_SCREENSHOT_BYTES_PER_USER) {
             return null;
           }
-          const [row] = await tx
-            .insert(bugReports)
-            .values(reportValues)
-            .returning(returning);
+          const [row] = await tx.insert(bugReports).values(reportValues).returning(returning);
           return row;
         })
       : (await db.insert(bugReports).values(reportValues).returning(returning))[0];

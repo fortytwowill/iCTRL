@@ -86,10 +86,12 @@ export function SmsSettingsCard() {
     });
   };
 
-  const edit = <T,>(set: (value: T) => void) => (value: T) => {
-    set(value);
-    setTouched(true);
-  };
+  const edit =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      setTouched(true);
+    };
 
   return (
     <Card withBorder>
@@ -121,9 +123,7 @@ export function SmsSettingsCard() {
         <PasswordInput
           label={t("configuration.sms.authToken")}
           description={
-            hasStoredToken
-              ? t("configuration.sms.tokenSaved")
-              : t("configuration.sms.tokenShownInConsole")
+            hasStoredToken ? t("configuration.sms.tokenSaved") : t("configuration.sms.tokenShownInConsole")
           }
           placeholder={hasStoredToken ? "••••••••••••••••" : undefined}
           value={authToken}

@@ -43,9 +43,15 @@ function ScannerContainer({
   const onScanRef = useRef(onScan);
   const onErrorRef = useRef(onError);
   const onStartedRef = useRef(onStarted);
-  useEffect(() => { onScanRef.current = onScan; }, [onScan]);
-  useEffect(() => { onErrorRef.current = onError; }, [onError]);
-  useEffect(() => { onStartedRef.current = onStarted; }, [onStarted]);
+  useEffect(() => {
+    onScanRef.current = onScan;
+  }, [onScan]);
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
+  useEffect(() => {
+    onStartedRef.current = onStarted;
+  }, [onStarted]);
 
   useEffect(() => {
     let alive = true;
@@ -143,16 +149,37 @@ function ScannerContainer({
       <div id={targetIdRef.current} style={{ position: "absolute", inset: 0 }} />
 
       {!isScanning && (
-        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "var(--mantine-color-gray-light-hover)" }}>
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "var(--mantine-color-gray-light-hover)",
+          }}
+        >
           <div style={{ textAlign: "center" }}>
             <Camera size={48} style={{ margin: "0 auto 8px", color: "var(--mantine-color-dimmed)" }} />
-            <Text size="sm" c="dimmed">{translate("scanner.startingCamera")}</Text>
+            <Text size="sm" c="dimmed">
+              {translate("scanner.startingCamera")}
+            </Text>
           </div>
         </div>
       )}
 
       {isScanning && (
-        <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 4, background: "linear-gradient(to right, transparent, var(--mantine-color-blue-filled), transparent)" }} />
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 4,
+            background:
+              "linear-gradient(to right, transparent, var(--mantine-color-blue-filled), transparent)",
+          }}
+        />
       )}
     </div>
   );
@@ -181,18 +208,17 @@ export function BarcodeScanner({
     if (!manualCode.trim() || !items) return [];
 
     const searchTerms = manualCode.toLowerCase().trim().split(/\s+/);
-    
+
     return items
       .filter((item) => {
         const itemCodeMatch = item.item_code.toLowerCase();
         const vendorCodeMatch = (item.vendor_code || "").toLowerCase();
         const descriptionMatch = (item.description || "").toLowerCase();
-        
+
         // Return true if ALL search terms find a match in at least one field
-        return searchTerms.every(term => 
-          itemCodeMatch.includes(term) || 
-          vendorCodeMatch.includes(term) || 
-          descriptionMatch.includes(term)
+        return searchTerms.every(
+          (term) =>
+            itemCodeMatch.includes(term) || vendorCodeMatch.includes(term) || descriptionMatch.includes(term),
         );
       })
       .slice(0, isMobile ? 3 : 5); // Slice down the list size to not drown the UI
@@ -253,11 +279,31 @@ export function BarcodeScanner({
             minHeight: 280,
           }}
         >
-          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "var(--mantine-color-gray-light-hover)" }}>
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "var(--mantine-color-gray-light-hover)",
+            }}
+          >
             <div style={{ textAlign: "center", padding: 16 }}>
-              <CameraOff size={48} style={{ margin: "0 auto 8px", color: "var(--mantine-color-red-filled)" }} />
-              <Text size="sm" c="red">{scannerError}</Text>
-              <Button variant="default" size="compact-sm" onClick={activateManual} mt="md" className={surfaces.touchTarget}>
+              <CameraOff
+                size={48}
+                style={{ margin: "0 auto 8px", color: "var(--mantine-color-red-filled)" }}
+              />
+              <Text size="sm" c="red">
+                {scannerError}
+              </Text>
+              <Button
+                variant="default"
+                size="compact-sm"
+                onClick={activateManual}
+                mt="md"
+                className={surfaces.touchTarget}
+              >
                 {t("scanner.useManualEntry")}
               </Button>
             </div>
@@ -300,12 +346,35 @@ export function BarcodeScanner({
                     <div style={{ fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
                       <span>{item.item_code}</span>
                       {item.vendor_code && (
-                        <span style={{ borderRadius: "var(--mantine-radius-sm)", backgroundColor: "var(--mantine-color-gray-light)", padding: "2px 6px", fontSize: 10, fontWeight: 500, color: "var(--mantine-color-dimmed)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 120 }}>
+                        <span
+                          style={{
+                            borderRadius: "var(--mantine-radius-sm)",
+                            backgroundColor: "var(--mantine-color-gray-light)",
+                            padding: "2px 6px",
+                            fontSize: 10,
+                            fontWeight: 500,
+                            color: "var(--mantine-color-dimmed)",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                            maxWidth: 120,
+                          }}
+                        >
                           {item.vendor_code}
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 12, color: "var(--mantine-color-dimmed)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: "var(--mantine-color-dimmed)",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {item.description}
+                    </div>
                   </Combobox.Option>
                 ))}
                 {filteredItems.length === 0 && <Combobox.Empty>{t("scanner.noItemsFound")}</Combobox.Empty>}
@@ -319,11 +388,23 @@ export function BarcodeScanner({
       )}
 
       <Group gap="xs">
-        <Button variant={useCamera ? "filled" : "default"} size="compact-sm" onClick={activateCamera} className={surfaces.touchTarget} style={{ flex: 1 }}>
+        <Button
+          variant={useCamera ? "filled" : "default"}
+          size="compact-sm"
+          onClick={activateCamera}
+          className={surfaces.touchTarget}
+          style={{ flex: 1 }}
+        >
           <Camera size={16} style={{ marginRight: 8 }} />
           {t("scanner.camera")}
         </Button>
-        <Button variant={!useCamera ? "filled" : "default"} size="compact-sm" onClick={activateManual} className={surfaces.touchTarget} style={{ flex: 1 }}>
+        <Button
+          variant={!useCamera ? "filled" : "default"}
+          size="compact-sm"
+          onClick={activateManual}
+          className={surfaces.touchTarget}
+          style={{ flex: 1 }}
+        >
           <Keyboard size={16} style={{ marginRight: 8 }} />
           {t("scanner.manual")}
         </Button>

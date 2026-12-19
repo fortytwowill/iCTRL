@@ -20,7 +20,9 @@ test("simultaneous creates of one item code answer one 201 and 409 for the rest"
         body: JSON.stringify({ item_code: "RACE-0001", description: "Race probe", amount: 5 }),
       }).then((response) => response.status);
     const statuses = await Promise.all(Array.from({ length: 6 }, create));
-    const item = await fetch("/api/inventory/items/RACE-0001", { credentials: "include" }).then((r) => r.json());
+    const item = await fetch("/api/inventory/items/RACE-0001", { credentials: "include" }).then((r) =>
+      r.json(),
+    );
     return { statuses, amount: item.amount as number };
   });
 
@@ -61,7 +63,9 @@ test("duplicate category and location names answer 409, never 500", async ({ pag
   drain(problems);
 });
 
-test("a checkout moved after its units came back is refused, so they cannot be returned twice", async ({ page }) => {
+test("a checkout moved after its units came back is refused, so they cannot be returned twice", async ({
+  page,
+}) => {
   const problems = watch(page);
   await bootstrapAccount(page, "move-guard");
 
@@ -80,7 +84,11 @@ test("a checkout moved after its units came back is refused, so they cannot be r
       .project_id as string;
     const b = (await send("POST", "/api/projects", { project_name: "Move Probe B" }).then((r) => r.json()))
       .project_id as string;
-    await send("POST", "/api/inventory/items", { item_code: "MOVE-0001", description: "Move probe", amount: 10 });
+    await send("POST", "/api/inventory/items", {
+      item_code: "MOVE-0001",
+      description: "Move probe",
+      amount: 10,
+    });
     await send("POST", "/api/inventory/checkout-batch", {
       project_id: a,
       items: [{ item_code: "MOVE-0001", quantity: 5 }],

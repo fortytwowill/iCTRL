@@ -16,7 +16,11 @@ const lv = (amount: number, optimalInventory = 100, abcCurve = "C"): StockLevels
   abcCurve,
 });
 
-const change = (before: StockLevels | null, after: StockLevels | null, extra: Partial<StockChange> = {}): StockChange => ({
+const change = (
+  before: StockLevels | null,
+  after: StockLevels | null,
+  extra: Partial<StockChange> = {},
+): StockChange => ({
   itemCode: "X-1",
   description: "Widget",
   before,
@@ -76,10 +80,7 @@ describe("alertLines", () => {
   });
 
   it("cuts a long description between code points, never inside an emoji", () => {
-    const [l] = alertLines(
-      change(null, lv(1), { description: "🧰".repeat(100) }),
-      DEFAULT_ABC_THRESHOLDS,
-    );
+    const [l] = alertLines(change(null, lv(1), { description: "🧰".repeat(100) }), DEFAULT_ABC_THRESHOLDS);
     expect(l.line).toBe(`Item added: X-1 ${"🧰".repeat(77)}... (1 on hand)`);
   });
 });

@@ -72,8 +72,7 @@ vi.mock("../db/index.js", () => ({
             itemUpdates.push(values);
             return {
               where: () => ({
-                then: (resolve: (v: unknown) => void) =>
-                  Promise.resolve().then(() => resolve(undefined)),
+                then: (resolve: (v: unknown) => void) => Promise.resolve().then(() => resolve(undefined)),
               }),
             };
           },
@@ -82,8 +81,7 @@ vi.mock("../db/index.js", () => ({
           values: (values: Record<string, unknown>) => {
             insertedLogs.push(values);
             return {
-              then: (resolve: (v: unknown) => void) =>
-                Promise.resolve().then(() => resolve(undefined)),
+              then: (resolve: (v: unknown) => void) => Promise.resolve().then(() => resolve(undefined)),
             };
           },
         }),

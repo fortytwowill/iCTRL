@@ -87,9 +87,7 @@ test("a removed member loses every org-scoped read", async ({ browser }) => {
   const after = await probeAll(memberPage, ORG_SCOPED_READS);
   for (const probe of after) {
     expect(probe.status, `${probe.path} still answers a removed member`).toBe(403);
-    expect(probe.body, `${probe.path} leaked data to a removed member`).not.toContain(
-      "@example.invalid",
-    );
+    expect(probe.body, `${probe.path} leaked data to a removed member`).not.toContain("@example.invalid");
   }
 
   // And the shell no longer names the organisation they were removed from,
@@ -154,9 +152,7 @@ test("no path spelling walks past the auth surface guard", async ({ page }) => {
 
   for (const probe of probes) {
     expect(probe.status, probe.path).toBe(404);
-    expect(probe.body, `${probe.path} returned a member directory`).not.toContain(
-      "@example.invalid",
-    );
+    expect(probe.body, `${probe.path} returned a member directory`).not.toContain("@example.invalid");
   }
 
   drain(problems);

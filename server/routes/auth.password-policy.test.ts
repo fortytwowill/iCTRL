@@ -51,86 +51,83 @@ async function startServer() {
   return { server, port: (server.address() as AddressInfo).port };
 }
 
-describe.each(["/change-password", "/reset-password"])(
-  "POST /api/auth%s password policy",
-  (path) => {
-    let server: Server | undefined;
-    let port = 0;
+describe.each(["/change-password", "/reset-password"])("POST /api/auth%s password policy", (path) => {
+  let server: Server | undefined;
+  let port = 0;
 
-    async function post(body: unknown) {
-      return fetch(`http://127.0.0.1:${port}/api/auth${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+  async function post(body: unknown) {
+    return fetch(`http://127.0.0.1:${port}/api/auth${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  beforeEach(async () => {
+    vi.resetModules();
+    downstream.length = 0;
+    ({ server, port } = await startServer());
+  });
+
+  afterEach(async () => {
+    if (server) {
+      await new Promise<void>((resolve) => server!.close(() => resolve()));
+      server = undefined;
     }
+  });
 
-    beforeEach(async () => {
-      vi.resetModules();
-      downstream.length = 0;
-      ({ server, port } = await startServer());
+  // "alllowercase1" is 13 characters and passes Better Auth's own minimum.
+  it.each([
+    ["alllowercase1", "no uppercase letter"],
+    ["ALLUPPERCASE1", "no lowercase letter"],
+    ["NoDigitsHere", "no number"],
+    ["Sh0rtPwd", "fewer than ten characters"],
+    ["", "empty"],
+  ])("refuses %j (%s) before Better Auth sees it", async (newPassword) => {
+    const response = await post({ currentPassword: "Old-Password-1", newPassword });
+
+    expect(response.status).toBe(400);
+    expect(downstream).toHaveLength(0);
+    const body = (await response.json()) as { message?: string };
+    expect(body.message).toBeTruthy();
+  });
+
+  it("refuses a body with no new password at all", async () => {
+    const response = await post({ currentPassword: "Old-Password-1" });
+
+    expect(response.status).toBe(400);
+    expect(downstream).toHaveLength(0);
+  });
+
+  it("names the broken rule in the refusal", async () => {
+    const short = await post({ currentPassword: "Old-Password-1", newPassword: "Sh0rtPwd" });
+    const classes = await post({ currentPassword: "Old-Password-1", newPassword: "alllowercase1" });
+
+    expect((await short.json()).message).toMatch(/10 characters/);
+    expect((await classes.json()).message).toMatch(/uppercase/);
+  });
+
+  it("passes a compliant password on with the body intact", async () => {
+    const response = await post({
+      currentPassword: "Old-Password-1",
+      newPassword: "Str0ngPassword",
+      revokeOtherSessions: true,
     });
 
-    afterEach(async () => {
-      if (server) {
-        await new Promise<void>((resolve) => server!.close(() => resolve()));
-        server = undefined;
-      }
-    });
-
-    // "alllowercase1" is 13 characters and passes Better Auth's own minimum.
-    it.each([
-      ["alllowercase1", "no uppercase letter"],
-      ["ALLUPPERCASE1", "no lowercase letter"],
-      ["NoDigitsHere", "no number"],
-      ["Sh0rtPwd", "fewer than ten characters"],
-      ["", "empty"],
-    ])("refuses %j (%s) before Better Auth sees it", async (newPassword) => {
-      const response = await post({ currentPassword: "Old-Password-1", newPassword });
-
-      expect(response.status).toBe(400);
-      expect(downstream).toHaveLength(0);
-      const body = (await response.json()) as { message?: string };
-      expect(body.message).toBeTruthy();
-    });
-
-    it("refuses a body with no new password at all", async () => {
-      const response = await post({ currentPassword: "Old-Password-1" });
-
-      expect(response.status).toBe(400);
-      expect(downstream).toHaveLength(0);
-    });
-
-    it("names the broken rule in the refusal", async () => {
-      const short = await post({ currentPassword: "Old-Password-1", newPassword: "Sh0rtPwd" });
-      const classes = await post({ currentPassword: "Old-Password-1", newPassword: "alllowercase1" });
-
-      expect((await short.json()).message).toMatch(/10 characters/);
-      expect((await classes.json()).message).toMatch(/uppercase/);
-    });
-
-    it("passes a compliant password on with the body intact", async () => {
-      const response = await post({
-        currentPassword: "Old-Password-1",
-        newPassword: "Str0ngPassword",
-        revokeOtherSessions: true,
-      });
-
-      expect(response.status).toBe(200);
-      // The whole body has to arrive, not just the field the guard read: Better
-      // Auth needs currentPassword to authorise the change at all.
-      expect(downstream).toEqual([
-        {
-          body: {
-            currentPassword: "Old-Password-1",
-            newPassword: "Str0ngPassword",
-            revokeOtherSessions: true,
-          },
+    expect(response.status).toBe(200);
+    // The whole body has to arrive, not just the field the guard read: Better
+    // Auth needs currentPassword to authorise the change at all.
+    expect(downstream).toEqual([
+      {
+        body: {
+          currentPassword: "Old-Password-1",
+          newPassword: "Str0ngPassword",
+          revokeOtherSessions: true,
         },
-      ]);
-    });
-  },
-);
+      },
+    ]);
+  });
+});
 
 describe("POST /api/auth/change-password session revocation", () => {
   let server: Server | undefined;
@@ -199,8 +196,6 @@ describe("the rest of the Better Auth surface", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(downstream).toEqual([
-      { body: { email: "user@example.com", password: "whatever" } },
-    ]);
+    expect(downstream).toEqual([{ body: { email: "user@example.com", password: "whatever" } }]);
   });
 });

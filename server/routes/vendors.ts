@@ -72,8 +72,7 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
       updates.name = req.body.name.trim();
     }
     if (req.body && "contact_info" in req.body) {
-      updates.contactInfo =
-        typeof req.body.contact_info === "string" ? req.body.contact_info : null;
+      updates.contactInfo = typeof req.body.contact_info === "string" ? req.body.contact_info : null;
     }
 
     if (Object.keys(updates).length === 0) {
@@ -84,12 +83,7 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
     const [updated] = await db
       .update(vendors)
       .set(updates)
-      .where(
-        and(
-          eq(vendors.id, String(req.params.id)),
-          eq(vendors.organizationId, req.organizationId!),
-        ),
-      )
+      .where(and(eq(vendors.id, String(req.params.id)), eq(vendors.organizationId, req.organizationId!)))
       .returning(vendorColumns);
 
     if (!updated) {
@@ -130,12 +124,7 @@ router.delete("/:id", async (req: AuthRequest, res: Response) => {
     const blocking = await db
       .select({ itemCode: items.itemCode })
       .from(items)
-      .where(
-        and(
-          eq(items.organizationId, req.organizationId!),
-          eq(items.vendorId, vendorId),
-        ),
-      )
+      .where(and(eq(items.organizationId, req.organizationId!), eq(items.vendorId, vendorId)))
       .limit(REPORTED_BLOCKING_ITEMS + 1);
 
     if (blocking.length > 0) {
@@ -155,12 +144,7 @@ router.delete("/:id", async (req: AuthRequest, res: Response) => {
 
     const [deleted] = await db
       .delete(vendors)
-      .where(
-        and(
-          eq(vendors.id, vendorId),
-          eq(vendors.organizationId, req.organizationId!),
-        ),
-      )
+      .where(and(eq(vendors.id, vendorId), eq(vendors.organizationId, req.organizationId!)))
       .returning({ id: vendors.id });
 
     if (!deleted) {

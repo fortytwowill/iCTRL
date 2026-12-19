@@ -55,7 +55,10 @@ export const ORG_CREATOR_ROLE = "master_admin";
  * member keep write access. Only the checks that must not be bypassed use it.
  */
 export function normaliseOrgRole(role: string): string {
-  return role.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return role
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
 }
 
 export function isOrgCreatorRole(role: string): boolean {

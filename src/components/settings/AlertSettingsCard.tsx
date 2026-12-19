@@ -23,7 +23,9 @@ export function AlertSettingsCard() {
   const dirty = Boolean(data && rules && JSON.stringify(rules) !== JSON.stringify(data.rules));
 
   const toggle = (kind: AlertKind, channel: "email" | "sms", value: boolean) =>
-    setRules((current) => (current ? { ...current, [kind]: { ...current[kind], [channel]: value } } : current));
+    setRules((current) =>
+      current ? { ...current, [kind]: { ...current[kind], [channel]: value } } : current,
+    );
 
   return (
     <Card withBorder>
@@ -64,8 +66,12 @@ export function AlertSettingsCard() {
                 return (
                   <Table.Tr key={kind}>
                     <Table.Td>
-                      <Text size="sm" fw={500}>{label}</Text>
-                      <Text size="xs" c="dimmed">{description}</Text>
+                      <Text size="sm" fw={500}>
+                        {label}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {description}
+                      </Text>
                     </Table.Td>
                     <Table.Td>
                       <Checkbox

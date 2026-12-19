@@ -38,14 +38,10 @@ function startServer() {
   });
 }
 
-async function withServer<T>(
-  run: (call: (init: RequestInit) => Promise<Response>) => Promise<T>,
-) {
+async function withServer<T>(run: (call: (init: RequestInit) => Promise<Response>) => Promise<T>) {
   const { server, port } = await startServer();
   try {
-    return await run((init) =>
-      fetch(`http://127.0.0.1:${port}/api/auth/sign-in/email`, init),
-    );
+    return await run((init) => fetch(`http://127.0.0.1:${port}/api/auth/sign-in/email`, init));
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

@@ -39,9 +39,7 @@ export function limitAuthBody(req: Request, res: Response, next: NextFunction) {
   // stream unbounded. No better-auth client sends one — `fetch` with a string
   // body always sets content-length — so requiring a length costs nothing.
   if (req.headers["transfer-encoding"] !== undefined) {
-    res
-      .status(411)
-      .json({ error: "Content-Length is required on this endpoint" });
+    res.status(411).json({ error: "Content-Length is required on this endpoint" });
     return;
   }
 

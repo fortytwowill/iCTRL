@@ -75,11 +75,7 @@ export function AIAssistant() {
 
   return (
     <>
-      <Button
-        leftSection={<Bot size={16} />}
-        onClick={() => setOpened(true)}
-        variant="light"
-      >
+      <Button leftSection={<Bot size={16} />} onClick={() => setOpened(true)} variant="light">
         {t("misc.aiAssistant")}
       </Button>
 
@@ -88,14 +84,25 @@ export function AIAssistant() {
           <ScrollArea flex={1} p="md" bg="var(--mantine-color-body)">
             <Stack gap="md">
               {messages.map((m, i) => (
-                <Box key={i} p="xs" bg={m.role === "user" ? "var(--mantine-primary-color-light)" : "var(--mantine-color-default-hover)"} style={{ borderRadius: "var(--mantine-radius-md)" }}>
+                <Box
+                  key={i}
+                  p="xs"
+                  bg={
+                    m.role === "user"
+                      ? "var(--mantine-primary-color-light)"
+                      : "var(--mantine-color-default-hover)"
+                  }
+                  style={{ borderRadius: "var(--mantine-radius-md)" }}
+                >
                   <Text size="sm" fw={m.role === "user" ? 600 : 400}>
                     {m.role === "user" ? t("misc.you") : t("misc.ai")}: {m.text}
                   </Text>
                 </Box>
               ))}
               {loading && (
-                <Text size="sm" c="dimmed">{t("misc.thinking")}</Text>
+                <Text size="sm" c="dimmed">
+                  {t("misc.thinking")}
+                </Text>
               )}
             </Stack>
           </ScrollArea>

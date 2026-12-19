@@ -19,10 +19,7 @@ const PNG = Buffer.from(
   "base64",
 );
 
-type SettledUploads = [
-  PromiseSettledResult<APIResponse>,
-  PromiseSettledResult<APIResponse>,
-];
+type SettledUploads = [PromiseSettledResult<APIResponse>, PromiseSettledResult<APIResponse>];
 
 test("concurrent screenshot uploads cannot exceed the per-user quota", async ({ page }) => {
   const account = await bootstrapAccount(page, "screenshot-quota", { signUpOnly: true });
@@ -41,8 +38,7 @@ test("concurrent screenshot uploads cannot exceed the per-user quota", async ({ 
     // PNG upload. Metadata only; no image bytes are stored here.
     await sql.begin(async (tx) => {
       for (let index = 0; index < 10; index++) {
-        const size =
-          index < 9 ? MAX_SCREENSHOT_BYTES : MAX_SCREENSHOT_BYTES - PNG.length;
+        const size = index < 9 ? MAX_SCREENSHOT_BYTES : MAX_SCREENSHOT_BYTES - PNG.length;
         await tx`
           insert into bug_reports
             (id, user_id, organization_id, title, description, screenshot_mime, screenshot_size)
@@ -67,10 +63,7 @@ test("concurrent screenshot uploads cannot exceed the per-user quota", async ({ 
     // Start both uploads before awaiting either, then hold the reporter's
     // quota lock so neither can proceed past the advisory lock until we see
     // both waiting in pg_locks. That proves they actually overlap.
-    settled = Promise.allSettled([
-      upload("first concurrent upload"),
-      upload("second concurrent upload"),
-    ]);
+    settled = Promise.allSettled([upload("first concurrent upload"), upload("second concurrent upload")]);
 
     await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtext(${reporterId}))`;
@@ -100,12 +93,8 @@ test("concurrent screenshot uploads cannot exceed the per-user quota", async ({ 
 
     const results = await settled;
     expect(results.map((result) => result.status)).toEqual(["fulfilled", "fulfilled"]);
-    const responses = results.map(
-      (result) => (result as PromiseFulfilledResult<APIResponse>).value,
-    );
-    expect(responses.map((response) => response.status()).sort((a, b) => a - b)).toEqual([
-      201, 429,
-    ]);
+    const responses = results.map((result) => (result as PromiseFulfilledResult<APIResponse>).value);
+    expect(responses.map((response) => response.status()).sort((a, b) => a - b)).toEqual([201, 429]);
 
     const accepted = responses.find((response) => response.status() === 201)!;
     const refused = responses.find((response) => response.status() === 429)!;

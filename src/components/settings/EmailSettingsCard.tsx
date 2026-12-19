@@ -92,7 +92,8 @@ export function EmailSettingsCard() {
 
   const handleSave = () => {
     if (blocked || !config) return;
-    const payload: { from?: string; resendApiKey?: string; enabled?: boolean; alertRecipients?: string[] } = {};
+    const payload: { from?: string; resendApiKey?: string; enabled?: boolean; alertRecipients?: string[] } =
+      {};
     if (from.trim() !== (config.from ?? "")) payload.from = from.trim();
     if (enabled !== config.enabled) payload.enabled = enabled;
     if (JSON.stringify(recipients) !== JSON.stringify(config.alertRecipients)) {
@@ -144,9 +145,7 @@ export function EmailSettingsCard() {
         <PasswordInput
           label={t("configuration.email.resendApiKey")}
           description={
-            hasStoredKey
-              ? t("configuration.email.apiKeySaved")
-              : t("configuration.email.apiKeyCreate")
+            hasStoredKey ? t("configuration.email.apiKeySaved") : t("configuration.email.apiKeyCreate")
           }
           placeholder={hasStoredKey ? "••••••••••••••••" : "re_..."}
           value={apiKey}
@@ -181,9 +180,7 @@ export function EmailSettingsCard() {
             setTouched(true);
           }}
           validate={(entry) =>
-            z.string().email().safeParse(entry).success
-              ? null
-              : t("configuration.email.recipientRule")
+            z.string().email().safeParse(entry).success ? null : t("configuration.email.recipientRule")
           }
           onPendingChange={setRecipientPending}
           error={recipientsProblem}

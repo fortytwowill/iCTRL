@@ -17,9 +17,7 @@ import { member } from "../db/schema.js";
  * Switching organisation afterwards is the organization plugin's own
  * `setActiveOrganization`; this only picks the starting point.
  */
-export async function resolveInitialOrganizationId(
-  userId: string,
-): Promise<string | null> {
+export async function resolveInitialOrganizationId(userId: string): Promise<string | null> {
   try {
     const [row] = await db
       .select({ organizationId: member.organizationId })

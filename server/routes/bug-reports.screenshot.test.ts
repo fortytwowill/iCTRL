@@ -19,9 +19,7 @@ vi.mock("../db/index.js", () => {
     values: (v: Record<string, unknown>) => {
       inserted.push(v);
       return {
-        returning: async () => [
-          { id: v.id, title: v.title, created_at: new Date(0).toISOString() },
-        ],
+        returning: async () => [{ id: v.id, title: v.title, created_at: new Date(0).toISOString() }],
       };
     },
   });
@@ -103,11 +101,7 @@ describe("POST /api/bug-reports screenshot", () => {
     const formData = new FormData();
     formData.set("description", "The button is broken");
     formData.set("pageUrl", "http://127.0.0.1:5173/items");
-    formData.set(
-      "screenshot",
-      new Blob([pngBytes], { type: "image/png" }),
-      "screenshot.png",
-    );
+    formData.set("screenshot", new Blob([pngBytes], { type: "image/png" }), "screenshot.png");
 
     const response = await fetch(url(), { method: "POST", body: formData });
 
@@ -140,11 +134,7 @@ describe("POST /api/bug-reports screenshot", () => {
     PNG_SIGNATURE.copy(oversized, 0);
     const formData = new FormData();
     formData.set("description", "Too big");
-    formData.set(
-      "screenshot",
-      new Blob([oversized], { type: "image/png" }),
-      "big.png",
-    );
+    formData.set("screenshot", new Blob([oversized], { type: "image/png" }), "big.png");
 
     const response = await fetch(url(), { method: "POST", body: formData });
 
@@ -158,11 +148,7 @@ describe("POST /api/bug-reports screenshot", () => {
   it("rejects non-image bytes despite a PNG name and header, by magic-byte sniffing", async () => {
     const formData = new FormData();
     formData.set("description", "Not actually an image");
-    formData.set(
-      "screenshot",
-      new Blob(["hello"], { type: "image/png" }),
-      "x.png",
-    );
+    formData.set("screenshot", new Blob(["hello"], { type: "image/png" }), "x.png");
 
     const response = await fetch(url(), { method: "POST", body: formData });
 
@@ -192,11 +178,7 @@ describe("POST /api/bug-reports screenshot", () => {
     const pngBytes = Buffer.concat([PNG_SIGNATURE, Buffer.alloc(64, 0x61)]);
     const formData = new FormData();
     formData.set("description", "Over quota");
-    formData.set(
-      "screenshot",
-      new Blob([pngBytes], { type: "image/png" }),
-      "screenshot.png",
-    );
+    formData.set("screenshot", new Blob([pngBytes], { type: "image/png" }), "screenshot.png");
 
     const response = await fetch(url(), { method: "POST", body: formData });
 
@@ -212,11 +194,7 @@ describe("POST /api/bug-reports screenshot", () => {
     quotaUsed = 50 * 1024 * 1024 - pngBytes.length;
     const formData = new FormData();
     formData.set("description", "Exactly at quota");
-    formData.set(
-      "screenshot",
-      new Blob([pngBytes], { type: "image/png" }),
-      "screenshot.png",
-    );
+    formData.set("screenshot", new Blob([pngBytes], { type: "image/png" }), "screenshot.png");
 
     const response = await fetch(url(), { method: "POST", body: formData });
 

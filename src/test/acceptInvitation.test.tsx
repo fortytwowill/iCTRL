@@ -280,15 +280,11 @@ describe("redeeming an invitation at /accept-invitation", () => {
 
   it("reports the server's refusal when the signed-in account is the wrong one", async () => {
     getSession.mockImplementation(resolvesSignedIn());
-    acceptInvitationRequest.mockRejectedValue(
-      new Error("This invitation was issued to a different account"),
-    );
+    acceptInvitationRequest.mockRejectedValue(new Error("This invitation was issued to a different account"));
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
 
     await waitFor(() => {
-      expect(
-        screen.getByText("This invitation was issued to a different account"),
-      ).toBeInTheDocument();
+      expect(screen.getByText("This invitation was issued to a different account")).toBeInTheDocument();
     });
     expect(screen.queryByText("ROOT SENTINEL")).toBeNull();
   });

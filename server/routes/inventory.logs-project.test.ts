@@ -14,8 +14,7 @@ function selectChain() {
     where: () => chain,
     limit: () => chain,
     for: () => chain,
-    then: (resolve: (v: unknown) => void) =>
-      Promise.resolve().then(() => resolve(logRows.shift() ?? [])),
+    then: (resolve: (v: unknown) => void) => Promise.resolve().then(() => resolve(logRows.shift() ?? [])),
   };
   return chain;
 }

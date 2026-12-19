@@ -2,13 +2,30 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
-  Package, ClipboardList, Settings,
-  ArrowDownLeft, ArrowUpRight, ChevronDown, LogOut,
-  User, MapPin, ScanLine, Bug,
+  Package,
+  ClipboardList,
+  Settings,
+  ArrowDownLeft,
+  ArrowUpRight,
+  ChevronDown,
+  LogOut,
+  User,
+  MapPin,
+  ScanLine,
+  Bug,
 } from "lucide-react";
 import {
-  AppShell, Burger, Group, UnstyledButton, Text, Menu, Divider,
-  ScrollArea, NavLink as MantineNavLink, Box, Avatar,
+  AppShell,
+  Burger,
+  Group,
+  UnstyledButton,
+  Text,
+  Menu,
+  Divider,
+  ScrollArea,
+  NavLink as MantineNavLink,
+  Box,
+  Avatar,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useAuth } from "@/contexts/AuthContext";
@@ -74,7 +91,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           >
             <Group gap={6}>
               <Icon size={16} />
-              <Text size="sm" fw={500}>{t(item.labelKey)}</Text>
+              <Text size="sm" fw={500}>
+                {t(item.labelKey)}
+              </Text>
             </Group>
           </UnstyledButton>
         );
@@ -92,7 +111,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           >
             <Group gap={6}>
               <ClipboardList size={16} />
-              <Text size="sm" fw={500}>{t("nav.logs")}</Text>
+              <Text size="sm" fw={500}>
+                {t("nav.logs")}
+              </Text>
               <ChevronDown size={12} />
             </Group>
           </UnstyledButton>
@@ -122,7 +143,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             >
               <Group gap={6}>
                 <Settings size={16} />
-                <Text size="sm" fw={500}>{t("nav.settings")}</Text>
+                <Text size="sm" fw={500}>
+                  {t("nav.settings")}
+                </Text>
                 <ChevronDown size={12} />
               </Group>
             </UnstyledButton>
@@ -165,7 +188,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         ))}
 
         <Divider my="sm" />
-        <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">{t("nav.logs")}</Text>
+        <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">
+          {t("nav.logs")}
+        </Text>
         {logSubItems.map((item) => (
           <MantineNavLink
             key={item.path}
@@ -183,7 +208,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         {isAdmin && (
           <>
             <Divider my="sm" />
-            <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">{t("nav.settings")}</Text>
+            <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">
+              {t("nav.settings")}
+            </Text>
             {visibleSettingsItems.map((item) => (
               <MantineNavLink
                 key={item.path}
@@ -201,7 +228,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         )}
 
         <Divider my="sm" />
-        <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">{t("nav.account")}</Text>
+        <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb={4} ml="sm">
+          {t("nav.account")}
+        </Text>
         <MantineNavLink
           component={Link}
           to="/profile-settings"
@@ -216,7 +245,10 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           label={t("nav.signOut")}
           leftSection={<LogOut size={18} />}
           color="red"
-          onClick={() => { signOut(); toggleMobile(); }}
+          onClick={() => {
+            signOut();
+            toggleMobile();
+          }}
           variant="light"
         />
       </Box>
@@ -250,7 +282,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             />
             <Link to="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
               <BrandMark size={32} />
-              <Text size="lg" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>iCTRL</Text>
+              <Text size="lg" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
+                iCTRL
+              </Text>
             </Link>
           </Group>
 
@@ -258,7 +292,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
             {renderDesktopNav()}
             <LanguageSwitcher />
             <ThemeToggle />
-            
+
             <Menu shadow="md" width={220}>
               <Menu.Target>
                 <UnstyledButton>
@@ -266,7 +300,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                     <Avatar radius="xl" size="sm" color="blue">
                       {user?.email?.charAt(0).toUpperCase() || "U"}
                     </Avatar>
-                    <Text size="sm" fw={500} visibleFrom="lg">{userDisplayName}</Text>
+                    <Text size="sm" fw={500} visibleFrom="lg">
+                      {userDisplayName}
+                    </Text>
                     <ChevronDown size={12} />
                   </Group>
                 </UnstyledButton>
@@ -278,10 +314,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
                 </Menu.Item>
                 {/* BugReportDialog is a controlled modal with no trigger of its
                     own, so without this item the whole feature was unreachable. */}
-                <Menu.Item
-                  leftSection={<Bug size={16} />}
-                  onClick={() => setBugReportOpen(true)}
-                >
+                <Menu.Item leftSection={<Bug size={16} />} onClick={() => setBugReportOpen(true)}>
                   {t("nav.reportBug")}
                 </Menu.Item>
                 <Menu.Divider />
@@ -294,15 +327,13 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="0">
-        {renderMobileNavLinks()}
-      </AppShell.Navbar>
+      <AppShell.Navbar p="0">{renderMobileNavLinks()}</AppShell.Navbar>
 
       <AppShell.Main>
         <Box key={location.pathname} className={motionClasses.pageEnter} pb={{ base: 80, md: 0 }}>
           {children ?? <Outlet />}
         </Box>
-        
+
         <Box
           hiddenFrom="md"
           pos="fixed"
@@ -319,22 +350,32 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           <Group h="100%" grow gap={0} wrap="nowrap">
             {mobileBottomItems.map((item) => {
               const Icon = item.icon;
-              const isActive = item.path === "/logs/output" 
-                ? location.pathname.startsWith("/logs")
-                : item.path === "/manage"
-                ? location.pathname === "/manage" || location.pathname === "/configurations"
-                : location.pathname === item.path;
+              const isActive =
+                item.path === "/logs/output"
+                  ? location.pathname.startsWith("/logs")
+                  : item.path === "/manage"
+                    ? location.pathname === "/manage" || location.pathname === "/configurations"
+                    : location.pathname === item.path;
               return (
                 <UnstyledButton
                   key={item.path}
                   component={Link}
                   to={item.path}
-                  style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, height: "100%" }}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 4,
+                    height: "100%",
+                  }}
                   c={isActive ? "blue" : "dimmed"}
                   aria-current={isActive ? "page" : undefined}
                 >
                   <Icon size={20} strokeWidth={isActive ? 2 : 1.5} />
-                  <Text size="xs" fw={500}>{item.label}</Text>
+                  <Text size="xs" fw={500}>
+                    {item.label}
+                  </Text>
                 </UnstyledButton>
               );
             })}
