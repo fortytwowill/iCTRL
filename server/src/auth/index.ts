@@ -1,3 +1,4 @@
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { organization } from "better-auth/plugins/organization";
@@ -7,11 +8,16 @@ import { db } from "../../db/index.js";
 import { sendAccountEmail } from "../../lib/email.js";
 import { runBackground } from "../../lib/background.js";
 import { resolveInitialOrganizationId } from "../../lib/initial-organization.js";
-import { MIN_PASSWORD_LENGTH } from "../../lib/password-policy.js";
+import {
+  MIN_PASSWORD_LENGTH,
+  passwordPolicyBreach,
+} from "../../lib/password-policy.js";
 import {
   DEFAULT_DEV_ORIGIN,
   parseTrustedOrigins,
+  resolveAppOrigin,
 } from "../../lib/trusted-origins.js";
+export { resolveAppOrigin };
 import {
   ADMIN_PLUGIN_ADMIN_ROLES,
   ADMIN_PLUGIN_ROLES,
@@ -24,34 +30,6 @@ if (!secret) {
   throw new Error(
     "BETTER_AUTH_SECRET is required. Generate one with: openssl rand -base64 32",
   );
-}
-
-/**
- * The origin the browser must land on once an emailed link has been verified.
- *
- * APP_URL is the same variable server/routes/invitations.ts already uses for
- * invitation accept links. Outside production the web application is a
- * different origin from the API — this project develops on :8080 against
- * :3101 — so the Vite dev server is the fallback there, which is the same
- * fallback ../../lib/trusted-origins.js makes for CORS and trusted origins. In
- * production Express serves the built SPA from the API's own origin, which is
- * what `serverUrl` is.
- */
-export function resolveAppOrigin({
-  appUrl,
-  serverUrl: server,
-  isProduction,
-}: {
-  appUrl: string | undefined;
-  serverUrl: string;
-  isProduction: boolean;
-}): string {
-  const configured = appUrl?.trim().replace(/\/+$/, "");
-  if (configured) {
-    return configured;
-  }
-
-  return isProduction ? server : DEFAULT_DEV_ORIGIN;
 }
 
 const appOrigin = resolveAppOrigin({
@@ -113,7 +91,7 @@ export function withAbsoluteCallbacks(url: string, origin: string): string {
  * origin check on its `callbackURL`, so an APP_URL that was not on this list
  * would make every verified sign-in redirect to an error instead.
  */
-function trustedOrigins(): string[] {
+export function authTrustedOrigins(): string[] {
   const configured = parseTrustedOrigins(
     process.env.BETTER_AUTH_TRUSTED_ORIGINS,
   );
@@ -121,6 +99,25 @@ function trustedOrigins(): string[] {
   const origins = configured.length > 0 ? configured : [DEFAULT_DEV_ORIGIN];
   return [...new Set([serverUrl, appOrigin, ...origins])];
 }
+
+export const passwordPolicyHook = createAuthMiddleware(async (ctx) => {
+  const path = ctx.path;
+  if (
+    path !== "/sign-up/email" &&
+    path !== "/admin/create-user" &&
+    path !== "/admin/set-user-password"
+  ) {
+    return;
+  }
+  const body = ctx.body as Record<string, unknown> | undefined;
+  const breach = passwordPolicyBreach(body?.password ?? body?.newPassword);
+  if (breach) {
+    throw new APIError("BAD_REQUEST", {
+      code: "PASSWORD_POLICY_NOT_MET",
+      message: breach,
+    });
+  }
+});
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg" }),
@@ -146,20 +143,36 @@ export const auth = betterAuth({
       },
     },
   },
+  // The Express guard in server/routes/auth.ts cannot reach in-process
+  // `auth.api.*` callers, and sign-up/admin password writes never pass through
+  // it at all. This hook is the one place every write path shares.
+  hooks: {
+    before: passwordPolicyHook,
+  },
+  // Better Auth enables this only in production by default; password
+  // guessing and password-reset mail flooding are not development-only
+  // problems. Express replaces X-Forwarded-For with its own trusted client
+  // address (server/index.ts), so the key cannot be spoofed by a caller.
+  rateLimit: {
+    enabled: true,
+    customRules: {
+      "/sign-up/email": { window: 60, max: 10 },
+      "/request-password-reset": { window: 60, max: 5 },
+    },
+  },
+  advanced: {
+    // Explicit, so a future default cannot silently switch the key to a
+    // header this server does not control.
+    ipAddress: { ipAddressHeaders: ["x-forwarded-for"] },
+  },
+
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
-    // Defence in depth under the Express guard on /change-password and
-    // /reset-password (server/routes/auth.ts). That guard cannot reach an
-    // in-process `auth.api.*` caller, which never passes through Express, and
-    // Better Auth's own default minimum is 8.
-    //
-    // Length only, deliberately. The product's full policy also demands an
-    // upper-case letter, a lower-case letter and a digit, and applying that
-    // here would apply it to sign-up as well — which is a product decision
-    // about who may register, not a bug fix, and would invalidate every
-    // existing account whose password predates it. The asymmetry is recorded
-    // in MIGRATION_PLAN.md.
+    // Better Auth's own floor, below the product's ten-character policy. The
+    // full policy is applied by the `hooks.before` above and by the Express
+    // guard in server/routes/auth.ts; this value only stops a direct
+    // `auth.api` caller from slipping a very short password past both.
     minPasswordLength: MIN_PASSWORD_LENGTH,
     // A reset is the recovery path for a compromised account: every session
     // issued before it (including a thief's) must die with the old password.
@@ -220,7 +233,7 @@ export const auth = betterAuth({
       roles: ADMIN_PLUGIN_ROLES,
     }),
   ],
-  trustedOrigins: trustedOrigins(),
+  trustedOrigins: authTrustedOrigins(),
 });
 
 export type Session = typeof auth.$Infer.Session.session;

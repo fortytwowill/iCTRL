@@ -22,6 +22,35 @@ export const DEFAULT_DEV_ORIGIN = "http://localhost:8080";
  * can tell "nothing configured" from "something configured" and decide what to
  * do about it.
  */
+/**
+ * The origin the browser must land on once an emailed link has been verified.
+ *
+ * APP_URL is the web application's public origin. Outside production the web
+ * application is a different origin from the API — this project develops on
+ * :8080 against :3101 — so the Vite dev server is the fallback there. In
+ * production Express serves the built SPA from the API's own origin, which is
+ * what `serverUrl` is.
+ *
+ * Invitation links use this too, so the two kinds of emailed link cannot
+ * disagree about where the browser belongs.
+ */
+export function resolveAppOrigin({
+  appUrl,
+  serverUrl,
+  isProduction,
+}: {
+  appUrl: string | undefined;
+  serverUrl: string;
+  isProduction: boolean;
+}): string {
+  const configured = appUrl?.trim().replace(/\/+$/, "");
+  if (configured) {
+    return configured;
+  }
+
+  return isProduction ? serverUrl : DEFAULT_DEV_ORIGIN;
+}
+
 export function parseTrustedOrigins(raw: string | undefined): string[] {
   const origins = (raw ?? "")
     .split(",")

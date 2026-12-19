@@ -238,3 +238,97 @@ describe("PUT /api/settings/email", () => {
     ]);
   });
 });
+
+describe("generic PUT /api/settings", () => {
+  let server: Server | undefined;
+  let port = 0;
+
+  async function put(body: unknown) {
+    return fetch(new URL("/api/settings", `http://127.0.0.1:${port}`), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  beforeEach(async () => {
+    vi.resetModules();
+    rows.length = 0;
+    upserted.length = 0;
+    ({ server, port } = await startServer());
+  });
+
+  afterEach(async () => {
+    if (server) {
+      await new Promise<void>((resolve) => server!.close(() => resolve()));
+      server = undefined;
+    }
+  });
+
+  it("applies the dedicated ABC validation to the generic map", async () => {
+    const response = await put({ abcThresholds: { A: 90, B: 50, C: 5 } });
+    const body = (await response.json()) as { error?: string };
+
+    expect(response.status).toBe(400);
+    expect(body.error).toMatch(/A/);
+    expect(upserted).toHaveLength(0);
+  });
+
+  it("stores validated thresholds instead of the caller's raw value", async () => {
+    const response = await put({
+      abcThresholds: { A: "10", B: "15", C: "20" },
+      projectLabel: "Jobs",
+    });
+
+    expect(response.status).toBe(200);
+    expect(upserted).toEqual([
+      ["abcThresholds", { A: 10, B: 15, C: 20 }],
+      ["projectLabel", "Jobs"],
+    ]);
+    expect(await response.json()).toEqual({
+      abcThresholds: { A: 10, B: 15, C: 20 },
+      projectLabel: "Jobs",
+    });
+  });
+
+  it.each(["Email", "SMS", "AI_Assistant"])("refuses the protected key %j", async (key) => {
+    const response = await put({ [key]: { resendApiKey: "re_attacker_key" } });
+
+    expect(response.status).toBe(403);
+    expect(upserted).toHaveLength(0);
+  });
+
+  it("refuses a case variant of the derived AI flag", async () => {
+    const response = await put({ AI_ASSISTANT_ENABLED: false });
+
+    expect(response.status).toBe(403);
+    expect(upserted).toHaveLength(0);
+  });
+
+  it("refuses to store a __proto__ key", async () => {
+    const response = await fetch(new URL("/api/settings", `http://127.0.0.1:${port}`), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: '{"__proto__":{"polluted":true}}',
+    });
+
+    expect(response.status).toBe(400);
+    expect(upserted).toHaveLength(0);
+  });
+
+  it("hides case-variant protected rows and a stored __proto__ row on GET", async () => {
+    rows.push(
+      { key: "projectLabel", value: JSON.stringify("Jobs") },
+      { key: "Email", value: JSON.stringify({ resendApiKey: "re_case_secret" }) },
+      { key: "__proto__", value: JSON.stringify({ polluted: true }) },
+    );
+
+    const response = await fetch(new URL("/api/settings", `http://127.0.0.1:${port}`));
+    const text = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(text).not.toContain("re_case_secret");
+    expect(text).not.toContain("polluted");
+    expect(JSON.parse(text)).toEqual({ projectLabel: "Jobs", ai_assistant_enabled: false });
+  });
+});

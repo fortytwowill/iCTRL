@@ -171,6 +171,11 @@ export function emailSubject(lines: string[]): string {
     : `iCTRL alert: ${lines.length} inventory events`;
 }
 
+/** One batch can name hundreds of items; a mail body with that many lines is useless and huge. */
+const EMAIL_MAX_LINES = 50;
+
 export function emailText(lines: string[]): string {
-  return `${lines.join("\n")}\n\nSent by iCTRL. A master admin can change which alerts are sent under Configurations.`;
+  const shown = lines.slice(0, EMAIL_MAX_LINES);
+  const marker = shown.length < lines.length ? `\n...and ${lines.length - shown.length} more` : "";
+  return `${shown.join("\n")}${marker}\n\nSent by iCTRL. A master admin can change which alerts are sent under Configurations.`;
 }

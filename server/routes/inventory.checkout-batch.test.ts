@@ -240,4 +240,35 @@ describe("POST /checkout-batch under contention", () => {
     expect(itemUpdates).toEqual([]);
     expect(insertedLogs).toEqual([]);
   });
+
+  it("sums duplicate item codes before checking stock", async () => {
+    stock(6);
+
+    const response = await checkout([
+      { item_code: "AAA", quantity: 2 },
+      { item_code: "AAA", quantity: 4 },
+    ]);
+    const body: unknown = await response.json();
+
+    expect(response.status).toBe(201);
+    // Two lines of the same code used to be checked separately, so six units
+    // could be spent from a shelf holding only four.
+    expect(insertedLogs).toHaveLength(1);
+    expect(insertedLogs[0].quantity).toBe(6);
+    expect(body).toEqual({
+      project_id: "proj-1",
+      total_unique_items: 1,
+      total_quantity: 6,
+    });
+  });
+
+  it("refuses an oversized batch before opening a transaction", async () => {
+    const response = await checkout(
+      Array.from({ length: 201 }, (_, i) => ({ item_code: `ITEM-${i}`, quantity: 1 })),
+    );
+
+    expect(response.status).toBe(400);
+    expect(transactionCalls).toBe(0);
+    expect(insertedLogs).toEqual([]);
+  });
 });

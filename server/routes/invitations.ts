@@ -10,6 +10,7 @@ import { ASSIGNABLE_ORG_ROLES } from "../lib/org-roles.js";
 import { sendRouteError } from "../lib/route-errors.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
 import { logError } from "../lib/error-reporting.js";
+import { resolveAppOrigin } from "../lib/trusted-origins.js";
 
 const router = Router();
 
@@ -93,12 +94,20 @@ async function accountExists(normalizedEmail: string) {
  * "Invalid email or password" — correctly, there being no account yet, but it
  * read as a broken invitation. See src/components/auth/AcceptInvitation.tsx.
  */
-function acceptUrl(req: AuthRequest, invitationId: string, mode: "signin" | "signup") {
-  // No hardcoded host: the configured public URL wins, otherwise the origin
-  // this request actually arrived on, which is correct behind the dev proxy
-  // and behind a single-origin production deployment alike.
-  const configured = process.env.APP_URL?.trim().replace(/\/+$/, "");
-  const base = configured || `${req.protocol}://${req.get("host") ?? "localhost"}`;
+function acceptUrl(invitationId: string, mode: "signin" | "signup") {
+  const appUrl = process.env.APP_URL?.trim();
+  const authUrl = process.env.BETTER_AUTH_URL?.trim();
+  // A Host header is caller-controlled. Using it here sent a real invitation
+  // link to an attacker's origin, so production must have a configured URL.
+  // sendRouteError logs this and answers 500 rather than trusting the header.
+  if (process.env.NODE_ENV === "production" && !appUrl && !authUrl) {
+    throw new Error("Set APP_URL or BETTER_AUTH_URL to build invitation links");
+  }
+  const base = resolveAppOrigin({
+    appUrl,
+    serverUrl: authUrl || `http://localhost:${process.env.PORT || 3101}`,
+    isProduction: process.env.NODE_ENV === "production",
+  });
   return `${base}/accept-invitation?invitation=${encodeURIComponent(invitationId)}&mode=${mode}`;
 }
 
@@ -216,6 +225,9 @@ router.post("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReque
     }
 
     const mode = (await accountExists(normalizedEmail)) ? "signin" : "signup";
+    // Built outside the delivery try below: a missing production origin is a
+    // configuration error (500), not a transport failure (201 email_failed).
+    const url = acceptUrl(created.id, mode);
 
     try {
       await sendEmail(
@@ -225,7 +237,7 @@ router.post("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReque
           text: [
             "You have been invited to join an organization on iCTRL.",
             "",
-            `Accept the invitation: ${acceptUrl(req, created.id, mode)}`,
+            `Accept the invitation: ${url}`,
             "",
             `This invitation expires in ${INVITATION_TTL_DAYS} days.`,
           ].join("\n"),

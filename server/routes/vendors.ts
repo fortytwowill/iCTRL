@@ -2,7 +2,7 @@ import type { Response } from "express";
 import { and, asc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
-import { vendors } from "../db/schema.js";
+import { items, vendors } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
@@ -106,13 +106,58 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
   }
 });
 
+/**
+ * How many blocking item codes the refusal names before it summarises. Enough
+ * for the user to recognise what is in the way, short enough to read.
+ */
+const REPORTED_BLOCKING_ITEMS = 5;
+
+/**
+ * Deleting a vendor that inventory still points at is refused.
+ *
+ * `items.vendor_id` references this table with `ON DELETE SET NULL`, so the
+ * database will not stop it: the items keep their name and code but lose the
+ * vendor, and the vendor code stored alongside the foreign key becomes
+ * dangling. There is no way back from that through the UI. This mirrors the
+ * refusal on deleting a location, which has the same FK rule.
+ */
 router.delete("/:id", async (req: AuthRequest, res: Response) => {
   try {
+    const vendorId = String(req.params.id);
+
+    // One more than reported, so the message can tell "exactly five" from
+    // "more than five" without a second COUNT query.
+    const blocking = await db
+      .select({ itemCode: items.itemCode })
+      .from(items)
+      .where(
+        and(
+          eq(items.organizationId, req.organizationId!),
+          eq(items.vendorId, vendorId),
+        ),
+      )
+      .limit(REPORTED_BLOCKING_ITEMS + 1);
+
+    if (blocking.length > 0) {
+      const named = blocking.slice(0, REPORTED_BLOCKING_ITEMS).map((row) => row.itemCode);
+      const scale =
+        blocking.length > REPORTED_BLOCKING_ITEMS
+          ? `more than ${REPORTED_BLOCKING_ITEMS} items`
+          : `${blocking.length} item${blocking.length === 1 ? "" : "s"}`;
+      res.status(409).json({
+        error:
+          `This vendor is still assigned to ${scale} (${named.join(", ")}` +
+          `${blocking.length > REPORTED_BLOCKING_ITEMS ? ", …" : ""}). ` +
+          "Reassign those items before deleting.",
+      });
+      return;
+    }
+
     const [deleted] = await db
       .delete(vendors)
       .where(
         and(
-          eq(vendors.id, String(req.params.id)),
+          eq(vendors.id, vendorId),
           eq(vendors.organizationId, req.organizationId!),
         ),
       )

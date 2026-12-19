@@ -6,9 +6,12 @@ import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import { toNodeHandler } from 'better-auth/node';
-import { auth } from './src/auth/index.js';
+import { auth, authTrustedOrigins } from './src/auth/index.js';
 import { blockReimplementedAuthRoutes } from './lib/auth-surface-guard.js';
 import { limitAuthBody } from './lib/auth-body-limit.js';
+import { clientIp, trustProxySetting } from './lib/client-ip.js';
+import { createOriginGuard } from './lib/origin-guard.js';
+import { rejectNulBytes } from './lib/nul-byte-guard.js';
 import { resolveCorsOrigins } from './lib/trusted-origins.js';
 import authRouter from './routes/auth.js';
 import inventoryRouter from './routes/inventory.js';
@@ -24,6 +27,8 @@ import aiRouter from './routes/ai.js';
 
 const app = express();
 const PORT = process.env.PORT || 3101;
+
+app.set('trust proxy', trustProxySetting());
 
 // Tracing first, so the http instrumentation wraps the listen call below.
 startTracing();
@@ -80,6 +85,13 @@ app.use(
   }),
 );
 
+app.use(clientIp);
+
+// CORS governs reading; this governs writing. Better Auth checks Origin on
+// its own mount, this checks the application's routes (including the custom
+// /api/auth ones) with the same allow-list.
+app.use(createOriginGuard(authTrustedOrigins()));
+
 /**
  * Order matters twice over on /api/auth.
  *
@@ -108,6 +120,7 @@ app.use('/api/auth', blockReimplementedAuthRoutes);
 app.use('/api/auth', toNodeHandler(auth));
 
 app.use(express.json({ limit: '1mb' }));
+app.use(rejectNulBytes);
 
 app.use('/api/inventory', inventoryRouter);
 app.use('/api/categories', categoriesRouter);

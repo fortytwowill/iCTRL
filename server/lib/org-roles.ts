@@ -49,8 +49,17 @@ export const ORG_CREATOR_ROLE = "master_admin";
  * row only; authority checks elsewhere stay exact on purpose, so an odd
  * spelling never *gains* standing.
  */
+/**
+ * One spelling for a role name. Direct API writes, older rows and invitations
+ * can carry `"Read-Only"` or `"read_only "`; comparing raw strings let such a
+ * member keep write access. Only the checks that must not be bypassed use it.
+ */
+export function normaliseOrgRole(role: string): string {
+  return role.trim().toLowerCase().replace(/[\s-]+/g, "_");
+}
+
 export function isOrgCreatorRole(role: string): boolean {
-  return role.trim().toLowerCase().replace(/[\s-]+/g, "_") === ORG_CREATOR_ROLE;
+  return normaliseOrgRole(role) === ORG_CREATOR_ROLE;
 }
 
 /**
@@ -96,5 +105,5 @@ export const READ_ONLY_ORG_ROLES = ["read_only"];
  * the two must agree, or the UI offers a control the API refuses.
  */
 export function canWriteOrgData(role: string): boolean {
-  return !READ_ONLY_ORG_ROLES.includes(role);
+  return !READ_ONLY_ORG_ROLES.includes(normaliseOrgRole(role));
 }

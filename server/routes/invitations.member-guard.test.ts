@@ -26,6 +26,7 @@ const selectQueue: unknown[][] = [];
 const inserted: Record<string, unknown>[] = [];
 const updates: Record<string, unknown>[] = [];
 const sentTo: string[] = [];
+const sentMessages: string[] = [];
 let insertFailure: unknown = null;
 
 function selectChain() {
@@ -110,8 +111,9 @@ vi.mock("../db/schema.js", () => ({
 }));
 
 vi.mock("../lib/email.js", () => ({
-  sendEmail: async (message: { to: string }) => {
+  sendEmail: async (message: { to: string; text: string }) => {
     sentTo.push(message.to);
+    sentMessages.push(message.text);
   },
 }));
 
@@ -145,6 +147,7 @@ describe("POST /api/invitations", () => {
     inserted.length = 0;
     updates.length = 0;
     sentTo.length = 0;
+    sentMessages.length = 0;
     insertFailure = null;
     const started = await startServer();
     server = started.server;
@@ -244,6 +247,69 @@ describe("POST /api/invitations", () => {
     expect(expiresAt instanceof Date && expiresAt.getTime() > Date.now()).toBe(true);
     expect(sentTo).toEqual(["reissued@example.com"]);
   });
+
+describe("invitation link origin", () => {
+  // Uses the server and mocks set up by the enclosing describe.
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function queueFreshInvite() {
+    selectQueue.push([{ role: "admin" }]);
+    selectQueue.push([]);
+    selectQueue.push([]);
+  }
+
+  it("uses APP_URL, never the caller's Host header", async () => {
+    vi.stubEnv("APP_URL", "https://app.example/");
+    queueFreshInvite();
+
+    const response = await fetch(new URL(`http://127.0.0.1:${port}/api/invitations`), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Host: "evil.attacker.tld",
+      },
+      body: JSON.stringify({ email: "fresh@example.com", role: "user" }),
+    });
+
+    expect(response.status).toBe(201);
+    expect(sentMessages[0]).toContain("https://app.example/accept-invitation");
+    expect(sentMessages[0]).not.toContain("evil.attacker.tld");
+  });
+
+  it("refuses to send mail in production without a configured origin", async () => {
+    vi.stubEnv("APP_URL", undefined);
+    vi.stubEnv("BETTER_AUTH_URL", undefined);
+    vi.stubEnv("NODE_ENV", "production");
+    queueFreshInvite();
+
+    const response = await fetch(new URL(`http://127.0.0.1:${port}/api/invitations`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "fresh@example.com", role: "user" }),
+    });
+
+    expect(response.status).toBe(500);
+    expect(sentMessages).toHaveLength(0);
+  });
+
+  it("uses BETTER_AUTH_URL when APP_URL is absent", async () => {
+    vi.stubEnv("APP_URL", undefined);
+    vi.stubEnv("BETTER_AUTH_URL", "https://api.example");
+    vi.stubEnv("NODE_ENV", "production");
+    queueFreshInvite();
+
+    const response = await fetch(new URL(`http://127.0.0.1:${port}/api/invitations`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "fresh@example.com", role: "user" }),
+    });
+
+    expect(response.status).toBe(201);
+    expect(sentMessages[0]).toContain("https://api.example/accept-invitation");
+  });
+});
 
   it("reports already pending when a concurrent request wins the insert race", async () => {
     selectQueue.push([{ role: "admin" }]);

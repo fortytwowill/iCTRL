@@ -4,6 +4,7 @@ import {
   DEFAULT_ABC_THRESHOLDS,
   alertLines,
   emailSubject,
+  emailText,
   smsBody,
   type StockChange,
   type StockLevels,
@@ -107,6 +108,23 @@ describe("emailSubject", () => {
     const subject = emailSubject([`Item added: ${"🧰".repeat(100)}`]);
     expect(subject.endsWith("...")).toBe(true);
     expect(/[\uD800-\uDBFF]$/.test(subject.slice(0, -3))).toBe(false);
+  });
+});
+
+describe("emailText", () => {
+  it("caps a long batch and counts the lines it dropped", () => {
+    const lines = Array.from({ length: 60 }, (_, i) => `line ${i}`);
+    const text = emailText(lines);
+
+    expect(text.split("\n")).toHaveLength(53); // 50 lines, marker, blank, footer
+    expect(text).toContain("...and 10 more");
+    expect(text).not.toContain("line 50");
+  });
+
+  it("leaves a short message alone", () => {
+    expect(emailText(["a", "b"])).toBe(
+      "a\nb\n\nSent by iCTRL. A master admin can change which alerts are sent under Configurations.",
+    );
   });
 });
 

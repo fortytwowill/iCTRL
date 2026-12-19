@@ -98,16 +98,66 @@ function revokeOtherSessions(req: Request, _res: Response, next: NextFunction) {
  * The two HTTP endpoints that take a new password under `newPassword`. Better
  * Auth answers both; this router only vets the value and hands the request on.
  *
- * `/sign-up/email` carries its password as `password` and is deliberately not
- * covered: the invitation flow signs an account up on the user's behalf, so the
- * rule belongs with the rest of that flow rather than in a guard that would
- * reject it. Covering sign-up, and every in-process `auth.api` caller that
- * bypasses Express altogether, needs a `hooks.before` on the Better Auth
- * instance in server/src/auth/index.ts; `passwordPolicyBreach` above is
- * exported for it.
+ * `/sign-up/email`, `/admin/create-user` and `/admin/set-user-password` do not
+ * pass through this router at all: they are covered by the `hooks.before` on
+ * the Better Auth instance in server/src/auth/index.ts, which also catches
+ * in-process `auth.api` callers. The two guards use the same
+ * `passwordPolicyBreach` rule.
  */
 router.post('/change-password', express.json(), enforcePasswordPolicy, revokeOtherSessions);
 router.post('/reset-password', express.json(), enforcePasswordPolicy);
+
+/**
+ * Better Auth's set-active plugin clears `activeOrganizationId` in the session
+ * *before* checking membership, so a rejected switch left the caller with no
+ * active organisation at all — every org-scoped route then answered 403.
+ *
+ * This route runs ahead of the plugin's handler and answers a non-member
+ * without ever calling it. A member falls through to Better Auth unchanged,
+ * including the session update and cookie. `organizationSlug` is resolved here
+ * because the plugin accepts it as an alternative to the id.
+ */
+router.post('/organization/set-active', express.json(), requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    let organizationId = typeof body.organizationId === 'string' ? body.organizationId : null;
+
+    if (!organizationId && typeof body.organizationSlug === 'string') {
+      const [row] = await db
+        .select({ id: organization.id })
+        .from(organization)
+        .where(eq(organization.slug, body.organizationSlug))
+        .limit(1);
+      organizationId = row?.id ?? null;
+    }
+
+    if (!organizationId) {
+      res.status(400).json({
+        code: 'INVALID_ORGANIZATION',
+        message: 'organizationId or organizationSlug is required',
+      });
+      return;
+    }
+
+    const [membership] = await db
+      .select({ id: member.id })
+      .from(member)
+      .where(and(eq(member.userId, req.userId!), eq(member.organizationId, organizationId)))
+      .limit(1);
+
+    if (!membership) {
+      res.status(403).json({
+        code: 'USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION',
+        message: 'You are not a member of this organization',
+      });
+      return;
+    }
+
+    next();
+  } catch (error) {
+    sendRouteError(res, error, "POST /api/auth/organization/set-active", "Failed to validate organization");
+  }
+});
 
 /**
  * The shape `PATCH /profile` accepts.

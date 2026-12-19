@@ -10,7 +10,14 @@ import { PROJECT_ENTRY_TYPES, ledgerEntry, movesProjectAllocation } from "../lib
 import { dispatchStockAlerts } from "../lib/stock-alerts.js";
 import type { StockChange, StockLevels } from "../lib/stock-rules.js";
 import { ConflictError, RequestError, sendRouteError } from "../lib/route-errors.js";
-import { toDate, toInt, toRouteParam, toStringList, toTrimmedString } from "../lib/request-values.js";
+import { INT4_MAX, toDate, toInt, toRouteParam, toStringList, toTrimmedString } from "../lib/request-values.js";
+
+/** Postgres foreign_key_violation (23503), wrapped by drizzle like 23505. */
+function isForeignKeyViolation(error: unknown, constraint: string): boolean {
+  const cause = (error as { cause?: unknown } | null | undefined)?.cause ?? error;
+  const pg = cause as { code?: unknown; constraint_name?: unknown } | null | undefined;
+  return pg?.code === "23503" && pg?.constraint_name === constraint;
+}
 
 const router = orgRouter();
 
@@ -19,6 +26,11 @@ const TRANSACTION_TYPES = ["checkout", "restock"] as const;
 
 const RESTOCK_LEVEL_MESSAGE = "restock_level cannot exceed optimal_inventory";
 const DUPLICATE_ITEM_CODE_MESSAGE = "An item with that item_code already exists";
+const RESERVED_ITEM_CODE_MESSAGE = 'item_code cannot be "." or ".."';
+// A scanned batch should be bounded before it can fan out into stock movements
+// and notifications; beyond this no operator can review what they checked out.
+const MAX_BATCH_LINES = 200;
+const RESERVED_CODES: Record<string, true> = { ".": true, "..": true };
 const EXPECTED_AMOUNT_REQUIRED_MESSAGE = "expected_amount is required with amount: send the amount you last loaded";
 const LOG_ITEM_CHANGED_MESSAGE = "This movement's item changed while it was being edited. Reload and try again.";
 const UNBALANCED_MOVE_MESSAGE = "This change would leave a project with more of this item returned than checked out. Record a new movement instead of moving this one.";
@@ -271,7 +283,8 @@ router.get("/items/:itemCode", async (req: AuthRequest, res: Response) => {
       .where(
         and(
           eq(items.organizationId, req.organizationId!),
-          eq(items.itemCode, toRouteParam(req.params.itemCode)),
+          // Scanners uppercase codes; older labels carry a different case.
+          sql`lower(${items.itemCode}) = lower(${toRouteParam(req.params.itemCode)})`,
         ),
       )
       .limit(1);
@@ -294,6 +307,10 @@ router.post("/items", async (req: AuthRequest, res: Response) => {
     const itemCode = toTrimmedString(body.item_code);
     if (!itemCode) {
       res.status(400).json({ error: "item_code is required" });
+      return;
+    }
+    if (Object.hasOwn(RESERVED_CODES, itemCode)) {
+      res.status(400).json({ error: RESERVED_ITEM_CODE_MESSAGE });
       return;
     }
 
@@ -402,8 +419,21 @@ router.post("/items", async (req: AuthRequest, res: Response) => {
     ]);
     res.status(201).json(created);
   } catch (error) {
-    if (isUniqueViolation(error, "items_org_code_idx")) {
+    if (
+      isUniqueViolation(error, "items_org_code_idx") ||
+      isUniqueViolation(error, "items_org_code_lower_idx")
+    ) {
       res.status(409).json({ error: DUPLICATE_ITEM_CODE_MESSAGE });
+      return;
+    }
+    // The ownership reads run before the insert; a reference deleted in
+    // between would otherwise surface as a 500 from the FK.
+    if (isForeignKeyViolation(error, "items_org_vendor_fk")) {
+      res.status(400).json({ error: "Unknown vendor_id" });
+      return;
+    }
+    if (isForeignKeyViolation(error, "items_org_location_fk")) {
+      res.status(400).json({ error: "Unknown location_id" });
       return;
     }
     sendRouteError(res, error, "POST /api/inventory/items", "Failed to create item");
@@ -419,6 +449,10 @@ router.patch("/items/:itemCode", async (req: AuthRequest, res: Response) => {
       const nextCode = toTrimmedString(body.item_code);
       if (!nextCode) {
         res.status(400).json({ error: "item_code cannot be empty" });
+        return;
+      }
+      if (Object.hasOwn(RESERVED_CODES, nextCode)) {
+        res.status(400).json({ error: RESERVED_ITEM_CODE_MESSAGE });
         return;
       }
       patch.itemCode = nextCode;
@@ -617,8 +651,19 @@ router.patch("/items/:itemCode", async (req: AuthRequest, res: Response) => {
     ]);
     res.json(updated.row);
   } catch (error) {
-    if (isUniqueViolation(error, "items_org_code_idx")) {
+    if (
+      isUniqueViolation(error, "items_org_code_idx") ||
+      isUniqueViolation(error, "items_org_code_lower_idx")
+    ) {
       res.status(409).json({ error: DUPLICATE_ITEM_CODE_MESSAGE });
+      return;
+    }
+    if (isForeignKeyViolation(error, "items_org_vendor_fk")) {
+      res.status(400).json({ error: "Unknown vendor_id" });
+      return;
+    }
+    if (isForeignKeyViolation(error, "items_org_location_fk")) {
+      res.status(400).json({ error: "Unknown location_id" });
       return;
     }
     sendRouteError(res, error, "PATCH /api/inventory/items/:itemCode", "Failed to update item");
@@ -750,6 +795,20 @@ router.post("/restock", async (req: AuthRequest, res: Response) => {
     }
 
     const result = await db.transaction(async (tx) => {
+      // Read under the same lock the update takes, so a concurrent restock or
+      // checkout cannot raise the amount between this ceiling check and the
+      // SQL increment below.
+      const [stock] = await tx
+        .select({ amount: items.amount })
+        .from(items)
+        .where(and(eq(items.organizationId, req.organizationId!), eq(items.itemCode, itemCode)))
+        .limit(1)
+        .for("update");
+      if (!stock) throw new RequestError(`Unknown item ${itemCode}`);
+      if (stock.amount + quantity > INT4_MAX) {
+        throw new ConflictError(`Restock would exceed the maximum item quantity (${INT4_MAX})`);
+      }
+
       const [updated] = await tx
         .update(items)
         // Incremented in SQL rather than read-then-written so two concurrent
@@ -1005,6 +1064,12 @@ router.patch("/logs/:id", async (req: AuthRequest, res: Response) => {
         .limit(1);
       if (!log) return null;
 
+      // A checkout or return is defined by its project. Clearing the project
+      // would leave an outstanding balance no return can ever be scoped to.
+      if (patch.projectId === null && movesProjectAllocation(log.entryType)) {
+        throw new RequestError("A checkout or return must stay on a project");
+      }
+
       // A checkout or a return carries an outstanding balance, and POST /return
       // trusts it. Moving one to another project after its units came back used
       // to leave the old project negative and the new one holding units that
@@ -1057,6 +1122,13 @@ router.patch("/logs/:id", async (req: AuthRequest, res: Response) => {
 
     res.json(updated);
   } catch (error) {
+    if (
+      isForeignKeyViolation(error, "transaction_logs_org_project_fk") ||
+      isForeignKeyViolation(error, "transaction_logs_project_id_project_id_fk")
+    ) {
+      res.status(400).json({ error: "Unknown project_id" });
+      return;
+    }
     sendRouteError(res, error, "PATCH /api/inventory/logs/:id", "Failed to update transaction log");
   }
 });
@@ -1069,8 +1141,14 @@ router.post("/checkout-batch", async (req: AuthRequest, res: Response) => {
       res.status(400).json({ error: "items must be a non-empty array" });
       return;
     }
+    if (body.items.length > MAX_BATCH_LINES) {
+      res.status(400).json({ error: `items cannot contain more than ${MAX_BATCH_LINES} lines` });
+      return;
+    }
 
-    const lines: { itemCode: string; quantity: number }[] = [];
+    // One line per code: duplicate lines used to lock and check only their own
+    // quantity, so a split batch could spend the same units twice.
+    const quantities = new Map<string, number>();
     for (const raw of body.items) {
       const line = (raw ?? {}) as Record<string, unknown>;
       const itemCode = toTrimmedString(line.item_code);
@@ -1083,7 +1161,7 @@ router.post("/checkout-batch", async (req: AuthRequest, res: Response) => {
         res.status(400).json({ error: `Quantity for ${itemCode} must be a positive whole number` });
         return;
       }
-      lines.push({ itemCode, quantity });
+      quantities.set(itemCode, (quantities.get(itemCode) ?? 0) + quantity);
     }
 
     const projectId = toTrimmedString(body.project_id);
@@ -1105,7 +1183,9 @@ router.post("/checkout-batch", async (req: AuthRequest, res: Response) => {
     // Locked in a fixed order rather than the client's: two batches sharing two
     // items would otherwise each hold the row the other is waiting for, and one
     // of them dies as a deadlock victim.
-    const orderedLines = [...lines].sort((a, b) => a.itemCode.localeCompare(b.itemCode));
+    const orderedLines = [...quantities]
+      .map(([itemCode, quantity]) => ({ itemCode, quantity }))
+      .sort((a, b) => a.itemCode.localeCompare(b.itemCode));
 
     // One transaction for the whole batch: a scan that decrements three items
     // and then finds the fourth short must leave stock exactly as it was,
@@ -1190,6 +1270,13 @@ router.post("/checkout-batch", async (req: AuthRequest, res: Response) => {
     dispatchStockAlerts(organizationId, result.changes);
     res.status(201).json(result.summary);
   } catch (error) {
+    if (
+      isForeignKeyViolation(error, "transaction_logs_org_project_fk") ||
+      isForeignKeyViolation(error, "transaction_logs_project_id_project_id_fk")
+    ) {
+      res.status(400).json({ error: "Unknown project_id" });
+      return;
+    }
     sendRouteError(res, error, "POST /api/inventory/checkout-batch", "Failed to check out items");
   }
 });
@@ -1239,7 +1326,7 @@ router.post("/return", async (req: AuthRequest, res: Response) => {
 
     const result = await db.transaction(async (tx) => {
       const [stock] = await tx
-        .select({ itemCode: items.itemCode })
+        .select({ itemCode: items.itemCode, amount: items.amount })
         .from(items)
         .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, itemCode)))
         .limit(1)
@@ -1248,6 +1335,9 @@ router.post("/return", async (req: AuthRequest, res: Response) => {
         .for("update");
 
       if (!stock) throw new RequestError(`Unknown item ${itemCode}`);
+      if (stock.amount + quantity > INT4_MAX) {
+        throw new ConflictError(`Return would exceed the maximum item quantity (${INT4_MAX})`);
+      }
 
       // A return is a reversal, not a source of stock: without this cap any
       // quantity at all is credited to the shelf. Only what is still checked
@@ -1296,6 +1386,13 @@ router.post("/return", async (req: AuthRequest, res: Response) => {
     ]);
     res.status(201).json(result);
   } catch (error) {
+    if (
+      isForeignKeyViolation(error, "transaction_logs_org_project_fk") ||
+      isForeignKeyViolation(error, "transaction_logs_project_id_project_id_fk")
+    ) {
+      res.status(400).json({ error: "Unknown project_id" });
+      return;
+    }
     sendRouteError(res, error, "POST /api/inventory/return", "Failed to process return");
   }
 });

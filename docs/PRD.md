@@ -301,9 +301,9 @@ Every tenant table has `organization_id NOT NULL` referencing `organization` wit
 | **Data isolation** | API guards in `server/lib/` — `auth-surface-guard.ts`, `org-router.ts`, `org-write-guard.ts`, `org-role-guards.ts`, `org-roles.ts`, `trusted-origins.ts` — and `server/src/auth/access-control.ts`; no database row-level security. Tenant FK/unique constraints in `server/db/schema.ts` backstop writes. |
 | **Authentication** | better-auth sessions signed with `BETTER_AUTH_SECRET`; sign-in, membership and active-organisation checks in `server/lib/auth-middleware.ts` and `orgRouter()`. |
 | **API auth** | App-owned routes in `server/routes/auth.ts` (`/me`, `/invitations/accept`, `/organization/create`, password flows); `auth-surface-guard.ts` blocks Better Auth's reimplemented organisation-management paths; allowed origins come from `BETTER_AUTH_TRUSTED_ORIGINS`. |
-| **Auth request limits** | `/api/auth` request bodies capped by `server/lib/auth-body-limit.ts`; no CAPTCHA or login lockout in the app. |
+| **Auth request limits** | `/api/auth` request bodies capped by `server/lib/auth-body-limit.ts`; Better Auth's rate limiter is always on, keyed on the Express-resolved client address, with tighter rules for sign-up and password-reset requests. No CAPTCHA. |
 | **Unique/conflict handling** | Duplicate lookup names and item codes return 409; pending invitations return 200 `already_pending` (expired pending rows are reissued); concurrent invitation accept returns 404; concurrent organisation slug conflict returns 400 `ORGANIZATION_ALREADY_EXISTS`. |
-| **Password policy** | Minimum 10 characters, 1 uppercase, 1 lowercase, 1 digit; enforced by `server/lib/password-policy.ts` and better-auth `minPasswordLength`. |
+| **Password policy** | Minimum 10 characters, 1 uppercase, 1 lowercase, 1 digit; enforced on sign-up, admin user creation/password changes, password changes and resets by `server/lib/password-policy.ts`, Better Auth's `hooks.before` and the Express guard. |
 
 ## 7. Non-Functional Requirements
 

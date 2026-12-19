@@ -183,7 +183,7 @@ describe("redeeming an invitation at /accept-invitation", () => {
     fireEvent.change(texts[0]!, { target: { value: "Rosalind Achebe" } });
     fireEvent.change(texts[1]!, { target: { value: INVITED_EMAIL } });
     fireEvent.change(form.querySelector('input[type="password"]')!, {
-      target: { value: "not-a-real-password" },
+      target: { value: "Str0ng-Password-1" },
     });
     fireEvent.submit(form);
 
@@ -233,6 +233,26 @@ describe("redeeming an invitation at /accept-invitation", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/at least 10 characters/i)).toBeInTheDocument();
+    });
+    expect(signUpEmail).not.toHaveBeenCalled();
+  });
+
+  it("refuses a long password that misses the complexity rules", async () => {
+    getSession.mockResolvedValue(signedOut() as never);
+    renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}&mode=signup`);
+
+    const submit = await screen.findByRole("button", { name: "Create Account and Join" });
+    const form = submit.closest("form")!;
+    const texts = form.querySelectorAll('input:not([type="password"])');
+    fireEvent.change(texts[0]!, { target: { value: "Rosalind Achebe" } });
+    fireEvent.change(texts[1]!, { target: { value: INVITED_EMAIL } });
+    fireEvent.change(form.querySelector('input[type="password"]')!, {
+      target: { value: "abcdefghij" },
+    });
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/uppercase letter/i).length).toBeGreaterThan(0);
     });
     expect(signUpEmail).not.toHaveBeenCalled();
   });

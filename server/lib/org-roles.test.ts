@@ -1,0 +1,26 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { canWriteOrgData, isOrgCreatorRole } from "./org-roles.js";
+
+describe("canWriteOrgData", () => {
+  // A role stored by direct SQL or by a plugin route does not have to use the
+  // exact spelling the UI writes. All of these once kept write access.
+  it.each(["read_only ", " READ_ONLY", "Read_Only", "read-only", "read  only"])(
+    "refuses the read-only role spelled %j",
+    (role) => {
+      expect(canWriteOrgData(role)).toBe(false);
+    },
+  );
+
+  it.each(["user", "admin", "owner", "master_admin"])(
+    "allows a member whose role is %j",
+    (role) => {
+      expect(canWriteOrgData(role)).toBe(true);
+    },
+  );
+
+  it("shares normalisation with the creator check", () => {
+    expect(isOrgCreatorRole(" MASTER-ADMIN ")).toBe(true);
+    expect(isOrgCreatorRole("admin")).toBe(false);
+  });
+});

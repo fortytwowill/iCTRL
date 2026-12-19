@@ -92,7 +92,9 @@ function firstIssueMessage(error: z.ZodError): string {
  * "every row for the organisation" will happily hand out the outbound mail
  * credentials too — and `useSettings()` calls this on ordinary pages just to
  * read the Projects label, which put the Resend API key in every member's
- * browser. These keys are served only by their own hardened routes.
+ * browser. These keys are served only by their own hardened routes. Compare
+ * case-insensitively: a stored `Email` row is the same credential as `email`,
+ * and a case variant in a PUT must not slip past the guard either.
  */
 const PROTECTED_KEYS = new Set(["email", SMS_SETTINGS_KEY, ALERT_SETTINGS_KEY, AI_SETTINGS_KEY, SENTRY_SETTINGS_KEY]);
 
@@ -118,7 +120,9 @@ router.get("/", requireAuth, requireOrg, async (req: AuthRequest, res: Response)
       let aiRaw: unknown;
       for (const row of rows) {
         if (row.key === AI_SETTINGS_KEY) aiRaw = parseSettingValue(row.value);
-        if (PROTECTED_KEYS.has(row.key)) continue;
+        // Assigning `__proto__` to a plain object changes its prototype rather
+        // than storing a value, so an old row with this key must stay hidden.
+        if (row.key === "__proto__" || PROTECTED_KEYS.has(row.key.toLowerCase())) continue;
         loaded[row.key] = parseSettingValue(row.value);
       }
 
@@ -147,10 +151,15 @@ router.put("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
       ([key]) => key !== "organizationId" && key !== "orgId",
     );
 
+    if (entries.some(([key]) => key === "__proto__")) {
+      res.status(400).json({ error: `"__proto__" is not a valid setting key` });
+      return;
+    }
+
     // Writing `email` here would replace the stored config wholesale, which is
     // how a member could point the organisation's outbound mail at their own
     // Resend account and read every invitation link it sends.
-    const protectedWrite = entries.find(([key]) => PROTECTED_KEYS.has(key));
+    const protectedWrite = entries.find(([key]) => PROTECTED_KEYS.has(key.toLowerCase()));
     if (protectedWrite) {
       res.status(403).json({
         error: `The "${protectedWrite[0]}" setting is managed by its own endpoint`,
@@ -158,11 +167,24 @@ router.put("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
       return;
     }
 
-    if (entries.some(([key]) => key === AI_ASSISTANT_ENABLED_FLAG)) {
+    if (entries.some(([key]) => key.toLowerCase() === AI_ASSISTANT_ENABLED_FLAG)) {
       res.status(403).json({
         error: `"${AI_ASSISTANT_ENABLED_FLAG}" is derived from the AI assistant configuration`,
       });
       return;
+    }
+
+    // The dedicated thresholds endpoint validates; the generic map used to
+    // store any JSON under the same key, so a client could put an inverted or
+    // out-of-range policy past every check and read it back via GET.
+    const thresholdIndex = entries.findIndex(([key]) => key === ABC_THRESHOLDS_KEY);
+    if (thresholdIndex !== -1) {
+      const parsed = abcThresholdsSchema.safeParse(entries[thresholdIndex][1]);
+      if (!parsed.success) {
+        res.status(400).json({ error: firstIssueMessage(parsed.error) });
+        return;
+      }
+      entries[thresholdIndex] = [ABC_THRESHOLDS_KEY, parsed.data];
     }
 
     if (entries.length === 0) {
@@ -173,9 +195,7 @@ router.put("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
     await upsertSettings(req.organizationId!, entries);
     invalidateCache(`settings:${req.organizationId!}`);
 
-    const updated: Record<string, unknown> = {};
-    for (const [key, value] of entries) updated[key] = value;
-    res.json(updated);
+    res.json(Object.fromEntries(entries));
   } catch (error) {
     sendRouteError(res, error, "PUT /api/settings", "Failed to update settings");
   }

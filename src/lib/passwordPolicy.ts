@@ -10,7 +10,8 @@ import i18n from "@/i18n";
  *
  * There were three different client rules before this module: the sign-in and
  * sign-up forms at six characters, the reset form at six, and
- * ProfileSettings' own private copy at the real policy. Now there is one.
+ * ProfileSettings' own private copy at the real policy. Now sign-up, reset and
+ * profile changes share the full rule; sign-in stays length-only.
  */
 
 /** Must equal MIN_PASSWORD_LENGTH in server/lib/password-policy.ts. */
@@ -19,8 +20,8 @@ export const MIN_PASSWORD_LENGTH = 10;
 /**
  * The rule `value` breaks, or null when it satisfies all of them.
  *
- * Applies where the server applies the whole policy: changing a password and
- * resetting one.
+ * Applies where the server applies the whole policy: signing up, changing a
+ * password and resetting one.
  */
 export function passwordPolicyBreach(value: string): string | null {
   if (value === "") {
@@ -52,20 +53,6 @@ export const PASSWORD_RULES = [
   { id: "number", label: "A number", met: (value: string) => /\d/.test(value) },
 ] as const;
 
-/**
- * Length only, for sign-up.
- *
- * `emailAndPassword.minPasswordLength` on the Better Auth instance refuses a
- * shorter password at registration, so the form has to agree on the length.
- * The complexity half is deliberately NOT applied here: requiring it at
- * registration is a decision about who may create an account, not a bug fix,
- * and it is recorded as open in MIGRATION_PLAN.md.
- */
-export function passwordLengthBreach(value: string): string | null {
-  return value.length >= MIN_PASSWORD_LENGTH
-    ? null
-    : i18n.t("auth.passwordTooShort", { count: MIN_PASSWORD_LENGTH });
-}
 
 /**
  * Sign-in only rejects input too short to be a stored password. It must not

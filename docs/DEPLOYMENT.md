@@ -56,8 +56,10 @@ See [reference/environment-variables.md](reference/environment-variables.md). Be
 - `BETTER_AUTH_SECRET` — a fresh, unique value. This signs sessions; a shared or leaked secret lets anyone forge one.
 - `BETTER_AUTH_URL` — the public origin, over HTTPS.
 - `BETTER_AUTH_TRUSTED_ORIGINS` — every other origin that calls the API. The value of `BETTER_AUTH_URL` is always trusted and does not need repeating.
+- `TRUST_PROXY` — only when a reverse proxy sits in front of the API. Set it to the number of proxy hops (usually `1`) or to the proxy's IP/CIDR, so Express derives the client address from `X-Forwarded-For` correctly. It defaults to `false`: without a trusted proxy the socket address is the only safe client address. `true` trusts every hop and is safe only if the proxy overwrites the header instead of appending to it. Better Auth uses this address as the sign-in rate-limit key.
 - `RESEND_API_KEY` or `SMTP_URL` — without one, password reset and magic-link sign-in fail.
 - `NODE_ENV=production`.
+- `APP_URL` or `BETTER_AUTH_URL` — invitation links are built from a configured origin; production refuses to send invitation mail when both are absent.
 
 Keep secrets out of the repository. `.env` is gitignored; supply it through your orchestrator's secret mechanism rather than baking it into an image.
 

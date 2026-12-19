@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
+import { INT4_MAX } from "../lib/request-values.js";
 
 /**
  * Four defects around the item routes, all found by the functional audit:
@@ -30,6 +31,8 @@ const logUpdates: Record<string, unknown>[] = [];
 /** "item" when the item row was deleted, "logs" when its ledger rows were. */
 const deletes: string[] = [];
 let deletedItemRows: unknown[] = [{ item_code: "AAA" }];
+let nextUpdateError: unknown = null;
+let nextInsertError: unknown = null;
 
 /** One thenable covering every select shape: `.limit(1).for("update")` included. */
 function selectChain(result: () => unknown[]) {
@@ -54,6 +57,11 @@ function selectChain(result: () => unknown[]) {
 function updateChain(table: string) {
   return {
     set: (values: Record<string, unknown>) => {
+      if (nextUpdateError) {
+        const error = nextUpdateError;
+        nextUpdateError = null;
+        throw error;
+      }
       if (table === "items") itemUpdates.push(values);
       else logUpdates.push(values);
       const where = {
@@ -74,6 +82,11 @@ vi.mock("../db/index.js", () => ({
         update: (table: unknown) => updateChain(table === "items" ? "items" : "logs"),
         insert: () => ({
           values: (values: Record<string, unknown>) => {
+            if (nextInsertError) {
+              const error = nextInsertError;
+              nextInsertError = null;
+              throw error;
+            }
             insertedLogs.push(values);
             return {
               returning: async () => [values],
@@ -152,6 +165,8 @@ describe("the item routes", () => {
     logUpdates.length = 0;
     deletes.length = 0;
     deletedItemRows = [{ item_code: "AAA" }];
+    nextUpdateError = null;
+    nextInsertError = null;
     ({ server, port } = await startServer());
   });
 
@@ -308,6 +323,8 @@ describe("the item routes", () => {
   });
 
   it("takes item_code on restock, like every sibling route", async () => {
+    txSelectQueue.push([{ amount: 0 }]);
+
     const response = await fetch(`http://127.0.0.1:${port}/api/inventory/restock`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -332,6 +349,8 @@ describe("the item routes", () => {
   });
 
   it("still accepts the camelCase restock body it shipped with", async () => {
+    txSelectQueue.push([{ amount: 0 }]);
+
     const response = await fetch(`http://127.0.0.1:${port}/api/inventory/restock`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -339,5 +358,93 @@ describe("the item routes", () => {
     });
 
     expect(response.status).toBe(201);
+  });
+
+  async function errorOf(response: globalThis.Response): Promise<string> {
+    const body: unknown = await response.json();
+    return body && typeof body === "object" && "error" in body && typeof body.error === "string"
+      ? body.error
+      : "";
+  }
+
+  it("refuses reserved item codes on create and rename", async () => {
+    const base = `http://127.0.0.1:${port}`;
+    for (const code of [".", ".."]) {
+      const created = await fetch(new URL("/api/inventory/items", base), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item_code: code }),
+      });
+      expect(created.status).toBe(400);
+      expect(await errorOf(created)).toBe('item_code cannot be "." or ".."');
+
+      const renamed = await fetch(new URL("/api/inventory/items/AAA", base), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item_code: code }),
+      });
+      expect(renamed.status).toBe(400);
+      expect(await errorOf(renamed)).toBe('item_code cannot be "." or ".."');
+    }
+    expect(itemUpdates).toEqual([]);
+    expect(insertedLogs).toEqual([]);
+  });
+
+  it("refuses a NUL byte in a body field or a route param", async () => {
+    const base = `http://127.0.0.1:${port}`;
+    const created = await fetch(new URL("/api/inventory/items", base), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ item_code: "AB\u0000C" }),
+    });
+    expect(created.status).toBe(400);
+    expect(await errorOf(created)).toBe("Invalid characters");
+
+    const found = await fetch(new URL("/api/inventory/items/AB%00C", base));
+    expect(found.status).toBe(400);
+    expect(await errorOf(found)).toBe("Invalid characters");
+  });
+
+  it("answers 409 on the case-insensitive code index too", async () => {
+    txSelectQueue.push(currentItem());
+    nextUpdateError = { cause: { code: "23505", constraint_name: "items_org_code_lower_idx" } };
+
+    const response = await fetch(new URL(`/api/inventory/items/AAA`, `http://127.0.0.1:${port}`), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ item_code: "aaa" }),
+    });
+
+    expect(response.status).toBe(409);
+    expect(await errorOf(response)).toBe("An item with that item_code already exists");
+  });
+
+  it("refuses a restock that would push stock past int4", async () => {
+    txSelectQueue.push([{ amount: INT4_MAX }]);
+
+    const response = await fetch(new URL(`/api/inventory/restock`, `http://127.0.0.1:${port}`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ item_code: "AAA", quantity: 1 }),
+    });
+
+    expect(response.status).toBe(409);
+    expect(await errorOf(response)).toMatch(/maximum item quantity/);
+    expect(itemUpdates).toEqual([]);
+    expect(insertedLogs).toEqual([]);
+  });
+
+  it("answers 400 if a vendor is deleted after the ownership check", async () => {
+    txSelectQueue.push([{ id: "v-1" }]);
+    nextInsertError = { cause: { code: "23503", constraint_name: "items_org_vendor_fk" } };
+
+    const response = await fetch(new URL(`/api/inventory/items`, `http://127.0.0.1:${port}`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ item_code: "AAA", vendor_id: "v-1" }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await errorOf(response)).toBe("Unknown vendor_id");
   });
 });
