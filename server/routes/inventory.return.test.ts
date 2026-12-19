@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
+import { INT4_MAX } from "../lib/request-values.js";
 
 /**
  * `POST /api/inventory/return` credits stock back to the shelf, capped at what
@@ -32,6 +33,7 @@ const txSelectQueue: unknown[][] = [];
 const projectOwnershipRows: unknown[][] = [];
 const insertedLogs: Record<string, unknown>[] = [];
 const itemUpdates: unknown[] = [];
+let nextWriteError: unknown = null;
 
 /**
  * One thenable covering both select shapes the handler uses: the item lock ends
@@ -76,6 +78,11 @@ vi.mock("../db/index.js", () => ({
         insert: () => ({
           values: (values: Record<string, unknown>) => ({
             returning: async () => {
+              if (nextWriteError) {
+                const error = nextWriteError;
+                nextWriteError = null;
+                throw error;
+              }
               insertedLogs.push(values);
               return [values];
             },
@@ -113,7 +120,7 @@ vi.mock("../lib/org-write-guard.js", () => ({
 // Alerts read settings through the same scripted db.select queue the routes use.
 vi.mock("../lib/stock-alerts.js", () => ({ dispatchStockAlerts: vi.fn() }));
 
-const ITEM_LOCKED = [{ itemCode: "AAA" }];
+const ITEM_LOCKED = [{ itemCode: "AAA", amount: 0 }];
 
 async function startServer() {
   const { default: inventoryRouter } = await import("./inventory.js");
@@ -145,6 +152,7 @@ describe("POST /api/inventory/return", () => {
     projectOwnershipRows.length = 0;
     insertedLogs.length = 0;
     itemUpdates.length = 0;
+    nextWriteError = null;
     ({ server, port } = await startServer());
   });
 
@@ -237,5 +245,30 @@ describe("POST /api/inventory/return", () => {
     for (const row of insertedLogs) {
       expect(row.projectId).toBeTruthy();
     }
+  });
+
+  it("refuses a return that would push stock past int4", async () => {
+    projectOwnershipRows.push([{ projectId: "P" }]);
+    txSelectQueue.push([{ itemCode: "AAA", amount: INT4_MAX }], [{ outstanding: 1 }]);
+
+    const response = await postReturn({ item_code: "AAA", quantity: 1, project_id: "P" });
+    const body: unknown = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(body).toEqual({ error: expect.stringMatching(/maximum item quantity/) });
+    expect(itemUpdates).toEqual([]);
+    expect(insertedLogs).toEqual([]);
+  });
+
+  it("answers 400 if the project is deleted after the ownership check", async () => {
+    projectOwnershipRows.push([{ projectId: "P" }]);
+    txSelectQueue.push(ITEM_LOCKED, [{ outstanding: 5 }]);
+    nextWriteError = { cause: { code: "23503", constraint_name: "transaction_logs_org_project_fk" } };
+
+    const response = await postReturn({ item_code: "AAA", quantity: 1, project_id: "P" });
+    const body: unknown = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body).toEqual({ error: "Unknown project_id" });
   });
 });

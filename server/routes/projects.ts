@@ -2,11 +2,11 @@ import type { Response } from "express";
 import { and, asc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
-import { projects } from "../db/schema.js";
+import { projects, transactionLogs } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
-import { sendRouteError } from "../lib/route-errors.js";
+import { ConflictError, sendRouteError } from "../lib/route-errors.js";
 
 const router = orgRouter();
 
@@ -108,15 +108,38 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
 
 router.delete("/:id", async (req: AuthRequest, res: Response) => {
   try {
-    const [deleted] = await db
-      .delete(projects)
-      .where(
-        and(
-          eq(projects.projectId, String(req.params.id)),
-          eq(projects.organizationId, req.organizationId!),
-        ),
-      )
-      .returning({ project_id: projects.projectId });
+    const deleted = await db.transaction(async (tx) => {
+      const projectRow = and(
+        eq(projects.projectId, String(req.params.id)),
+        eq(projects.organizationId, req.organizationId!),
+      );
+      // Locked so a checkout committing its ledger row in between cannot be
+      // deleted with the project it belongs to.
+      const [project] = await tx
+        .select({ projectId: projects.projectId })
+        .from(projects)
+        .where(projectRow)
+        .limit(1)
+        .for("update");
+      if (!project) return null;
+
+      const [history] = await tx
+        .select({ id: transactionLogs.id })
+        .from(transactionLogs)
+        .where(
+          and(
+            eq(transactionLogs.organizationId, req.organizationId!),
+            eq(transactionLogs.projectId, project.projectId),
+          ),
+        )
+        .limit(1);
+      if (history) {
+        throw new ConflictError("This project has ledger history and cannot be deleted. Mark it inactive instead.");
+      }
+
+      const [row] = await tx.delete(projects).where(projectRow).returning({ project_id: projects.projectId });
+      return row;
+    });
 
     if (!deleted) {
       res.status(404).json({ error: "Project not found" });

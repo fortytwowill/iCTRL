@@ -428,7 +428,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  [],
  );
 
- const canWrite = currentOrgUser?.role !== "read_only";
+ // Local copy: the browser cannot import server/lib/org-roles.ts. Keep this
+ // in lockstep with canWriteOrgData there, including the odd-spelling cases.
+ const canWrite =
+ !currentOrgUser?.role ||
+ currentOrgUser.role.trim().toLowerCase().replace(/[\s-]+/g, "_") !== "read_only";
  const isReadOnly = !canWrite;
  const isAdmin = currentOrgUser?.role === "admin" || currentOrgUser?.role === "master_admin";
  const isMasterAdmin = currentOrgUser?.role === "master_admin";

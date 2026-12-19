@@ -2,7 +2,7 @@ import type { Response } from "express";
 import { and, asc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
-import { categories } from "../db/schema.js";
+import { categories, items } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
@@ -66,6 +66,18 @@ router.post("/", async (req: AuthRequest, res: Response) => {
   }
 });
 
+/**
+ * How many blocking item codes the refusal names before it summarises. Enough
+ * for the user to recognise what is in the way, short enough to read.
+ */
+const REPORTED_BLOCKING_ITEMS = 5;
+
+/**
+ * `items.category` is free text, not a foreign key: unlike a vendor or a
+ * location, the database cannot keep it in step with this table. A rename has
+ * to carry the items with it, and a delete has to refuse while any item still
+ * holds the old name — otherwise the item's category becomes a dead label.
+ */
 router.patch("/:id", async (req: AuthRequest, res: Response) => {
   try {
     const updates: { name?: string; description?: string | null } = {};
@@ -82,16 +94,30 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
       return;
     }
 
-    const [updated] = await db
-      .update(categories)
-      .set(updates)
-      .where(
-        and(
-          eq(categories.id, String(req.params.id)),
-          eq(categories.organizationId, req.organizationId!),
-        ),
-      )
-      .returning(categoryColumns);
+    const categoryId = String(req.params.id);
+    const orgId = req.organizationId!;
+    const updated = await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({ name: categories.name })
+        .from(categories)
+        .where(and(eq(categories.id, categoryId), eq(categories.organizationId, orgId)))
+        .limit(1);
+      if (!current) return null;
+
+      const [row] = await tx
+        .update(categories)
+        .set(updates)
+        .where(and(eq(categories.id, categoryId), eq(categories.organizationId, orgId)))
+        .returning(categoryColumns);
+
+      if (updates.name && updates.name !== current.name) {
+        await tx
+          .update(items)
+          .set({ category: updates.name })
+          .where(and(eq(items.organizationId, orgId), eq(items.category, current.name)));
+      }
+      return row;
+    });
 
     if (!updated) {
       res.status(404).json({ error: "Category not found" });
@@ -109,14 +135,44 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
 
 router.delete("/:id", async (req: AuthRequest, res: Response) => {
   try {
+    const categoryId = String(req.params.id);
+    const orgId = req.organizationId!;
+    const [current] = await db
+      .select({ name: categories.name })
+      .from(categories)
+      .where(and(eq(categories.id, categoryId), eq(categories.organizationId, orgId)))
+      .limit(1);
+    if (!current) {
+      res.status(404).json({ error: "Category not found" });
+      return;
+    }
+
+    // One more than reported, so the message can tell "exactly five" from
+    // "more than five" without a second COUNT query.
+    const blocking = await db
+      .select({ itemCode: items.itemCode })
+      .from(items)
+      .where(and(eq(items.organizationId, orgId), eq(items.category, current.name)))
+      .limit(REPORTED_BLOCKING_ITEMS + 1);
+
+    if (blocking.length > 0) {
+      const named = blocking.slice(0, REPORTED_BLOCKING_ITEMS).map((row) => row.itemCode);
+      const scale =
+        blocking.length > REPORTED_BLOCKING_ITEMS
+          ? `more than ${REPORTED_BLOCKING_ITEMS} items`
+          : `${blocking.length} item${blocking.length === 1 ? "" : "s"}`;
+      res.status(409).json({
+        error:
+          `This category is still assigned to ${scale} (${named.join(", ")}` +
+          `${blocking.length > REPORTED_BLOCKING_ITEMS ? ", …" : ""}). ` +
+          "Reassign those items before deleting.",
+      });
+      return;
+    }
+
     const [deleted] = await db
       .delete(categories)
-      .where(
-        and(
-          eq(categories.id, String(req.params.id)),
-          eq(categories.organizationId, req.organizationId!),
-        ),
-      )
+      .where(and(eq(categories.id, categoryId), eq(categories.organizationId, orgId)))
       .returning({ id: categories.id });
 
     if (!deleted) {

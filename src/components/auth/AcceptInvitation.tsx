@@ -22,7 +22,7 @@ import { PasswordRules } from '@/components/auth/PasswordRules';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/contexts/AuthContext';
 import { getLoginMode } from '@/lib/authNavigation';
-import { passwordLengthBreach, signInPasswordBreach } from '@/lib/passwordPolicy';
+import { passwordPolicyBreach, signInPasswordBreach } from '@/lib/passwordPolicy';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -112,10 +112,9 @@ export default function AcceptInvitation() {
     validate: {
       name: (value) => (value.length > 0 ? null : t('auth.nameRequired')),
       email: (value) => (/^\S+@\S+$/.test(value) ? null : t('auth.invalidEmail')),
-      // Agrees with emailAndPassword.minPasswordLength on the server, as
-      // pages/Login.tsx does. This form had its own six-character floor, so a
-      // seven-character password passed here and was refused by the API.
-      password: (value) => passwordLengthBreach(value),
+      // Same full policy as /sign-up/email on the server and as Login's sign-up
+      // form, so a password this form accepts never fails at registration.
+      password: (value) => passwordPolicyBreach(value),
     },
   });
 
@@ -248,7 +247,7 @@ export default function AcceptInvitation() {
                     label={t('auth.passwordLabel')}
                     placeholder={t('auth.createPasswordPlaceholder')}
                     {...signUpForm.getInputProps('password')}
-                    description={<PasswordRules value={signUpForm.values.password} lengthOnly />}
+                    description={<PasswordRules value={signUpForm.values.password} />}
                     inputWrapperOrder={["label", "input", "description", "error"]}
                   />
                   <Button type="submit" loading={isSubmitting}>

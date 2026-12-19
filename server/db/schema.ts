@@ -308,6 +308,9 @@ export const items = pgTable('items', {
   // An item code must be unique inside an organisation but may repeat across
   // organisations, which is also what the scanner lookup assumes.
   orgCodeIdx: uniqueIndex('items_org_code_idx').on(table.organizationId, table.itemCode),
+  // Scanners uppercase codes, so two codes differing only in case are the same
+  // item on the shelf. The exact-case index above stays as the FK target.
+  orgCodeLowerIdx: uniqueIndex('items_org_code_lower_idx').on(table.organizationId, sql`lower(${table.itemCode})`),
   orgIdx: index('items_org_idx').on(table.organizationId),
   // DELETE /api/locations/:id checks what still points here before refusing,
   // and the location filter narrows by this pair.

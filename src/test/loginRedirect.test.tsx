@@ -78,7 +78,7 @@ async function signUp() {
   const texts = form.querySelectorAll('input:not([type="password"])');
   fill(texts[0]!, "Rosalind Achebe");
   fill(texts[1]!, "auditor@example.invalid");
-  fill(form.querySelector('input[type="password"]')!, "not-a-real-password");
+  fill(form.querySelector('input[type="password"]')!, "Str0ng-Password-1");
   fireEvent.submit(form);
 }
 

@@ -7,7 +7,7 @@ import { useForm } from '@mantine/form';
 import { useAuth } from '@/contexts/AuthContext';
 import { authClient } from '@/lib/authClient';
 import { getSafeInternalPath, getSafePathFromLocation } from '@/lib/authNavigation';
-import { passwordLengthBreach, signInPasswordBreach } from '@/lib/passwordPolicy';
+import { passwordPolicyBreach, signInPasswordBreach } from '@/lib/passwordPolicy';
 import { PasswordResetForm } from '@/components/auth/PasswordResetForm';
 import { PasswordRules } from '@/components/auth/PasswordRules';
 import { useTranslation } from 'react-i18next';
@@ -105,10 +105,9 @@ export default function Login() {
     validate: {
       name: (value) => (value.length > 0 ? null : t('auth.nameRequired')),
       email: (value) => (/^\S+@\S+$/.test(value) ? null : t('auth.invalidEmail')),
-      // Agrees with emailAndPassword.minPasswordLength on the server, which
-      // refuses a shorter password at registration. The complexity half of the
-      // policy is not applied here; see src/lib/passwordPolicy.ts.
-      password: (value) => passwordLengthBreach(value),
+      // The same full policy the server applies on /sign-up/email; the form
+      // must not offer a password the API refuses.
+      password: (value) => passwordPolicyBreach(value),
     },
   });
 
@@ -321,7 +320,7 @@ export default function Login() {
                 label={t('auth.passwordLabel')}
                 placeholder={t('auth.createPasswordPlaceholder')}
                 {...signUpForm.getInputProps('password')}
-                description={<PasswordRules value={signUpForm.values.password} lengthOnly />}
+                description={<PasswordRules value={signUpForm.values.password} />}
                 inputWrapperOrder={["label", "input", "description", "error"]}
               />
               <Button type="submit" loading={isLoading}>{t('auth.createAccount')}</Button>
