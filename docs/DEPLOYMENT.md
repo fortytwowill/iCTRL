@@ -38,7 +38,7 @@ The database keeps its data in a named volume, so `kiri compose down` does not d
 
 ## Without containers
 
-The image is a two-stage build on `oven/bun:1.4.5-alpine`: the first stage builds the frontend, the second installs production dependencies, sets `NODE_ENV=production`, exposes port 3101 and runs `bun server/index.ts`. Bun executes the TypeScript server directly, so there is no server compile step. To do the same by hand:
+The image is a two-stage build on `oven/bun:1.5.0-alpine`: the first stage builds the frontend, the second installs production dependencies, sets `NODE_ENV=production`, exposes port 3101 and runs `bun server/index.ts`. Bun executes the TypeScript server directly, so there is no server compile step. To do the same by hand:
 
 ```bash
 bun install --frozen-lockfile

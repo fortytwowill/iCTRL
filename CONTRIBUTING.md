@@ -4,7 +4,7 @@ Thanks for considering a contribution. iCTRL is MIT-licensed and self-hosted; th
 
 ## Setup
 
-See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). Short version: Bun 1.4.5+, PostgreSQL 19, then `bun install`, `cp .env.example .env`, `bun run db:migrate`, `bun run dev`.
+See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). Short version: Bun 1.5.0+, PostgreSQL 19, then `bun install`, `cp .env.example .env`, `bun run db:migrate`, `bun run dev`.
 
 ## Before opening a pull request
 
