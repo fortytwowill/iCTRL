@@ -50,7 +50,7 @@ Open `http://localhost:3101` in your browser. Sign up; the first sign-in opens a
 
 ### Prerequisites
 
-- Bun 1.4.5+
+- Bun 1.5.0+
 - Node.js 24+ (for `bun run test` only)
 - PostgreSQL 19
 
