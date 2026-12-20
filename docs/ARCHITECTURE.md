@@ -80,7 +80,7 @@ Configurations (`/configurations`) is master-admin only and holds outbound email
 - Security fixes for transitive packages go in the `overrides` block of `package.json`, pinned to an exact version. ExcelJS 4.4.0 is its last release, so its `archiver → archiver-utils` chain cannot be upgraded away; that chain is why `glob` is overridden.
 - `glob` is pinned at 14.0.6, the first release that fixes GHSA-c6wh-w8c3-cv3g (absolute `ignore` patterns bypassed when the cwd contains braces). `archiver-utils` imports `glob.sync` for its file-globbing API, which ExcelJS never calls — it only appends buffers when writing a workbook — so the API gap is unreachable here. Code that starts archiving directories would hit it.
 - `css-what` is pinned at 8.1.0 for the three advisories fixed there, reached only by the docs link checker (`markdown-link-check → cheerio → css-select`), so it is a dev dependency and never bundled. 8.1.0 is ESM-only; `docs:check` is the check that proves the shorter `css-select` still parses selectors against it.
-- `@opentelemetry/core` is pinned at 3.1.2 so the whole OpenTelemetry stack resolves one copy. The 0.302 train (`sdk-node`, `instrumentation-http`) pins core exactly while the instrumentations ask for `^3.0.0`; without the override the lock carries both 3.1.0 and 3.1.2. Bump it together with the `@opentelemetry/*` pins — they move as one train.
+- `@opentelemetry/core` is pinned at 3.2.0 so the whole OpenTelemetry stack resolves one copy. The 0.303 train (`sdk-node`, `instrumentation-http`) pins core exactly while the instrumentations ask for `^3.0.0`; without the override the lock carries both 3.1.0 and 3.1.2. Bump it together with the `@opentelemetry/*` pins — they move as one train.
 
 ## What this replaced
 
