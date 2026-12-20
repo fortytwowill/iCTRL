@@ -1,6 +1,10 @@
-# InventoryCTRL (iCTRL)
+<!-- markdownlint-disable MD033 MD041 -->
+<p align="center">
+  <img src="public/logo.webp" alt="iCTRL" width="360" />
+</p>
+<!-- markdownlint-enable MD033 MD041 -->
 
-![iCTRL](public/logo.webp)
+# InventoryCTRL (iCTRL)
 
 **The open-source, self-hosted inventory platform for teams that want their stock data on their own servers.**
 Items, locations and projects, barcode and QR check-in and check-out, stock alerts and a full transaction log, with no user, item or organisation caps.
