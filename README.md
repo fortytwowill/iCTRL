@@ -1,6 +1,9 @@
 <!-- markdownlint-disable MD033 MD041 -->
 <p align="center">
-  <img src="public/logo.webp" alt="iCTRL" width="360" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/ictrl-logo-dark.svg" />
+    <img src=".github/assets/ictrl-logo.svg" alt="iCTRL" width="458" />
+  </picture>
 </p>
 <!-- markdownlint-enable MD033 MD041 -->
 
@@ -9,7 +12,7 @@
 **The open-source, self-hosted inventory platform for teams that want their stock data on their own servers.**
 Items, locations and projects, barcode and QR check-in and check-out, stock alerts and a full transaction log, with no user, item or organisation caps.
 
-[Quick start](#quick-start-kiri) · [Features](#features) · [Architecture](#architecture) · [Development](#local-development) · [Contributing](#contributing) · [Docs](docs/README.md)
+[Quick start](#quick-start-kiri) · [Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Development](#local-development) · [Contributing](#contributing) · [Docs](docs/README.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE) ![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white) ![Mantine](https://img.shields.io/badge/Mantine-9-339AF0) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-19-4169E1?logo=postgresql&logoColor=white) ![Status](https://img.shields.io/badge/Status-Active-green)
 
@@ -61,6 +64,16 @@ iCTRL is open source under the MIT licence. **Self-host it, change it, or use it
 - **Sentry error reporting.** Set up per organisation under Configurations.
 - **In-app bug reports.** Users can send a report with a screenshot.
 - **Public landing page.** A front page for the organisation.
+
+## Screenshots
+
+| Dashboard | Dashboard, dark mode |
+| --- | --- |
+| ![Inventory dashboard: stock warnings, totals and the item table](docs/screenshots/dashboard-light.png) | ![The same dashboard in dark mode](docs/screenshots/dashboard-dark.png) |
+| **Output logs** | **Locations** |
+| ![Output logs: checkout transactions with their project and category](docs/screenshots/logs-output.png) | ![Locations list with three active locations](docs/screenshots/locations.png) |
+| **Configurations** | **Landing page** |
+| ![Configurations: outbound email and SMS alert settings](docs/screenshots/configurations.png) | ![Public landing page](docs/screenshots/landing.png) |
 
 ## User roles
 
@@ -185,8 +198,8 @@ iCTRL/
   server/routes/         # Route handlers, one file per resource
   server/lib/            # Shared guards and helpers
   tests/                 # Playwright specs and visual checks
-  scripts/               # Seed, doc-link check and visual audit
-  public/                # Static assets (logo, favicons)
+  scripts/               # Seed, doc-link check, visual audit and brand assets
+  public/                # Static assets (favicons)
   docs/                  # Documentation
   compose.yaml           # Local stack: app, PostgreSQL and Mailpit
 ```

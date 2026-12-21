@@ -128,6 +128,18 @@ export default defineConfig({
       dependencies: ["setup"],
       use: { ...devices["Desktop Chrome"], viewport: { width, height: 900 } },
     })),
+    // Writes the README's pictures into docs/screenshots/, so it exists only on
+    // request: README_SCREENSHOTS=1 bun run visual --project=readme
+    ...(process.env.README_SCREENSHOTS
+      ? [
+          {
+            name: "readme",
+            testMatch: /readme\.spec\.ts/,
+            dependencies: ["setup"],
+            use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } },
+          },
+        ]
+      : []),
   ],
   webServer: [
     {
