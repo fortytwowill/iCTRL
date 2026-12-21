@@ -6,6 +6,7 @@ import { items, locations, projects, transactionLogs, user, vendors } from "../d
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { readAbcThresholds } from "../lib/abc-thresholds.js";
 import {
+  AiEndpointBlockedError,
   AiProviderError,
   aiConfigReady,
   readAiConfig,
@@ -223,6 +224,7 @@ function providerFailure(error: unknown): { status: number; message: string } {
     }
     return { status: 502, message: `The AI provider failed (HTTP ${error.status})` };
   }
+  if (error instanceof AiEndpointBlockedError) return { status: 502, message: error.message };
   return { status: 502, message: "Could not reach the AI endpoint" };
 }
 

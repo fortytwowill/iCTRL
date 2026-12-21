@@ -32,6 +32,7 @@ Account mail — password reset and magic-link sign-in — uses the deployment's
 | `PORT` | `3101` | Port the Express server listens on. |
 | `NODE_ENV` | `development` | Set to `production` in production; the server then serves the built `dist/`. |
 | `TWILIO_API_BASE_URL` | `https://api.twilio.com` | Operator-only override of the Twilio API base URL, for tests or an outbound proxy. Twilio credentials themselves are entered per organisation under Configurations, not here. |
+| `AI_ALLOW_PRIVATE_ENDPOINTS` | — | Set to `true` to let the AI assistant call private, loopback and link-local addresses, such as Ollama on the same machine or network. Off by default because any organisation's master admin chooses the endpoint; leave it off when you do not trust everyone who can sign up. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | — | OTLP endpoint for OpenTelemetry tracing (`server/lib/tracing.ts`); tracing stays off when unset. |
 | `VITE_WEB_PORT` | `8080` | Development only: Vite dev server port used by `bun run dev`. |
 | `VITE_API_PROXY_TARGET` | `http://localhost:3101` | Development only: Vite dev proxy target for `/api`. |

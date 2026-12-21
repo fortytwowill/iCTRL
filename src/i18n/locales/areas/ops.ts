@@ -90,7 +90,7 @@ export const opsEn = {
       enable: "Enable AI assistant",
       endpoint: "Endpoint",
       endpointDescription:
-        "Any OpenAI-compatible API: OpenAI, OpenRouter, Groq, Anthropic or Gemini compatibility endpoints, or a local server such as Ollama (http://localhost:11434/v1).",
+        "Any OpenAI-compatible API: OpenAI, OpenRouter, Groq, Anthropic or Gemini compatibility endpoints, or, if the server operator allows private addresses, a local server such as Ollama.",
       endpointRule: "Endpoint must be an http(s) URL such as https://api.openai.com/v1",
       model: "Model",
       apiKey: "API key",
@@ -430,7 +430,7 @@ export const opsFr = {
       enable: "Activer l'assistant IA",
       endpoint: "Point de terminaison",
       endpointDescription:
-        "Toute API compatible OpenAI : OpenAI, OpenRouter, Groq, les terminaisons de compatibilité Anthropic ou Gemini, ou un serveur local comme Ollama (http://localhost:11434/v1).",
+        "Toute API compatible OpenAI : OpenAI, OpenRouter, Groq, les terminaisons de compatibilité Anthropic ou Gemini, ou, si l'opérateur du serveur autorise les adresses privées, un serveur local comme Ollama.",
       endpointRule: "Le point de terminaison doit être une URL http(s) comme https://api.openai.com/v1",
       model: "Modèle",
       apiKey: "Clé API",
