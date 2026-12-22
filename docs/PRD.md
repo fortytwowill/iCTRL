@@ -88,7 +88,7 @@ Four active roles enforce access throughout the application:
 
 - **Invite users** by email with a pre-assigned role from `ASSIGNABLE_ORG_ROLES` (`admin`, `user`, `read_only`) via `POST /api/invitations`; `master_admin` is creator-only and never assignable.
 
-- **Invitation acceptance** — Invited users receive a link, create credentials if new, and are attached to the inviting organization. The server rejects any role on the invitation that is not assignable.
+- **Invitation acceptance** — Invited users receive a link, create credentials if new, and are attached to the inviting organization. The server rejects any role on the invitation that is not assignable, and any invitation whose issuer is no longer an administrator of the organization; removing or demoting an administrator cancels the invitations they issued.
 
 - **Management actions**: View pending invitations and cancel one via `GET`/`DELETE /api/invitations` (`/:id`); change active user roles and remove users via `PATCH /api/users/:userId/role` and `DELETE /api/users/:userId`.
 

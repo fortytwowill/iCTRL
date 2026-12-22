@@ -1,7 +1,7 @@
 import { Router, type Response } from "express";
 import { and, eq, inArray, ne, or } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { member, user } from "../db/schema.js";
+import { invitation, member, user } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { requireOrgAdmin } from "../lib/org-role-guards.js";
 import { toRouteParam } from "../lib/request-values.js";
@@ -44,6 +44,19 @@ async function findOrgMember(organizationId: string, idOrUserId: string) {
     .limit(1);
 
   return row;
+}
+
+/** What someone invited lapses with the standing they invited from. */
+async function cancelInvitationsFrom(organizationId: string, userId: string, tx: Pick<typeof db, "delete">) {
+  await tx
+    .delete(invitation)
+    .where(
+      and(
+        eq(invitation.organizationId, organizationId),
+        eq(invitation.inviterId, userId),
+        eq(invitation.status, "pending"),
+      ),
+    );
 }
 
 /**
@@ -153,6 +166,7 @@ router.patch("/:userId/role", requireAuth, requireOrg, requireOrgAdmin, async (r
         .update(member)
         .set({ role })
         .where(and(eq(member.id, target.id), eq(member.organizationId, req.organizationId!)));
+      if (!isNewRoleAdmin) await cancelInvitationsFrom(req.organizationId!, target.user_id, tx);
       return false;
     });
 
@@ -207,6 +221,7 @@ router.delete("/:userId", requireAuth, requireOrg, requireOrgAdmin, async (req: 
       await tx
         .delete(member)
         .where(and(eq(member.id, target.id), eq(member.organizationId, req.organizationId!)));
+      await cancelInvitationsFrom(req.organizationId!, target.user_id, tx);
       return false;
     });
 

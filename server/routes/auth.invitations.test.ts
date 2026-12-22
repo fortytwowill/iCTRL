@@ -20,7 +20,9 @@ const selectInvitation = vi.fn();
 const insertedMembers: unknown[] = [];
 const invitationUpdates: unknown[] = [];
 let txLockFound = true;
-let txSelectCount = 0;
+/** The inviter's membership as the accept transaction finds it. */
+let txInviter: { role: string }[] = [];
+const invitationDeletes: unknown[] = [];
 
 function chain(result: unknown) {
   const thenable = {
@@ -38,10 +40,18 @@ vi.mock("../db/index.js", () => ({
     select: () => chain(selectInvitation()),
     transaction: async (run: (tx: unknown) => Promise<unknown>) => {
       const tx = {
-        select: () => {
-          txSelectCount += 1;
-          return chain(txSelectCount === 1 && txLockFound ? [{ id: "locked-invitation" }] : []);
-        },
+        // The inviter's role, the invitation lock, then the caller's existing membership.
+        select: (columns: Record<string, unknown>) => ({
+          from: (table: { name?: string }) => {
+            if (table.name === "invitation") return chain(txLockFound ? [{ id: "locked-invitation" }] : []);
+            return chain("role" in columns ? txInviter : []);
+          },
+        }),
+        delete: (table: unknown) => ({
+          where: async () => {
+            invitationDeletes.push(table);
+          },
+        }),
         insert: () => ({
           values: async (v: unknown) => {
             insertedMembers.push(v);
@@ -61,8 +71,8 @@ vi.mock("../db/index.js", () => ({
 }));
 
 vi.mock("../db/schema.js", () => ({
-  invitation: {},
-  member: {},
+  invitation: { name: "invitation" },
+  member: { name: "member" },
   organization: {},
   user: {},
 }));
@@ -122,7 +132,8 @@ describe("POST /api/auth/invitations/accept", () => {
     insertedMembers.length = 0;
     invitationUpdates.length = 0;
     txLockFound = true;
-    txSelectCount = 0;
+    txInviter = [{ role: "admin" }];
+    invitationDeletes.length = 0;
     setActiveOrganization.mockClear();
     selectInvitation.mockReset();
     selectInvitation.mockReturnValue([PENDING_INVITE]);
@@ -158,6 +169,23 @@ describe("POST /api/auth/invitations/accept", () => {
     // Without this the new member holds a session with no active organisation
     // and every org-scoped route answers 403 immediately after accepting.
     expect(setActiveOrganization).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["removed from the organization", []],
+    ["demoted to user", [{ role: "user" }]],
+    ["demoted to read_only", [{ role: "read_only" }]],
+  ])("refuses and drops an invitation whose inviter was %s", async (_what, inviter) => {
+    selectInvitation.mockReturnValue([{ ...PENDING_INVITE, email: "attacker@example.com" }]);
+    txInviter = inviter;
+
+    const response = await accept(port);
+
+    expect(response.status).toBe(403);
+    expect(insertedMembers).toHaveLength(0);
+    expect(invitationUpdates).toHaveLength(0);
+    expect(invitationDeletes).toEqual([{ name: "invitation" }]);
+    expect(setActiveOrganization).not.toHaveBeenCalled();
   });
 
   it("returns 404 when a concurrent accept already consumed the invitation", async () => {
@@ -214,7 +242,8 @@ describe("POST /api/auth/invitations/accept role validation", () => {
     insertedMembers.length = 0;
     invitationUpdates.length = 0;
     txLockFound = true;
-    txSelectCount = 0;
+    txInviter = [{ role: "admin" }];
+    invitationDeletes.length = 0;
     setActiveOrganization.mockClear();
     selectInvitation.mockReset();
     ({ server, port } = await startServer());
