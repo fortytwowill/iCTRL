@@ -1,11 +1,11 @@
 import { Router, type RequestHandler } from "express";
 import multer from "multer";
 import { db } from "../db/index.js";
-import { bugReports } from "../db/schema.js";
+import { bugReports, member } from "../db/schema.js";
 import { takeBugReportSlot } from "../lib/rate-limit.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
 import { sendRouteError } from "../lib/route-errors.js";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 const router = Router();
 
@@ -123,9 +123,18 @@ router.post("/", requireAuth, limitReports, parseScreenshot, async (req: AuthReq
       screenshotSize = req.file.buffer.length;
     }
 
+    // Removal leaves the organisation on the live session, so check before filing under it.
+    const [membership] = req.organizationId
+      ? await db
+          .select({ role: member.role })
+          .from(member)
+          .where(and(eq(member.userId, req.userId!), eq(member.organizationId, req.organizationId)))
+          .limit(1)
+      : [];
+
     const reportValues = {
       id: crypto.randomUUID(),
-      organizationId: req.organizationId ?? null,
+      organizationId: membership ? req.organizationId! : null,
       userId: req.userId!,
       title: resolvedTitle,
       description: trimmedDescription,

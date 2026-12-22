@@ -13,6 +13,7 @@ import type { Server } from "node:http";
 
 const inserted: Record<string, unknown>[] = [];
 let quotaUsed = 0;
+let isMember = true;
 
 vi.mock("../db/index.js", () => {
   const makeInsert = () => ({
@@ -24,8 +25,12 @@ vi.mock("../db/index.js", () => {
     },
   });
   const makeSelect = () => ({
-    from: () => ({
-      where: async () => [{ total: quotaUsed }],
+    from: (table: object) => ({
+      // The membership lookup ends in limit(); the quota sum is awaited as it is.
+      where: () =>
+        "role" in table
+          ? { limit: async () => (isMember ? [{ role: "user" }] : []) }
+          : Promise.resolve([{ total: quotaUsed }]),
     }),
   });
   const tx = { execute: async () => [], select: makeSelect, insert: makeInsert };
@@ -45,6 +50,7 @@ vi.mock("../db/index.js", () => {
 });
 
 vi.mock("../db/schema.js", () => ({
+  member: { userId: "user_id", organizationId: "organization_id", role: "role" },
   bugReports: {
     id: "id",
     title: "title",
@@ -84,6 +90,7 @@ describe("POST /api/bug-reports screenshot", () => {
     vi.resetModules();
     inserted.length = 0;
     quotaUsed = 0;
+    isMember = true;
     ({ server, port } = await startServer());
   });
 
@@ -217,5 +224,20 @@ describe("POST /api/bug-reports screenshot", () => {
     expect(response.status).toBe(429);
     expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(inserted).toHaveLength(10);
+  });
+
+  it("files a removed member's report under no organisation", async () => {
+    const report = () =>
+      fetch(url(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description: "Still here" }),
+      });
+    expect((await report()).status).toBe(201);
+    isMember = false;
+
+    expect((await report()).status).toBe(201);
+
+    expect(inserted.map((row) => row.organizationId)).toEqual(["org-1", null]);
   });
 });

@@ -18,6 +18,27 @@ describe("example BETTER_AUTH_SECRET", () => {
   );
 });
 
+// Short secrets can be guessed offline from one signed cookie.
+describe("short BETTER_AUTH_SECRET", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  async function start(secret: string, nodeEnv: string) {
+    vi.stubEnv("BETTER_AUTH_SECRET", secret);
+    vi.stubEnv("NODE_ENV", nodeEnv);
+    vi.resetModules();
+    await import("./index.js");
+  }
+
+  it("refuses to start in production under 32 characters", async () => {
+    await expect(start("x".repeat(31), "production")).rejects.toThrow(/at least 32 characters/);
+    await expect(start("x".repeat(32), "production")).resolves.toBeUndefined();
+  });
+
+  it("leaves development alone", async () => {
+    await expect(start("short", "development")).resolves.toBeUndefined();
+  });
+});
+
 // Compose publishes on every interface unless a mapping names one.
 describe("compose.yaml", () => {
   it("publishes the database on loopback only", () => {

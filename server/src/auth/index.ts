@@ -25,6 +25,11 @@ if (["your-super-secret-key-change-this-in-production", "generate-with-openssl-r
   throw new Error("BETTER_AUTH_SECRET is a published example value. Generate your own with: openssl rand -base64 32");
 }
 
+// Production only: a short secret can be guessed offline from one signed cookie.
+if (process.env.NODE_ENV === "production" && secret.length < 32) {
+  throw new Error("BETTER_AUTH_SECRET must be at least 32 characters. Generate one with: openssl rand -base64 32");
+}
+
 const appOrigin = resolveAppOrigin({
   appUrl: process.env.APP_URL,
   serverUrl,
