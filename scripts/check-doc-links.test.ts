@@ -26,7 +26,7 @@ it("reports dead links and accepts live ones", async () => {
         "# Héllo, World! `x` (a) & b",
         "## Dup",
         "## Dup",
-        "[ok](#héllo-world-x-a--b) [ok](#dup-1) [ok](docs/there.md#any) [ok](/terms) [ok](mailto:a@b.c)",
+        "[ok](#héllo-world-x-a--b) [ok](#dup-1) [ok](docs/there.md#any) [ok](/terms) [ok](mailto:a@b.c) [ok](#) [ok](tel:123) [ok](ftp://example.invalid/x)",
         `<a href="${web}/ok">ok</a> <a href="${web}/get-only">ok</a> <a href="http://localhost:1/x">ok</a>`,
         "`[code](no-code.md)`",
         "<!-- [comment](no-comment.md) -->",

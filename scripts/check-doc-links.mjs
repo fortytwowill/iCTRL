@@ -7,7 +7,7 @@ const TIMEOUT_MS = 15_000;
 const markdownOptions = { autolinks: true };
 
 const ignored = [
-  /^mailto:/,
+  /^(?!https?:)[a-z][a-z0-9+.-]+:/i, // mailto:, tel:, data: and other non-web schemes
   /^https?:\/\/<.*>$/,
   /^http:\/\/localhost(:\d+)?(\/.*)?$/,
   /^http:\/\/127\.0\.0\.1(:\d+)?\/.*$/,
@@ -56,6 +56,7 @@ function parse(markdown) {
       links.add(element.getAttribute(attribute).replaceAll("&amp;", "&"));
     },
   });
+  // Given a string, transform() runs the handlers before it returns; its result is not needed.
   new HTMLRewriter()
     .on("[href]", collect("href"))
     .on("[src]", collect("src"))
@@ -84,7 +85,7 @@ async function reachable(url) {
 
 /** Returns why a link is dead, or null when it is fine. */
 async function deadReason(link, directory, anchors) {
-  if (ignored.some((pattern) => pattern.test(link)) || link.startsWith("data:")) return null;
+  if (link === "#" || ignored.some((pattern) => pattern.test(link))) return null;
   if (link.startsWith("#")) return anchors.has(decode(link.slice(1))) ? null : "no such heading";
   if (/^https?:\/\//i.test(link)) return reachable(link);
   const file = decode(link.split(/[?#]/)[0]);
