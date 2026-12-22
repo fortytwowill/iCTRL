@@ -142,19 +142,23 @@ async function sendVia(transport: DeploymentTransport, from: string, message: Ou
  * the point: an invitation to join Acme should arrive from Acme. That is only
  * safe because the message concerns that organisation and is addressed to
  * someone it is inviting. Account-level mail must use sendAccountEmail instead.
+ *
+ * The stored `from` is honoured only together with the organisation's own key,
+ * where Resend checks it against domains that account has verified. On the
+ * deployment's transport it would let any tenant send as any address.
  */
 export async function sendEmail(message: OutboundMessage, organizationId?: string | null): Promise<void> {
   const config = await readEmailConfig(organizationId);
-  const from = config?.from?.trim() || DEFAULT_FROM;
+  const apiKey = config?.resendApiKey?.trim();
 
-  if (config?.resendApiKey?.trim()) {
-    await sendViaResend(config.resendApiKey.trim(), from, message);
+  if (apiKey) {
+    await sendViaResend(apiKey, config?.from?.trim() || DEFAULT_FROM, message);
     return;
   }
 
   const transport = deploymentTransport();
   if (transport) {
-    await sendVia(transport, from, message);
+    await sendVia(transport, DEFAULT_FROM, message);
     return;
   }
 

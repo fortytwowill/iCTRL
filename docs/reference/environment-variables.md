@@ -20,7 +20,7 @@ One of these is required, or password reset and magic-link sign-in will fail.
 | `SMTP_URL` | SMTP connection string, e.g. `smtp://localhost:1025` for a local catcher. |
 | `EMAIL_FROM` | From address, e.g. `iCTRL <no-reply@ictrl.local>`. |
 
-Account mail — password reset and magic-link sign-in — uses the deployment's own transport only. It ignores any Resend key an organisation has saved in Settings, so that account credentials never travel on a tenant's provider. Organisation mail such as invitations still prefers the organisation's own key.
+Account mail — password reset and magic-link sign-in — uses the deployment's own transport only. It ignores any Resend key an organisation has saved in Settings, so that account credentials never travel on a tenant's provider. Organisation mail such as invitations still prefers the organisation's own key. The From address saved in Settings is used only with that key; mail sent through the deployment's own transport always comes from `EMAIL_FROM`.
 
 ## Optional
 

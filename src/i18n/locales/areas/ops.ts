@@ -47,7 +47,8 @@ export const opsEn = {
       apiKeySaved: "A key is saved. Leave blank to keep it, or paste a new one to replace it.",
       apiKeyCreate: "Create one at resend.com, then paste it here.",
       fromAddress: "From address",
-      fromAddressDescription: "Must be on a domain you have verified with the provider.",
+      fromAddressDescription:
+        "Used only with your own Resend API key. Must be on a domain you have verified with Resend.",
       fromAddressRule: 'Must be an email address, optionally as "Name <address@domain>".',
       fromAddressPlaceholder: "iCTRL <no-reply@your-domain.com>",
       alertEmailRecipients: "Alert email recipients",
@@ -383,7 +384,8 @@ export const opsFr = {
         "Une clé est enregistrée. Laissez le champ vide pour la conserver, ou collez-en une nouvelle pour la remplacer.",
       apiKeyCreate: "Créez-en une sur resend.com, puis collez-la ici.",
       fromAddress: "Adresse d'expédition",
-      fromAddressDescription: "Elle doit appartenir à un domaine vérifié auprès du fournisseur.",
+      fromAddressDescription:
+        "Utilisée uniquement avec votre propre clé API Resend. Elle doit appartenir à un domaine vérifié auprès de Resend.",
       fromAddressRule:
         "Il doit s'agir d'une adresse courriel, éventuellement sous la forme \"Nom <adresse@domaine>\".",
       fromAddressPlaceholder: "iCTRL <no-reply@your-domain.com>",
