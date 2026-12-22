@@ -104,9 +104,14 @@ function truncate(value: string, max: number): string {
   return points.length <= max ? value : `${points.slice(0, max - 3).join("")}...`;
 }
 
+/** Member-written text for one alert line: a line break in it could pass for a second event. */
+function inline(value: string): string {
+  return truncate(value.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " "), LABEL_MAX);
+}
+
 export function alertLines(change: StockChange, thresholds: AbcThresholds): AlertLine[] {
   const { itemCode, description, before, after, movement } = change;
-  const label = description ? `${itemCode} ${truncate(description, LABEL_MAX)}` : itemCode;
+  const label = description ? `${inline(itemCode)} ${inline(description)}` : inline(itemCode);
   const lines: AlertLine[] = [];
 
   if (before === null && after) {

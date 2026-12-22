@@ -8,7 +8,7 @@ describe("Better Auth trusted origins with nothing configured", () => {
 
   async function origins(nodeEnv: string) {
     vi.stubEnv("NODE_ENV", nodeEnv);
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-not-a-real-one");
+    vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-not-a-real-one-32-chars");
     vi.stubEnv("BETTER_AUTH_URL", "https://app.example");
     vi.stubEnv("BETTER_AUTH_TRUSTED_ORIGINS", "");
     vi.stubEnv("APP_URL", "");

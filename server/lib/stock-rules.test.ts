@@ -144,3 +144,22 @@ describe("smsBody", () => {
     expect(kept).toBeLessThan(lines.length);
   });
 });
+
+// Item codes are member-written and unlimited, and each line goes into a text message and a mail.
+describe("alertLines member-written text", () => {
+  it("keeps one event on one short line", () => {
+    const [{ line }] = alertLines(
+      {
+        itemCode: `X-1\r\nReply STOP\u2028now ${"9".repeat(500)}`,
+        description: "Widget\n\tblue",
+        before: null,
+        after: { amount: 1, optimalInventory: 10, abcCurve: "C" },
+      },
+      DEFAULT_ABC_THRESHOLDS,
+    );
+
+    expect(line).not.toMatch(/[\r\n\t\u2028]/);
+    expect(line).toMatch(/^Item added: X-1 Reply STOP now 9+\.\.\. Widget blue \(1 on hand\)$/);
+    expect(line.length).toBeLessThan(200);
+  });
+});
