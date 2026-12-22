@@ -11,6 +11,17 @@ const ORGANIZATION_LIMIT = { perWindow: 60, atOnce: 6 };
 // API processes would each allow the full limit. Move to the database if either matters.
 const usage = new Map<string, { started: number[]; running: number }>();
 
+let nextSweep = 0;
+
+/** Drops whoever has nothing running or recent, so the map does not keep every past asker. */
+function sweep(now: number): void {
+  if (now < nextSweep) return;
+  nextSweep = now + WINDOW_MS;
+  for (const [key, { started, running }] of usage) {
+    if (running === 0 && started.every((at) => now - at >= WINDOW_MS)) usage.delete(key);
+  }
+}
+
 export type ChatSlot = { release: () => void } | { refusal: string; retryAfter: number };
 
 /**
@@ -18,6 +29,7 @@ export type ChatSlot = { release: () => void } | { refusal: string; retryAfter: 
  * calls `release` once when the answer is finished.
  */
 export function takeChatSlot(userId: string, organizationId: string, now = Date.now()): ChatSlot {
+  sweep(now);
   const takers = [
     { key: `user:${userId}`, limit: USER_LIMIT, who: "You have" },
     { key: `organization:${organizationId}`, limit: ORGANIZATION_LIMIT, who: "Your organization has" },
