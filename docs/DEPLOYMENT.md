@@ -22,7 +22,7 @@ Kiri is still in beta. The `Dockerfile` and `compose.yaml` are standard files, s
 | `db` | `postgres:19-alpine` | published on `POSTGRES_PORT` (default 5433) to avoid clashing with a local Postgres |
 | `mailpit` | `axllent/mailpit:latest` | catches outbound mail; drop it in production and point `SMTP_URL` or `RESEND_API_KEY` at a real transport |
 
-Compose forwards the documented application variables from `.env` into `app`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `APP_URL`, `SMTP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `TWILIO_API_BASE_URL`, `AI_ALLOW_PRIVATE_ENDPOINTS` and `PORT` (`APP_PORT`). Set `SMTP_URL` to a real server or remove its mailpit default and set `RESEND_API_KEY` before dropping the `mailpit` service.
+Compose forwards the documented application variables from `.env` into `app`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `APP_URL`, `SMTP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `TWILIO_API_BASE_URL`, `AI_ALLOW_PRIVATE_ENDPOINTS`, `SENTRY_ALLOW_PRIVATE_HOSTS` and `PORT` (`APP_PORT`). Set `SMTP_URL` to a real server or remove its mailpit default and set `RESEND_API_KEY` before dropping the `mailpit` service.
 
 `POSTGRES_USER` and `POSTGRES_PASSWORD` have no defaults — compose fails fast if they are unset, by design.
 

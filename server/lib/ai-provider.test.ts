@@ -2,27 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createServer, type RequestListener, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import {
-  AiEndpointBlockedError,
-  AiProviderError,
-  aiEndpointProblem,
-  isPublicAddress,
-  streamChatCompletion,
-  type AiConfig,
-} from "./ai-provider.js";
+import { AiProviderError, aiEndpointProblem, streamChatCompletion, type AiConfig } from "./ai-provider.js";
+import { BlockedAddressError } from "./public-http.js";
 
 // ai-provider.ts reads settings through org-settings, which opens the database; the stream needs none.
 vi.mock("./org-settings.js", () => ({ readSettingObject: vi.fn() }));
-
-// "rebind.test" passes any check on the name and resolves to this machine.
-vi.mock("node:dns", async (importOriginal) => {
-  const real = await importOriginal<typeof import("node:dns")>();
-  const lookup = (host: string, options: object, done: (...args: unknown[]) => void) =>
-    host === "rebind.test"
-      ? done(null, [{ address: "127.0.0.1", family: 4 }])
-      : (real.lookup as (...args: unknown[]) => void)(host, options, done);
-  return { ...real, default: { ...real, lookup }, lookup };
-});
 
 const CONFIG: AiConfig = { enabled: true, endpoint: "http://provider.test/v1", model: "m", apiKey: "k" };
 
@@ -116,26 +100,13 @@ describe("streamChatCompletion", () => {
 });
 
 describe("private endpoints", () => {
-  it("never connects to an internal address, written out or behind a name", async () => {
+  it("never connects to an internal address unless the operator allows it", async () => {
     const internal = await serve((_req, res) => void res.end());
 
-    for (const host of ["127.0.0.1", "[::ffff:127.0.0.1]", "2130706433", "localhost", "rebind.test"]) {
-      await expect(ask(`http://${host}:${internal.port}/v1`), host).rejects.toBeInstanceOf(AiEndpointBlockedError);
+    for (const host of ["127.0.0.1", "localhost"]) {
+      await expect(ask(`http://${host}:${internal.port}/v1`), host).rejects.toBeInstanceOf(BlockedAddressError);
     }
     expect(internal.requests).toEqual([]);
-  });
-
-  it("tells public addresses from the rest", () => {
-    for (const address of ["8.8.8.8", "172.32.0.1", "100.128.0.1", "2606:4700::1111"]) {
-      expect(isPublicAddress(address), address).toBe(true);
-    }
-    for (const address of [
-      "0.0.0.0", "10.1.2.3", "100.100.100.200", "127.0.0.2", "169.254.169.254", "172.31.255.255",
-      "192.168.1.1", "168.63.129.16", "224.0.0.1", "255.255.255.255", "::", "::1", "fd00::1",
-      "fe80::1", "::ffff:10.0.0.1", "64:ff9b::a00:1", "2002:a00:1::", "not-an-address",
-    ]) {
-      expect(isPublicAddress(address), address).toBe(false);
-    }
   });
 
   it("refuses to save a local endpoint unless the operator allows it", () => {
