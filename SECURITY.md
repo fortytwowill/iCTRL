@@ -52,7 +52,6 @@ This project is pre-1.0. Security fixes land on `main`; there are no maintained 
 | --- | --- | --- |
 | `lodash` | `4.18.1` | Code injection via `_.template`, vulnerable `>=4.0.0 <=4.17.23` (high). The tree resolved 4.17.21 through transitive dependents; 4.18.1 is the first published version outside the range. |
 | `uuid` | `11.1.1` | No reason was recorded when this pin was introduced. |
-| `basic-ftp` | `6.2.4` | GHSA-c475-qrg2-pj4r, GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr: `<=6.2.3` (high and two moderate). 6.2.4 is the first published version outside all three. |
 | `re2js` | `2.8.7` | GHSA-gg6h-894w-4m9c: `<2.8.7` (high). |
 | `katex` | `0.18.11` | GHSA-238p-pmpm-9mq7: `<0.18.2` (low). Stays on the 0.18 line to avoid the 0.19 API jump. |
 | `@typescript-eslint/typescript-estree>minimatch` | `^11.0.1` | GHSA-g3hv-75wg-m249: `<11.0.1` (moderate). Scoped to that parent because eslint's own minimatch 3.x is not in the advisory's paths. |
