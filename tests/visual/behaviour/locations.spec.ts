@@ -101,7 +101,12 @@ test("the create form's Active switch is honoured", async ({ page }) => {
   await expect(active).toBeChecked();
   await active.click({ force: true });
   await expect(active).not.toBeChecked();
+  // The dialog closes before the save finishes, so wait for the save itself.
+  const saveResponse = page.waitForResponse(
+    (response) => response.url().endsWith("/api/locations") && response.request().method() === "POST",
+  );
   await dialog.getByRole("button", { name: /^(Create|Save)/i }).click();
+  expect((await saveResponse).status(), "the save request failed").toBe(201);
   await expect(dialog).toBeHidden();
 
   const stored = await page.evaluate(async () => {

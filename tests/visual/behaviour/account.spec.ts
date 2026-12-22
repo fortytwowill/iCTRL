@@ -25,11 +25,8 @@ test("a saved label format survives a reload", async ({ page }) => {
   expect(saved, "the server did not store the chosen format").toBe("5163");
 
   await gotoApp(page, "/profile-settings");
-  const afterReload = await page.evaluate(async () => {
-    const me = await fetch("/api/auth/me", { credentials: "include" }).then((r) => r.json());
-    return me.user?.labelFormat?.id ?? null;
-  });
-  expect(afterReload).toBe("5163");
+  // Checked on screen: reading the API again would pass even if the app ignored the saved value.
+  await expect(page.getByRole("button", { name: /5163/ })).toHaveAttribute("aria-pressed", "true");
 
   drain(problems);
 });
