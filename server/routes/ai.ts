@@ -5,7 +5,7 @@ import { db } from "../db/index.js";
 import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { readAbcThresholds } from "../lib/abc-thresholds.js";
-import { takeChatSlot } from "../lib/ai-chat-limit.js";
+import { takeChatSlot } from "../lib/rate-limit.js";
 import {
   AI_PRIVATE_ENDPOINT,
   AiProviderError,
