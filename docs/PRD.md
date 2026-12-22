@@ -265,7 +265,7 @@ All exports are styled Excel files (.xlsx) with bold headers, grey fills, and au
 
 *Master admin only.*
 
-- **Outbound email** — Resend key, From address, a "Send email alerts" switch (stock alert emails only; invitations, sign-in links and password resets always send) and a list of alert email recipients, added and removed freely (up to 20).
+- **Outbound email** — Resend key, From address (used only with that key), a "Send email alerts" switch (stock alert emails only; invitations, sign-in links and password resets always send) and a list of alert email recipients, added and removed freely (up to 20).
 
 - **Outbound SMS (Twilio)** — Account SID, Auth Token, From number, an on/off switch and a list of alert recipient numbers, added and removed freely (up to 20).
 
