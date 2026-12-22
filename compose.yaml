@@ -19,6 +19,7 @@ services:
       - "RESEND_API_KEY=${RESEND_API_KEY:-}"
       - "EMAIL_FROM=${EMAIL_FROM:-iCTRL <no-reply@ictrl.local>}"
       - TWILIO_API_BASE_URL=${TWILIO_API_BASE_URL:-}
+      - AI_ALLOW_PRIVATE_ENDPOINTS=${AI_ALLOW_PRIVATE_ENDPOINTS:-}
     depends_on:
       - db
       - mailpit

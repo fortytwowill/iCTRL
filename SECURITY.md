@@ -44,13 +44,15 @@ This project is pre-1.0. Security fixes land on `main`; there are no maintained 
 - **Revisit when:** elliptic 6.6.2 or later is published (then pin it via `overrides` in `package.json`), or `vite-plugin-node-polyfills` is removed.
 - **Context:** recorded on PR #11 (https://github.com/fortytwowill/iCTRL/pull/11#issuecomment-7242905565).
 
-### Operator-set outbound endpoints (SSRF): AI provider and Sentry DSN, medium
+### Organisation-set Sentry DSN (SSRF), medium
 
 - **Decision:** accepted. No code change.
-- **Reachability:** `PUT /api/settings/ai-assistant` and `PUT /api/settings/sentry` take any http(s) URL, internal hosts included (`aiEndpointProblem` in `server/lib/ai-provider.ts`, `SENTRY_DSN_PATTERN` in `server/lib/error-reporting-rules.ts`). The server then calls it: chat completions with the organisation's API key and an inventory snapshot, or captured error reports. Only an organisation's master admin can write either setting.
-- **Why:** self-hosters point the assistant at Ollama or another model server on localhost or the LAN, and at a Sentry on their own network. Blocking private addresses would break that, and the master admin already administers the deployment.
-- **Effect:** the Strix gate reports MEDIUM SSRF findings for both. They are not suppressed.
-- **Revisit when:** iCTRL is offered as a multi-tenant hosted service where a tenant's master admin is not the operator. Then block private, loopback and link-local ranges by default, with an environment opt-in for self-hosters.
+- **Reachability:** `PUT /api/settings/sentry` takes any http(s) host, internal hosts included (`SENTRY_DSN_PATTERN` in `server/lib/error-reporting-rules.ts`). The server then POSTs captured error reports to it. Only an organisation's master admin can write the setting.
+- **Why:** self-hosters run Sentry on their own network.
+- **Effect:** the Strix gate reports a MEDIUM SSRF finding. It is not suppressed.
+- **Revisit when:** someone other than the operator can become a master admin, which open sign-up allows.
+
+The AI assistant endpoint is not part of this: it must resolve to a public address unless the operator sets `AI_ALLOW_PRIVATE_ENDPOINTS=true` (`server/lib/ai-provider.ts`).
 
 ## Dependency pins
 

@@ -12,7 +12,7 @@ export const SENTRY_DSN_RULE =
 /**
  * The shape Sentry's own parser accepts, minus the legacy "key:secret" form: every
  * member's browser is sent this value, so it must not carry a secret. Any http(s) host is
- * accepted, internal ones included: the same owner decision as aiEndpointProblem.
+ * accepted, internal ones included, by owner decision (SECURITY.md).
  */
 const SENTRY_DSN_PATTERN = /^https?:\/\/\w+@[\w.-]+(?::\d+)?\/(?:[\w.-]+\/)*\d+$/;
 
