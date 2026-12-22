@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { takeChatSlot, takeInvitationSlot, type Slot } from "./rate-limit.js";
+import { takeChatSlot, takeInvitationSlot, takeStockAlertSlot, type Slot } from "./rate-limit.js";
 
 function release(slot: Slot): void {
   if ("refusal" in slot) throw new Error(slot.refusal);
@@ -38,5 +38,17 @@ describe("takeInvitationSlot", () => {
     // Still counted after the hourly window and the sweep of idle entries.
     expect(takeInvitationSlot("newcomer", "big-org", start + 2 * HOUR)).toHaveProperty("refusal");
     release(takeInvitationSlot("newcomer", "big-org", start + 24 * HOUR));
+  });
+});
+
+describe("takeStockAlertSlot", () => {
+  it("caps an organisation's channel at two hundred messages a day", () => {
+    const HOUR = 3_600_000;
+    const start = 100 * HOUR;
+    for (let i = 0; i < 200; i++) release(takeStockAlertSlot("noisy", "SMS", start + Math.floor(i / 60) * HOUR));
+
+    expect(takeStockAlertSlot("noisy", "SMS", start + 5 * HOUR)).toHaveProperty("refusal");
+    release(takeStockAlertSlot("noisy", "email", start + 5 * HOUR));
+    release(takeStockAlertSlot("noisy", "SMS", start + 24 * HOUR));
   });
 });

@@ -202,4 +202,20 @@ describe("POST /api/bug-reports screenshot", () => {
     expect(inserted).toHaveLength(1);
     expect(inserted[0].screenshotSize).toBe(pngBytes.length);
   });
+
+  it("refuses an eleventh report in an hour without storing it", async () => {
+    const report = () =>
+      fetch(url(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description: "Again" }),
+      });
+    for (let i = 0; i < 10; i++) expect((await report()).status).toBe(201);
+
+    const response = await report();
+
+    expect(response.status).toBe(429);
+    expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(inserted).toHaveLength(10);
+  });
 });

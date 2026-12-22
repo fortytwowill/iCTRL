@@ -97,3 +97,27 @@ describe("deliverStockAlerts", () => {
     log.mockRestore();
   });
 });
+
+// Any member's stock writes send alerts, and each message costs the organisation money.
+describe("deliverStockAlerts limit", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    for (const key of Object.keys(settings)) delete settings[key];
+    settings.alerts = { out_of_stock: { email: true, sms: true } };
+    settings.sms = { ...SMS };
+    emailConfig = { enabled: true, alertRecipients: ["a@example.test"] };
+    sendEmail.mockResolvedValue();
+    sendSms.mockResolvedValue();
+  });
+
+  it("stops at sixty messages an hour on each channel", async () => {
+    for (let i = 0; i < 70; i++) await deliverStockAlerts("flooded-org", CHECKOUT);
+
+    expect(sendEmail).toHaveBeenCalledTimes(60);
+    // Two numbers per alert, counted per message.
+    expect(sendSms).toHaveBeenCalledTimes(60);
+
+    await deliverStockAlerts("quiet-org", CHECKOUT);
+    expect(sendEmail).toHaveBeenCalledTimes(61);
+  });
+});
