@@ -123,6 +123,7 @@ export default function CreateOrganization() {
           <TextInput
             label={t("auth.orgNameLabel")}
             placeholder={t("auth.orgNamePlaceholder")}
+            maxLength={100}
             value={form.values.name}
             error={form.errors.name}
             onChange={(event) => {

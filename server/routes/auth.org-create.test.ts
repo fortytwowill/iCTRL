@@ -148,6 +148,30 @@ describe("POST /api/auth/organization/create", () => {
     },
   );
 
+  it("refuses an eleventh creation in a day without writing anything", async () => {
+    for (let i = 0; i < 10; i++) {
+      expect((await create({ name: "Audit Depot", slug: `depot-${i}` })).status).toBe(200);
+    }
+    inserted.length = 0;
+
+    const response = await create({ name: "Audit Depot", slug: "depot-10" });
+
+    expect(response.status).toBe(429);
+    expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(inserted).toHaveLength(0);
+  });
+
+  it.each([
+    ["name", { name: "n".repeat(101) }],
+    ["logo", { logo: "l".repeat(2049) }],
+    ["metadata", { metadata: { note: "m".repeat(4096) } }],
+  ])("rejects an oversized %s without writing anything", async (_field, oversized) => {
+    const response = await create({ name: "Audit Depot", slug: "audit-depot", ...oversized });
+
+    expect(response.status).toBe(400);
+    expect(inserted).toHaveLength(0);
+  });
+
   it("honours keepCurrentActiveOrganization", async () => {
     const response = await create({
       name: "Audit Depot",

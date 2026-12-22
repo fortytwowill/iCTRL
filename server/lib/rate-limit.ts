@@ -75,6 +75,17 @@ function takeSlot(takers: Taker[], what: string, now: number): Slot {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
+/** Any signed-in account may create an organisation, and each one is rows that stay. */
+export function takeOrganizationSlot(userId: string, now = Date.now()): Slot {
+  const slot = takeSlot(
+    [{ key: `organization:user:${userId}`, limit: { windowMs: 24 * HOUR, perWindow: 10 }, who: "You have made" }],
+    "organization requests",
+    now,
+  );
+  if ("release" in slot) slot.release();
+  return slot;
+}
+
 /** Every answer costs a snapshot of the inventory and a paid call on the organisation's key. */
 export function takeChatSlot(userId: string, organizationId: string, now = Date.now()): Slot {
   return takeSlot(
