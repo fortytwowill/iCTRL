@@ -1,24 +1,95 @@
-import { promises as fs } from "node:fs";
+// Checks the links in README.md and docs/**/*.md. Run with Bun: it provides the
+// Markdown parser and HTMLRewriter, so no parser packages are needed.
+import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
-import markdownLinkCheckModule from "markdown-link-check";
 
-const markdownLinkCheck = markdownLinkCheckModule.default ?? markdownLinkCheckModule;
+const TIMEOUT_MS = 15_000;
+const markdownOptions = { autolinks: true };
 
-const repoRoot = process.cwd();
-const docsDir = path.join(repoRoot, "docs");
-const failures = [];
+const ignored = [
+  /^mailto:/,
+  /^https?:\/\/<.*>$/,
+  /^http:\/\/localhost(:\d+)?(\/.*)?$/,
+  /^http:\/\/127\.0\.0\.1(:\d+)?\/.*$/,
+  /^\/.*$/, // App routes such as /terms, not files
+];
 
-const options = {
-  timeout: "15s",
-  ignorePatterns: [
-    { pattern: "^mailto:" },
-    { pattern: "^https?://<.*>$" },
-    { pattern: "^http://localhost(:\\d+)?(/.*)?$" },
-    { pattern: "^http://127\\.0\\.0\\.1(:\\d+)?/.*$" },
-    { pattern: "^/.*$" }, // Ignore internal paths (e.g., /terms, /privacy)
-  ],
+// GitHub's heading anchor. Bun's own heading ids drop accented letters.
+const slug = (text) =>
+  text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
+    .replaceAll(" ", "-");
+
+const decode = (value) => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 };
+
+function parse(markdown) {
+  const links = new Set();
+  const anchors = new Set();
+  const seen = new Map();
+
+  Bun.markdown.render(
+    markdown,
+    {
+      heading: (text) => {
+        const base = slug(text);
+        const count = seen.get(base) ?? 0;
+        seen.set(base, count + 1);
+        anchors.add(count ? `${base}-${count}` : base);
+        return "";
+      },
+    },
+    markdownOptions,
+  );
+
+  // Reading the rendered HTML covers Markdown and raw HTML links alike, and
+  // skips code blocks and comments.
+  const collect = (attribute) => ({
+    element: (element) => {
+      links.add(element.getAttribute(attribute).replaceAll("&amp;", "&"));
+    },
+  });
+  new HTMLRewriter()
+    .on("[href]", collect("href"))
+    .on("[src]", collect("src"))
+    .on("[id]", { element: (element) => void anchors.add(element.getAttribute("id")) })
+    .on("a[name]", { element: (element) => void anchors.add(element.getAttribute("name")) })
+    .transform(Bun.markdown.html(markdown, markdownOptions));
+
+  return { links, anchors };
+}
+
+async function reachable(url) {
+  let status = "no response";
+  // Some servers refuse HEAD, so a failure is retried with GET.
+  for (const method of ["HEAD", "GET"]) {
+    try {
+      const response = await fetch(url, { method, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      await response.body?.cancel();
+      if (response.ok) return null;
+      status = response.status;
+    } catch {
+      status = "no response";
+    }
+  }
+  return status;
+}
+
+/** Returns why a link is dead, or null when it is fine. */
+async function deadReason(link, directory, anchors) {
+  if (ignored.some((pattern) => pattern.test(link)) || link.startsWith("data:")) return null;
+  if (link.startsWith("#")) return anchors.has(decode(link.slice(1))) ? null : "no such heading";
+  if (/^https?:\/\//i.test(link)) return reachable(link);
+  const file = decode(link.split(/[?#]/)[0]);
+  return existsSync(path.resolve(directory, file)) ? null : "no such file";
+}
 
 async function collectMarkdownFiles(dir) {
   const entries = await fs.readdir(dir, { withFileTypes: true });
@@ -27,71 +98,39 @@ async function collectMarkdownFiles(dir) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       files.push(...(await collectMarkdownFiles(fullPath)));
-    } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
+    } else if (
+      entry.isFile() &&
+      entry.name.toLowerCase().endsWith(".md") &&
+      !entry.name.startsWith("._") // macOS metadata files on non-Apple volumes
+    ) {
       files.push(fullPath);
     }
   }
   return files;
 }
 
-function checkFile(filePath) {
-  return new Promise(async (resolve, reject) => {
-    try {
-      const content = await fs.readFile(filePath, "utf8");
-      // A relative link such as `LICENSE` has nothing to resolve against unless
-      // baseUrl is set, and markdown-link-check then throws ERR_INVALID_URL
-      // before it checks anything. The base is the file's directory, not the
-      // file itself, and the trailing separator is what keeps the last segment
-      // from being treated as a filename and dropped.
-      const baseUrl = pathToFileURL(path.dirname(filePath) + path.sep).href;
-      markdownLinkCheck(
-        content,
-        { ...options, baseUrl, baseFilePath: path.dirname(filePath) },
-        (err, results) => {
-          if (err) {
-            reject(err);
-            return;
-          }
+const root = process.cwd();
+const targets = [
+  path.join(root, "README.md"),
+  ...(await collectMarkdownFiles(path.join(root, "docs"))),
+];
+const failures = [];
 
-          for (const result of results) {
-            if (result.status === "dead") {
-              failures.push({
-                filePath,
-                link: result.link,
-                statusCode: result.statusCode,
-              });
-            }
-          }
-          resolve();
-        },
-      );
-    } catch (error) {
-      reject(error);
-    }
-  });
+for (const filePath of targets) {
+  const { links, anchors } = parse(await fs.readFile(filePath, "utf8"));
+  const results = await Promise.all(
+    [...links].map(async (link) => ({
+      link,
+      reason: await deadReason(link, path.dirname(filePath), anchors),
+    })),
+  );
+  for (const { link, reason } of results) {
+    if (reason !== null) failures.push(`- ${path.relative(root, filePath)} -> ${link} (${reason})`);
+  }
 }
 
-async function main() {
-  const targets = [path.join(repoRoot, "README.md"), ...(await collectMarkdownFiles(docsDir))];
-
-  for (const filePath of targets) {
-    await checkFile(filePath);
-  }
-
-  if (failures.length > 0) {
-    console.error("Dead links found:");
-    for (const failure of failures) {
-      console.error(
-        `- ${path.relative(repoRoot, failure.filePath)} -> ${failure.link} (${failure.statusCode ?? "unknown"})`,
-      );
-    }
-    process.exit(1);
-  }
-
-  console.log(`Checked links in ${targets.length} markdown files. No dead links found.`);
-}
-
-main().catch((error) => {
-  console.error(error);
+if (failures.length > 0) {
+  console.error(`Dead links found:\n${failures.join("\n")}`);
   process.exit(1);
-});
+}
+console.log(`Checked links in ${targets.length} markdown files. No dead links found.`);
