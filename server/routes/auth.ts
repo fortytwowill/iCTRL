@@ -49,6 +49,7 @@ function parseJson(value: string | null): unknown {
 export { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from "../lib/password-policy.js";
 import { passwordPolicyBreach } from "../lib/password-policy.js";
 import { sendRouteError } from "../lib/route-errors.js";
+import { takeOrganizationSlot } from "../lib/rate-limit.js";
 
 /**
  * Applies the policy to the Better Auth endpoints that set a password from a
@@ -466,6 +467,9 @@ router.post("/invitations/accept", express.json(), requireAuth, async (req: Auth
 
 // Lowercase letters, digits and inner hyphens, 1-64 characters.
 const ORGANIZATION_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
+const ORGANIZATION_NAME_MAX = 100;
+const ORGANIZATION_LOGO_MAX = 2048;
+const ORGANIZATION_METADATA_MAX = 4096;
 
 // POST /api/auth/organization/create
 //
@@ -498,6 +502,23 @@ router.post("/organization/create", express.json(), requireAuth, async (req: Aut
         : typeof body.metadata === "string"
           ? body.metadata
           : JSON.stringify(body.metadata);
+
+    if (
+      name.length > ORGANIZATION_NAME_MAX ||
+      (logo?.length ?? 0) > ORGANIZATION_LOGO_MAX ||
+      (metadata?.length ?? 0) > ORGANIZATION_METADATA_MAX
+    ) {
+      return res.status(400).json({
+        code: "INVALID_ORGANIZATION",
+        message: `Organization name, logo and metadata are limited to ${ORGANIZATION_NAME_MAX}, ${ORGANIZATION_LOGO_MAX} and ${ORGANIZATION_METADATA_MAX} characters`,
+      });
+    }
+
+    const slot = takeOrganizationSlot(req.userId!);
+    if ("refusal" in slot) {
+      res.set("Retry-After", String(slot.retryAfter));
+      return res.status(429).json({ code: "TOO_MANY_REQUESTS", message: slot.refusal });
+    }
 
     const created = await db
       .transaction(async (tx) => {

@@ -91,13 +91,20 @@ export function takeChatSlot(userId: string, organizationId: string, now = Date.
   );
 }
 
+/** For limits with nothing to cap in progress: the slot is free again at once. */
+function countSlot(takers: Taker[], what: string, now: number): Slot {
+  const slot = takeSlot(takers, what, now);
+  if ("release" in slot) slot.release();
+  return slot;
+}
+
 /**
  * Every invitation mails an address the caller chose. Counted per send, so cancelling
  * and inviting again does not reset it, and per member across organisations, because
  * anyone can create more of those.
  */
 export function takeInvitationSlot(userId: string, organizationId: string, now = Date.now()): Slot {
-  const slot = takeSlot(
+  return countSlot(
     [
       { key: `invite:user:${userId}`, limit: { windowMs: HOUR, perWindow: 30 }, who: "You have sent" },
       {
@@ -109,7 +116,38 @@ export function takeInvitationSlot(userId: string, organizationId: string, now =
     "invitations",
     now,
   );
-  // Nothing limits how many are in progress, so the slot is free again at once.
-  if ("release" in slot) slot.release();
-  return slot;
+}
+
+/** Any signed-in account may create an organisation, and each one is rows that stay. */
+export function takeOrganizationSlot(userId: string, now = Date.now()): Slot {
+  return countSlot(
+    [{ key: `organization:user:${userId}`, limit: { windowMs: 24 * HOUR, perWindow: 10 }, who: "You have made" }],
+    "organization requests",
+    now,
+  );
+}
+
+/**
+ * Alerts follow any member's stock writes, and each message costs the organisation
+ * money. Counted per message, each channel apart, so one cannot silence the other.
+ */
+export function takeStockAlertSlot(organizationId: string, channel: "email" | "SMS", now = Date.now()): Slot {
+  const who = "Your organization has sent";
+  return countSlot(
+    [
+      { key: `alert:hour:${channel}:${organizationId}`, limit: { windowMs: HOUR, perWindow: 60 }, who },
+      { key: `alert:day:${channel}:${organizationId}`, limit: { windowMs: 24 * HOUR, perWindow: 200 }, who },
+    ],
+    `${channel} alerts`,
+    now,
+  );
+}
+
+/** Each report is a stored row, with a screenshot of up to 5 MB. */
+export function takeBugReportSlot(userId: string, now = Date.now()): Slot {
+  return countSlot(
+    [{ key: `bug-report:user:${userId}`, limit: { windowMs: HOUR, perWindow: 10 }, who: "You have sent" }],
+    "bug reports",
+    now,
+  );
 }
