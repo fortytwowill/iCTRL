@@ -50,7 +50,7 @@ Read by `compose.yaml`, not by the application.
 | `APP_PORT` | `3101` | Host port for `app`, passed to the server as `PORT`. |
 | `MAILPIT_SMTP_PORT` | `1025` | Host SMTP port for Mailpit, bound to `127.0.0.1`. |
 | `MAILPIT_UI_PORT` | `8025` | Host web UI port for Mailpit, bound to `127.0.0.1`. |
-| `POSTGRES_PORT` | `5433` | Host port for the database, chosen to avoid clashing with a local Postgres on 5432. |
+| `POSTGRES_PORT` | `5433` | Host port for the database, bound to 127.0.0.1 only. Chosen to avoid clashing with a local Postgres on 5432. |
 
 ## Removed
 
