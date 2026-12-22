@@ -5,12 +5,14 @@ import { db } from "../db/index.js";
 import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { readAbcThresholds } from "../lib/abc-thresholds.js";
+import { takeChatSlot } from "../lib/ai-chat-limit.js";
 import {
   AI_PRIVATE_ENDPOINT,
   AiProviderError,
   aiConfigReady,
   readAiConfig,
   streamChatCompletion,
+  type AiConfig,
   type AiMessage,
 } from "../lib/ai-provider.js";
 import { BlockedAddressError } from "../lib/public-http.js";
@@ -262,66 +264,88 @@ router.post("/chat", requireAuth, requireOrg, async (req: AuthRequest, res: Resp
       return;
     }
 
-    // `res`, not `req`: Node fires the request's "close" as soon as its body is read.
-    const client = new AbortController();
-    res.on("close", () => {
-      if (!res.writableFinished) client.abort();
-    });
-    const signal = AbortSignal.any([client.signal, AbortSignal.timeout(AI_DEADLINE_MS)]);
-
-    const snapshot = await buildInventorySnapshot(organizationId, timeZone);
-    const prompt: AiMessage[] = [{ role: "system", content: `${SYSTEM_PROMPT}\n\n${snapshot}` }, ...messages];
-
-    // The first chunk is awaited before any header goes out, so a provider
-    // failure can still be answered with a real status code.
-    const stream = streamChatCompletion(config, prompt, signal);
-    let first: IteratorResult<string>;
-    try {
-      first = await stream.next();
-    } catch (error) {
-      if (client.signal.aborted) return;
-      logProviderError(error);
-      if (signal.aborted) {
-        res.status(504).json({ error: "The AI provider did not answer within 60 seconds" });
-        return;
-      }
-      const failure = providerFailure(error);
-      res.status(failure.status).json({ error: failure.message });
+    // Before the snapshot and the provider call, which are what a limit protects.
+    const slot = takeChatSlot(req.userId!, organizationId);
+    if ("refusal" in slot) {
+      res.set("Retry-After", String(slot.retryAfter)).status(429).json({ error: slot.refusal });
       return;
     }
-
-    res.status(200).set({
-      "Content-Type": "application/x-ndjson; charset=utf-8",
-      // no-transform keeps compression() from buffering tokens.
-      "Cache-Control": "no-cache, no-transform",
-      "X-Accel-Buffering": "no",
-    });
-    res.flushHeaders();
-
-    const send = (event: object) => res.write(`${JSON.stringify(event)}\n`);
     try {
-      if (!first.done) {
-        send({ type: "delta", text: first.value });
-        for await (const text of stream) send({ type: "delta", text });
-      }
-      send({ type: "done" });
-    } catch (error) {
-      if (!client.signal.aborted) {
-        logProviderError(error);
-        send({
-          type: "error",
-          message: signal.aborted
-            ? "The AI provider did not finish within 60 seconds"
-            : "The AI provider stopped mid-answer",
-        });
-      }
+      await answerChat(res, config, organizationId, timeZone, messages);
+    } finally {
+      // Held until the work ends, not until the browser leaves: the snapshot keeps running.
+      slot.release();
     }
-    res.end();
   } catch (error) {
     logError("POST /api/ai/chat failed", error, req.organizationId);
     if (!res.headersSent) res.status(500).json({ error: "Failed to answer" });
     else res.end();
   }
 });
+
+/** Builds the snapshot, asks the provider and streams its answer into `res`. */
+async function answerChat(
+  res: Response,
+  config: AiConfig,
+  organizationId: string,
+  timeZone: string,
+  messages: AiMessage[],
+): Promise<void> {
+  // `res`, not `req`: Node fires the request's "close" as soon as its body is read.
+  const client = new AbortController();
+  res.on("close", () => {
+    if (!res.writableFinished) client.abort();
+  });
+  const signal = AbortSignal.any([client.signal, AbortSignal.timeout(AI_DEADLINE_MS)]);
+
+  const snapshot = await buildInventorySnapshot(organizationId, timeZone);
+  const prompt: AiMessage[] = [{ role: "system", content: `${SYSTEM_PROMPT}\n\n${snapshot}` }, ...messages];
+
+  // The first chunk is awaited before any header goes out, so a provider
+  // failure can still be answered with a real status code.
+  const stream = streamChatCompletion(config, prompt, signal);
+  let first: IteratorResult<string>;
+  try {
+    first = await stream.next();
+  } catch (error) {
+    if (client.signal.aborted) return;
+    logProviderError(error);
+    if (signal.aborted) {
+      res.status(504).json({ error: "The AI provider did not answer within 60 seconds" });
+      return;
+    }
+    const failure = providerFailure(error);
+    res.status(failure.status).json({ error: failure.message });
+    return;
+  }
+
+  res.status(200).set({
+    "Content-Type": "application/x-ndjson; charset=utf-8",
+    // no-transform keeps compression() from buffering tokens.
+    "Cache-Control": "no-cache, no-transform",
+    "X-Accel-Buffering": "no",
+  });
+  res.flushHeaders();
+
+  const send = (event: object) => res.write(`${JSON.stringify(event)}\n`);
+  try {
+    if (!first.done) {
+      send({ type: "delta", text: first.value });
+      for await (const text of stream) send({ type: "delta", text });
+    }
+    send({ type: "done" });
+  } catch (error) {
+    if (!client.signal.aborted) {
+      logProviderError(error);
+      send({
+        type: "error",
+        message: signal.aborted
+          ? "The AI provider did not finish within 60 seconds"
+          : "The AI provider stopped mid-answer",
+      });
+    }
+  }
+  res.end();
+}
 
 export default router;
