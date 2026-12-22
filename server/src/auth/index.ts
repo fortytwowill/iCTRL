@@ -20,6 +20,11 @@ if (!secret) {
   throw new Error("BETTER_AUTH_SECRET is required. Generate one with: openssl rand -base64 32");
 }
 
+// Values .env.example has shipped: public, so anyone could forge a session with them.
+if (["your-super-secret-key-change-this-in-production", "generate-with-openssl-rand-base64-32", "change-me-in-production"].includes(secret)) {
+  throw new Error("BETTER_AUTH_SECRET is a published example value. Generate your own with: openssl rand -base64 32");
+}
+
 const appOrigin = resolveAppOrigin({
   appUrl: process.env.APP_URL,
   serverUrl,

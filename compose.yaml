@@ -33,7 +33,8 @@ services:
     # wildcard bind, so publishing 5432 here silently routes the app to the
     # wrong server — one with no `ictl` database and no `user` role.
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      # Loopback only: the database must not be reachable from other machines.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     environment:
       - POSTGRES_USER=${POSTGRES_USER:?set POSTGRES_USER in .env}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
