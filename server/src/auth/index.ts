@@ -9,7 +9,7 @@ import { sendAccountEmail } from "../../lib/email.js";
 import { runBackground } from "../../lib/background.js";
 import { resolveInitialOrganizationId } from "../../lib/initial-organization.js";
 import { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from "../../lib/password-policy.js";
-import { DEFAULT_DEV_ORIGIN, parseTrustedOrigins, resolveAppOrigin } from "../../lib/trusted-origins.js";
+import { resolveAppOrigin, resolveCorsOrigins } from "../../lib/trusted-origins.js";
 export { resolveAppOrigin };
 import { ADMIN_PLUGIN_ADMIN_ROLES, ADMIN_PLUGIN_ROLES } from "./access-control.js";
 
@@ -81,9 +81,10 @@ export function withAbsoluteCallbacks(url: string, origin: string): string {
  * would make every verified sign-in redirect to an error instead.
  */
 export function authTrustedOrigins(): string[] {
-  const configured = parseTrustedOrigins(process.env.BETTER_AUTH_TRUSTED_ORIGINS);
-
-  const origins = configured.length > 0 ? configured : [DEFAULT_DEV_ORIGIN];
+  const origins = resolveCorsOrigins({
+    trustedOrigins: process.env.BETTER_AUTH_TRUSTED_ORIGINS,
+    isProduction: process.env.NODE_ENV === "production",
+  });
   return [...new Set([serverUrl, appOrigin, ...origins])];
 }
 
