@@ -86,7 +86,7 @@ Four active roles enforce access throughout the application:
 
 *Admin-only feature.*
 
-- **Invite users** by email with a pre-assigned role from `ASSIGNABLE_ORG_ROLES` (`admin`, `user`, `read_only`) via `POST /api/invitations`; `master_admin` is creator-only and never assignable.
+- **Invite users** by email with a pre-assigned role from `ASSIGNABLE_ORG_ROLES` (`admin`, `user`, `read_only`) via `POST /api/invitations`; `master_admin` is creator-only and never assignable. A member may send 30 invitations an hour and an organization 100 a day; past that the route answers 429.
 
 - **Invitation acceptance** — Invited users receive a link, create credentials if new, and are attached to the inviting organization. The server rejects any role on the invitation that is not assignable, and any invitation whose issuer is no longer an administrator of the organization; removing or demoting an administrator cancels the invitations they issued.
 

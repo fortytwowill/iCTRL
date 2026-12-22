@@ -311,6 +311,21 @@ describe("POST /api/invitations", () => {
     });
   });
 
+  it("stops sending after thirty invitations in an hour", async () => {
+    async function inviteNew(i: number) {
+      selectQueue.push([{ role: "admin" }], [], []);
+      return invite(`person${i}@example.com`);
+    }
+    for (let i = 0; i < 30; i++) expect((await inviteNew(i)).status).toBe(201);
+
+    const refused = await inviteNew(30);
+
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(inserted).toHaveLength(30);
+    expect(sentTo).toHaveLength(30);
+  });
+
   it("reports already pending when a concurrent request wins the insert race", async () => {
     selectQueue.push([{ role: "admin" }]);
     selectQueue.push([]);

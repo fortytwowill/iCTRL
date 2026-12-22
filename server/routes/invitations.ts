@@ -4,6 +4,7 @@ import { db } from "../db/index.js";
 import { invitation, member, user } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { sendEmail } from "../lib/email.js";
+import { takeInvitationSlot } from "../lib/rate-limit.js";
 import { toRouteParam } from "../lib/request-values.js";
 import { requireOrgAdmin } from "../lib/org-role-guards.js";
 import { ASSIGNABLE_ORG_ROLES } from "../lib/org-roles.js";
@@ -163,6 +164,13 @@ router.post("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReque
 
     if (existing && existing.expires_at && new Date(existing.expires_at) > now) {
       res.json({ code: "already_pending", invitation: existing });
+      return;
+    }
+
+    // Past here a mail goes out. Requests answered above send nothing and cost nothing.
+    const slot = takeInvitationSlot(req.userId!, req.organizationId!);
+    if ("refusal" in slot) {
+      res.set("Retry-After", String(slot.retryAfter)).status(429).json({ error: slot.refusal });
       return;
     }
 
