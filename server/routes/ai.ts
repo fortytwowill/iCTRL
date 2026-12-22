@@ -6,13 +6,14 @@ import { items, locations, projects, transactionLogs, user, vendors } from "../d
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { readAbcThresholds } from "../lib/abc-thresholds.js";
 import {
-  AiEndpointBlockedError,
+  AI_PRIVATE_ENDPOINT,
   AiProviderError,
   aiConfigReady,
   readAiConfig,
   streamChatCompletion,
   type AiMessage,
 } from "../lib/ai-provider.js";
+import { BlockedAddressError } from "../lib/public-http.js";
 import { OUTSTANDING_QUANTITY } from "../lib/ledger.js";
 import { PROJECT_ENTRY_TYPES } from "../lib/entry-types.js";
 import { stockStatus, type StockStatus } from "../lib/stock-rules.js";
@@ -224,7 +225,7 @@ function providerFailure(error: unknown): { status: number; message: string } {
     }
     return { status: 502, message: `The AI provider failed (HTTP ${error.status})` };
   }
-  if (error instanceof AiEndpointBlockedError) return { status: 502, message: error.message };
+  if (error instanceof BlockedAddressError) return { status: 502, message: AI_PRIVATE_ENDPOINT };
   return { status: 502, message: "Could not reach the AI endpoint" };
 }
 

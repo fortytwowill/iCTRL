@@ -20,6 +20,7 @@ services:
       - "EMAIL_FROM=${EMAIL_FROM:-iCTRL <no-reply@ictrl.local>}"
       - TWILIO_API_BASE_URL=${TWILIO_API_BASE_URL:-}
       - AI_ALLOW_PRIVATE_ENDPOINTS=${AI_ALLOW_PRIVATE_ENDPOINTS:-}
+      - SENTRY_ALLOW_PRIVATE_HOSTS=${SENTRY_ALLOW_PRIVATE_HOSTS:-}
     depends_on:
       - db
       - mailpit

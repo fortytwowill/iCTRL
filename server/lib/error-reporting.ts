@@ -1,11 +1,24 @@
 import type { ErrorEvent as SentryErrorEvent, Scope } from "@sentry/core";
 import { isUsableSentryDsn, scrubText } from "./error-reporting-rules.js";
+import { BlockedAddressError, isLocalUrl, post } from "./public-http.js";
 
 export const SENTRY_SETTINGS_KEY = "sentry";
 
 /** The stored DSN, or "" when the row is missing or does not hold a usable one. */
 export function sentryDsnFrom(raw: Record<string, unknown>): string {
   return typeof raw.dsn === "string" && isUsableSentryDsn(raw.dsn) ? raw.dsn : "";
+}
+
+// Read at call time, so tests and a restarted server see the current value.
+const privateHostsAllowed = () => process.env.SENTRY_ALLOW_PRIVATE_HOSTS === "true";
+
+const PRIVATE_DSN_HOST =
+  "The DSN host must be a public address. For a Sentry on this machine or your network, the server operator sets SENTRY_ALLOW_PRIVATE_HOSTS=true";
+
+/** Why this server will not take the DSN, for a usable one; null when it will. */
+export function sentryHostProblem(dsn: string): string | null {
+  if (privateHostsAllowed() || !URL.canParse(dsn) || !isLocalUrl(new URL(dsn))) return null;
+  return PRIVATE_DSN_HOST;
 }
 
 // ponytail: known DSNs live in this process's memory, refreshed by GET and PUT
@@ -53,19 +66,23 @@ async function createScope(dsn: string): Promise<Scope> {
     beforeSend: scrubEvent,
     transport: (options) =>
       core.createTransport(options, async (request) => {
-        const response = await fetch(options.url, {
-          method: "POST",
-          // @sentry/core types the envelope as string | Uint8Array<ArrayBufferLike>;
-          // fetch's BodyInit wants an ArrayBuffer-backed view or a string.
-          body: typeof request.body === "string" ? request.body : new Uint8Array(request.body),
+        const response = await post(new URL(options.url), {
           headers: options.headers,
+          body: request.body,
           signal: AbortSignal.timeout(5_000),
+          allowPrivate: privateHostsAllowed(),
+        }).catch((error: unknown) => {
+          // Sentry swallows a failed send, so say why nothing arrives.
+          if (error instanceof BlockedAddressError) console.warn(`Error report not sent. ${PRIVATE_DSN_HOST}`);
+          throw error;
         });
+        response.resume();
+        const header = (name: string) => response.headers[name]?.toString() ?? null;
         return {
-          statusCode: response.status,
+          statusCode: response.statusCode,
           headers: {
-            "x-sentry-rate-limits": response.headers.get("X-Sentry-Rate-Limits"),
-            "retry-after": response.headers.get("Retry-After"),
+            "x-sentry-rate-limits": header("x-sentry-rate-limits"),
+            "retry-after": header("retry-after"),
           },
         };
       }),

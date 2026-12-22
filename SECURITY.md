@@ -44,16 +44,6 @@ This project is pre-1.0. Security fixes land on `main`; there are no maintained 
 - **Revisit when:** elliptic 6.6.2 or later is published (then pin it via `overrides` in `package.json`), or `vite-plugin-node-polyfills` is removed.
 - **Context:** recorded on PR #11 (https://github.com/fortytwowill/iCTRL/pull/11#issuecomment-7242905565).
 
-### Organisation-set Sentry DSN (SSRF), medium
-
-- **Decision:** accepted. No code change.
-- **Reachability:** `PUT /api/settings/sentry` takes any http(s) host, internal hosts included (`SENTRY_DSN_PATTERN` in `server/lib/error-reporting-rules.ts`). The server then POSTs captured error reports to it. Only an organisation's master admin can write the setting.
-- **Why:** self-hosters run Sentry on their own network.
-- **Effect:** the Strix gate reports a MEDIUM SSRF finding. It is not suppressed.
-- **Revisit when:** someone other than the operator can become a master admin, which open sign-up allows.
-
-The AI assistant endpoint is not part of this: it must resolve to a public address unless the operator sets `AI_ALLOW_PRIVATE_ENDPOINTS=true` (`server/lib/ai-provider.ts`).
-
 ## Dependency pins
 
 `package.json` cannot carry comments, so the reason for each entry in its `overrides` is recorded here. Re-verify a pin before changing it: `bun audit` names the vulnerable range, and the pin has to sit outside it and be a version the registry actually publishes.
