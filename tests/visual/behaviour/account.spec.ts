@@ -11,7 +11,12 @@ test("a saved label format survives a reload", async ({ page }) => {
   // The chosen format reached the server but the context never read it back,
   // so every reload showed the default again.
   await page.getByText("5163", { exact: false }).first().click();
+  // Armed before the click: the reads below must not overtake the save.
+  const saveResponse = page.waitForResponse(
+    (response) => response.url().endsWith("/api/auth/profile") && response.request().method() === "PATCH",
+  );
   await page.getByRole("button", { name: /^Save/i }).last().click();
+  expect((await saveResponse).status(), "the save request failed").toBe(200);
 
   const saved = await page.evaluate(async () => {
     const me = await fetch("/api/auth/me", { credentials: "include" }).then((r) => r.json());
