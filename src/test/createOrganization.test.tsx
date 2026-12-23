@@ -216,4 +216,23 @@ describe("creating the first organisation after sign-in", () => {
     expect(await screen.findByText("ACCEPT SENTINEL")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Create your organisation" })).toBeNull();
   });
+
+  it.each([
+    ["the session check throws", () => getSession.mockRejectedValueOnce(new Error("network down"))],
+    [
+      "the session check is refused",
+      () => getSession.mockResolvedValueOnce({ data: null, error: { status: 500, message: "boom" } } as never),
+    ],
+  ])("offers a retry, not sign-in, when %s", async (_name, fail) => {
+    getSession.mockResolvedValue(signedIn() as never);
+    me.mockResolvedValue(withoutOrg() as never);
+    fail();
+    renderAt("/");
+
+    expect(await screen.findByText(/We could not load your organisation/)).toBeInTheDocument();
+    expect(screen.queryByText("LOGIN SENTINEL")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Create your organisation" })).toBeInTheDocument();
+  });
 });

@@ -1,3 +1,4 @@
+import { expireSessionOn401 } from "@/lib/api";
 export interface AIChatMessage {
   role: "user" | "assistant";
   content: string;
@@ -56,7 +57,10 @@ export async function streamAIAnswer(
       }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]),
     });
-    if (!res.ok) return { ok: false, error: await failureReason(res) };
+    if (!res.ok) {
+      expireSessionOn401(res.status);
+      return { ok: false, error: await failureReason(res) };
+    }
     if (!res.body) return { ok: false, error: "The answer was cut off. Try again." };
 
     const reader = res.body.getReader();

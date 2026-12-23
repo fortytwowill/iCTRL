@@ -3,6 +3,7 @@ import { Bug, Loader2 } from "lucide-react";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
 import { Button, FileInput, Modal, Textarea, Group, Stack } from "@mantine/core";
+import { failWithServerReason } from "@/lib/api";
 
 interface BugReportDialogProps {
   open: boolean;
@@ -45,10 +46,7 @@ export function BugReportDialog({ open, onClose }: BugReportDialogProps) {
 
       // Surface the server's own reason (e.g. screenshot too large or not an
       // image) instead of a generic retry-later; fall back when unparseable.
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(typeof data?.error === "string" ? data.error : t("misc.failedToSubmitReport"));
-      }
+      if (!res.ok) await failWithServerReason(res, t("misc.failedToSubmitReport"));
 
       notifications.show({
         title: t("misc.reportSubmittedTitle"),
