@@ -1,5 +1,5 @@
 import express, { Router, type NextFunction, type Request, type Response } from "express";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { invitation, member, organization, user as userTable } from "../db/schema.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
@@ -467,6 +467,7 @@ router.post("/invitations/accept", express.json(), requireAuth, async (req: Auth
 
 // Lowercase letters, digits and inner hyphens, 1-64 characters.
 const ORGANIZATION_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
+const MAX_OWNED_ORGANIZATIONS = 20;
 const ORGANIZATION_NAME_MAX = 100;
 const ORGANIZATION_LOGO_MAX = 2048;
 const ORGANIZATION_METADATA_MAX = 4096;
@@ -522,6 +523,15 @@ router.post("/organization/create", express.json(), requireAuth, async (req: Aut
 
     const created = await db
       .transaction(async (tx) => {
+        // Held until commit, so parallel requests cannot all read the same count.
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${req.userId!}))`);
+        // By ownership: being invited into other organisations does not use it up.
+        const [{ owned }] = await tx
+          .select({ owned: count() })
+          .from(member)
+          .where(and(eq(member.userId, req.userId!), eq(member.role, ORG_CREATOR_ROLE)));
+        if (owned >= MAX_OWNED_ORGANIZATIONS) return "full" as const;
+
         const [org] = await tx
           .insert(organization)
           .values({
@@ -564,6 +574,13 @@ router.post("/organization/create", express.json(), requireAuth, async (req: Aut
         if (isUniqueViolation(error, "organization_slug_unique")) return null;
         throw error;
       });
+
+    if (created === "full") {
+      return res.status(403).json({
+        code: "ORGANIZATION_LIMIT_REACHED",
+        message: `You have reached the maximum of ${MAX_OWNED_ORGANIZATIONS} organizations`,
+      });
+    }
 
     if (!created) {
       return res.status(400).json({

@@ -13,11 +13,14 @@ import type { Server } from "node:http";
 
 const inserted: { table: string; values: Record<string, unknown> }[] = [];
 let slugConflict = false;
+let ownedCount = 0;
 
 vi.mock("../db/index.js", () => ({
   db: {
     transaction: async (run: (tx: unknown) => Promise<unknown>) => {
       const tx = {
+        execute: async () => [],
+        select: () => ({ from: () => ({ where: async () => [{ owned: ownedCount }] }) }),
         insert: (table: unknown) => ({
           values: (values: Record<string, unknown>) => ({
             returning: async () => {
@@ -80,6 +83,7 @@ describe("POST /api/auth/organization/create", () => {
     vi.resetModules();
     inserted.length = 0;
     slugConflict = false;
+    ownedCount = 0;
     setActiveOrganization.mockClear();
     ({ server, port } = await startServer());
   });
@@ -123,6 +127,18 @@ describe("POST /api/auth/organization/create", () => {
       organizationId: inserted[0].values.id,
     });
     expect(setActiveOrganization).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { owned: 19, status: 200, rows: 2 },
+    { owned: 20, status: 403, rows: 0 },
+  ])("answers $status to a user who already runs $owned organizations", async (c) => {
+    ownedCount = c.owned;
+
+    const response = await create({ name: "Audit Depot", slug: "audit-depot" });
+
+    expect(response.status).toBe(c.status);
+    expect(inserted).toHaveLength(c.rows);
   });
 
   it("maps a concurrent duplicate slug to 400 and creates no membership", async () => {
