@@ -25,7 +25,7 @@ cp .env.example .env
 
 Then edit `.env`. Every variable is documented in [reference/environment-variables.md](reference/environment-variables.md). The two you must set:
 
-- `DATABASE_URL` — your PostgreSQL connection string.
+- `DATABASE_URL` — your PostgreSQL connection string. Replace the `CHANGE_ME` password.
 - `BETTER_AUTH_SECRET` — required; generate your own:
 
 ```bash
