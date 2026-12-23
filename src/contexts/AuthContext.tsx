@@ -379,23 +379,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadSession],
   );
 
-  const fetchOrganizationUsers = useCallback(async (): Promise<OrganizationMember[]> => {
-    try {
-      return await api.users.list();
-    } catch {
-      // UserManagement renders the list straight from this value, so an empty
-      // array keeps the page usable instead of leaving it on a stuck spinner.
-      return [];
-    }
-  }, []);
-
-  const fetchOrganizationInvitations = useCallback(async (): Promise<OrganizationInvitation[]> => {
-    try {
-      return await api.invitations.list();
-    } catch {
-      return [];
-    }
-  }, []);
+  // These reject on failure. They used to answer [], which UserManagement showed as
+  // "No users found in your organization" while the API was down.
+  const fetchOrganizationUsers = useCallback(() => api.users.list(), []);
+  const fetchOrganizationInvitations = useCallback(() => api.invitations.list(), []);
 
   const inviteUser = useCallback(async (email: string, role: UserRole) => {
     try {

@@ -132,6 +132,8 @@ export const opsEn = {
     },
   },
   users: {
+    loadFailed: "Couldn't load your organization's users. Please try again.",
+    invitationsLoadFailed: "Couldn't load pending invitations. Please try again.",
     masterAdminOnly: "You need to be a Master Admin to manage user roles.",
     title: "User Management",
     inviteUser: "Invite User",
@@ -192,7 +194,6 @@ export const opsEn = {
     clearFilters: "Clear filters",
     showingCount: "Showing {{count}} {{noun}}",
     loadFailed: "Couldn't load logs for the selected filters. Please try again.",
-    retry: "Retry",
     noInputTransactionsFound: "No input transactions found",
     noOutputTransactionsFound: "No output transactions found",
     projectFallback: "Project",
@@ -480,6 +481,8 @@ export const opsFr = {
     },
   },
   users: {
+    loadFailed: "Impossible de charger les utilisateurs de votre organisation. Veuillez réessayer.",
+    invitationsLoadFailed: "Impossible de charger les invitations en attente. Veuillez réessayer.",
     masterAdminOnly: "Vous devez être administrateur principal pour gérer les rôles des utilisateurs.",
     title: "Gestion des utilisateurs",
     inviteUser: "Inviter un utilisateur",
@@ -543,7 +546,6 @@ export const opsFr = {
     clearFilters: "Effacer les filtres",
     showingCount: "Affichage de {{count}} {{noun}}",
     loadFailed: "Impossible de charger les journaux pour les filtres sélectionnés. Veuillez réessayer.",
-    retry: "Réessayer",
     noInputTransactionsFound: "Aucune transaction d'entrée trouvée",
     noOutputTransactionsFound: "Aucune transaction de sortie trouvée",
     projectFallback: "Projet",

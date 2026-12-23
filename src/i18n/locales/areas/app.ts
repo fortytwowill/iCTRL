@@ -26,6 +26,7 @@ export const appEn = {
     backToApp: "Back to App",
   },
   dashboard: {
+    loadFailed: "Couldn't load your inventory. Please try again.",
     title: "Inventory Dashboard",
     bulkQrPrint: "Bulk QR Print",
     exitSelection: "Exit Selection",
@@ -82,6 +83,7 @@ export const appEn = {
     lowStockThreshold: "Low Stock (≤{{threshold}})",
   },
   locations: {
+    loadFailed: "Couldn't load locations. Please try again.",
     title: "Locations",
     addLocation: "Add Location",
     editLocation: "Edit Location",
@@ -237,6 +239,7 @@ export const appFr = {
     backToApp: "Retour à l'application",
   },
   dashboard: {
+    loadFailed: "Impossible de charger votre inventaire. Veuillez réessayer.",
     title: "Tableau de bord de l'inventaire",
     bulkQrPrint: "Impression QR en masse",
     exitSelection: "Quitter la sélection",
@@ -294,6 +297,7 @@ export const appFr = {
     lowStockThreshold: "Stock faible (≤{{threshold}})",
   },
   locations: {
+    loadFailed: "Impossible de charger les emplacements. Veuillez réessayer.",
     title: "Emplacements",
     addLocation: "Ajouter un emplacement",
     editLocation: "Modifier l'emplacement",

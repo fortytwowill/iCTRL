@@ -34,6 +34,7 @@ import {
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { EmptyState } from "@/components/common/EmptyState";
+import { LoadError } from "@/components/common/LoadError";
 import surfaces from "@/components/ui/surfaces.module.css";
 import statsStyles from "@/components/ui/dashboard.module.css";
 import motionClasses from "@/components/ui/motion.module.css";
@@ -160,10 +161,14 @@ export default function Dashboard() {
 
   const { profile } = useAuth();
 
-  const { data: items, isLoading: itemsLoading } = useItems();
+  const itemsQuery = useItems();
+
+  const { data: items, isLoading: itemsLoading } = itemsQuery;
   const { data: thresholds, isLoading: thresholdsLoading } = useABCThresholds();
-  const { data: categories } = useCategories();
-  const { data: locations } = useLocations();
+  const categoriesQuery = useCategories();
+  const { data: categories } = categoriesQuery;
+  const locationsQuery = useLocations();
+  const { data: locations } = locationsQuery;
 
   const defaultThresholds = DEFAULT_ABC_THRESHOLDS;
   const activeThresholds = thresholds || defaultThresholds;
@@ -733,6 +738,22 @@ export default function Dashboard() {
         label: loc.is_active ? loc.name : t("dashboard.retiredLabel", { name: loc.name }),
       })),
   ];
+
+  // A failed load must not fall through to the zero counts and "No items in inventory" below.
+  const failedQueries = [itemsQuery, categoriesQuery, locationsQuery].filter((query) => query.isError);
+  if (failedQueries.length > 0) {
+    return (
+      <Stack gap="lg">
+        <Text fz="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
+          {t("dashboard.title")}
+        </Text>
+        <LoadError
+          message={t("dashboard.loadFailed")}
+          onRetry={() => Promise.all(failedQueries.map((query) => query.refetch()))}
+        />
+      </Stack>
+    );
+  }
 
   return (
     <Stack gap="lg">
