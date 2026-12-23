@@ -225,7 +225,12 @@ export const auth = betterAuth({
 
 /** The account's saved language; without one, the language of the page that asked. */
 async function accountMessages(email: string, request: Request | undefined) {
-  const language = (await accountLanguage(email)) ?? asLanguage(request?.headers.get("accept-language"));
+  // A failed lookup must not stop a reset or sign-in link from being sent.
+  const saved = await accountLanguage(email).catch((e) => {
+    console.error("Failed to read the account language", e);
+    return null;
+  });
+  const language = saved ?? asLanguage(request?.headers.get("accept-language"));
   return messages[language ?? "en"];
 }
 
