@@ -33,4 +33,20 @@ export default tseslint.config(
       "@typescript-eslint/no-explicit-any": "warn",
     },
   },
+  {
+    // Without a host, a test server takes the IPv6 wildcard while tests call
+    // 127.0.0.1. Another program holding that port on IPv4 then gets the
+    // request, and the test times out or reads a stranger's 404 at random.
+    files: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.property.name='listen'][arguments.0.value=0]:not([arguments.1.value=/^(127\\.0\\.0\\.1|::1)$/])",
+          message: 'Bind test servers to loopback: listen(0, "127.0.0.1", ...).',
+        },
+      ],
+    },
+  },
 );

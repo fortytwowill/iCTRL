@@ -32,7 +32,7 @@ function startServer() {
     });
   });
   return new Promise<{ server: Server; port: number }>((resolve) => {
-    const server = app.listen(0, () => {
+    const server = app.listen(0, "127.0.0.1", () => {
       resolve({ server, port: (server.address() as AddressInfo).port });
     });
   });

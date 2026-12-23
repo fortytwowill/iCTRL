@@ -83,7 +83,7 @@ async function startServer() {
   app.use(express.json());
   app.use("/api/users", usersRouter);
   const server = await new Promise<Server>((resolve) => {
-    const s = app.listen(0, () => resolve(s));
+    const s = app.listen(0, "127.0.0.1", () => resolve(s));
   });
   return { server, port: (server.address() as AddressInfo).port };
 }

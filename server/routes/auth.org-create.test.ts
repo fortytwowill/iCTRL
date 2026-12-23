@@ -65,7 +65,7 @@ async function startServer() {
   const app = express();
   app.use("/api/auth", authRouter);
   const server = await new Promise<Server>((resolve) => {
-    const listener = app.listen(0, () => resolve(listener));
+    const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
   });
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Expected a TCP address");
