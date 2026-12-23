@@ -16,6 +16,7 @@ const rows: { key: string; value: string }[] = [];
 const upserted: [string, unknown][] = [];
 const envelopes: { url: string; body: string }[] = [];
 let masterAdmin = true;
+let organizationId = "org-1";
 let failSelect: Error | null = null;
 let sentryServer: Server | undefined;
 let sentryPort = 0;
@@ -56,7 +57,7 @@ vi.mock("../db/schema.js", () => ({
 vi.mock("../lib/auth-middleware.js", () => ({
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
     req.userId = "admin-user";
-    req.organizationId = "org-1";
+    req.organizationId = organizationId;
     next();
   },
   requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
@@ -127,6 +128,7 @@ describe("the error reporting settings", () => {
     upserted.length = 0;
     envelopes.length = 0;
     masterAdmin = true;
+    organizationId = "org-1";
     failSelect = null;
     // The stand-in runs on this machine, which needs the operator's permission.
     vi.stubEnv("SENTRY_ALLOW_PRIVATE_HOSTS", "true");
@@ -296,4 +298,72 @@ describe("the error reporting settings", () => {
     });
     expect(envelopes).toEqual([]);
   }, 15_000);
+
+  const project = (id: number) => `http://testkey@127.0.0.1:${sentryPort}/${id}`;
+  const sentTo = () => envelopes.map((envelope) => envelope.url.split("/")[2]);
+
+  /** The project ids of the Sentry clients closed so far, in order. */
+  async function watchClosedClients() {
+    const { ServerRuntimeClient } = await import("@sentry/core/server");
+    const close = vi.spyOn(ServerRuntimeClient.prototype, "close");
+    return () => (close.mock.contexts as InstanceType<typeof ServerRuntimeClient>[]).map((c) => c.getDsn()?.projectId);
+  }
+
+  it("closes a Sentry client once no organisation uses its DSN", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const closed = await watchClosedClients();
+    const { reportError } = await import("../lib/error-reporting.js");
+    const report = async (org: string, expected: number) => {
+      reportError(new Error("marker-echo"), "test", org);
+      await vi.waitFor(() => expect(envelopes).toHaveLength(expected), { timeout: 10_000 });
+    };
+    const save = async (org: string, dsn: string) => {
+      organizationId = org;
+      expect((await send("/sentry", "PUT", { dsn })).status).toBe(200);
+    };
+    await save("org-1", project(1));
+    await save("org-2", project(1));
+    await report("org-1", 1);
+
+    await save("org-1", project(1)); // unchanged
+    await save("org-1", project(2)); // org-2 still uses project 1
+    await report("org-2", 2);
+    await report("org-1", 3);
+    expect(closed()).toEqual([]);
+
+    await save("org-2", ""); // nobody uses project 1 any more
+    await vi.waitFor(() => expect(closed()).toEqual(["1"]));
+    await save("org-1", project(3));
+    await vi.waitFor(() => expect(closed()).toEqual(["1", "2"]));
+    expect(sentTo()).toEqual(["1", "1", "2"]);
+  }, 15_000);
+
+  it("still sends a report that was on its way when the DSN was replaced", async () => {
+    const closed = await watchClosedClients();
+    const { rememberSentryDsn, reportError } = await import("../lib/error-reporting.js");
+
+    rememberSentryDsn("org-1", project(1));
+    reportError(new Error("marker-foxtrot"), "test", "org-1");
+    rememberSentryDsn("org-1", project(2)); // the client for project 1 is not even built yet
+
+    await vi.waitFor(() => expect(closed()).toEqual(["1"]), { timeout: 10_000 });
+    await vi.waitFor(() => expect(sentTo()).toEqual(["1"]), { timeout: 10_000 });
+  }, 15_000);
+
+  it("keeps a limited number of Sentry clients, building a dropped one again", async () => {
+    const closed = await watchClosedClients();
+    const { MAX_SENTRY_CLIENTS, rememberSentryDsn, reportError } = await import("../lib/error-reporting.js");
+    expect(MAX_SENTRY_CLIENTS).toBeGreaterThan(0);
+
+    for (let id = 1; id <= MAX_SENTRY_CLIENTS + 1; id++) {
+      rememberSentryDsn(`org-${id}`, project(id));
+      reportError(new Error("marker-golf"), "test", `org-${id}`);
+    }
+    await vi.waitFor(() => expect(closed()).toEqual(["1"]), { timeout: 10_000 });
+    await vi.waitFor(() => expect(envelopes).toHaveLength(MAX_SENTRY_CLIENTS + 1), { timeout: 10_000 });
+
+    envelopes.length = 0;
+    reportError(new Error("marker-hotel"), "test", "org-1");
+    await vi.waitFor(() => expect(sentTo()).toEqual(["1"]), { timeout: 10_000 });
+  }, 30_000);
 });

@@ -28,14 +28,27 @@ export function sentryHostProblem(dsn: string): string | null {
 // the DSN up in the database would fail exactly when the database is what broke.
 const dsnByOrganization = new Map<string, string>();
 
-export function rememberSentryDsn(organizationId: string, dsn: string): void {
-  if (dsn) dsnByOrganization.set(organizationId, dsn);
-  else dsnByOrganization.delete(organizationId);
+// One client per DSN in use, and no more than this many. A dropped client is built again
+// if its organisation reports another error.
+export const MAX_SENTRY_CLIENTS = 100;
+const scopes = new Map<string, Promise<Scope>>();
+
+function dropClient(dsn: string): void {
+  const pending = scopes.get(dsn);
+  if (!pending) return;
+  scopes.delete(dsn);
+  // Queued behind any report already waiting on this client, so that report is captured
+  // first; close() then sends what the client holds before turning it off.
+  pending.then((scope) => scope.getClient()?.close()).catch(() => {});
 }
 
-// ponytail: one client per DSN ever saved, kept until restart. Close and evict replaced
-// ones if an organisation ever cycles through many.
-const scopes = new Map<string, Promise<Scope>>();
+export function rememberSentryDsn(organizationId: string, dsn: string): void {
+  const previous = dsnByOrganization.get(organizationId);
+  if (dsn) dsnByOrganization.set(organizationId, dsn);
+  else dsnByOrganization.delete(organizationId);
+  // Organisations may share a project, so look for another user before closing.
+  if (previous && previous !== dsn && ![...dsnByOrganization.values()].includes(previous)) dropClient(previous);
+}
 
 function scrubEvent(event: SentryErrorEvent): SentryErrorEvent {
   for (const exception of event.exception?.values ?? []) {
@@ -105,6 +118,8 @@ export function reportError(error: unknown, where: string, organizationId: strin
   if (!pending) {
     pending = createScope(dsn);
     scopes.set(dsn, pending);
+    // A Map keeps insertion order, so its first key is the oldest client.
+    if (scopes.size > MAX_SENTRY_CLIENTS) dropClient(scopes.keys().next().value!);
   }
   // Only the type, message and stack leave: a thrown non-Error is reduced to its text.
   const problem = error instanceof Error ? error : new Error(String(error));
