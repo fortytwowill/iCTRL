@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import i18n from "i18next";
 import { render, screen, fireEvent, waitFor } from "./render";
 import { LogPeriodPicker } from "../components/common/LogPeriodPicker";
 import { LogDateBounds, LogPeriod } from "../lib/logPeriod";
@@ -129,11 +130,29 @@ describe("LogPeriodPicker", () => {
     const calendarButton = screen.getByRole("button", { name: /Calendar/ });
     expect(calendarButton.textContent).toBe("Dec 13, 2026");
 
-    // A multi-day range keeps Mantine's unchanged "start – end" display.
+    // A multi-day range uses the same short style.
     fireEvent.change(endInput, { target: { value: "2026-12-20" } });
     await waitFor(() => {
-      expect(calendarButton.textContent).toBe("December 13, 2026 – December 20, 2026");
+      expect(calendarButton.textContent).toBe("Dec 13, 2026 – Dec 20, 2026");
     });
+  });
+
+  it.each([
+    ["fr", "15 mars 2026 – 20 mars 2026", "13 déc. 2026 – 20 déc. 2026"],
+    ["es", "15 mar 2026 – 20 mar 2026", "13 dic 2026 – 20 dic 2026"],
+  ])("writes dates day-first in %s", async (language, triggerRange, fieldRange) => {
+    await i18n.changeLanguage(language);
+    try {
+      render(<LogPeriodPicker {...defaultProps} value={{ startDate: "2026-03-15", endDate: "2026-03-20" }} />);
+      const trigger = screen.getByText(i18n.t("logs.periodRange", { range: triggerRange }));
+      fireEvent.click(trigger);
+      fireEvent.change(await screen.findByLabelText(i18n.t("logs.startDate")), { target: { value: "2026-12-13" } });
+      fireEvent.change(screen.getByLabelText(i18n.t("logs.endDate")), { target: { value: "2026-12-20" } });
+      const field = screen.getByRole("button", { name: new RegExp(i18n.t("logs.calendar")) });
+      await waitFor(() => expect(field.textContent).toBe(fieldRange));
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("same-day Apply works", async () => {
