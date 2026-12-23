@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeAll, beforeEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { fireEvent, render, screen, waitFor } from "./render";
 import App from "@/App";
@@ -25,6 +25,17 @@ vi.mock("@/lib/authClient", () => ({
   },
 }));
 
+// A page is compiled the first time something loads it, which can take seconds
+// on a busy machine. The pages these tests reach are slow on purpose, so that a
+// test which waits on that load fails every time instead of now and then.
+async function slowly(load: () => Promise<unknown>) {
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  return load();
+}
+vi.mock("@/pages/Home", (load) => slowly(load));
+vi.mock("@/pages/Login", (load) => slowly(load));
+vi.mock("@/pages/NotFound", (load) => slowly(load));
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -34,6 +45,14 @@ function renderAt(path: string) {
 }
 
 describe("App routing", () => {
+  // Load every page these tests reach before the first one runs. Otherwise the
+  // load counts against the 1s that waitFor and findBy allow, and a load that
+  // one test leaves running can freeze a later one: Home pulls in hundreds of
+  // date-fns files.
+  beforeAll(async () => {
+    await Promise.all([import("@/pages/Home"), import("@/pages/Login"), import("@/pages/NotFound")]);
+  }, 30_000);
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -41,13 +60,10 @@ describe("App routing", () => {
   it("mounts the real Home tree at / rather than a placeholder", async () => {
     renderAt("/");
 
-    // Home resolves the session before choosing between the landing page and
-    // the dashboard, and that request never settles under jsdom, so assert on
-    // what is true either way: the real component is mounted. The placeholder
-    // that replaced it rendered neither of these strings.
+    // A signed-out visitor gets the landing page. Waiting for its text rather
+    // than accepting the loading screen proves the page itself arrived.
     await waitFor(() => {
-      const text = document.body.textContent ?? "";
-      expect(text.includes("Loading iCTRL") || text.includes("Barcode scanning")).toBe(true);
+      expect(document.body.textContent).toContain("Barcode scanning");
     });
   });
 
