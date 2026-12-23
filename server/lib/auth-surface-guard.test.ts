@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import express from "express";
 import type { AddressInfo } from "node:net";
-import type { Server } from "node:http";
+import { request, type Server } from "node:http";
 import { BLOCKED_AUTH_SUBPATHS, blockReimplementedAuthRoutes } from "./auth-surface-guard.js";
 
 /**
@@ -38,16 +38,20 @@ function startServer() {
 }
 
 async function withServer<T>(
-  run: (call: (path: string, method?: string) => Promise<Response>, reached: string[]) => Promise<T>,
+  run: (call: (path: string, method?: string) => Promise<{ status: number }>, reached: string[]) => Promise<T>,
 ) {
   const { server, port, reached } = await startServer();
   try {
     return await run(
+      // Not `fetch`: it resolves `..` before sending, and the raw spelling is the attack.
       (path, method = "POST") =>
-        fetch(`http://127.0.0.1:${port}${path}`, {
-          method,
-          headers: { "Content-Type": "application/json" },
-          body: method === "GET" ? undefined : JSON.stringify({}),
+        new Promise((resolve, reject) => {
+          request({ host: "127.0.0.1", port, method, path }, (res) => {
+            res.resume();
+            resolve({ status: res.statusCode ?? 0 });
+          })
+            .on("error", reject)
+            .end();
         }),
       reached,
     );
@@ -109,39 +113,24 @@ describe("blockReimplementedAuthRoutes", () => {
     });
   });
 
-  it("decodes the path, so a percent-encoded spelling cannot walk past", async () => {
+  it("refuses any spelling better-auth could rewrite into a blocked path", async () => {
     await withServer(async (call, reached) => {
       for (const variant of [
-        // Each is a blocked path with its hyphens percent-encoded. `req.path`
-        // is not decoded, so an exact string compare misses every one of them
-        // and the member directory's only remaining guard would be whatever
-        // better-auth's own router happens to do with that spelling.
-        "/organization/get%2Dfull%2Dorganization",
+        "/organization/../organization/list-members",
+        "/organization/%2e%2e/organization/list-members",
+        "/organization/x/.%2E/delete",
+        "/organization/./update-member-role",
+        "/x/../change-password",
+        "/organization\\list-members",
+        "//organization/list-members",
+        "/organization//list-members",
         "/organization/list%2Dmembers",
-        "/organization/remove%2Dmember",
-        "/ORGANIZATION/LIST%2DINVITATIONS/",
+        "/organization/list-members%",
       ]) {
         const response = await call(`/api/auth${variant}`);
         expect(response.status, variant).toBe(404);
       }
       expect(reached).toEqual([]);
-    });
-  });
-
-  it("does not fall over on a malformed escape sequence", async () => {
-    await withServer(async (call, reached) => {
-      // decodeURIComponent throws on a stray '%'. The guard catches that and
-      // compares the raw path, so the request is handled rather than turned
-      // into a 500. This spelling is a different path from anything on the
-      // list — better-auth answers it 404 itself — so passing it through is
-      // the correct outcome; the point is that the guard neither throws nor
-      // stops refusing the real one.
-      const malformed = await call("/api/auth/organization/list-members%");
-      expect(malformed.status, "the guard threw on a malformed escape").not.toBe(500);
-
-      const literal = await call("/api/auth/organization/list-members");
-      expect(literal.status).toBe(404);
-      expect(reached).toEqual(["/organization/list-members%"]);
     });
   });
 
@@ -157,11 +146,14 @@ describe("blockReimplementedAuthRoutes", () => {
         "/organization/set-active",
         "/organization/list",
         "/me",
+        "/reset-password/AbC123_-xyz",
+        "/callback/google",
+        "/magic-link/verify?token=a.b%2F&callbackURL=%2F..%2F",
       ]) {
         const response = await call(`/api/auth${allowed}`);
         expect(response.status, allowed).toBe(200);
       }
-      expect(reached).toHaveLength(9);
+      expect(reached).toHaveLength(12);
     });
   });
 });

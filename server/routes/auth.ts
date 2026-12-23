@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { invitation, member, organization, user as userTable } from "../db/schema.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
-import { isAssignableOrgRole, ORG_CREATOR_ROLE } from "../lib/org-roles.js";
+import { ORG_ADMIN_ROLES, ORG_CREATOR_ROLE, isAssignableOrgRole } from "../lib/org-roles.js";
 import { auth } from "../src/auth/index.js";
 import { logError } from "../lib/error-reporting.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
@@ -49,6 +49,7 @@ function parseJson(value: string | null): unknown {
 export { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from "../lib/password-policy.js";
 import { passwordPolicyBreach } from "../lib/password-policy.js";
 import { sendRouteError } from "../lib/route-errors.js";
+import { takeOrganizationSlot } from "../lib/rate-limit.js";
 
 /**
  * Applies the policy to the Better Auth endpoints that set a password from a
@@ -387,7 +388,18 @@ router.post("/invitations/accept", express.json(), requireAuth, async (req: Auth
     // The row lock serialises concurrent accepts of the same invitation: the
     // second request waits, then finds no pending row and gets the same 404 as
     // a sequential retry instead of a unique-constraint 500.
-    const accepted = await db.transaction(async (tx) => {
+    const outcome = await db.transaction(async (tx) => {
+      // An invitation is only as good as its issuer's standing now: an admin who was
+      // since removed or demoted must not keep letting people, or themselves, in.
+      // The member row is locked before the invitation, the order ./users.ts writes
+      // them in, so the two cannot deadlock.
+      const [inviter] = await tx
+        .select({ role: member.role })
+        .from(member)
+        .where(and(eq(member.userId, invite.inviterId), eq(member.organizationId, invite.organizationId)))
+        .for("update")
+        .limit(1);
+
       const [locked] = await tx
         .select({ id: invitation.id })
         .from(invitation)
@@ -395,7 +407,13 @@ router.post("/invitations/accept", express.json(), requireAuth, async (req: Auth
         .for("update")
         .limit(1);
 
-      if (!locked) return false;
+      if (!locked) return "gone";
+
+      if (!inviter || !ORG_ADMIN_ROLES.includes(inviter.role)) {
+        // Deleted, so the address can be invited again.
+        await tx.delete(invitation).where(eq(invitation.id, invitationId));
+        return "stale";
+      }
 
       const [existing] = await tx
         .select({ id: member.id })
@@ -417,11 +435,14 @@ router.post("/invitations/accept", express.json(), requireAuth, async (req: Auth
         .update(invitation)
         .set({ status: "accepted" })
         .where(and(eq(invitation.id, invitationId), eq(invitation.status, "pending")));
-      return true;
+      return "accepted";
     });
 
-    if (!accepted) {
+    if (outcome === "gone") {
       return res.status(404).json({ error: "Invitation not found or already processed" });
+    }
+    if (outcome === "stale") {
+      return res.status(403).json({ error: "This invitation is no longer valid; ask an administrator for a new one" });
     }
 
     // Joining is not enough: the session still has no active organisation, so
@@ -446,6 +467,9 @@ router.post("/invitations/accept", express.json(), requireAuth, async (req: Auth
 
 // Lowercase letters, digits and inner hyphens, 1-64 characters.
 const ORGANIZATION_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
+const ORGANIZATION_NAME_MAX = 100;
+const ORGANIZATION_LOGO_MAX = 2048;
+const ORGANIZATION_METADATA_MAX = 4096;
 
 // POST /api/auth/organization/create
 //
@@ -478,6 +502,23 @@ router.post("/organization/create", express.json(), requireAuth, async (req: Aut
         : typeof body.metadata === "string"
           ? body.metadata
           : JSON.stringify(body.metadata);
+
+    if (
+      name.length > ORGANIZATION_NAME_MAX ||
+      (logo?.length ?? 0) > ORGANIZATION_LOGO_MAX ||
+      (metadata?.length ?? 0) > ORGANIZATION_METADATA_MAX
+    ) {
+      return res.status(400).json({
+        code: "INVALID_ORGANIZATION",
+        message: `Organization name, logo and metadata are limited to ${ORGANIZATION_NAME_MAX}, ${ORGANIZATION_LOGO_MAX} and ${ORGANIZATION_METADATA_MAX} characters`,
+      });
+    }
+
+    const slot = takeOrganizationSlot(req.userId!);
+    if ("refusal" in slot) {
+      res.set("Retry-After", String(slot.retryAfter));
+      return res.status(429).json({ code: "TOO_MANY_REQUESTS", message: slot.refusal });
+    }
 
     const created = await db
       .transaction(async (tx) => {

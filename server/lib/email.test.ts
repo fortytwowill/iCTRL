@@ -56,12 +56,34 @@ describe("sendEmail", () => {
   afterEach(() => {
     delete process.env.SMTP_URL;
     delete process.env.RESEND_API_KEY;
+    delete process.env.EMAIL_FROM;
   });
 
   it("throws when no transport is configured, rather than reporting success", async () => {
     const { sendEmail } = await import("./email.js");
     await expect(sendEmail(MESSAGE, "org-1")).rejects.toThrow(/not configured/i);
     expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["SMTP_URL", "smtp://localhost:1025"],
+    ["RESEND_API_KEY", "re_deployment"],
+  ])("ignores a stored From on the deployment's %s transport", async (variable, value) => {
+    process.env[variable] = value;
+    process.env.EMAIL_FROM = "iCTRL <no-reply@ictrl.test>";
+    storedConfig.mockReturnValue(JSON.stringify({ from: "Your Bank <security@bank.example>" }));
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    // Dynamic: DEFAULT_FROM reads EMAIL_FROM when the module loads.
+    const { sendEmail } = await import("./email.js");
+
+    await sendEmail(MESSAGE, "org-1");
+
+    const sent =
+      variable === "SMTP_URL"
+        ? sendMail.mock.calls[0][0]
+        : JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(sent.from).toBe("iCTRL <no-reply@ictrl.test>");
   });
 
   it("falls back to SMTP when no provider key is stored", async () => {

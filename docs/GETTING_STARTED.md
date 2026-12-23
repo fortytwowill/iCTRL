@@ -26,7 +26,7 @@ cp .env.example .env
 Then edit `.env`. Every variable is documented in [reference/environment-variables.md](reference/environment-variables.md). The two you must set:
 
 - `DATABASE_URL` — your PostgreSQL connection string.
-- `BETTER_AUTH_SECRET` — generate a fresh value, do not keep the placeholder:
+- `BETTER_AUTH_SECRET` — required; generate your own:
 
 ```bash
 openssl rand -base64 32

@@ -47,7 +47,8 @@ export const opsEn = {
       apiKeySaved: "A key is saved. Leave blank to keep it, or paste a new one to replace it.",
       apiKeyCreate: "Create one at resend.com, then paste it here.",
       fromAddress: "From address",
-      fromAddressDescription: "Must be on a domain you have verified with the provider.",
+      fromAddressDescription:
+        "Used only with your own Resend API key. Must be on a domain you have verified with Resend.",
       fromAddressRule: 'Must be an email address, optionally as "Name <address@domain>".',
       fromAddressPlaceholder: "iCTRL <no-reply@your-domain.com>",
       alertEmailRecipients: "Alert email recipients",
@@ -90,7 +91,7 @@ export const opsEn = {
       enable: "Enable AI assistant",
       endpoint: "Endpoint",
       endpointDescription:
-        "Any OpenAI-compatible API: OpenAI, OpenRouter, Groq, Anthropic or Gemini compatibility endpoints, or a local server such as Ollama (http://localhost:11434/v1).",
+        "Any OpenAI-compatible API: OpenAI, OpenRouter, Groq, Anthropic or Gemini compatibility endpoints, or, if the server operator allows private addresses, a local server such as Ollama.",
       endpointRule: "Endpoint must be an http(s) URL such as https://api.openai.com/v1",
       model: "Model",
       apiKey: "API key",
@@ -383,7 +384,8 @@ export const opsFr = {
         "Une clé est enregistrée. Laissez le champ vide pour la conserver, ou collez-en une nouvelle pour la remplacer.",
       apiKeyCreate: "Créez-en une sur resend.com, puis collez-la ici.",
       fromAddress: "Adresse d'expédition",
-      fromAddressDescription: "Elle doit appartenir à un domaine vérifié auprès du fournisseur.",
+      fromAddressDescription:
+        "Utilisée uniquement avec votre propre clé API Resend. Elle doit appartenir à un domaine vérifié auprès de Resend.",
       fromAddressRule:
         "Il doit s'agir d'une adresse courriel, éventuellement sous la forme \"Nom <adresse@domaine>\".",
       fromAddressPlaceholder: "iCTRL <no-reply@your-domain.com>",
@@ -430,7 +432,7 @@ export const opsFr = {
       enable: "Activer l'assistant IA",
       endpoint: "Point de terminaison",
       endpointDescription:
-        "Toute API compatible OpenAI : OpenAI, OpenRouter, Groq, les terminaisons de compatibilité Anthropic ou Gemini, ou un serveur local comme Ollama (http://localhost:11434/v1).",
+        "Toute API compatible OpenAI : OpenAI, OpenRouter, Groq, les terminaisons de compatibilité Anthropic ou Gemini, ou, si l'opérateur du serveur autorise les adresses privées, un serveur local comme Ollama.",
       endpointRule: "Le point de terminaison doit être une URL http(s) comme https://api.openai.com/v1",
       model: "Modèle",
       apiKey: "Clé API",

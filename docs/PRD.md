@@ -58,7 +58,7 @@ InventoryCTRL solves this by making **project-based inventory consumption** the 
 
 | Password recovery | Forgot-password email flow; in-app reset-password form |
 
-| Sign-up | New user creates an account; with no membership yet, `/create-organization` collects name and slug and calls `POST /api/auth/organization/create`, making the caller `master_admin` |
+| Sign-up | New user creates an account; with no membership yet, `/create-organization` collects name and slug and calls `POST /api/auth/organization/create`, making the caller `master_admin`. A user may make 10 such requests a day; the name is limited to 100 characters |
 
 ### 4.2 User Roles & Permissions
 
@@ -86,9 +86,9 @@ Four active roles enforce access throughout the application:
 
 *Admin-only feature.*
 
-- **Invite users** by email with a pre-assigned role from `ASSIGNABLE_ORG_ROLES` (`admin`, `user`, `read_only`) via `POST /api/invitations`; `master_admin` is creator-only and never assignable.
+- **Invite users** by email with a pre-assigned role from `ASSIGNABLE_ORG_ROLES` (`admin`, `user`, `read_only`) via `POST /api/invitations`; `master_admin` is creator-only and never assignable. A member may send 30 invitations an hour and an organization 100 a day; past that the route answers 429.
 
-- **Invitation acceptance** — Invited users receive a link, create credentials if new, and are attached to the inviting organization. The server rejects any role on the invitation that is not assignable.
+- **Invitation acceptance** — Invited users receive a link, create credentials if new, and are attached to the inviting organization. The server rejects any role on the invitation that is not assignable, and any invitation whose issuer is no longer an administrator of the organization; removing or demoting an administrator cancels the invitations they issued.
 
 - **Management actions**: View pending invitations and cancel one via `GET`/`DELETE /api/invitations` (`/:id`); change active user roles and remove users via `PATCH /api/users/:userId/role` and `DELETE /api/users/:userId`.
 
@@ -265,7 +265,7 @@ All exports are styled Excel files (.xlsx) with bold headers, grey fills, and au
 
 *Master admin only.*
 
-- **Outbound email** — Resend key, From address, a "Send email alerts" switch (stock alert emails only; invitations, sign-in links and password resets always send) and a list of alert email recipients, added and removed freely (up to 20).
+- **Outbound email** — Resend key, From address (used only with that key), a "Send email alerts" switch (stock alert emails only; invitations, sign-in links and password resets always send) and a list of alert email recipients, added and removed freely (up to 20).
 
 - **Outbound SMS (Twilio)** — Account SID, Auth Token, From number, an on/off switch and a list of alert recipient numbers, added and removed freely (up to 20).
 
@@ -302,6 +302,7 @@ Every tenant table has `organization_id NOT NULL` referencing `organization` wit
 | **Authentication** | better-auth sessions signed with `BETTER_AUTH_SECRET`; sign-in, membership and active-organisation checks in `server/lib/auth-middleware.ts` and `orgRouter()`. |
 | **API auth** | App-owned routes in `server/routes/auth.ts` (`/me`, `/invitations/accept`, `/organization/create`, password flows); `auth-surface-guard.ts` blocks Better Auth's reimplemented organisation-management paths; allowed origins come from `BETTER_AUTH_TRUSTED_ORIGINS`. |
 | **Auth request limits** | `/api/auth` request bodies capped by `server/lib/auth-body-limit.ts`; Better Auth's rate limiter is always on, keyed on the Express-resolved client address, with tighter rules for sign-up and password-reset requests. No CAPTCHA. |
+| **Spend and storage limits** | `server/lib/rate-limit.ts`, counted per API process: AI questions 10 a minute per member and 60 per organisation; invitations 30 an hour per member and 100 a day per organisation; organisations 10 a day per user; bug reports 10 an hour per user; stock alert messages 60 an hour and 200 a day per organisation and channel. Alerts over the limit are dropped and logged; the stock change still succeeds. |
 | **Unique/conflict handling** | Duplicate lookup names and item codes return 409; pending invitations return 200 `already_pending` (expired pending rows are reissued); concurrent invitation accept returns 404; concurrent organisation slug conflict returns 400 `ORGANIZATION_ALREADY_EXISTS`. |
 | **Password policy** | Minimum 10 characters, 1 uppercase, 1 lowercase, 1 digit; enforced on sign-up, admin user creation/password changes, password changes and resets by `server/lib/password-policy.ts`, Better Auth's `hooks.before` and the Express guard. |
 

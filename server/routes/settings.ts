@@ -29,7 +29,7 @@ import {
 } from "../lib/ai-provider.js";
 import { ALERT_KINDS, ALERT_SETTINGS_KEY, alertRulesFrom, type AlertKind } from "../lib/stock-rules.js";
 import { sendRouteError } from "../lib/route-errors.js";
-import { SENTRY_SETTINGS_KEY, rememberSentryDsn, sentryDsnFrom } from "../lib/error-reporting.js";
+import { SENTRY_SETTINGS_KEY, rememberSentryDsn, sentryDsnFrom, sentryHostProblem } from "../lib/error-reporting.js";
 import { SENTRY_DSN_RULE, isUsableSentryDsn } from "../lib/error-reporting-rules.js";
 
 const router = Router();
@@ -678,6 +678,11 @@ router.put(
       }
       if (dsn !== "" && !isUsableSentryDsn(dsn)) {
         res.status(400).json({ error: SENTRY_DSN_RULE });
+        return;
+      }
+      const hostProblem = dsn === "" ? null : sentryHostProblem(dsn);
+      if (hostProblem) {
+        res.status(400).json({ error: hostProblem });
         return;
       }
 

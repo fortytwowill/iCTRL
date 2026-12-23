@@ -7,7 +7,7 @@ Every variable iCTRL reads. `.env.example` is the authoritative template; copy i
 | Variable | Purpose |
 | ---------- | --------- |
 | `DATABASE_URL` | PostgreSQL connection string, e.g. `postgresql://user:password@localhost:5432/ictl`. Used by the server at runtime and by Drizzle Kit for migrations. |
-| `BETTER_AUTH_SECRET` | Signs sessions. Generate with `openssl rand -base64 32`. Unique per environment. Leaking it allows session forgery, so rotate it if it is ever exposed. |
+| `BETTER_AUTH_SECRET` | Signs sessions. Generate with `openssl rand -base64 32`; production refuses to start under 32 characters. Unique per environment. Leaking it allows session forgery, so rotate it if it is ever exposed. |
 | `BETTER_AUTH_URL` | The application's own public origin, e.g. `http://localhost:3101` in development. Always a trusted origin. |
 
 ## Email
@@ -20,7 +20,7 @@ One of these is required, or password reset and magic-link sign-in will fail.
 | `SMTP_URL` | SMTP connection string, e.g. `smtp://localhost:1025` for a local catcher. |
 | `EMAIL_FROM` | From address, e.g. `iCTRL <no-reply@ictrl.local>`. |
 
-Account mail — password reset and magic-link sign-in — uses the deployment's own transport only. It ignores any Resend key an organisation has saved in Settings, so that account credentials never travel on a tenant's provider. Organisation mail such as invitations still prefers the organisation's own key.
+Account mail — password reset and magic-link sign-in — uses the deployment's own transport only. It ignores any Resend key an organisation has saved in Settings, so that account credentials never travel on a tenant's provider. Organisation mail such as invitations still prefers the organisation's own key. The From address saved in Settings is used only with that key; mail sent through the deployment's own transport always comes from `EMAIL_FROM`.
 
 ## Optional
 
@@ -32,6 +32,8 @@ Account mail — password reset and magic-link sign-in — uses the deployment's
 | `PORT` | `3101` | Port the Express server listens on. |
 | `NODE_ENV` | `development` | Set to `production` in production; the server then serves the built `dist/`. |
 | `TWILIO_API_BASE_URL` | `https://api.twilio.com` | Operator-only override of the Twilio API base URL, for tests or an outbound proxy. Twilio credentials themselves are entered per organisation under Configurations, not here. |
+| `AI_ALLOW_PRIVATE_ENDPOINTS` | — | Set to `true` to let the AI assistant call private, loopback and link-local addresses, such as Ollama on the same machine or network. Off by default because any organisation's master admin chooses the endpoint; leave it off when you do not trust everyone who can sign up. |
+| `SENTRY_ALLOW_PRIVATE_HOSTS` | — | Set to `true` to accept a Sentry DSN on a private, loopback or link-local address and send server error reports there. Off by default for the same reason as `AI_ALLOW_PRIVATE_ENDPOINTS`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | — | OTLP endpoint for OpenTelemetry tracing (`server/lib/tracing.ts`); tracing stays off when unset. |
 | `VITE_WEB_PORT` | `8080` | Development only: Vite dev server port used by `bun run dev`. |
 | `VITE_API_PROXY_TARGET` | `http://localhost:3101` | Development only: Vite dev proxy target for `/api`. |
@@ -48,7 +50,7 @@ Read by `compose.yaml`, not by the application.
 | `APP_PORT` | `3101` | Host port for `app`, passed to the server as `PORT`. |
 | `MAILPIT_SMTP_PORT` | `1025` | Host SMTP port for Mailpit, bound to `127.0.0.1`. |
 | `MAILPIT_UI_PORT` | `8025` | Host web UI port for Mailpit, bound to `127.0.0.1`. |
-| `POSTGRES_PORT` | `5433` | Host port for the database, chosen to avoid clashing with a local Postgres on 5432. |
+| `POSTGRES_PORT` | `5433` | Host port for the database, bound to 127.0.0.1 only. Chosen to avoid clashing with a local Postgres on 5432. |
 
 ## Removed
 

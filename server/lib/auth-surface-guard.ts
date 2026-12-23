@@ -87,36 +87,26 @@ export const BLOCKED_AUTH_SUBPATHS: readonly string[] = [
 ];
 
 /**
- * Normalises a request path for comparison.
+ * The only spelling of a path this guard will judge: plain segments.
  *
- * Percent-decoded, lower-cased and stripped of a trailing slash, so that no
- * spelling of the same path walks past the list. Over-blocking a near-miss is
- * the safe direction for this guard.
- *
- * The decode is why this is not a plain string compare. `req.path` is not
- * decoded, so `/organization/get%2Dfull%2Dorganization` misses an exact match
- * on the literal spelling. Today better-auth's own router does not match that
- * spelling either, so it answers 404 anyway — but that is the router's
- * behaviour protecting the member directory, not this guard's, and the two
- * can drift apart in a dependency bump. A malformed escape sequence makes
- * decodeURIComponent throw; the raw path is then compared, which still blocks
- * every spelling the list names literally.
+ * better-auth builds a `new URL()` from the raw path, which resolves `..`,
+ * `%2e%2e` and `\`. `/organization/../organization/list-members` is not on the
+ * list above, yet better-auth runs `list-members` for it. No endpoint needs
+ * dots, percent-encoding or empty segments, so every such path is refused
+ * rather than re-implementing the router's own rewriting here.
  */
+const PLAIN_PATH = /^(?:\/[\w-]+)*\/?$/;
+
+/** Lower-cased and stripped of a trailing slash, for comparison with the list. */
 function normalise(path: string) {
-  let decoded = path;
-  try {
-    decoded = decodeURIComponent(path);
-  } catch {
-    // Malformed percent-encoding: compare what arrived.
-  }
-  const lowered = decoded.toLowerCase();
+  const lowered = path.toLowerCase();
   return lowered.length > 1 && lowered.endsWith("/") ? lowered.slice(0, -1) : lowered;
 }
 
 const blocked = new Set(BLOCKED_AUTH_SUBPATHS.map(normalise));
 
 export function blockReimplementedAuthRoutes(req: Request, res: Response, next: NextFunction) {
-  if (!blocked.has(normalise(req.path))) {
+  if (PLAIN_PATH.test(req.path) && !blocked.has(normalise(req.path))) {
     return next();
   }
 

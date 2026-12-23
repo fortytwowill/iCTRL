@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import { createServer, type Server } from "node:http";
+import type * as PublicHttp from "../lib/public-http.js";
 
 /**
  * Error reporting (Sentry) is configured per organisation: one stored DSN, read by every
@@ -73,6 +74,12 @@ vi.mock("../lib/org-role-guards.js", () => ({
   },
 }));
 
+// The real sender, watched: a refused connection leaves no other trace to wait for.
+vi.mock("../lib/public-http.js", async (importOriginal) => {
+  const real = await importOriginal<typeof PublicHttp>();
+  return { ...real, post: vi.fn(real.post) };
+});
+
 /** Stands in for Sentry: records every envelope it is sent. */
 async function startSentry() {
   const server = createServer((req, res) => {
@@ -121,6 +128,8 @@ describe("the error reporting settings", () => {
     envelopes.length = 0;
     masterAdmin = true;
     failSelect = null;
+    // The stand-in runs on this machine, which needs the operator's permission.
+    vi.stubEnv("SENTRY_ALLOW_PRIVATE_HOSTS", "true");
     await startSentry();
     ({ server, port } = await startServer());
   });
@@ -130,6 +139,7 @@ describe("the error reporting settings", () => {
     server = undefined;
     await closeSentry();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   const url = (path: string) => `http://127.0.0.1:${port}/api/settings${path}`;
@@ -240,24 +250,15 @@ describe("the error reporting settings", () => {
     await closeSentry(); // the port now refuses connections
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const { post } = await import("../lib/public-http.js");
+    vi.mocked(post).mockClear();
     try {
       await send("/sentry", "PUT", { dsn: `http://testkey@127.0.0.1:${deadPort}/1` });
       failSelect = new Error("marker-charlie");
       expect((await fetch(url("/sentry"))).status).toBe(500);
 
-      // Returns the index, not the promise: vi.waitFor would treat a rejected promise as "try again".
-      const index = await vi.waitFor(
-        () => {
-          const found = fetchSpy.mock.calls.findIndex(([target]) =>
-            String(target).includes("/api/1/envelope/"),
-          );
-          expect(found).toBeGreaterThanOrEqual(0);
-          return found;
-        },
-        { timeout: 10_000 },
-      );
-      await expect(fetchSpy.mock.results[index].value).rejects.toBeDefined();
+      await vi.waitFor(() => expect(post).toHaveBeenCalled(), { timeout: 10_000 });
+      await expect(vi.mocked(post).mock.results[0].value).rejects.toBeDefined();
       // Real settle wait on purpose: gives the transport's catch handler a tick to run so
       // an unhandledRejection would surface; the rejection itself was awaited above.
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -268,5 +269,31 @@ describe("the error reporting settings", () => {
     } finally {
       process.off("unhandledRejection", unhandled);
     }
+  }, 15_000);
+
+  it("refuses to save a DSN on this machine or network unless the operator allows it", async () => {
+    vi.stubEnv("SENTRY_ALLOW_PRIVATE_HOSTS", "");
+
+    for (const dsn of [standIn(), "http://key@localhost:9000/1", "http://key@192.168.1.5/1"]) {
+      const response = await send("/sentry", "PUT", { dsn });
+      expect(response.status, dsn).toBe(400);
+      expect((await response.json()).error).toContain("SENTRY_ALLOW_PRIVATE_HOSTS");
+    }
+    expect(upserted).toEqual([]);
+  });
+
+  it("sends nothing to an internal DSN that was stored earlier", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("SENTRY_ALLOW_PRIVATE_HOSTS", "");
+    storeSentryDsn(standIn());
+    await fetch(url("/sentry")); // the server learns the stored DSN
+    failSelect = new Error("marker-delta");
+
+    expect((await fetch(url("/sentry"))).status).toBe(500);
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining("not sent")), {
+      timeout: 10_000,
+    });
+    expect(envelopes).toEqual([]);
   }, 15_000);
 });

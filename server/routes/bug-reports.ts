@@ -1,10 +1,11 @@
 import { Router, type RequestHandler } from "express";
 import multer from "multer";
 import { db } from "../db/index.js";
-import { bugReports } from "../db/schema.js";
+import { bugReports, member } from "../db/schema.js";
+import { takeBugReportSlot } from "../lib/rate-limit.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
 import { sendRouteError } from "../lib/route-errors.js";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 const router = Router();
 
@@ -78,10 +79,21 @@ const parseScreenshot: RequestHandler = (req, res, next) => {
   });
 };
 
+// Before the upload is read, so a refused report costs nothing.
+const limitReports: RequestHandler = (req: AuthRequest, res, next) => {
+  const slot = takeBugReportSlot(req.userId!);
+  if ("refusal" in slot) {
+    res.set("Retry-After", String(slot.retryAfter));
+    res.status(429).json({ error: slot.refusal });
+    return;
+  }
+  next();
+};
+
 // requireAuth only, with no requireOrg: the thing being reported may be the
 // reason the caller has no active organisation, and a broken org context must
 // not be the one bug that cannot be reported.
-router.post("/", requireAuth, parseScreenshot, async (req: AuthRequest, res) => {
+router.post("/", requireAuth, limitReports, parseScreenshot, async (req: AuthRequest, res) => {
   try {
     const { title, description, pageUrl } = req.body ?? {};
 
@@ -111,9 +123,18 @@ router.post("/", requireAuth, parseScreenshot, async (req: AuthRequest, res) => 
       screenshotSize = req.file.buffer.length;
     }
 
+    // Removal leaves the organisation on the live session, so check before filing under it.
+    const [membership] = req.organizationId
+      ? await db
+          .select({ role: member.role })
+          .from(member)
+          .where(and(eq(member.userId, req.userId!), eq(member.organizationId, req.organizationId)))
+          .limit(1)
+      : [];
+
     const reportValues = {
       id: crypto.randomUUID(),
-      organizationId: req.organizationId ?? null,
+      organizationId: membership ? req.organizationId! : null,
       userId: req.userId!,
       title: resolvedTitle,
       description: trimmedDescription,

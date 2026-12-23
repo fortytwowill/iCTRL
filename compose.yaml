@@ -19,6 +19,8 @@ services:
       - "RESEND_API_KEY=${RESEND_API_KEY:-}"
       - "EMAIL_FROM=${EMAIL_FROM:-iCTRL <no-reply@ictrl.local>}"
       - TWILIO_API_BASE_URL=${TWILIO_API_BASE_URL:-}
+      - AI_ALLOW_PRIVATE_ENDPOINTS=${AI_ALLOW_PRIVATE_ENDPOINTS:-}
+      - SENTRY_ALLOW_PRIVATE_HOSTS=${SENTRY_ALLOW_PRIVATE_HOSTS:-}
     depends_on:
       - db
       - mailpit
@@ -31,7 +33,8 @@ services:
     # wildcard bind, so publishing 5432 here silently routes the app to the
     # wrong server — one with no `ictl` database and no `user` role.
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      # Loopback only: the database must not be reachable from other machines.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     environment:
       - POSTGRES_USER=${POSTGRES_USER:?set POSTGRES_USER in .env}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}

@@ -1,0 +1,153 @@
+/**
+ * How often one member, and one organisation, may do something that costs money or
+ * sends mail.
+ */
+
+interface Limit {
+  windowMs: number;
+  perWindow: number;
+  /** How many may run at the same time; unlimited when absent. */
+  atOnce?: number;
+}
+
+interface Taker {
+  key: string;
+  limit: Limit;
+  /** Opens the refusal message: "You have", "Your organization has". */
+  who: string;
+}
+
+// ponytail: counted in this process's memory, so a restart resets the counts and several
+// API processes would each allow the full limit. Move to the database if either matters.
+const usage = new Map<string, { windowMs: number; started: number[]; running: number }>();
+
+const SWEEP_MS = 60_000;
+let nextSweep = 0;
+
+/** Drops whoever has nothing running or recent, so the map does not keep every past caller. */
+function sweep(now: number): void {
+  if (now < nextSweep) return;
+  nextSweep = now + SWEEP_MS;
+  for (const [key, { windowMs, started, running }] of usage) {
+    if (running === 0 && started.every((at) => now - at >= windowMs)) usage.delete(key);
+  }
+}
+
+export type Slot = { release: () => void } | { refusal: string; retryAfter: number };
+
+const wait = (seconds: number) =>
+  seconds < 120 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`;
+
+/**
+ * Takes one slot from every taker, or from none and says why. A refusal is not counted.
+ * The caller calls `release` once when the work is finished.
+ */
+function takeSlot(takers: Taker[], what: string, now: number): Slot {
+  sweep(now);
+  const entries = takers.map((taker) => {
+    const entry = usage.get(taker.key) ?? { windowMs: taker.limit.windowMs, started: [], running: 0 };
+    entry.started = entry.started.filter((at) => now - at < entry.windowMs);
+    usage.set(taker.key, entry);
+    return { ...taker, entry };
+  });
+
+  for (const { entry, limit, who } of entries) {
+    if (limit.atOnce !== undefined && entry.running >= limit.atOnce) {
+      return { refusal: `${who} too many ${what} in progress. Wait for one to finish.`, retryAfter: 5 };
+    }
+    if (entry.started.length >= limit.perWindow) {
+      const retryAfter = Math.ceil((entry.started[0] + limit.windowMs - now) / 1000);
+      return { refusal: `${who} too many recent ${what}. Try again in ${wait(retryAfter)}.`, retryAfter };
+    }
+  }
+
+  for (const { entry } of entries) {
+    entry.started.push(now);
+    entry.running++;
+  }
+  return {
+    release: () => {
+      for (const { entry } of entries) entry.running--;
+    },
+  };
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+/** Every answer costs a snapshot of the inventory and a paid call on the organisation's key. */
+export function takeChatSlot(userId: string, organizationId: string, now = Date.now()): Slot {
+  return takeSlot(
+    [
+      { key: `chat:user:${userId}`, limit: { windowMs: MINUTE, perWindow: 10, atOnce: 2 }, who: "You have" },
+      {
+        key: `chat:organization:${organizationId}`,
+        limit: { windowMs: MINUTE, perWindow: 60, atOnce: 6 },
+        who: "Your organization has",
+      },
+    ],
+    "questions",
+    now,
+  );
+}
+
+/** For limits with nothing to cap in progress: the slot is free again at once. */
+function countSlot(takers: Taker[], what: string, now: number): Slot {
+  const slot = takeSlot(takers, what, now);
+  if ("release" in slot) slot.release();
+  return slot;
+}
+
+/**
+ * Every invitation mails an address the caller chose. Counted per send, so cancelling
+ * and inviting again does not reset it, and per member across organisations, because
+ * anyone can create more of those.
+ */
+export function takeInvitationSlot(userId: string, organizationId: string, now = Date.now()): Slot {
+  return countSlot(
+    [
+      { key: `invite:user:${userId}`, limit: { windowMs: HOUR, perWindow: 30 }, who: "You have sent" },
+      {
+        key: `invite:organization:${organizationId}`,
+        limit: { windowMs: 24 * HOUR, perWindow: 100 },
+        who: "Your organization has sent",
+      },
+    ],
+    "invitations",
+    now,
+  );
+}
+
+/** Any signed-in account may create an organisation, and each one is rows that stay. */
+export function takeOrganizationSlot(userId: string, now = Date.now()): Slot {
+  return countSlot(
+    [{ key: `organization:user:${userId}`, limit: { windowMs: 24 * HOUR, perWindow: 10 }, who: "You have made" }],
+    "organization requests",
+    now,
+  );
+}
+
+/**
+ * Alerts follow any member's stock writes, and each message costs the organisation
+ * money. Counted per message, each channel apart, so one cannot silence the other.
+ */
+export function takeStockAlertSlot(organizationId: string, channel: "email" | "SMS", now = Date.now()): Slot {
+  const who = "Your organization has sent";
+  return countSlot(
+    [
+      { key: `alert:hour:${channel}:${organizationId}`, limit: { windowMs: HOUR, perWindow: 60 }, who },
+      { key: `alert:day:${channel}:${organizationId}`, limit: { windowMs: 24 * HOUR, perWindow: 200 }, who },
+    ],
+    `${channel} alerts`,
+    now,
+  );
+}
+
+/** Each report is a stored row, with a screenshot of up to 5 MB. */
+export function takeBugReportSlot(userId: string, now = Date.now()): Slot {
+  return countSlot(
+    [{ key: `bug-report:user:${userId}`, limit: { windowMs: HOUR, perWindow: 10 }, who: "You have sent" }],
+    "bug reports",
+    now,
+  );
+}

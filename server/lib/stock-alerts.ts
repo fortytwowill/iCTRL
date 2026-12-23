@@ -3,6 +3,7 @@ import { logError } from "./error-reporting.js";
 import { readAbcThresholds } from "./abc-thresholds.js";
 import { readEmailConfig, sendEmail } from "./email.js";
 import { readSettingObject } from "./org-settings.js";
+import { takeStockAlertSlot } from "./rate-limit.js";
 import { stringList } from "./recipients.js";
 import { readSmsConfig, sendSms, smsReady } from "./sms.js";
 import {
@@ -41,16 +42,27 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
   const smsLines = alerts.filter((a) => rules[a.kind].sms).map((a) => a.line);
 
   const sends: Promise<void>[] = [];
+  // Over the limit a message is dropped; the stock write itself has already happened.
+  let dropped = 0;
+  const admit = (channel: "email" | "SMS", recipients: string[]) =>
+    recipients.filter(() => {
+      const admitted = "release" in takeStockAlertSlot(organizationId, channel);
+      if (!admitted) dropped++;
+      return admitted;
+    });
   const emailRecipients = email?.enabled === true ? stringList(email.alertRecipients) : [];
   if (emailLines.length > 0) {
     const message = { subject: emailSubject(emailLines), text: emailText(emailLines) };
-    for (const to of emailRecipients) sends.push(sendEmail({ to, ...message }, organizationId));
+    for (const to of admit("email", emailRecipients)) sends.push(sendEmail({ to, ...message }, organizationId));
   }
   if (smsLines.length > 0 && smsReady(sms)) {
     const body = smsBody(smsLines);
-    for (const to of sms.alertRecipients) sends.push(sendSms(sms, to, body));
+    for (const to of admit("SMS", sms.alertRecipients)) sends.push(sendSms(sms, to, body));
   }
 
+  if (dropped > 0) {
+    logError("stock alert limit reached", new Error(`${dropped} messages not sent`), organizationId);
+  }
   for (const result of await Promise.allSettled(sends)) {
     if (result.status === "rejected") logError("stock alert delivery failed", result.reason, organizationId);
   }

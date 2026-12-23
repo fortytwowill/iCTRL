@@ -1,4 +1,5 @@
 import { readSettingObject } from "./org-settings.js";
+import { isLocalUrl, post } from "./public-http.js";
 
 export const AI_SETTINGS_KEY = "ai_assistant";
 
@@ -35,8 +36,16 @@ export function aiConfigReady(c: AiConfig): boolean {
   return c.enabled && Boolean(c.endpoint && c.model && c.apiKey);
 }
 
+// Anyone can sign up, create an organisation and set the endpoint, so the server
+// calls public addresses only unless whoever runs it says otherwise.
+function privateEndpointsAllowed(): boolean {
+  return process.env.AI_ALLOW_PRIVATE_ENDPOINTS === "true";
+}
+
+export const AI_PRIVATE_ENDPOINT =
+  "The AI endpoint must be a public address. For a model server on this machine or your network, the server operator sets AI_ALLOW_PRIVATE_ENDPOINTS=true";
+
 export function aiEndpointProblem(raw: string): string | null {
-  // Any http(s) host is accepted by owner decision, internal addresses included.
   let url: URL;
   try {
     url = new URL(raw);
@@ -49,6 +58,7 @@ export function aiEndpointProblem(raw: string): string | null {
   if (url.username || url.password) {
     return "Endpoint must not contain credentials; put the key in the API key field";
   }
+  if (isLocalUrl(url) && !privateEndpointsAllowed()) return AI_PRIVATE_ENDPOINT;
   return null;
 }
 
@@ -69,35 +79,38 @@ function deltaText(chunk: unknown): string {
   return typeof delta.content === "string" ? delta.content : "";
 }
 
+/** A provider that never ends a line must not grow the buffer without limit. */
+const MAX_LINE_LENGTH = 1_000_000;
+
 /** Yields the text of each streamed delta from an OpenAI-compatible /chat/completions call. */
 export async function* streamChatCompletion(
   c: AiConfig,
   messages: AiMessage[],
   signal: AbortSignal,
 ): AsyncGenerator<string> {
-  const res = await fetch(`${c.endpoint}/chat/completions`, {
-    method: "POST",
-    signal,
+  const res = await post(new URL(`${c.endpoint}/chat/completions`), {
     headers: {
       Authorization: `Bearer ${c.apiKey}`,
       "Content-Type": "application/json",
       Accept: "text/event-stream",
+      // node:http does not decompress.
+      "Accept-Encoding": "identity",
     },
     body: JSON.stringify({ model: c.model, messages, stream: true }),
+    signal,
+    allowPrivate: privateEndpointsAllowed(),
   });
-  if (!res.ok) throw new AiProviderError(res.status);
-  if (!res.body) throw new AiProviderError(502);
 
-  const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
+    const status = res.statusCode ?? 502;
+    if (status < 200 || status >= 300) throw new AiProviderError(status);
+    for await (const value of res) {
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
       buffer = lines.pop() ?? "";
+      if (buffer.length > MAX_LINE_LENGTH) throw new AiProviderError(502);
       for (const raw of lines) {
         const line = raw.trim();
         if (!line.startsWith("data:")) continue;
@@ -114,6 +127,6 @@ export async function* streamChatCompletion(
       }
     }
   } finally {
-    reader.cancel().catch(() => {});
+    res.destroy();
   }
 }

@@ -9,7 +9,7 @@ import { sendAccountEmail } from "../../lib/email.js";
 import { runBackground } from "../../lib/background.js";
 import { resolveInitialOrganizationId } from "../../lib/initial-organization.js";
 import { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from "../../lib/password-policy.js";
-import { DEFAULT_DEV_ORIGIN, parseTrustedOrigins, resolveAppOrigin } from "../../lib/trusted-origins.js";
+import { resolveAppOrigin, resolveCorsOrigins } from "../../lib/trusted-origins.js";
 export { resolveAppOrigin };
 import { ADMIN_PLUGIN_ADMIN_ROLES, ADMIN_PLUGIN_ROLES } from "./access-control.js";
 
@@ -18,6 +18,16 @@ const secret = process.env.BETTER_AUTH_SECRET;
 
 if (!secret) {
   throw new Error("BETTER_AUTH_SECRET is required. Generate one with: openssl rand -base64 32");
+}
+
+// Values .env.example has shipped: public, so anyone could forge a session with them.
+if (["your-super-secret-key-change-this-in-production", "generate-with-openssl-rand-base64-32", "change-me-in-production"].includes(secret)) {
+  throw new Error("BETTER_AUTH_SECRET is a published example value. Generate your own with: openssl rand -base64 32");
+}
+
+// Production only: a short secret can be guessed offline from one signed cookie.
+if (process.env.NODE_ENV === "production" && secret.length < 32) {
+  throw new Error("BETTER_AUTH_SECRET must be at least 32 characters. Generate one with: openssl rand -base64 32");
 }
 
 const appOrigin = resolveAppOrigin({
@@ -76,9 +86,10 @@ export function withAbsoluteCallbacks(url: string, origin: string): string {
  * would make every verified sign-in redirect to an error instead.
  */
 export function authTrustedOrigins(): string[] {
-  const configured = parseTrustedOrigins(process.env.BETTER_AUTH_TRUSTED_ORIGINS);
-
-  const origins = configured.length > 0 ? configured : [DEFAULT_DEV_ORIGIN];
+  const origins = resolveCorsOrigins({
+    trustedOrigins: process.env.BETTER_AUTH_TRUSTED_ORIGINS,
+    isProduction: process.env.NODE_ENV === "production",
+  });
   return [...new Set([serverUrl, appOrigin, ...origins])];
 }
 

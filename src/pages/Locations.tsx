@@ -21,25 +21,27 @@ import { EmptyState } from "@/components/common/EmptyState";
 import surfaces from "@/components/ui/surfaces.module.css";
 import { useCanWrite } from "@/hooks/useCanWrite";
 
-function LocationForm({
-  location,
-  onSubmit,
-  onClose,
-}: {
-  location?: Location;
-  onSubmit: (data: { name: string; address: string; is_active: boolean }) => void;
-  onClose: () => void;
-}) {
+function LocationForm({ location, onClose }: { location?: Location; onClose: () => void }) {
   const { t } = useTranslation();
   const [name, setName] = useState(location?.name ?? "");
   const [address, setAddress] = useState(location?.address ?? "");
   const [isActive, setIsActive] = useState(location?.is_active ?? true);
+  // Owned by the form, not the page: the onClose passed to mutate() is dropped
+  // once this form unmounts, so a late reply cannot close a newer dialog.
+  const createLocation = useCreateLocation();
+  const updateLocation = useUpdateLocation();
+  const isSaving = createLocation.isPending || updateLocation.isPending;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    onSubmit({ name: name.trim(), address: address.trim(), is_active: isActive });
-    onClose();
+    if (!name.trim() || isSaving) return;
+    const data = { name: name.trim(), address: address.trim(), is_active: isActive };
+    // Close only once the server accepts, so a refused save keeps what was typed.
+    if (location) {
+      updateLocation.mutate({ id: location.id, ...data }, { onSuccess: onClose });
+    } else {
+      createLocation.mutate({ ...data, address: data.address || null }, { onSuccess: onClose });
+    }
   };
 
   return (
@@ -67,7 +69,7 @@ function LocationForm({
           <Button variant="default" type="button" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" disabled={!name.trim()}>
+          <Button type="submit" disabled={!name.trim()} loading={isSaving}>
             {location ? t("locations.update") : t("locations.create")}
           </Button>
         </Group>
@@ -79,8 +81,6 @@ function LocationForm({
 export default function Locations() {
   const { t } = useTranslation();
   const { data: locations, isLoading } = useLocations();
-  const createLocation = useCreateLocation();
-  const updateLocation = useUpdateLocation();
   const deleteLocation = useDeleteLocation();
   const { canWrite } = useCanWrite();
 
@@ -103,22 +103,6 @@ export default function Locations() {
   const handleEdit = (loc: Location) => {
     setEditingLocation(loc);
     setDialogOpen(true);
-  };
-
-  const handleSubmit = (data: { name: string; address: string; is_active: boolean }) => {
-    if (editingLocation) {
-      updateLocation.mutate({ id: editingLocation.id, ...data });
-    } else {
-      // is_active was collected by the form, honoured by POST /api/locations
-      // and dropped here, so a location created with the switch off was
-      // stored active and rendered the "Active" badge the user had just
-      // turned off. The edit path above always passed it; only create did not.
-      createLocation.mutate({
-        name: data.name,
-        address: data.address || null,
-        is_active: data.is_active,
-      });
-    }
   };
 
   const confirmDelete = () => {
@@ -220,11 +204,7 @@ export default function Locations() {
         onClose={() => setDialogOpen(false)}
         title={editingLocation ? t("locations.editLocation") : t("locations.addLocation")}
       >
-        <LocationForm
-          location={editingLocation}
-          onSubmit={handleSubmit}
-          onClose={() => setDialogOpen(false)}
-        />
+        <LocationForm location={editingLocation} onClose={() => setDialogOpen(false)} />
       </Modal>
 
       <Modal

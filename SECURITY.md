@@ -14,7 +14,7 @@ iCTRL is self-hosted software. Each deployment is operated by whoever runs it, s
 
 These are the deployment mistakes most likely to matter:
 
-- **`BETTER_AUTH_SECRET`** signs sessions. Generate a unique value per environment with `openssl rand -base64 32`. Never reuse the placeholder from `.env.example`, and never commit it. If it leaks, rotate it immediately — a leaked signing secret allows session forgery, and rotating invalidates existing sessions.
+- **`BETTER_AUTH_SECRET`** signs sessions. Generate a unique value per environment with `openssl rand -base64 32`. The server refuses to start with a value `.env.example` has shipped, and in production with one under 32 characters. Never commit it. If it leaks, rotate it immediately — a leaked signing secret allows session forgery, and rotating invalidates existing sessions.
 - **Put TLS in front of the app.** It serves plain HTTP; terminate TLS at a reverse proxy and set `BETTER_AUTH_URL` to the HTTPS origin.
 - **`BETTER_AUTH_TRUSTED_ORIGINS`** should list only origins you control. It is the CORS boundary for the auth API.
 - **Do not expose PostgreSQL publicly.** The Compose file publishes it on the host for convenience in development.
@@ -44,14 +44,6 @@ This project is pre-1.0. Security fixes land on `main`; there are no maintained 
 - **Revisit when:** elliptic 6.6.2 or later is published (then pin it via `overrides` in `package.json`), or `vite-plugin-node-polyfills` is removed.
 - **Context:** recorded on PR #11 (https://github.com/fortytwowill/iCTRL/pull/11#issuecomment-7242905565).
 
-### Operator-set outbound endpoints (SSRF): AI provider and Sentry DSN, medium
-
-- **Decision:** accepted. No code change.
-- **Reachability:** `PUT /api/settings/ai-assistant` and `PUT /api/settings/sentry` take any http(s) URL, internal hosts included (`aiEndpointProblem` in `server/lib/ai-provider.ts`, `SENTRY_DSN_PATTERN` in `server/lib/error-reporting-rules.ts`). The server then calls it: chat completions with the organisation's API key and an inventory snapshot, or captured error reports. Only an organisation's master admin can write either setting.
-- **Why:** self-hosters point the assistant at Ollama or another model server on localhost or the LAN, and at a Sentry on their own network. Blocking private addresses would break that, and the master admin already administers the deployment.
-- **Effect:** the Strix gate reports MEDIUM SSRF findings for both. They are not suppressed.
-- **Revisit when:** iCTRL is offered as a multi-tenant hosted service where a tenant's master admin is not the operator. Then block private, loopback and link-local ranges by default, with an environment opt-in for self-hosters.
-
 ## Dependency pins
 
 `package.json` cannot carry comments, so the reason for each entry in its `overrides` is recorded here. Re-verify a pin before changing it: `bun audit` names the vulnerable range, and the pin has to sit outside it and be a version the registry actually publishes.
@@ -60,7 +52,6 @@ This project is pre-1.0. Security fixes land on `main`; there are no maintained 
 | --- | --- | --- |
 | `lodash` | `4.18.1` | Code injection via `_.template`, vulnerable `>=4.0.0 <=4.17.23` (high). The tree resolved 4.17.21 through transitive dependents; 4.18.1 is the first published version outside the range. |
 | `uuid` | `11.1.1` | No reason was recorded when this pin was introduced. |
-| `basic-ftp` | `6.2.4` | GHSA-c475-qrg2-pj4r, GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr: `<=6.2.3` (high and two moderate). 6.2.4 is the first published version outside all three. |
 | `re2js` | `2.8.7` | GHSA-gg6h-894w-4m9c: `<2.8.7` (high). |
 | `katex` | `0.18.11` | GHSA-238p-pmpm-9mq7: `<0.18.2` (low). Stays on the 0.18 line to avoid the 0.19 API jump. |
 | `@typescript-eslint/typescript-estree>minimatch` | `^11.0.1` | GHSA-g3hv-75wg-m249: `<11.0.1` (moderate). Scoped to that parent because eslint's own minimatch 3.x is not in the advisory's paths. |
