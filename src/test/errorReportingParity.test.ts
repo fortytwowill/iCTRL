@@ -33,6 +33,9 @@ const DSNS: [string, boolean][] = [
   ["https://public-key@sentry.example/1", false],
   ["https://publickey@sentry.example/project", false],
   ["https://publickey@sentry.example/1?x=1", false],
+  ["https://publickey@sentry.example/../1", false],
+  ["https://publickey@sentry.example/prefix/./1", false],
+  ["https://publickey@sentry.example/..prefix/my.proxy/1", true],
   [`https://publickey@sentry.example/${"1".repeat(300)}`, false],
 ];
 

@@ -14,7 +14,8 @@ export const SENTRY_DSN_RULE =
  * member's browser is sent this value, so it must not carry a secret. The shape allows any
  * http(s) host; the server separately refuses internal ones (server/lib/error-reporting.ts).
  */
-const SENTRY_DSN_PATTERN = /^https?:\/\/\w+@[\w.-]+(?::\d+)?\/(?:[\w.-]+\/)*\d+$/;
+// A path segment of "." or ".." is refused: it would rewrite the address reports are sent to.
+const SENTRY_DSN_PATTERN = /^https?:\/\/\w+@[\w.-]+(?::\d+)?\/(?:(?!\.{1,2}\/)[\w.-]+\/)*\d+$/;
 
 export function isUsableSentryDsn(value: string): boolean {
   return value.length <= 300 && SENTRY_DSN_PATTERN.test(value);
