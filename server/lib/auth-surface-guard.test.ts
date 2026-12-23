@@ -30,7 +30,7 @@ function startServer() {
     res.json({ reached: true });
   });
   return new Promise<{ server: Server; port: number; reached: string[] }>((resolve) => {
-    const server = app.listen(0, () => {
+    const server = app.listen(0, "127.0.0.1", () => {
       const { port } = server.address() as AddressInfo;
       resolve({ server, port, reached });
     });

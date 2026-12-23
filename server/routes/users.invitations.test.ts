@@ -65,7 +65,7 @@ describe("a member who loses standing", () => {
     app.use(express.json());
     app.use("/api/users", usersRouter);
     server = await new Promise<Server>((resolve) => {
-      const s = app.listen(0, () => resolve(s));
+      const s = app.listen(0, "127.0.0.1", () => resolve(s));
     });
     port = (server.address() as AddressInfo).port;
     // requireOrgAdmin reads the caller, then findOrgMember reads the target.

@@ -61,7 +61,7 @@ beforeEach(async () => {
   const app = express();
   app.use("/api/things", router);
   server = await new Promise<Server>((resolve) => {
-    const s = app.listen(0, () => resolve(s));
+    const s = app.listen(0, "127.0.0.1", () => resolve(s));
   });
   port = (server.address() as AddressInfo).port;
 });
