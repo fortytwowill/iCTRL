@@ -31,6 +31,8 @@ export const user = pgTable("user", {
   // warehouse routinely load different label stock. Better Auth ignores
   // columns it does not know about.
   labelFormat: text("label_format"),
+  // "en", "fr" or "es"; null until the person has signed in with a build that records it.
+  language: text("language"),
 });
 
 export const session = pgTable(

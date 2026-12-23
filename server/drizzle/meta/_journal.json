@@ -71,6 +71,13 @@
       "when": 1797694083938,
       "tag": "0009_bouncy_trauma",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798053917158,
+      "tag": "0010_natural_solo",
+      "breakpoints": true
     }
   ]
 }

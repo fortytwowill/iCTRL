@@ -1,13 +1,15 @@
 /**
  * Stock status and alert wording, shared by the alert dispatcher and the AI
- * snapshot. Pure and import-free on purpose: src/test/stockStatusParity.test.ts
- * imports it into the client project (lib ES2020), so no `.at()`, `replaceAll`
- * or `Object.hasOwn` here.
+ * snapshot. Pure on purpose (its one import is the import-free message list):
+ * src/test/stockStatusParity.test.ts imports it into the client project (lib
+ * ES2020), so no `.at()`, `replaceAll` or `Object.hasOwn` here.
  *
- * Every composed line is plain ASCII. One non-GSM character makes a whole SMS
- * UCS-2 (70 characters per segment instead of 160), so `x` and `...` replace
- * the multiplication sign and the ellipsis.
+ * Every composed English line is plain ASCII, and SMS is always English. One
+ * non-GSM character makes a whole SMS UCS-2 (70 characters per segment instead
+ * of 160), so `x` and `...` replace the multiplication sign and the ellipsis.
  */
+
+import { messages, type Language } from "./messages.js";
 
 export type StockStatus = "out" | "low" | "over" | "ok";
 
@@ -109,45 +111,43 @@ function inline(value: string): string {
   return truncate(value.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " "), LABEL_MAX);
 }
 
-export function alertLines(change: StockChange, thresholds: AbcThresholds): AlertLine[] {
+export function alertLines(change: StockChange, thresholds: AbcThresholds, language: Language = "en"): AlertLine[] {
+  const text = messages[language];
   const { itemCode, description, before, after, movement } = change;
   const label = description ? `${inline(itemCode)} ${inline(description)}` : inline(itemCode);
   const lines: AlertLine[] = [];
 
   if (before === null && after) {
-    lines.push({ kind: "item_added", line: `Item added: ${label} (${after.amount} on hand)` });
+    lines.push({ kind: "item_added", line: text.itemAdded(label, after.amount) });
   }
   if (before && after === null) {
-    lines.push({ kind: "item_removed", line: `Item removed: ${label}` });
+    lines.push({ kind: "item_removed", line: text.itemRemoved(label) });
   }
   if (movement && after) {
     const q = movement.quantity;
     if (movement.kind === "checkout_recorded") {
-      lines.push({ kind: movement.kind, line: `Checkout: ${q} x ${label} (${after.amount} left)` });
+      lines.push({ kind: movement.kind, line: text.checkout(q, label, after.amount) });
     } else if (movement.kind === "return_recorded") {
-      lines.push({ kind: movement.kind, line: `Return: ${q} x ${label} (${after.amount} on hand)` });
+      lines.push({ kind: movement.kind, line: text.return(q, label, after.amount) });
     } else {
-      lines.push({ kind: movement.kind, line: `Restock: ${q} x ${label} (${after.amount} on hand)` });
+      lines.push({ kind: movement.kind, line: text.restock(q, label, after.amount) });
     }
   }
   if (before && after) {
     const was = stockStatus(before, thresholds);
     const now = stockStatus(after, thresholds);
     if (now === "out" && was !== "out") {
-      lines.push({ kind: "out_of_stock", line: `Out of stock: ${label}` });
+      lines.push({ kind: "out_of_stock", line: text.outOfStock(label) });
     }
     // Out -> low is a recovery, not a new low: it fires back_in_stock below.
     if (now === "low" && (was === "ok" || was === "over")) {
-      lines.push({ kind: "low_stock", line: `Low stock: ${label} (${after.amount} on hand)` });
+      lines.push({ kind: "low_stock", line: text.lowStock(label, after.amount) });
     }
     if (now === "over" && was !== "over") {
-      lines.push({
-        kind: "overstock",
-        line: `Overstock: ${label} (${after.amount} on hand, optimal ${after.optimalInventory})`,
-      });
+      lines.push({ kind: "overstock", line: text.overstock(label, after.amount, after.optimalInventory) });
     }
     if (was === "out" && now !== "out") {
-      lines.push({ kind: "back_in_stock", line: `Back in stock: ${label} (${after.amount} on hand)` });
+      lines.push({ kind: "back_in_stock", line: text.backInStock(label, after.amount) });
     }
   }
   return lines;
@@ -170,17 +170,18 @@ export function smsBody(lines: string[]): string {
   return body;
 }
 
-export function emailSubject(lines: string[]): string {
+export function emailSubject(lines: string[], language: Language = "en"): string {
   return lines.length === 1
-    ? truncate(`iCTRL alert: ${lines[0]}`, SUBJECT_MAX)
-    : `iCTRL alert: ${lines.length} inventory events`;
+    ? truncate(messages[language].alertSubject(lines[0]), SUBJECT_MAX)
+    : messages[language].alertSubjectMany(lines.length);
 }
 
 /** One batch can name hundreds of items; a mail body with that many lines is useless and huge. */
 const EMAIL_MAX_LINES = 50;
 
-export function emailText(lines: string[]): string {
+export function emailText(lines: string[], language: Language = "en"): string {
+  const text = messages[language];
   const shown = lines.slice(0, EMAIL_MAX_LINES);
-  const marker = shown.length < lines.length ? `\n...and ${lines.length - shown.length} more` : "";
-  return `${shown.join("\n")}${marker}\n\nSent by iCTRL. A master admin can change which alerts are sent under Configurations.`;
+  const marker = shown.length < lines.length ? `\n${text.more(lines.length - shown.length)}` : "";
+  return `${shown.join("\n")}${marker}\n\n${text.alertFooter}`;
 }

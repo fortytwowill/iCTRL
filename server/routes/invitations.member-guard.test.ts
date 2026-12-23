@@ -110,6 +110,8 @@ vi.mock("../db/schema.js", () => ({
   user: { id: "id", name: "name", email: "email" },
 }));
 
+vi.mock("../lib/account-language.js", () => ({ accountLanguages: async () => new Map() }));
+
 vi.mock("../lib/email.js", () => ({
   sendEmail: async (message: { to: string; text: string }) => {
     sentTo.push(message.to);
@@ -120,6 +122,7 @@ vi.mock("../lib/email.js", () => ({
 vi.mock("../lib/auth-middleware.js", () => ({
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
     req.userId = "admin-user";
+    req.user = { id: "admin-user", email: "admin@example.invalid", name: "Admin" };
     req.organizationId = "org-1";
     next();
   },

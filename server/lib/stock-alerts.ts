@@ -1,8 +1,10 @@
+import { accountLanguages, organizationLanguage } from "./account-language.js";
 import { runBackground } from "./background.js";
 import { logError } from "./error-reporting.js";
 import { readAbcThresholds } from "./abc-thresholds.js";
 import { readEmailConfig, sendEmail } from "./email.js";
 import { readSettingObject } from "./org-settings.js";
+import type { Language } from "./messages.js";
 import { takeStockAlertSlot } from "./rate-limit.js";
 import { stringList } from "./recipients.js";
 import { readSmsConfig, sendSms, smsReady } from "./sms.js";
@@ -37,9 +39,16 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
     readSmsConfig(organizationId),
   ]);
 
+  // SMS stays English: accented text switches Twilio to 70-character segments, each billed.
   const alerts = changes.flatMap((c) => alertLines(c, thresholds));
-  const emailLines = alerts.filter((a) => rules[a.kind].email).map((a) => a.line);
   const smsLines = alerts.filter((a) => rules[a.kind].sms).map((a) => a.line);
+  const emailAlerts = (language: Language) => {
+    const lines = changes
+      .flatMap((c) => alertLines(c, thresholds, language))
+      .filter((a) => rules[a.kind].email)
+      .map((a) => a.line);
+    return { subject: emailSubject(lines, language), text: emailText(lines, language) };
+  };
 
   const sends: Promise<void>[] = [];
   // Over the limit a message is dropped; the stock write itself has already happened.
@@ -51,9 +60,15 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
       return admitted;
     });
   const emailRecipients = email?.enabled === true ? stringList(email.alertRecipients) : [];
-  if (emailLines.length > 0) {
-    const message = { subject: emailSubject(emailLines), text: emailText(emailLines) };
-    for (const to of admit("email", emailRecipients)) sends.push(sendEmail({ to, ...message }, organizationId));
+  if (emailRecipients.length > 0 && alerts.some((a) => rules[a.kind].email)) {
+    const [languages, fallback] = await Promise.all([
+      accountLanguages(emailRecipients),
+      organizationLanguage(organizationId),
+    ]);
+    for (const to of admit("email", emailRecipients)) {
+      const message = emailAlerts(languages.get(to.toLowerCase()) ?? fallback);
+      sends.push(sendEmail({ to, ...message }, organizationId));
+    }
   }
   if (smsLines.length > 0 && smsReady(sms)) {
     const body = smsBody(smsLines);

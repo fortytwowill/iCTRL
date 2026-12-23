@@ -26,6 +26,7 @@ export interface MeResponse {
      * because the column holds free-form JSON; AuthContext validates it.
      */
     labelFormat?: unknown;
+    language?: string | null;
   } | null;
   organization?: { id: string; name?: string | null } | null;
   membership?: { id: string; organization_id: string; user_id: string; role: string } | null;
