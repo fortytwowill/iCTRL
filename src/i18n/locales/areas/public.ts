@@ -131,6 +131,11 @@ export const publicEn = {
     goBack: "Go back",
     backToHome: "Back to home",
   },
+  errors: {
+    crashTitle: "Something went wrong",
+    crashMessage: "This page hit a problem. Reload it, or go back to home.",
+    reload: "Reload",
+  },
   legal: {
     privacyTitle: "Privacy Policy",
     termsTitle: "Terms and Conditions",
@@ -396,6 +401,11 @@ export const publicFr = {
     messageAfter: ". Le lien est peut-être obsolète, ou la page a peut-être été déplacée.",
     goBack: "Revenir en arrière",
     backToHome: "Retour à l’accueil",
+  },
+  errors: {
+    crashTitle: "Une erreur s’est produite",
+    crashMessage: "Cette page a rencontré un problème. Rechargez-la ou revenez à l’accueil.",
+    reload: "Recharger",
   },
   legal: {
     privacyTitle: "Politique de confidentialité",

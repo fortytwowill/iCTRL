@@ -25,8 +25,6 @@ function scrubEvent(event: SentryErrorEvent): SentryErrorEvent {
  * hands an error no boundary caught to `window.reportError`, which fires the same `error`
  * event as any other uncaught exception.
  */
-// ponytail: this app has no error boundary. If one is added, pass `onCaughtError` to
-// createRoot in main.tsx, or the errors it catches will not be reported.
 function listen(): void {
   if (listening) return;
   listening = true;
@@ -36,6 +34,14 @@ function listen(): void {
   window.addEventListener("unhandledrejection", (event) => {
     if (event.reason instanceof Error) capture?.(event.reason);
   });
+}
+
+/**
+ * For an error a boundary caught. React keeps those away from `window`, so `listen` never sees
+ * them; ErrorBoundary hands them over here.
+ */
+export function reportCaughtError(error: unknown): void {
+  if (error instanceof Error) capture?.(error);
 }
 
 /** `dsn` is the organisation's DSN, or "" when it has none or nobody is signed in. */
