@@ -43,7 +43,7 @@ export default tseslint.config(
         "error",
         {
           selector:
-            "CallExpression[callee.property.name='listen'][arguments.0.value=0]:not([arguments.1.type='Literal'])",
+            "CallExpression[callee.property.name='listen'][arguments.0.value=0]:not([arguments.1.value=/^(127\\.0\\.0\\.1|::1)$/])",
           message: 'Bind test servers to loopback: listen(0, "127.0.0.1", ...).',
         },
       ],
