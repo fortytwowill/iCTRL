@@ -110,6 +110,12 @@ There is deliberately no pixel-diff baseline: font rendering differs between a
 contributor's machine and the CI runner, and a lane that cries wolf gets
 switched off.
 
+The README's screenshots in `docs/screenshots/` are pictures of the same seeded organisation. They are written only on request, by the `readme` project:
+
+```bash
+README_SCREENSHOTS=1 bun run visual --project=readme
+```
+
 ## Layout
 
 ```text

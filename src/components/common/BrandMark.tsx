@@ -1,71 +1,77 @@
-type BrandMarkProps = {
-  /** Rendered edge length in px. The source is 512px square, so any value up to that stays sharp. */
-  size?: number;
-};
-
 /**
- * The iCTRL keycap mark, as shipped in public/logo.webp (lossless).
+ * The iCTRL mark as inline SVG: a spreadsheet with one cell selected, on the navy tile it shares
+ * with Waycheck, SafeOps and WrenchIO.
  *
- * The pages that carry this used to render a generic lucide `Package` glyph
- * inside a blue box, which is why the product's own icon appeared nowhere in
- * the application. The artwork already contains its own dark background and
- * padding, so it needs no wrapper — only a corner radius to match the square
- * it is drawn on.
+ * Source of truth: this file. The shapes are drawn on a 512 x 512 grid. The sheet is a rounded
+ * rectangle, 352 x 276 about the tile centre. Its top 84 is the header row. Below it, two rows
+ * of three cells are cut out of it, each cell 80 x 68 and 28 from the next. The selected cell is
+ * the last one. While that cell is filled the sheet has no hole under it, so no dark hairline
+ * shows where orange meets white.
  *
- * `alt` is deliberately empty: every call site sits beside the word "iCTRL",
- * so announcing the mark as well would repeat the brand name to a screen
- * reader.
+ * The picture files are renders of this component, not separate drawings: public/favicon.svg,
+ * public/favicon.png, public/apple-touch-icon.png, the README logo and the social preview
+ * banner under .github/assets/. After any shape or colour change here, run
+ * `bun scripts/generate-brand-assets.mjs` and bump the `?v=` on the icon links in index.html.
  */
-export function BrandMark({ size = 44 }: BrandMarkProps) {
-  return (
-    <img
-      src="/logo.webp"
-      alt=""
-      width={size}
-      height={size}
-      // Explicit width/height above reserve the box before the image decodes,
-      // so the header does not shift when it arrives.
-      style={{ borderRadius: 12, display: "block", flexShrink: 0 }}
-    />
-  );
-}
+export const BRAND_NAVY = "#011034";
+export const BRAND_ORANGE = "#FE9703";
+const WHITE = "#FFFFFF";
 
-type BrandStateMarkProps = {
-  /** "loading" keeps the brand's amber cell visible; "empty" uses its outline. */
-  state: "loading" | "empty";
-  size?: number;
-};
+// The sheet and its five plain cells: the header row is the part with no holes.
+const SHEET =
+  "M128 118H384A48 48 0 0 1 432 166V346A48 48 0 0 1 384 394H128A48 48 0 0 1 80 346V166A48 48 0 0 1 128 118Z" +
+  "M108 202H188V270H108ZM216 202H296V270H216ZM324 202H404V270H324Z" +
+  "M108 298H188V366H128A20 20 0 0 1 108 346ZM216 298H296V366H216Z";
+const CELL = "M324 298H404V346A20 20 0 0 1 384 366H324Z";
+// A pair of square brackets inside the selected cell, 13 from its edge: the cell with nothing in it.
+const BRACKETS = "M352 311H337V353H352M376 311H391V353H376";
 
-/** The iCTRL keycap mark, drawn inline for its two static states. */
-export function BrandStateMark({ state, size = 72 }: BrandStateMarkProps) {
+function Mark({ size, selected }: { size: number; selected: boolean }) {
   return (
     <svg
-      viewBox="0 0 64 64"
+      viewBox="0 0 512 512"
       width={size}
       height={size}
+      // Hidden from assistive technology on purpose: every call site sits beside the word
+      // "iCTRL" or a message of its own, so naming the mark as well would say it twice.
       aria-hidden="true"
       style={{ display: "block", flexShrink: 0 }}
     >
-      <rect width="64" height="64" rx="12" fill="#0E1116" />
-      <rect x="8" y="8" width="48" height="48" rx="11" fill="#2B3A67" />
-      <rect x="14" y="14" width="36" height="36" rx="7" fill="#F5F7FA" />
-      <rect x="30" y="18" width="4" height="28" fill="#2B3A67" />
-      <rect x="18" y="30" width="28" height="4" fill="#2B3A67" />
-      {state === "loading" ? (
-        <rect x="34" y="34" width="12" height="12" rx="3" fill="#E8A33D" />
+      <rect width="512" height="512" rx="115.5" fill={BRAND_NAVY} />
+      <path d={selected ? SHEET : SHEET + CELL} fill={WHITE} fillRule="evenodd" />
+      {selected ? (
+        <path d={CELL} fill={BRAND_ORANGE} />
       ) : (
-        <rect
-          x="34.75"
-          y="34.75"
-          width="10.5"
-          height="10.5"
-          rx="2.5"
+        <path
+          d={BRACKETS}
           fill="none"
-          stroke="#E8A33D"
-          strokeWidth="1.5"
-          strokeDasharray="3 2"
+          stroke={BRAND_ORANGE}
+          strokeWidth={10}
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
       )}
     </svg>
   );
+}
+
+type BrandMarkProps = {
+  /** Rendered edge length in px. The mark is vector, so any size stays sharp. */
+  size?: number;
+};
+
+/** The full iCTRL mark. */
+export function BrandMark({ size = 44 }: BrandMarkProps) {
+  return <Mark size={size} selected />;
+}
+
+type BrandStateMarkProps = {
+  /** "loading" shows the full mark; "empty" leaves a pair of brackets where the selected cell was. */
+  state: "loading" | "empty";
+  size?: number;
+};
+
+/** The iCTRL mark for its two static states: a wait, and a list or page with nothing in it. */
+export function BrandStateMark({ state, size = 72 }: BrandStateMarkProps) {
+  return <Mark size={size} selected={state === "loading"} />;
 }

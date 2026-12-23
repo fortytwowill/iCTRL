@@ -1,0 +1,16 @@
+gpt-image-2 via omp generate_image on openai-codex OAuth, 2026-12-21. First attempt, used as generated.
+
+Use case: photorealistic-natural
+Asset type: background scene for a 2:1 website hero banner and GitHub social preview. A logo and headline are added later in code over the left half, so the image itself carries no text.
+Primary request: an editorial photograph of a storeroom where a stock controller scans a parts bin with a smartphone.
+
+Scene/backdrop: a tidy industrial storeroom in soft daylight. Steel shelving runs along the right side and recedes into the distance, holding rows of navy and grey storage bins and a few cardboard cartons. A wide, clear aisle and a pale wall fill the left side.
+Subject: one stock controller standing on the right, seen from the hips up in three-quarter view, facing the shelving. They hold a smartphone in one hand, its camera pointed at the front of a storage bin at chest height, and steady the bin with the other hand. Navy work shirt with the sleeves rolled, an orange high-visibility vest, no hat. Calm, focused expression.
+Supporting detail: a few orange storage bins among the navy and grey ones. A hand pallet truck parked far down the aisle, small and out of focus.
+Style/medium: photorealistic documentary photograph, 50 mm lens at f/2.8, natural skin texture, real fabric wear, slight dust on the shelving. No stock-photo gloss, no illustration.
+Composition/framing: wide landscape, full bleed, no frame, no rounded corners, no vignette. The stock controller stands in the right quarter of the frame, centred about 82% of the way across, with the shelving behind and to the right of them. The left half of the frame is the soft, pale, out-of-focus wall and aisle with no detail. Detail and colour build from left to right. The top eighth and the bottom eighth are spare margin that will be cropped: keep the head, the phone and both hands inside the middle of the height.
+Lighting/mood: soft bright daylight from high windows, cool tones, gentle contrast. Calm and orderly.
+Color palette: cool navy and steel blue overall with off-white walls. Orange is the only strong accent: the vest and the few orange bins. No warm or sepia grade.
+Constraints: an orderly, safe storeroom. Shelves are evenly loaded with nothing overhanging, the aisle floor is clear, nobody climbs the shelving, and no forklift is moving. Hands are anatomically correct with five fingers. The phone is a plain dark slab seen from the back or the side, its screen not visible. Bin labels are small blank white rectangles or abstract bar patterns with nothing readable.
+Avoid: any text, letters, numbers, logos, brand marks, signage wording, watermarks, UI panels, borders. No readable barcodes or QR codes, no check marks, no crate icon.
+Reminder: the stock controller stands in the right quarter of the frame and the left half is empty pale wall.
