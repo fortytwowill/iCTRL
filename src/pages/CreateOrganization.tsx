@@ -58,12 +58,12 @@ export default function CreateOrganization() {
     return <LoadingScreen />;
   }
 
-  if (!user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
   if (sessionLoadFailed) {
     return <SessionLoadError />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   if (requiresInvitationCompletion) {

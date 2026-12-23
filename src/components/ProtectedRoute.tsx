@@ -26,12 +26,12 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     return <LoadingScreen />;
   }
 
-  if (!user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
   if (sessionLoadFailed) {
     return <SessionLoadError />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   if (requiresInvitationCompletion && location.pathname !== "/accept-invitation") {
@@ -56,12 +56,12 @@ function RoleRoute({ requires, children }: RoleRouteProps & { requires: "isAdmin
     return <LoadingScreen />;
   }
 
-  if (!auth.user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
   if (auth.sessionLoadFailed) {
     return <SessionLoadError />;
+  }
+
+  if (!auth.user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   if (!auth[requires]) {

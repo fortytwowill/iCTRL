@@ -28,11 +28,20 @@ export function getSafePathFromLocation(locationLike: LocationLike | null | unde
   return getSafeInternalPath(`${pathname}${search ?? ""}${hash ?? ""}`);
 }
 
-export function buildLoginHref({ mode, next }: { mode?: LoginMode; next?: string | null }): string {
+export function buildLoginHref({
+  mode,
+  next,
+  expired,
+}: {
+  mode?: LoginMode;
+  next?: string | null;
+  expired?: boolean;
+}): string {
   const params = new URLSearchParams();
   if (mode && mode !== "signin") {
     params.set("mode", mode);
   }
+  if (expired) params.set("expired", "1");
   const safeNext = getSafeInternalPath(next);
   if (safeNext) {
     params.set("next", safeNext);

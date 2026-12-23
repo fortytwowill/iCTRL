@@ -70,6 +70,7 @@ export default function Login() {
    */
   const resetToken = searchParams.get("token");
   const resetLinkError = searchParams.get("error");
+  const sessionExpired = searchParams.get("expired") === "1";
 
   /**
    * Where a successful sign-in or sign-up lands.
@@ -234,6 +235,11 @@ export default function Login() {
       {passwordWasReset && (
         <Alert color="green" mb="md">
           {t("auth.passwordChanged")}
+        </Alert>
+      )}
+      {sessionExpired && (
+        <Alert color="blue" mb="md">
+          {t("auth.sessionExpired")}
         </Alert>
       )}
 

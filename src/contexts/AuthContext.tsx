@@ -7,6 +7,7 @@ import {
   type MeResponse,
   type OrganizationInvitation,
   type OrganizationMember,
+  expireSessionOn401,
 } from "@/lib/api";
 
 export type UserRole = "admin" | "user" | "master_admin" | "read_only";
@@ -225,7 +226,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadSession = useCallback(async () => {
     try {
-      const { data } = await authClient.getSession({ query: {} });
+      const { data, error } = await authClient.getSession({ query: {} });
+      // A refusal arrives as `error` instead of a throw. Only a null `data` with no error means signed out.
+      if (error) throw new Error(error.message || `HTTP ${error.status}`);
       if (data?.session) {
         setSession(data.session);
         setUser(data.user);
@@ -249,6 +252,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } catch (e) {
       console.error("Failed to load session", e);
+      setSessionLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -340,6 +344,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // way.
       const { error } = await authClient.changePassword({ currentPassword, newPassword });
       if (error) {
+        expireSessionOn401(error.status);
         return { error: new Error(error.message || "Password change failed") };
       }
       return { error: null };

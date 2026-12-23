@@ -1,21 +1,17 @@
-import { Alert, Button, Center, Stack } from "@mantine/core";
+import { Button } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { ErrorScreen } from "@/components/common/ErrorScreen";
 import { useAuth } from "@/contexts/AuthContext";
 
-/** Shown when `/api/auth/me` fails, so a transient lookup error is retried instead of looking like a missing organisation. */
+/** Shown when the session check or `/api/auth/me` fails, so an outage is retried instead of looking like a signed-out visitor or a missing organisation. */
 export function SessionLoadError() {
   const { t } = useTranslation();
   const { retrySession } = useAuth();
   return (
-    <Center mih="100dvh" px="md">
-      <Alert color="red" title={t("nav.error")} maw={480}>
-        <Stack align="flex-start" gap="sm">
-          <span>{t("auth.sessionLoadFailed")}</span>
-          <Button variant="default" onClick={() => void retrySession()}>
-            {t("auth.retry")}
-          </Button>
-        </Stack>
-      </Alert>
-    </Center>
+    <ErrorScreen title={t("errors.connectionTitle")} message={t("auth.sessionLoadFailed")}>
+      <Button size="md" onClick={() => void retrySession()}>
+        {t("auth.retry")}
+      </Button>
+    </ErrorScreen>
   );
 }

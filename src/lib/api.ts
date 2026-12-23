@@ -1,3 +1,4 @@
+import { buildLoginHref } from "@/lib/authNavigation";
 /**
  * Relative by default so requests go through the Vite dev proxy and, in
  * production, the same origin that serves the app. An absolute
@@ -71,12 +72,28 @@ export interface InviteResult {
 export const REQUEST_TIMEOUT_MS = 15_000;
 
 /**
+ * Sends the browser to sign-in when an answer says the session is gone. requireAuth
+ * (server/lib/auth-middleware.ts) is the only source of 401 on the application's own routes, so
+ * this one check covers every caller of failWithServerReason. A full navigation on purpose: the
+ * query cache and the auth state leave with the page, so nothing of the old session stays on
+ * screen. False on /login itself, where there is nowhere further to go.
+ */
+export function expireSessionOn401(status: number): boolean {
+  if (status !== 401 || window.location.pathname === "/login") return false;
+  const { pathname, search, hash } = window.location;
+  window.location.assign(buildLoginHref({ expired: true, next: `${pathname}${search}${hash}` }));
+  return true;
+}
+
+/**
  * Fails with the server's own reason, so a refusal the API took the trouble to
  * word ("Your role does not allow changes in this organization") reaches the
  * user. The fallback applies when the body is empty or is not the `{ error }`
  * shape, an HTML error page from a proxy for instance.
  */
 export async function failWithServerReason(res: Response, fallback: string): Promise<never> {
+  // The page is leaving for sign-in: never settle, so no caller toasts "Unauthorized" on the way out.
+  if (expireSessionOn401(res.status)) return new Promise<never>(() => {});
   const reason = await res
     .json()
     .then((body: unknown) => {

@@ -192,4 +192,13 @@ describe("where the login form lands after authenticating", () => {
     expect(screen.queryByText("LOCATIONS SENTINEL")).toBeNull();
     expect(screen.queryByText("ROOT SENTINEL")).toBeNull();
   });
+
+  it("says the session expired, then returns to where the user was", async () => {
+    renderLogin("/login?expired=1&next=%2Flocations");
+    expect(
+      await screen.findByText("Your session has expired. Sign in again to continue."),
+    ).toBeInTheDocument();
+    await signIn();
+    expect(await screen.findByText("LOCATIONS SENTINEL")).toBeInTheDocument();
+  });
 });

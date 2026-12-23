@@ -57,6 +57,7 @@ export const publicEn = {
     footerCopyright: "© 2026 Capybara Corporation. MIT License.",
   },
   auth: {
+    sessionExpired: "Your session has expired. Sign in again to continue.",
     welcomeTitle: "Welcome to iCTRL",
     invalidEmail: "Invalid email",
     nameRequired: "Name is required",
@@ -133,6 +134,7 @@ export const publicEn = {
     backToHome: "Back to home",
   },
   errors: {
+    connectionTitle: "Can't reach iCTRL",
     crashTitle: "Something went wrong",
     crashMessage: "This page hit a problem. Reload it, or go back to home.",
     reload: "Reload",
@@ -325,6 +327,7 @@ export const publicFr = {
     footerCopyright: "© 2026 Capybara Corporation. Licence MIT.",
   },
   auth: {
+    sessionExpired: "Votre session a expiré. Connectez-vous de nouveau pour continuer.",
     welcomeTitle: "Bienvenue sur iCTRL",
     invalidEmail: "Adresse courriel invalide",
     nameRequired: "Le nom est requis",
@@ -405,6 +408,7 @@ export const publicFr = {
     backToHome: "Retour à l’accueil",
   },
   errors: {
+    connectionTitle: "Impossible de joindre iCTRL",
     crashTitle: "Une erreur s’est produite",
     crashMessage: "Cette page a rencontré un problème. Rechargez-la ou revenez à l’accueil.",
     reload: "Recharger",

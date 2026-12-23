@@ -1,5 +1,6 @@
 import { LoadingScreen } from "@/components/common/LoadingScreen";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { SessionLoadError } from "@/components/SessionLoadError";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import Dashboard from "./Dashboard";
@@ -15,10 +16,14 @@ import LandingPage from "./LandingPage";
  * unused, and a later commit reduced it further to a placeholder.
  */
 export default function Home() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, sessionLoadFailed } = useAuth();
 
   if (isLoading) {
     return <LoadingScreen />;
+  }
+
+  if (sessionLoadFailed) {
+    return <SessionLoadError />;
   }
 
   if (!user) {

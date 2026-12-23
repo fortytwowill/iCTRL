@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { fireEvent, render, screen, waitFor } from "./render";
 import App from "@/App";
+import { authClient } from "@/lib/authClient";
 
 /**
  * A guard against the whole application going dark.
@@ -86,4 +87,13 @@ describe("App routing", () => {
       expect(screen.queryByText("Scanned Items")).not.toBeInTheDocument();
     });
   });
+
+  it("shows an outage as an outage on the root page, not as signed out", async () => {
+    vi.mocked(authClient.getSession).mockRejectedValueOnce(new Error("offline"));
+    renderAt("/");
+
+    expect(await screen.findByRole("heading", { name: "Can't reach iCTRL" })).toBeInTheDocument();
+    expect(screen.queryByText(/Track every item leaving the warehouse/)).not.toBeInTheDocument();
+  });
 });
+
