@@ -81,6 +81,9 @@ function deltaText(chunk: unknown): string {
 
 /** A provider that never ends a line must not grow the buffer without limit. */
 const MAX_LINE_LENGTH = 1_000_000;
+/** Total bytes read from one answer. Streaming wraps each token in its own JSON,
+ * so this is far more than the text a user ever sees. */
+const MAX_REPLY_BYTES = 10_000_000;
 
 /** Yields the text of each streamed delta from an OpenAI-compatible /chat/completions call. */
 export async function* streamChatCompletion(
@@ -103,10 +106,13 @@ export async function* streamChatCompletion(
 
   const decoder = new TextDecoder();
   let buffer = "";
+  let received = 0;
   try {
     const status = res.statusCode ?? 502;
     if (status < 200 || status >= 300) throw new AiProviderError(status);
     for await (const value of res) {
+      received += value.length;
+      if (received > MAX_REPLY_BYTES) throw new AiProviderError(502);
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
       buffer = lines.pop() ?? "";
