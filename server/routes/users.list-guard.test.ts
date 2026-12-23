@@ -13,7 +13,7 @@ import type { Server } from "node:http";
  * enumerate the whole organisation. `read_only` and `user` both received 200.
  *
  * The UI never offered it to them: `UserManagement` is behind `isMasterAdmin`
- * and `AdminRoute` sends a non-admin to `/`. That is the shape of every
+ * and `AdminRoute` shows a non-admin a no-access screen. That is the shape of every
  * authorisation finding in this product — a control hidden in the browser and
  * open on the wire.
  *

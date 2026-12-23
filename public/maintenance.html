@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>iCTRL</title>
+    <!-- Served by the reverse proxy while the app is down, so this file fetches nothing. -->
+    <script>
+      var saved = null;
+      var language = null;
+      try {
+        saved = window.localStorage.getItem("mantine-color-scheme-value");
+        language = window.localStorage.getItem("ictrl-language");
+      } catch (e) {}
+      document.documentElement.setAttribute(
+        "data-mantine-color-scheme",
+        saved === "light" || saved === "dark"
+          ? saved
+          : window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light",
+      );
+      var lang = language || navigator.language || "en";
+      if (lang.slice(0, 2).toLowerCase() === "fr") document.documentElement.lang = "fr";
+    </script>
+    <style>
+      html {
+        background: #fff;
+        color: #000;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        box-sizing: border-box;
+        padding: 32px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
+      main {
+        max-width: 420px;
+      }
+      .mark svg {
+        display: block;
+        width: 88px;
+        height: 88px;
+        margin: 0 auto 16px;
+      }
+      h1 {
+        font-size: 22px;
+        font-weight: 600;
+        margin: 0 0 16px;
+      }
+      p {
+        margin: 0 0 24px;
+        line-height: 1.55;
+        color: #868e96;
+      }
+      a {
+        display: inline-block;
+        padding: 10px 22px;
+        border-radius: 8px;
+        background: #228be6;
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      a:focus-visible {
+        outline: 2px solid #228be6;
+        outline-offset: 2px;
+      }
+      html[data-mantine-color-scheme="dark"] {
+        background: #242424;
+        color: #c9c9c9;
+      }
+      html[data-mantine-color-scheme="dark"] p {
+        color: #828282;
+      }
+      html[data-mantine-color-scheme="dark"] a {
+        background: #1971c2;
+      }
+      html[lang="fr"] .en,
+      html:not([lang="fr"]) .fr {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="iCTRL"><rect width="512" height="512" rx="115.5" fill="#011034"></rect><path d="M128 118H384A48 48 0 0 1 432 166V346A48 48 0 0 1 384 394H128A48 48 0 0 1 80 346V166A48 48 0 0 1 128 118ZM108 202H188V270H108ZM216 202H296V270H216ZM324 202H404V270H324ZM108 298H188V366H128A20 20 0 0 1 108 346ZM216 298H296V366H216Z" fill="#FFFFFF" fill-rule="evenodd"></path><path d="M324 298H404V346A20 20 0 0 1 384 366H324Z" fill="#FE9703"></path></svg>
+      </div>
+      <div class="en">
+        <h1>iCTRL is down for maintenance</h1>
+        <p>We are working on it and will be back shortly.</p>
+        <a href="/">Try again</a>
+      </div>
+      <div class="fr" lang="fr">
+        <h1>iCTRL est en maintenance</h1>
+        <p>Nous y travaillons et serons de retour sous peu.</p>
+        <a href="/">Réessayer</a>
+      </div>
+    </main>
+  </body>
+</html>

@@ -134,6 +134,8 @@ export const publicEn = {
     backToHome: "Back to home",
   },
   errors: {
+    noAccessTitle: "No access",
+    noAccessMessage: "Your role does not include this page. Ask an admin of your organisation if you need it.",
     connectionTitle: "Can't reach iCTRL",
     crashTitle: "Something went wrong",
     crashMessage: "This page hit a problem. Reload it, or go back to home.",
@@ -408,6 +410,9 @@ export const publicFr = {
     backToHome: "Retour à l’accueil",
   },
   errors: {
+    noAccessTitle: "Accès refusé",
+    noAccessMessage:
+      "Votre rôle ne donne pas accès à cette page. Adressez-vous à un administrateur de votre organisation si vous en avez besoin.",
     connectionTitle: "Impossible de joindre iCTRL",
     crashTitle: "Une erreur s’est produite",
     crashMessage: "Cette page a rencontré un problème. Rechargez-la ou revenez à l’accueil.",
