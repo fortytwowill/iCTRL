@@ -4,6 +4,46 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>iCTRL</title>
+    <!-- Boot splash. The script applies the saved colour choice before the first paint, by the same
+         rule as Mantine with defaultColorScheme="auto" (src/main.tsx); MantineProvider writes the
+         same attribute again when it mounts. server/index.ts sends no Content-Security-Policy; if
+         one is ever added, this script and style need a hash. -->
+    <script>
+      var saved = null;
+      try {
+        saved = window.localStorage.getItem("mantine-color-scheme-value");
+      } catch (e) {}
+      document.documentElement.setAttribute(
+        "data-mantine-color-scheme",
+        saved === "light" || saved === "dark"
+          ? saved
+          : window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light",
+      );
+    </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+      }
+      /* The fallbacks are Mantine's body colours, used until its stylesheet defines the variable. */
+      html {
+        background: var(--mantine-color-body, #fff);
+      }
+      html[data-mantine-color-scheme="dark"] {
+        background: var(--mantine-color-body, #242424);
+      }
+      /* Same place as the mark in LoadingScreen, which has 36px of gap and text under it. */
+      .boot-splash {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100dvh;
+        padding-bottom: 36px;
+      }
+    </style>
     <!-- ?v= busts the browser's favicon cache, which is keyed per page URL and
          is not revalidated by a normal or hard reload. Bump it whenever the
          icon artwork changes, or already-visited routes keep the old mark. -->
@@ -44,7 +84,11 @@
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until React renders into #root and replaces it. The favicon is the same drawing
+           as the mark in LoadingScreen. -->
+      <div class="boot-splash"><img src="/favicon.svg" width="72" height="72" alt="" /></div>
+    </div>
     <script type="module" src="/src/main.tsx?v=20261102"></script>
   </body>
 </html>
