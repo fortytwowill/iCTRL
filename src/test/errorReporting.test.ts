@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { setErrorReportingDsn } from "@/lib/errorReporting";
+import { reportCaughtError, setErrorReportingDsn } from "@/lib/errorReporting";
 
 const captured: unknown[] = [];
 
@@ -31,5 +31,16 @@ describe("the browser error reporter", () => {
     await setErrorReportingDsn("");
     fail(new Error("after the DSN was cleared"));
     expect(captured).toEqual([reported]);
+  });
+
+  it("reports an error a boundary hands over", async () => {
+    await setErrorReportingDsn("https://publickey@o0.ingest.sentry.io/1");
+    const caught = new Error("caught by the boundary");
+    reportCaughtError(caught);
+    expect(captured[captured.length - 1]).toBe(caught);
+
+    const before = captured.length;
+    reportCaughtError("a string");
+    expect(captured).toHaveLength(before);
   });
 });

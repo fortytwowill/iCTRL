@@ -153,6 +153,12 @@ if (process.env.NODE_ENV === "production") {
   // their content: they can be cached forever, and repeat visits skip the
   // revalidation round-trip entirely.
   app.use("/assets", express.static(path.join(distDir, "assets"), { immutable: true, maxAge: "1y" }));
+  // A fingerprinted file that is not on disk was deleted by a newer release. Answer 404 so the
+  // old tab's import fails cleanly; falling through would hand it index.html as a script.
+  app.use("/assets", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(404).type("text/plain").send("Not found");
+  });
   // index.html and anything else in dist must revalidate on every load, or a
   // deploy would hand out HTML that references already-gone chunk names.
   app.use(

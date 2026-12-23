@@ -7,9 +7,14 @@ import "@mantine/core/styles.css";
 import "@mantine/dates/styles.css";
 import "@mantine/notifications/styles.css";
 import App from "./App";
+import { ErrorBoundary } from "./components/common/ErrorBoundary";
+import { reloadForNewRelease } from "./lib/staleChunk";
 import { theme } from "./theme";
 import "@/i18n";
 import surfaces from "./components/ui/surfaces.module.css";
+
+// Vite's own event for an import that failed to load; see src/lib/staleChunk.ts.
+window.addEventListener("vite:preloadError", () => reloadForNewRelease(() => window.location.reload()));
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -17,9 +22,11 @@ createRoot(document.getElementById("root")!).render(
         baseline to switch against; "auto" follows the OS until the user picks. */}
     <MantineProvider theme={theme} defaultColorScheme="auto">
       <Notifications classNames={{ root: surfaces.toasts }} />
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <ErrorBoundary>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </ErrorBoundary>
     </MantineProvider>
   </StrictMode>,
 );
