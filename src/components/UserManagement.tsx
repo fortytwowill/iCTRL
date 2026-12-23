@@ -30,6 +30,7 @@ import {
 } from "@/components/common/ListPaginationControls";
 import { useTranslation } from "react-i18next";
 import { useCanWrite } from "@/hooks/useCanWrite";
+import { LoadError } from "@/components/common/LoadError";
 import surfaces from "@/components/ui/surfaces.module.css";
 
 const roleLabels: Record<UserRole, { labelKey: string; icon: React.ReactNode; color: string }> = {
@@ -57,6 +58,8 @@ export default function UserManagement() {
   const [users, setUsers] = useState<OrganizationMember[]>([]);
   const [invitations, setInvitations] = useState<OrganizationInvitation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [usersFailed, setUsersFailed] = useState(false);
+  const [invitationsFailed, setInvitationsFailed] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<{
@@ -119,14 +122,22 @@ export default function UserManagement() {
 
   const loadUsers = async () => {
     setIsLoading(true);
-    const data = await fetchOrganizationUsers();
-    setUsers(data);
+    try {
+      setUsers(await fetchOrganizationUsers());
+      setUsersFailed(false);
+    } catch {
+      setUsersFailed(true);
+    }
     setIsLoading(false);
   };
 
   const loadInvitations = async () => {
-    const data = await fetchOrganizationInvitations();
-    setInvitations(data);
+    try {
+      setInvitations(await fetchOrganizationInvitations());
+      setInvitationsFailed(false);
+    } catch {
+      setInvitationsFailed(true);
+    }
   };
 
   const handleInvite = async () => {
@@ -299,7 +310,10 @@ export default function UserManagement() {
       </Box>
       <Divider />
       <Stack gap="lg" p="lg">
-        {invitations.length > 0 && (
+        {invitationsFailed && (
+          <LoadError message={t("users.invitationsLoadFailed")} onRetry={loadInvitations} />
+        )}
+        {!invitationsFailed && invitations.length > 0 && (
           <Stack gap="sm">
             <Flex
               direction={{ base: "column", sm: "row" }}
@@ -409,6 +423,8 @@ export default function UserManagement() {
                 <Skeleton key={i} height={80} width="100%" />
               ))}
             </Stack>
+          ) : usersFailed ? (
+            <LoadError message={t("users.loadFailed")} onRetry={loadUsers} />
           ) : users.length === 0 ? (
             <Text ta="center" py="xl" c="dimmed">
               {t("users.noUsersFound")}

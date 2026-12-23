@@ -279,7 +279,7 @@ export function LogPeriodPicker({
                 {t("logs.loadDatesFailed")}
               </Text>
               <Button variant="default" size="xs" onClick={onRetry} className={surfaces.touchTarget}>
-                {t("logs.retry")}
+                {t("common.retry")}
               </Button>
             </Stack>
           ) : !bounds ? (

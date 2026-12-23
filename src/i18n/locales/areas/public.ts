@@ -1,5 +1,6 @@
 export const publicEn = {
   common: {
+    retry: "Retry",
     terms: "Terms",
     privacy: "Privacy",
     contact: "Contact",
@@ -266,6 +267,7 @@ export const publicEn = {
 };
 export const publicFr = {
   common: {
+    retry: "Réessayer",
     terms: "Conditions",
     privacy: "Confidentialité",
     contact: "Contact",

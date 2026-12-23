@@ -18,6 +18,7 @@ import {
 import { useLocations, useCreateLocation, useUpdateLocation, useDeleteLocation } from "@/hooks/useInventory";
 import type { Location } from "@/types/inventory";
 import { EmptyState } from "@/components/common/EmptyState";
+import { LoadError } from "@/components/common/LoadError";
 import surfaces from "@/components/ui/surfaces.module.css";
 import { useCanWrite } from "@/hooks/useCanWrite";
 
@@ -80,7 +81,8 @@ function LocationForm({ location, onClose }: { location?: Location; onClose: () 
 
 export default function Locations() {
   const { t } = useTranslation();
-  const { data: locations, isLoading } = useLocations();
+  const locationsQuery = useLocations();
+  const { data: locations, isLoading } = locationsQuery;
   const deleteLocation = useDeleteLocation();
   const { canWrite } = useCanWrite();
 
@@ -140,7 +142,9 @@ export default function Locations() {
             />
           </Group>
 
-          {isLoading ? (
+          {locationsQuery.isError ? (
+            <LoadError message={t("locations.loadFailed")} onRetry={() => locationsQuery.refetch()} />
+          ) : isLoading ? (
             <Stack gap="xs">
               {[1, 2, 3].map((i) => (
                 <Skeleton key={i} height={48} />

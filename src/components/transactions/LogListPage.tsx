@@ -4,6 +4,7 @@ import { Download, Filter, X } from "lucide-react";
 import { Button, Card, Group, Skeleton, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { notifications } from "@mantine/notifications";
+import { LoadError } from "@/components/common/LoadError";
 import { LogPeriodPicker } from "@/components/common/LogPeriodPicker";
 import {
   DEFAULT_PAGE_SIZE,
@@ -189,21 +190,7 @@ export function LogListPage({
 
       <Stack gap="sm">
         {logsQuery.isError ? (
-          <Card withBorder padding="xl" style={{ borderColor: "var(--mantine-color-red-outline)" }}>
-            <Stack align="center" gap="sm" py="xl">
-              <Text size="sm" c="dimmed" ta="center">
-                {t("logs.loadFailed")}
-              </Text>
-              <Button
-                variant="default"
-                size="xs"
-                onClick={() => logsQuery.refetch()}
-                className={surfaces.touchTarget}
-              >
-                {t("logs.retry")}
-              </Button>
-            </Stack>
-          </Card>
+          <LoadError message={t("logs.loadFailed")} onRetry={() => logsQuery.refetch()} />
         ) : isLoading ? (
           Array.from({ length: 5 }).map((_, i) => (
             <Card key={i} withBorder padding="md">

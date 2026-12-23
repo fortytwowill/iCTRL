@@ -58,8 +58,14 @@ const items: Item[] = [
   makeItem(999, { item_code: LOW_STOCK_CODE, amount: 2, description: "Low item" }),
 ];
 
+let itemsFailed = false;
+const refetchItems = vi.fn();
+
 vi.mock("@/hooks/useInventory", () => ({
-  useItems: () => ({ data: items, isLoading: false }),
+  useItems: () =>
+    itemsFailed
+      ? { isError: true, isLoading: false, refetch: refetchItems }
+      : { data: items, isLoading: false },
   useABCThresholds: () => ({ data: DEFAULT_ABC_THRESHOLDS, isLoading: false }),
   useCategories: () => ({ data: [{ id: "cat-1", name: "Hardware" }] }),
   useLocations: () => ({
@@ -140,6 +146,7 @@ function nextPageButton() {
 describe("Dashboard filters", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    itemsFailed = false;
   });
 
   it("applies the stock filter named in the URL", async () => {
@@ -259,5 +266,17 @@ describe("Dashboard filters", () => {
     await waitFor(() => {
       expect(screen.getByText(LOCATIONS_PAGE_MARKER)).toBeInTheDocument();
     });
+  });
+
+  it("says the inventory failed to load instead of showing it as empty", () => {
+    itemsFailed = true;
+    renderDashboard("/");
+
+    expect(screen.getByText("Couldn't load your inventory. Please try again.")).toBeInTheDocument();
+    expect(screen.queryByText("No items in inventory")).not.toBeInTheDocument();
+    expect(screen.queryByText("Total Items")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetchItems).toHaveBeenCalledTimes(1);
   });
 });
