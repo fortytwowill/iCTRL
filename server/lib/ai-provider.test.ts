@@ -82,6 +82,17 @@ describe("streamChatCompletion", () => {
     expect((error as AiProviderError).status).toBe(401);
   });
 
+  it.each([
+    { lines: 90, outcome: "resolves" },
+    { lines: 110, outcome: "rejects" },
+  ])("$outcome an answer of $lines lines of 100 kB", async ({ lines, outcome }) => {
+    const line = `data: ${JSON.stringify({ choices: [{ delta: { content: "x".repeat(100_000) } }] })}\n`;
+    const provider = await serve((_req, res) => void res.end(line.repeat(lines)));
+    const answer = ask(`http://127.0.0.1:${provider.port}`);
+    if (outcome === "resolves") await expect(answer).resolves.toHaveLength(lines);
+    else await expect(answer).rejects.toMatchObject({ status: 502 });
+  });
+
   it("does not follow a redirect", async () => {
     const internal = await serve((_req, res) => void res.end());
     const provider = await serve((_req, res) => {
