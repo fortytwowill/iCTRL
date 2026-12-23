@@ -1,4 +1,7 @@
-import { Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
+import { Button } from "@mantine/core";
+import { useTranslation } from "react-i18next";
+import { ErrorScreen } from "@/components/common/ErrorScreen";
 import { useAuth } from "@/contexts/AuthContext";
 import { LoadingScreen } from "@/components/common/LoadingScreen";
 import { SessionLoadError } from "@/components/SessionLoadError";
@@ -48,6 +51,18 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   return <>{children}</>;
 }
 
+/** The server refuses these pages to this role anyway; this says so instead of silently changing the address. */
+function NoAccess() {
+  const { t } = useTranslation();
+  return (
+    <ErrorScreen fullPage={false} title={t("errors.noAccessTitle")} message={t("errors.noAccessMessage")}>
+      <Button component={Link} to="/" size="md">
+        {t("notFound.backToHome")}
+      </Button>
+    </ErrorScreen>
+  );
+}
+
 function RoleRoute({ requires, children }: RoleRouteProps & { requires: "isAdmin" | "isMasterAdmin" }) {
   const auth = useAuth();
   const location = useLocation();
@@ -65,7 +80,7 @@ function RoleRoute({ requires, children }: RoleRouteProps & { requires: "isAdmin
   }
 
   if (!auth[requires]) {
-    return <Navigate to="/" replace />;
+    return <NoAccess />;
   }
 
   return <>{children}</>;

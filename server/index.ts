@@ -24,6 +24,7 @@ import usersRouter from "./routes/users.js";
 import invitationsRouter from "./routes/invitations.js";
 import bugReportsRouter from "./routes/bug-reports.js";
 import aiRouter from "./routes/ai.js";
+import { handleUncaughtError } from "./lib/error-handler.js";
 
 const app = express();
 const PORT = process.env.PORT || 3101;
@@ -171,6 +172,9 @@ if (process.env.NODE_ENV === "production") {
     res.sendFile(path.join(distDir, "index.html"));
   });
 }
+
+// Last: an error handler only sees errors from what is mounted above it.
+app.use(handleUncaughtError);
 
 app.listen(PORT, () => {
   console.log(`iCTRL server running on http://localhost:${PORT}`);

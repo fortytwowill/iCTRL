@@ -8,12 +8,14 @@ type ErrorScreenProps = {
   message: string;
   /** The way out: one or two buttons. */
   children: ReactNode;
+  /** False where the screen sits inside the app shell, which already fills the viewport. */
+  fullPage?: boolean;
 };
 
 /** A whole-page failure: the brand's empty mark, what happened in plain words, and the way out. */
-export function ErrorScreen({ title, message, children }: ErrorScreenProps) {
+export function ErrorScreen({ title, message, children, fullPage = true }: ErrorScreenProps) {
   return (
-    <Center mih="100dvh" px="md" py="xl">
+    <Center mih={fullPage ? "100dvh" : "60dvh"} px="md" py="xl">
       <Stack align="center" gap="md" maw={420} ta="center" role="alert" className={motionClasses.pageEnter}>
         <BrandStateMark state="empty" size={88} />
         <Title order={1} size="h3">
