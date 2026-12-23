@@ -1,11 +1,12 @@
 /**
- * The iCTRL mark as inline SVG: a stock crate with a check on its front, on the navy tile it
- * shares with Waycheck and SafeOps.
+ * The iCTRL mark as inline SVG: a spreadsheet with one cell selected, on the navy tile it shares
+ * with Waycheck, SafeOps and WrenchIO.
  *
- * Source of truth: this file. The shapes are drawn on a 512 x 512 grid. The crate is an
- * isometric box: a hexagon of radius 168 about the tile centre plus its two lid edges, drawn as
- * a 30-wide line. The check is the outline of a 42-wide round-capped line through (193,310),
- * (241,358) and (329,270). It is kept as a shape, not a stroke, so the empty state can dash it.
+ * Source of truth: this file. The shapes are drawn on a 512 x 512 grid. The sheet is a rounded
+ * rectangle, 352 x 276 about the tile centre. Its top 84 is the header row. Below it, two rows
+ * of three cells are cut out of it, each cell 80 x 68 and 28 from the next. The selected cell is
+ * the last one. While that cell is filled the sheet has no hole under it, so no dark hairline
+ * shows where orange meets white.
  *
  * The picture files are renders of this component, not separate drawings: public/favicon.svg,
  * public/favicon.png, public/apple-touch-icon.png, the README logo and the social preview
@@ -16,12 +17,16 @@ export const BRAND_NAVY = "#011034";
 export const BRAND_ORANGE = "#FE9703";
 const WHITE = "#FFFFFF";
 
-const CRATE = "M256 88L401.5 172V340L256 424L110.5 340V172Z";
-const LID = "M110.5 172L256 256L401.5 172";
-const CHECK =
-  "M207.8 295.2L241 328.3L314.2 255.2A21 21 0 0 1 343.8 284.8L255.8 372.8A21 21 0 0 1 226.2 372.8L178.2 324.8A21 21 0 0 1 207.8 295.2Z";
+// The sheet and its five plain cells: the header row is the part with no holes.
+const SHEET =
+  "M128 118H384A48 48 0 0 1 432 166V346A48 48 0 0 1 384 394H128A48 48 0 0 1 80 346V166A48 48 0 0 1 128 118Z" +
+  "M108 202H188V270H108ZM216 202H296V270H216ZM324 202H404V270H324Z" +
+  "M108 298H188V366H128A20 20 0 0 1 108 346ZM216 298H296V366H216Z";
+const CELL = "M324 298H404V346A20 20 0 0 1 384 366H324Z";
+// A pair of square brackets inside the selected cell, 13 from its edge: the cell with nothing in it.
+const BRACKETS = "M352 311H337V353H352M376 311H391V353H376";
 
-function Mark({ size, checked }: { size: number; checked: boolean }) {
+function Mark({ size, selected }: { size: number; selected: boolean }) {
   return (
     <svg
       viewBox="0 0 512 512"
@@ -33,24 +38,16 @@ function Mark({ size, checked }: { size: number; checked: boolean }) {
       style={{ display: "block", flexShrink: 0 }}
     >
       <rect width="512" height="512" rx="115.5" fill={BRAND_NAVY} />
-      <path d={CRATE} fill="none" stroke={WHITE} strokeWidth={30} strokeLinejoin="round" />
-      <path
-        d={LID}
-        fill="none"
-        stroke={WHITE}
-        strokeWidth={30}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {checked ? (
-        <path d={CHECK} fill={BRAND_ORANGE} />
+      <path d={selected ? SHEET : SHEET + CELL} fill={WHITE} fillRule="evenodd" />
+      {selected ? (
+        <path d={CELL} fill={BRAND_ORANGE} />
       ) : (
         <path
-          d={CHECK}
+          d={BRACKETS}
           fill="none"
           stroke={BRAND_ORANGE}
           strokeWidth={10}
-          strokeDasharray="26 16"
+          strokeLinecap="round"
           strokeLinejoin="round"
         />
       )}
@@ -65,16 +62,16 @@ type BrandMarkProps = {
 
 /** The full iCTRL mark. */
 export function BrandMark({ size = 44 }: BrandMarkProps) {
-  return <Mark size={size} checked />;
+  return <Mark size={size} selected />;
 }
 
 type BrandStateMarkProps = {
-  /** "loading" shows the full mark; "empty" leaves the check as a dashed outline. */
+  /** "loading" shows the full mark; "empty" leaves a pair of brackets where the selected cell was. */
   state: "loading" | "empty";
   size?: number;
 };
 
 /** The iCTRL mark for its two static states: a wait, and a list or page with nothing in it. */
 export function BrandStateMark({ state, size = 72 }: BrandStateMarkProps) {
-  return <Mark size={size} checked={state === "loading"} />;
+  return <Mark size={size} selected={state === "loading"} />;
 }

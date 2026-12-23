@@ -26,7 +26,7 @@ browser ──► Express 5 (server/)
 
 ### Logo and icons
 
-`src/components/common/BrandMark.tsx` draws the mark: a stock crate with an orange check on a navy tile. Waycheck and SafeOps use the same tile, white and orange. The component is the only drawing; the picture files are renders of it.
+`src/components/common/BrandMark.tsx` draws the mark: a spreadsheet with one cell selected in orange, on a navy tile. Waycheck, SafeOps and WrenchIO use the same tile, white and orange. The component is the only drawing; the picture files are renders of it.
 
 Run `bun scripts/generate-brand-assets.mjs` to write them again: the favicons in `public/`, the README logo (`.github/assets/ictrl-logo.svg` and `ictrl-logo-dark.svg`, with "iCTRL" in Outfit Bold drawn as outlines) and the social preview banner (`.github/assets/ictrl-banner.jpg`). The banner lays code-drawn text over the photo `.github/assets/ictrl-banner-scene.webp`. The exact prompt that generated the photo is in `.github/assets/ictrl-banner-scene.prompt.txt`. The script needs the Playwright browser and network access to Google Fonts.
 

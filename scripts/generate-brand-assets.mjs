@@ -52,7 +52,7 @@ const logo = (blue) =>
 // 1600 x 800 banner, the GitHub social preview: the generated scene shows on the right and a
 // scrim in the page surface colour keeps the left clear for the lockup and the headline. The
 // scene is .github/assets/ictrl-banner-scene.webp, made with gpt-image-2 from the prompt beside
-// it. It is 3:2, so a sixth of its height is cropped: mostly from the bottom, to keep the head.
+// it. It is 3:2, so a quarter of its height is cropped: mostly from the bottom, to keep the head.
 const SURFACE = "#F5F7FB";
 const scene = readFileSync(join(assetsDir, "ictrl-banner-scene.webp")).toString("base64");
 const banner = `<!doctype html><html><head><meta charset="utf-8">
@@ -114,8 +114,9 @@ try {
   await page.setViewportSize({ width: 1600, height: 800 });
   await page.setContent(banner, { waitUntil: "networkidle" });
   const outfit = await page.evaluate(async () => {
-    await Promise.all([document.fonts.load("700 56px Outfit"), document.fonts.load("400 26px Outfit")]);
-    return document.fonts.check("700 56px Outfit") && document.fonts.check("400 26px Outfit");
+    // fonts.check() is true for a family no stylesheet declared, so count the faces load() found.
+    const faces = await Promise.all([document.fonts.load("700 56px Outfit"), document.fonts.load("400 26px Outfit")]);
+    return faces.every((found) => found.length > 0);
   });
   if (!outfit) {
     throw new Error("Outfit did not load from Google Fonts; the banner text would use a fallback face.");
