@@ -1,7 +1,6 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { format, parseISO, setMonth, setYear } from "date-fns";
-import { frCA } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
 
 import { Button, Select, Modal, TextInput, Stack, Group, Text, VisuallyHidden } from "@mantine/core";
@@ -14,7 +13,8 @@ import {
   LogPeriod,
   parseLogDate,
 } from "@/lib/logPeriod";
-import { DatePickerInput, getFormattedDate } from "@mantine/dates";
+import { dateLocales } from "@/lib/dateLocale";
+import { DatePickerInput } from "@mantine/dates";
 
 const MONTH_KEYS = [
   "january",
@@ -49,11 +49,11 @@ export function LogPeriodPicker({
   onRetry,
 }: LogPeriodPickerProps) {
   const { t, i18n } = useTranslation();
-  const dateLocale = i18n.language.startsWith("fr") ? frCA : undefined;
+  const dateLocale = dateLocales[i18n.language];
   const formatDayRange = (startDate: string, endDate: string) => {
-    const start = format(parseISO(startDate), "MMM d, yyyy", { locale: dateLocale });
+    const start = format(parseISO(startDate), "PP", { locale: dateLocale });
     if (startDate === endDate) return start;
-    return `${start} – ${format(parseISO(endDate), "MMM d, yyyy", { locale: dateLocale })}`;
+    return `${start} – ${format(parseISO(endDate), "PP", { locale: dateLocale })}`;
   };
   const [open, setOpen] = React.useState(false);
   const [draftStart, setDraftStart] = React.useState<string>("");
@@ -227,8 +227,8 @@ export function LogPeriodPicker({
   // FORMAT only, so a date outside the declared min/max — 0001-01-01, say —
   // was accepted and left Apply enabled.
   const outOfRangeMessage = t("logs.datesBetween", {
-    start: format(parseISO(minSelectableDay), "MMM d, yyyy", { locale: dateLocale }),
-    end: format(parseISO(maxSelectableDay), "MMM d, yyyy", { locale: dateLocale }),
+    start: format(parseISO(minSelectableDay), "PP", { locale: dateLocale }),
+    end: format(parseISO(maxSelectableDay), "PP", { locale: dateLocale }),
   });
   const validationError =
     startOutOfRange || endOutOfRange
@@ -358,19 +358,23 @@ export function LogPeriodPicker({
             // Without this a second tap on the start day is read as "clear the
             // range", so a one-day period could not be picked from the calendar.
             allowSingleDateInRange
-            // Mantine's default range formatter prints a single-day range
-            // twice ("December 13, 2026 – December 13, 2026"). Collapse only
-            // that case to our formatDayRange style; every other value defers
-            // to Mantine's own formatter unchanged.
-            valueFormatter={({ type, date, locale, format: valueFormat, labelSeparator }) => {
-              if (type === "range" && Array.isArray(date) && date[0] && date[1]) {
-                const toDay = (val: Date | string) =>
-                  typeof val === "string" ? val.slice(0, 10) : format(val, "yyyy-MM-dd");
-                const startDay = toDay(date[0]);
-                if (startDay === toDay(date[1])) return formatDayRange(startDay, startDay);
-              }
-              return getFormattedDate({ type, date, locale, format: valueFormat, labelSeparator });
+            // One formatter for every case, in the picker's own short style.
+            // Mantine's default is English only (dayjs has no locale loaded),
+            // prints a single day twice, and its long form in Spanish
+            // ("13 de diciembre de 2026 – 20 de diciembre de 2026") does not
+            // fit a phone-width field.
+            valueFormatter={({ date }) => {
+              if (!Array.isArray(date) || !date[0]) return "";
+              const toDay = (val: Date | string) =>
+                typeof val === "string" ? val.slice(0, 10) : format(val, "yyyy-MM-dd");
+              const startDay = toDay(date[0]);
+              return date[1] ? formatDayRange(startDay, toDay(date[1])) : `${formatDayRange(startDay, startDay)} –`;
             }}
+            // The calendar's own labels also come from dayjs; format them with
+            // the same date-fns locale. English output is unchanged.
+            monthLabelFormat={(month) => format(parseISO(month), "LLLL yyyy", { locale: dateLocale })}
+            monthsListFormat={(month) => format(parseISO(month), "LLL", { locale: dateLocale })}
+            weekdayFormat={(day) => format(parseISO(day), "EEEEEE", { locale: dateLocale })}
             ariaLabels={{
               previousMonth: t("logs.previousMonth"),
               nextMonth: t("logs.nextMonth"),
@@ -393,12 +397,12 @@ export function LogPeriodPicker({
           <VisuallyHidden aria-live="polite">
             {draftRange[0] && draftRange[1]
               ? t("logs.selectedPeriod", {
-                  start: format(draftRange[0], "MMM d, yyyy", { locale: dateLocale }),
-                  end: format(draftRange[1], "MMM d, yyyy", { locale: dateLocale }),
+                  start: format(draftRange[0], "PP", { locale: dateLocale }),
+                  end: format(draftRange[1], "PP", { locale: dateLocale }),
                 })
               : draftRange[0]
                 ? t("logs.startDateSelected", {
-                    date: format(draftRange[0], "MMM d, yyyy", { locale: dateLocale }),
+                    date: format(draftRange[0], "PP", { locale: dateLocale }),
                   })
                 : t("logs.noDatesSelected")}
           </VisuallyHidden>

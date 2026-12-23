@@ -107,7 +107,7 @@ describe("creating the first organisation after sign-in", () => {
   it("sends a signed-in user with no organisation to the create screen", async () => {
     renderAt("/");
 
-    expect(await screen.findByRole("heading", { name: "Create your organisation" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Create your organization" })).toBeInTheDocument();
     expect(screen.queryByText("APP SENTINEL")).toBeNull();
   });
 
@@ -121,12 +121,12 @@ describe("creating the first organisation after sign-in", () => {
   it("creates the organisation and keeps the generated slug in sync with the name", async () => {
     renderAt("/create-organization");
 
-    const name = await screen.findByLabelText(/Organisation name/);
-    const slug = screen.getByLabelText(/Organisation slug/);
+    const name = await screen.findByLabelText(/Organization name/);
+    const slug = screen.getByLabelText(/Organization slug/);
     fireEvent.change(name, { target: { value: "Acme Warehouse" } });
     expect((slug as HTMLInputElement).value).toBe("acme-warehouse");
 
-    fireEvent.click(screen.getByRole("button", { name: "Create organisation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
 
     await waitFor(() => {
       expect(createOrganization).toHaveBeenCalledWith({
@@ -140,22 +140,22 @@ describe("creating the first organisation after sign-in", () => {
   it("never generates a slug that ends in a hyphen when the name is truncated", async () => {
     renderAt("/create-organization");
 
-    const name = await screen.findByLabelText(/Organisation name/);
+    const name = await screen.findByLabelText(/Organization name/);
     // 47 letters, a space, then more: the 48-character cut lands on the hyphen.
     fireEvent.change(name, { target: { value: `${"a".repeat(47)} bravo` } });
 
-    expect(screen.getByLabelText(/Organisation slug/)).toHaveValue("a".repeat(47));
+    expect(screen.getByLabelText(/Organization slug/)).toHaveValue("a".repeat(47));
   });
 
   it("does not overwrite a slug the user edited manually", async () => {
     renderAt("/create-organization");
 
-    const name = await screen.findByLabelText(/Organisation name/);
-    const slug = screen.getByLabelText(/Organisation slug/);
+    const name = await screen.findByLabelText(/Organization name/);
+    const slug = screen.getByLabelText(/Organization slug/);
     fireEvent.change(name, { target: { value: "Acme Warehouse" } });
     fireEvent.change(slug, { target: { value: "custom-slug" } });
     fireEvent.change(name, { target: { value: "Acme Two" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create organisation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
 
     await waitFor(() => {
       expect(createOrganization).toHaveBeenCalledWith({
@@ -169,13 +169,13 @@ describe("creating the first organisation after sign-in", () => {
     createOrganization.mockRejectedValueOnce(new Error("Organization already exists"));
     renderAt("/create-organization");
 
-    fireEvent.change(await screen.findByLabelText(/Organisation name/), {
+    fireEvent.change(await screen.findByLabelText(/Organization name/), {
       target: { value: "Acme Warehouse" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create organisation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
 
     expect(await screen.findByText("Organization already exists")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Create your organisation" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Create your organization" })).toBeInTheDocument();
     expect(screen.queryByText("APP SENTINEL")).toBeNull();
   });
 
@@ -191,12 +191,12 @@ describe("creating the first organisation after sign-in", () => {
     renderAt("/");
 
     expect(
-      await screen.findByText("We could not load your organisation. Check your connection and try again."),
+      await screen.findByText("We could not load your organization. Check your connection and try again."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Create your organisation" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Create your organization" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("heading", { name: "Create your organisation" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Create your organization" })).toBeInTheDocument();
   });
 
   it("shows the retry screen instead of the form if /me fails on the direct route", async () => {
@@ -204,9 +204,9 @@ describe("creating the first organisation after sign-in", () => {
     renderAt("/create-organization");
 
     expect(
-      await screen.findByText("We could not load your organisation. Check your connection and try again."),
+      await screen.findByText("We could not load your organization. Check your connection and try again."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Create your organisation" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Create your organization" })).toBeNull();
   });
 
   it("keeps a pending invitation ahead of organisation creation", async () => {
@@ -214,7 +214,7 @@ describe("creating the first organisation after sign-in", () => {
     renderAt("/");
 
     expect(await screen.findByText("ACCEPT SENTINEL")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Create your organisation" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Create your organization" })).toBeNull();
   });
 
   it.each([
@@ -229,10 +229,10 @@ describe("creating the first organisation after sign-in", () => {
     fail();
     renderAt("/");
 
-    expect(await screen.findByText(/We could not load your organisation/)).toBeInTheDocument();
+    expect(await screen.findByText(/We could not load your organization/)).toBeInTheDocument();
     expect(screen.queryByText("LOGIN SENTINEL")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("heading", { name: "Create your organisation" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Create your organization" })).toBeInTheDocument();
   });
 });

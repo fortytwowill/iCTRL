@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
-import { frCA } from "date-fns/locale";
 import { Package, Pencil, User, FolderKanban } from "lucide-react";
 import { Badge, Button, Card, Group, Stack, Text } from "@mantine/core";
 import type { TransactionLog } from "@/types/inventory";
 import motionClasses from "@/components/ui/motion.module.css";
 import surfaces from "@/components/ui/surfaces.module.css";
+import { dateLocales } from "@/lib/dateLocale";
 
 const ABC_BADGE_COLOR: Record<string, string> = { A: "red", B: "yellow", C: "gray" };
 
@@ -27,7 +27,7 @@ interface LogCardProps {
 
 export function LogCard({ log, tone, icon, badges, userFallback, projectFallback, onEdit }: LogCardProps) {
   const { t, i18n } = useTranslation();
-  const dateLocale = i18n.language.startsWith("fr") ? frCA : undefined;
+  const dateLocale = dateLocales[i18n.language];
   const projectName = log.projects?.project_name || projectFallback;
   return (
     <Card withBorder padding="md" className={motionClasses.hoverCard}>
@@ -64,7 +64,7 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
               </Group>
               <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
                 <Text size="xs" c="dimmed">
-                  {format(new Date(log.created_at), "MMM d, yyyy h:mm a", { locale: dateLocale })}
+                  {format(new Date(log.created_at), "PP p", { locale: dateLocale })}
                 </Text>
                 {onEdit && (
                   <Button

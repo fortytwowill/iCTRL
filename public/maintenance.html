@@ -21,8 +21,8 @@
             ? "dark"
             : "light",
       );
-      var lang = language || navigator.language || "en";
-      if (lang.slice(0, 2).toLowerCase() === "fr") document.documentElement.lang = "fr";
+      var lang = (language || navigator.language || "en").slice(0, 2).toLowerCase();
+      if (lang === "fr" || lang === "es") document.documentElement.lang = lang;
     </script>
     <style>
       html {
@@ -87,7 +87,9 @@
         background: #1971c2;
       }
       html[lang="fr"] .en,
-      html:not([lang="fr"]) .fr {
+      html[lang="es"] .en,
+      html:not([lang="fr"]) .fr,
+      html:not([lang="es"]) .es {
         display: none;
       }
     </style>
@@ -106,6 +108,11 @@
         <h1>iCTRL est en maintenance</h1>
         <p>Nous y travaillons et serons de retour sous peu.</p>
         <a href="/">Réessayer</a>
+      </div>
+      <div class="es" lang="es">
+        <h1>iCTRL está en mantenimiento</h1>
+        <p>Estamos trabajando en ello y volveremos en breve.</p>
+        <a href="/">Reintentar</a>
       </div>
     </main>
   </body>

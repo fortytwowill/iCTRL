@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 const LANGUAGES = [
   { value: "en", label: "English" },
   { value: "fr", label: "Français" },
+  { value: "es", label: "Español" },
 ];
 
 export function LanguageSwitcher({ style, width }: { style?: CSSProperties; width?: number }) {
