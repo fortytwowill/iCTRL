@@ -94,12 +94,10 @@ describe("App routing", () => {
   it("redirects a signed-out visitor away from a protected route", async () => {
     renderAt("/scanner");
 
-    // ProtectedRoute sends unauthenticated callers to /login, so the scanner
-    // must not render. The page no longer has a heading, so assert on the two
-    // strings it always paints: the mode toggle and the scanned-items card.
+    // Wait for the login page to arrive. Asserting only that the scanner is
+    // absent passes before any page has rendered, even with the route public.
     await waitFor(() => {
-      expect(screen.queryByText("Return Items")).not.toBeInTheDocument();
-      expect(screen.queryByText("Scanned Items")).not.toBeInTheDocument();
+      expect(document.body.textContent).toContain("Sign in with Magic Link");
     });
   });
 });
