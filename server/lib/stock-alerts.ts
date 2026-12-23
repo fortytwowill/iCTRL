@@ -61,14 +61,10 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
     });
   const emailRecipients = email?.enabled === true ? stringList(email.alertRecipients) : [];
   if (emailRecipients.length > 0 && alerts.some((a) => rules[a.kind].email)) {
-    // A failed lookup costs the translation, never the alerts.
     const [languages, fallback] = await Promise.all([
       accountLanguages(emailRecipients),
       organizationLanguage(organizationId),
-    ]).catch((e): [Map<string, Language>, Language] => {
-      logError("stock alert language lookup failed", e, organizationId);
-      return [new Map(), "en"];
-    });
+    ]);
     for (const to of admit("email", emailRecipients)) {
       const message = emailAlerts(languages.get(to.toLowerCase()) ?? fallback);
       sends.push(sendEmail({ to, ...message }, organizationId));

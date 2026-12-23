@@ -8,13 +8,9 @@ const sendSms = vi.fn<(config: unknown, to: string, body: string) => Promise<voi
 let emailConfig: Record<string, unknown> | null = null;
 const savedLanguages = new Map<string, "en" | "fr" | "es">();
 let adminLanguage: "en" | "fr" | "es" = "en";
-let lookupError: Error | null = null;
 
 vi.mock("./account-language.js", () => ({
-  accountLanguages: async () => {
-    if (lookupError) throw lookupError;
-    return savedLanguages;
-  },
+  accountLanguages: async () => savedLanguages,
   organizationLanguage: async () => adminLanguage,
 }));
 
@@ -110,18 +106,6 @@ describe("deliverStockAlerts", () => {
     expect(sent.get("a@example.test")).toContain("Rupture de stock : ");
     expect(sent.get("b@example.test")).toContain("Agotado: ");
     expect(sendSms.mock.calls[0][2]).toContain("Out of stock: ");
-  });
-
-  it("still sends every alert, in English, when the language lookup fails", async () => {
-    lookupError = new Error("db down");
-    try {
-      await deliverStockAlerts("org-1", CHECKOUT);
-    } finally {
-      lookupError = null;
-    }
-
-    expect(sendEmail.mock.calls[0][0].text).toContain("Out of stock: ");
-    expect(sendSms).toHaveBeenCalled();
   });
 
   it("keeps sending to the other recipients when one fails", async () => {
