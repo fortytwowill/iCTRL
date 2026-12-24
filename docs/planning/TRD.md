@@ -17,7 +17,7 @@ browser -> Express (server/index.ts)
                 -> PostgreSQL through Drizzle ORM
 ```
 
-In development, Vite serves the app on port 8080 and passes `/api` to the server on port 3101 (`vite.config.ts`).
+In development, Vite serves the app on port 8080 and passes `/api` to the server on port 3101 (`vite.config.ts`). It listens on this machine only unless `VITE_HOST` is set.
 
 Phone cameras need a secure page, so scanning from a phone needs HTTPS in practice. The server speaks plain HTTP, so a reverse proxy has to provide TLS (`SECURITY.md`).
 

@@ -154,7 +154,8 @@ export default defineConfig({
     {
       // --strictPort so a port clash fails here, loudly, instead of moving the
       // dev server to 8081 where baseURL would no longer reach it.
-      command: `bun --bun vite --port ${WEB_PORT} --strictPort`,
+      // WEB_URL is the IPv4 loopback, which `localhost` does not always resolve to.
+      command: `bun --bun vite --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
       url: WEB_URL,
       reuseExistingServer: false,
       timeout: 60_000,

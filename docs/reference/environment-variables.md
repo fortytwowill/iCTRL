@@ -35,6 +35,8 @@ Account mail — password reset and magic-link sign-in — uses the deployment's
 | `AI_ALLOW_PRIVATE_ENDPOINTS` | — | Set to `true` to let the AI assistant call private, loopback and link-local addresses, such as Ollama on the same machine or network. Off by default because any organisation's master admin chooses the endpoint; leave it off when you do not trust everyone who can sign up. |
 | `SENTRY_ALLOW_PRIVATE_HOSTS` | — | Set to `true` to accept a Sentry DSN on a private, loopback or link-local address and send server error reports there. Off by default for the same reason as `AI_ALLOW_PRIVATE_ENDPOINTS`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | — | OTLP endpoint for OpenTelemetry tracing (`server/lib/tracing.ts`); tracing stays off when unset. |
+| `VITE_HOST` | `localhost` | Development only: address the Vite dev server listens on. Set `0.0.0.0` to reach it from another device on a network you trust. |
+| `VITE_ALLOWED_HOSTS` | — | Development only: comma-separated host names, besides `localhost` and IP addresses, that the Vite dev server answers to. |
 | `VITE_WEB_PORT` | `8080` | Development only: Vite dev server port used by `bun run dev`. |
 | `VITE_API_PROXY_TARGET` | `http://localhost:3101` | Development only: Vite dev proxy target for `/api`. |
 
