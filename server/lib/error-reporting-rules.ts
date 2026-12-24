@@ -39,3 +39,13 @@ export function scrubText(text: string): string {
       .slice(0, MAX_SCRUBBED_LENGTH)
   );
 }
+
+/** An error as one safe log entry: `console.error` would print bound query values in full. */
+export function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return scrubText(String(error));
+  const described = scrubText(error.stack ?? error.message);
+  const cause = error.cause as { code?: unknown; message?: unknown } | undefined;
+  if (!cause) return described;
+  const code = typeof cause.code === "string" ? `${cause.code} ` : "";
+  return `${described}\ncause: ${code}${scrubText(String(cause.message ?? cause))}`;
+}

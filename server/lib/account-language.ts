@@ -1,11 +1,12 @@
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { member, user } from "../db/schema.js";
+import { describeError } from "./error-reporting-rules.js";
 import { asLanguage, type Language } from "./messages.js";
 
 /** A failed lookup costs the translation, never the email or alert being sent. */
 function unreadable(error: unknown): [] {
-  console.error("Failed to read the saved language", error);
+  console.error("Failed to read the saved language", describeError(error));
   return [];
 }
 
