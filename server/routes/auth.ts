@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { invitation, member, organization, user as userTable } from "../db/schema.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
+import { LANGUAGES } from "../lib/messages.js";
 import { ORG_ADMIN_ROLES, ORG_CREATOR_ROLE, isAssignableOrgRole } from "../lib/org-roles.js";
 import { auth } from "../src/auth/index.js";
 import { logError } from "../lib/error-reporting.js";
@@ -194,6 +195,7 @@ const labelFormatSchema = z.object({
 });
 
 const profileUpdateSchema = z.object({
+  language: z.enum(LANGUAGES).optional(),
   name: z.string().trim().min(1, "Display name cannot be empty").optional(),
   image: z.string().nullable().optional(),
   labelFormat: labelFormatSchema.nullable().optional(),
@@ -225,6 +227,7 @@ router.get("/me", requireAuth, async (req: AuthRequest, res) => {
           image: userTable.image,
           role: userTable.role,
           label_format: userTable.labelFormat,
+          language: userTable.language,
         })
         .from(userTable)
         .where(eq(userTable.id, userId))
@@ -272,6 +275,7 @@ router.get("/me", requireAuth, async (req: AuthRequest, res) => {
             email: profile.email,
             image: profile.image,
             labelFormat: parseJson(profile.label_format),
+            language: profile.language,
             isPlatformAdmin: profile.role === "platform_admin",
           }
         : null,
@@ -292,11 +296,12 @@ router.patch("/profile", express.json(), requireAuth, async (req: AuthRequest, r
     if (!parsed.success) {
       return res.status(400).json({ error: firstIssueMessage(parsed.error) });
     }
-    const { name, image, labelFormat } = parsed.data;
+    const { name, image, labelFormat, language } = parsed.data;
 
     const updates: Partial<typeof userTable.$inferInsert> = {};
     if (name !== undefined) updates.name = name;
     if (image !== undefined) updates.image = image;
+    if (language !== undefined) updates.language = language;
     // Stored as text, so it round-trips through JSON on the way in and out.
     // Stringified from the *parsed* value: that is what turns the form's "10"
     // into 10 before it reaches the column.

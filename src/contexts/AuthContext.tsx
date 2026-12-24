@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
 import { z } from "zod";
 import { authClient } from "@/lib/authClient";
+import i18n from "@/i18n";
 import {
   api,
   type InviteResult,
@@ -213,6 +214,15 @@ function toOrganizationUser(membership: MeResponse["membership"]): OrganizationU
   };
 }
 
+/** Best effort: the switch already applies in this browser, so a failed save only logs. */
+async function saveLanguage(language: string): Promise<void> {
+  try {
+    await api.auth.updateProfile({ language });
+  } catch (e) {
+    console.error("Failed to save language", e);
+  }
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -234,6 +244,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(data.user);
         try {
           const me = await api.auth.me();
+          // The account's language wins over this browser's; an account without one adopts it.
+          const language = me.user?.language;
+          if (!language) void saveLanguage(i18n.language);
+          else if (language !== i18n.language) await i18n.changeLanguage(language);
           setProfile(toProfile(me.user));
           setCurrentOrg(me.organization ?? null);
           setCurrentOrgUser(toOrganizationUser(me.membership));
@@ -261,6 +275,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     loadSession();
   }, [loadSession]);
+
+  // While signed in, every language switch is saved to the account.
+  const profileId = profile?.id;
+  useEffect(() => {
+    if (!profileId) return;
+    i18n.on("languageChanged", saveLanguage);
+    return () => i18n.off("languageChanged", saveLanguage);
+  }, [profileId]);
 
   const retrySession = useCallback(async () => {
     setIsLoading(true);

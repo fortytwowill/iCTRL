@@ -6,6 +6,13 @@ const settings: Record<string, Record<string, unknown>> = {};
 const sendEmail = vi.fn<(message: { to: string; subject: string; text: string }) => Promise<void>>();
 const sendSms = vi.fn<(config: unknown, to: string, body: string) => Promise<void>>();
 let emailConfig: Record<string, unknown> | null = null;
+const savedLanguages = new Map<string, "en" | "fr" | "es">();
+let adminLanguage: "en" | "fr" | "es" = "en";
+
+vi.mock("./account-language.js", () => ({
+  accountLanguages: async () => savedLanguages,
+  organizationLanguage: async () => adminLanguage,
+}));
 
 // The readers go through org-settings, which opens the database; here they read this map.
 vi.mock("./org-settings.js", () => ({
@@ -83,6 +90,22 @@ describe("deliverStockAlerts", () => {
 
     expect(sendSms).not.toHaveBeenCalled();
     expect(sendEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it("writes each email in the recipient's language, else the master admin's, and keeps SMS English", async () => {
+    savedLanguages.set("a@example.test", "fr");
+    adminLanguage = "es";
+    try {
+      await deliverStockAlerts("org-1", CHECKOUT);
+    } finally {
+      savedLanguages.clear();
+      adminLanguage = "en";
+    }
+
+    const sent = new Map(sendEmail.mock.calls.map(([m]) => [m.to, m.text]));
+    expect(sent.get("a@example.test")).toContain("Rupture de stock : ");
+    expect(sent.get("b@example.test")).toContain("Agotado: ");
+    expect(sendSms.mock.calls[0][2]).toContain("Out of stock: ");
   });
 
   it("keeps sending to the other recipients when one fails", async () => {

@@ -187,6 +187,11 @@ describe("PATCH /api/auth/profile", () => {
     expect(writes).toEqual([{ labelFormat: null }]);
   });
 
+  it("refuses a language the app does not have", async () => {
+    expect((await patch({ language: "de" })).status).toBe(400);
+    expect((await patch({ language: "es" })).status).toBe(200);
+  });
+
   it("still refuses a body with no supported field", async () => {
     const response = await patch({ nickname: "Ada" });
 

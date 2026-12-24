@@ -84,7 +84,7 @@ export function RecipientListInput({
         }}
         error={draftError}
         disabled={disabled}
-        rightSectionWidth={80}
+        rightSectionWidth={110}
         rightSection={
           <Button
             size="compact-sm"

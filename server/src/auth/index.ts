@@ -5,7 +5,9 @@ import { organization } from "better-auth/plugins/organization";
 import { admin } from "better-auth/plugins/admin";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { db } from "../../db/index.js";
+import { accountLanguage } from "../../lib/account-language.js";
 import { sendAccountEmail } from "../../lib/email.js";
+import { asLanguage, messages } from "../../lib/messages.js";
 import { runBackground } from "../../lib/background.js";
 import { resolveInitialOrganizationId } from "../../lib/initial-organization.js";
 import { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from "../../lib/password-policy.js";
@@ -173,25 +175,22 @@ export const auth = betterAuth({
     // nothing at all. Reset mail is this callback.
     // sendAccountEmail, not sendEmail: a reset link is about this account, so
     // it must not ride on any organisation's own stored mail credentials.
-    sendResetPassword: async ({ user, url }) => {
+    sendResetPassword: async ({ user, url }, request) => {
       // The reset endpoint answers the same way whether or not the mail left
       // (by design — it must not leak which addresses exist), so the send is
       // dispatched in the background instead of adding up to its 10 s bound
       // to the response.
-      runBackground("reset-password email", () =>
-        sendAccountEmail({
-          to: user.email,
-          subject: "Reset your iCTRL password",
-          text: `Open this link to choose a new password:\n\n${url}\n\nIf you did not ask for this, ignore this message and your password stays as it is.`,
-        }),
-      );
+      runBackground("reset-password email", async () => {
+        const text = await accountMessages(user.email, request);
+        await sendAccountEmail({ to: user.email, subject: text.resetSubject, text: text.resetText(url) });
+      });
     },
   },
   plugins: [
     // Likewise `magicLink: { enabled: true }` at the top level did nothing:
     // magic link is a plugin, and the client needs magicLinkClient() to match.
     magicLink({
-      sendMagicLink: async ({ email, url }) => {
+      sendMagicLink: async ({ email, url }, context) => {
         // The link's callbackURL was relative, so the browser was redirected
         // to the API's own root after verifying. See withAbsoluteCallbacks.
         const signInUrl = withAbsoluteCallbacks(url, appOrigin);
@@ -199,13 +198,10 @@ export const auth = betterAuth({
         // Dispatched rather than awaited for the same reason as the reset
         // mail: the sign-in answer does not depend on the send, which is
         // bounded at 10 s and logged if it fails.
-        runBackground("magic-link email", () =>
-          sendAccountEmail({
-            to: email,
-            subject: "Your iCTRL sign-in link",
-            text: `Open this link to sign in:\n\n${signInUrl}\n\nThe link can be used once and expires shortly.`,
-          }),
-        );
+        runBackground("magic-link email", async () => {
+          const text = await accountMessages(email, context?.request);
+          await sendAccountEmail({ to: email, subject: text.magicLinkSubject, text: text.magicLinkText(signInUrl) });
+        });
       },
     }),
     organization({
@@ -226,6 +222,12 @@ export const auth = betterAuth({
   ],
   trustedOrigins: authTrustedOrigins(),
 });
+
+/** The account's saved language; without one, the language of the page that asked. */
+async function accountMessages(email: string, request: Request | undefined) {
+  const language = (await accountLanguage(email)) ?? asLanguage(request?.headers.get("accept-language"));
+  return messages[language ?? "en"];
+}
 
 export type Session = typeof auth.$Infer.Session.session;
 export type User = typeof auth.$Infer.Session.user;

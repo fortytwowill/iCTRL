@@ -3,7 +3,9 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { invitation, member, user } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
+import { accountLanguages } from "../lib/account-language.js";
 import { sendEmail } from "../lib/email.js";
+import { messages } from "../lib/messages.js";
 import { takeInvitationSlot } from "../lib/rate-limit.js";
 import { toRouteParam } from "../lib/request-values.js";
 import { requireOrgAdmin } from "../lib/org-role-guards.js";
@@ -228,17 +230,15 @@ router.post("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReque
     const url = acceptUrl(created.id, mode);
 
     try {
+      // The invitee's saved language if they have an account, else the inviter's.
+      const inviterEmail = req.user!.email;
+      const languages = await accountLanguages([normalizedEmail, inviterEmail]);
+      const text = messages[languages.get(normalizedEmail) ?? languages.get(inviterEmail.toLowerCase()) ?? "en"];
       await sendEmail(
         {
           to: created.email,
-          subject: "You have been invited to iCTRL",
-          text: [
-            "You have been invited to join an organization on iCTRL.",
-            "",
-            `Accept the invitation: ${url}`,
-            "",
-            `This invitation expires in ${INVITATION_TTL_DAYS} days.`,
-          ].join("\n"),
+          subject: text.invitationSubject,
+          text: text.invitationText(url, INVITATION_TTL_DAYS),
         },
         req.organizationId!,
       );
