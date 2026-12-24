@@ -147,6 +147,49 @@ describe("creating the first organisation after sign-in", () => {
     expect(screen.getByLabelText(/Organization slug/)).toHaveValue("a".repeat(47));
   });
 
+  it.each(["Склад Москва", "倉庫東京", "مخزن"])("generates a usable slug for a name like %s", async (typed) => {
+    renderAt("/create-organization");
+
+    const name = await screen.findByLabelText(/Organization name/);
+    const slug = screen.getByLabelText<HTMLInputElement>(/Organization slug/);
+    fireEvent.change(name, { target: { value: typed.slice(0, 2) } });
+    const first = slug.value;
+    expect(first).toMatch(/^org-[a-z0-9]{8}$/);
+    // The same one while typing goes on, and none for an empty name.
+    fireEvent.change(name, { target: { value: typed } });
+    expect(slug.value).toBe(first);
+    fireEvent.change(name, { target: { value: " " } });
+    expect(slug.value).toBe("");
+    fireEvent.change(name, { target: { value: typed } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
+    await waitFor(() => expect(createOrganization).toHaveBeenCalledWith({ name: typed, slug: first }));
+  });
+
+  // The API's own rule, ORGANIZATION_SLUG_PATTERN in server/routes/auth.ts.
+  it.each([
+    ["a--b", true],
+    ["a".repeat(64), true],
+    ["a".repeat(65), false],
+    ["-a", false],
+    ["a-", false],
+  ])("judges the slug %s as the API does", async (typed, valid) => {
+    renderAt("/create-organization");
+
+    fireEvent.change(await screen.findByLabelText(/Organization name/), { target: { value: "Acme" } });
+    const slug = screen.getByLabelText(/Organization slug/);
+    expect(slug).toHaveAttribute("maxlength", "64");
+    fireEvent.change(slug, { target: { value: typed } });
+    fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
+
+    if (valid) {
+      await waitFor(() => expect(createOrganization).toHaveBeenCalledWith({ name: "Acme", slug: typed }));
+    } else {
+      expect(await screen.findByText(/Use lowercase letters, numbers and hyphens/)).toBeInTheDocument();
+      expect(createOrganization).not.toHaveBeenCalled();
+    }
+  });
+
   it("does not overwrite a slug the user edited manually", async () => {
     renderAt("/create-organization");
 
