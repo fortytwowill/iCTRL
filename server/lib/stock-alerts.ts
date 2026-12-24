@@ -7,7 +7,7 @@ import { readSettingObject } from "./org-settings.js";
 import type { Language } from "./messages.js";
 import { takeStockAlertSlot } from "./rate-limit.js";
 import { stringList } from "./recipients.js";
-import { readSmsConfig, sendSms, smsReady } from "./sms.js";
+import { openSmsConfig, readSmsConfig, sendSms, smsReady } from "./sms.js";
 import {
   ALERT_SETTINGS_KEY,
   alertLines,
@@ -72,7 +72,13 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
   }
   if (smsLines.length > 0 && smsReady(sms)) {
     const body = smsBody(smsLines);
-    for (const to of admit("SMS", sms.alertRecipients)) sends.push(sendSms(sms, to, body));
+    try {
+      const opened = openSmsConfig(organizationId, sms);
+      for (const to of admit("SMS", sms.alertRecipients)) sends.push(sendSms(opened, to, body));
+    } catch (error) {
+      // An unreadable token stops the texts only; the emails above still go out.
+      logError("stock alert SMS not sent", error, organizationId);
+    }
   }
 
   if (dropped > 0) {

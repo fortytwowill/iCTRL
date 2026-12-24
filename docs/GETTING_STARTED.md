@@ -36,6 +36,8 @@ This secret signs sessions. Treat it like a password, never commit it, and use a
 
 - `SMTP_URL` — remove the `#` in front of it to use a mail catcher on `localhost:1025`. Without a mail transport, nobody can confirm a new account.
 
+To save a Resend, Twilio or AI key in the app, also set `SETTINGS_ENCRYPTION_KEY`, generated the same way.
+
 ## Create the schema
 
 ```bash

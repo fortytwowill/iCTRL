@@ -1,5 +1,6 @@
 import { readSettingObject } from "./org-settings.js";
 import { stringList } from "./recipients.js";
+import { openSecret, secretScope } from "./secret-box.js";
 
 export const SMS_SETTINGS_KEY = "sms";
 
@@ -10,6 +11,7 @@ export const PHONE_PATTERN = /^\+[1-9]\d{6,14}$/;
 export interface SmsConfig {
   enabled: boolean;
   accountSid: string;
+  /** Sealed as stored; `openSmsConfig` makes it usable. */
   authToken: string;
   fromNumber: string;
   /** Every number receives every alert text. */
@@ -32,6 +34,11 @@ export function smsConfigFrom(raw: Record<string, unknown>): SmsConfig {
 
 export async function readSmsConfig(organizationId: string): Promise<SmsConfig> {
   return smsConfigFrom(await readSettingObject(organizationId, SMS_SETTINGS_KEY));
+}
+
+/** The config with its token readable, for the moment of sending only. */
+export function openSmsConfig(organizationId: string, c: SmsConfig): SmsConfig {
+  return { ...c, authToken: openSecret(c.authToken, secretScope(organizationId, SMS_SETTINGS_KEY)) };
 }
 
 export function smsReady(c: SmsConfig): boolean {

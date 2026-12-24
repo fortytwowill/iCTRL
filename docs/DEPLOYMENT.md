@@ -26,7 +26,7 @@ Kiri is still in beta. The `Dockerfile` and `compose.yaml` are standard files, s
 
 Images are pinned by digest in `compose.yaml` and `Dockerfile`, so a rebuild uses the same content every time. Dependabot proposes the updates.
 
-Compose forwards the documented application variables from `.env` into `app`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `APP_URL`, `SMTP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `TWILIO_API_BASE_URL`, `AI_ALLOW_PRIVATE_ENDPOINTS`, `SENTRY_ALLOW_PRIVATE_HOSTS`, `TRUST_PROXY`, `OTEL_EXPORTER_OTLP_ENDPOINT` and `PORT` (`APP_PORT`). While `SMTP_URL` is unset, mail goes to the bundled catcher at `mailpit:1025`. Do not set it to `localhost`: inside the container that is the container itself. Set `SMTP_URL` to a real server or remove its mailpit default and set `RESEND_API_KEY` before dropping the `mailpit` service.
+Compose forwards the documented application variables from `.env` into `app`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `SETTINGS_ENCRYPTION_KEY`, `APP_URL`, `SMTP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `TWILIO_API_BASE_URL`, `AI_ALLOW_PRIVATE_ENDPOINTS`, `SENTRY_ALLOW_PRIVATE_HOSTS`, `TRUST_PROXY`, `OTEL_EXPORTER_OTLP_ENDPOINT` and `PORT` (`APP_PORT`). While `SMTP_URL` is unset, mail goes to the bundled catcher at `mailpit:1025`. Do not set it to `localhost`: inside the container that is the container itself. Set `SMTP_URL` to a real server or remove its mailpit default and set `RESEND_API_KEY` before dropping the `mailpit` service.
 
 `POSTGRES_USER` and `POSTGRES_PASSWORD` have no defaults — compose fails fast if they are unset, by design.
 
@@ -58,6 +58,7 @@ In production the server serves `dist/` itself, so no separate web server is req
 See [reference/environment-variables.md](reference/environment-variables.md). Before going live:
 
 - `BETTER_AUTH_SECRET` — a fresh, unique value of at least 32 characters. This signs sessions; a shared or leaked secret lets anyone forge one.
+- `SETTINGS_ENCRYPTION_KEY` — encrypts the provider keys organisations save. Keep a copy apart from the database backups. See [Saved provider keys](#saved-provider-keys).
 - `BETTER_AUTH_URL` — the public origin, over HTTPS.
 - `BETTER_AUTH_TRUSTED_ORIGINS` — every other origin that calls the API. The value of `BETTER_AUTH_URL` is always trusted and does not need repeating.
 - `TRUST_PROXY` — required when a reverse proxy sits in front of the API, and only then. Without it every visitor has the proxy's address and shares one rate limit for sign-in, sign-up and password reset. Set it to the number of proxy hops (usually `1`) or to the proxy's IP/CIDR, so Express derives the client address from `X-Forwarded-For` correctly. It defaults to `false`: without a trusted proxy the socket address is the only safe client address. Avoid `true`: it trusts every hop and is safe only if the proxy overwrites the header instead of appending to it.
@@ -66,6 +67,16 @@ See [reference/environment-variables.md](reference/environment-variables.md). Be
 - `APP_URL` or `BETTER_AUTH_URL` — invitation links are built from a configured origin; production refuses to send invitation mail when both are absent.
 
 Keep secrets out of the repository. `.env` is gitignored; supply it through your orchestrator's secret mechanism rather than baking it into an image.
+
+## Saved provider keys
+
+The Resend, Twilio and AI keys that organisations save are encrypted with `SETTINGS_ENCRYPTION_KEY`. On a deployment that already has saved keys:
+
+1. Take a database backup.
+2. Set `SETTINGS_ENCRYPTION_KEY` and restart the app. Keys saved earlier keep working.
+3. Encrypt them once with `bun run db:seal-settings` (`kiri compose exec app bun run db:seal-settings`). It prints counts only and is safe to run again.
+
+Backups made before step 3 still hold the keys in readable form. Replace the keys at the providers if such a backup may have left your control. An older release cannot read encrypted keys, so after going back to one, enter them again.
 
 ## Migrations
 

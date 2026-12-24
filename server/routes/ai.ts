@@ -11,6 +11,7 @@ import { takeChatSlot } from "../lib/rate-limit.js";
 import {
   AI_INSECURE_ENDPOINT,
   AI_PRIVATE_ENDPOINT,
+  AI_SETTINGS_KEY,
   AiProviderError,
   InsecureEndpointError,
   aiConfigReady,
@@ -25,6 +26,7 @@ import { PROJECT_ENTRY_TYPES } from "../lib/entry-types.js";
 import { stockStatus, type StockStatus } from "../lib/stock-rules.js";
 import { resolveSnapshotTimeZone, snapshotTimestamp } from "../lib/snapshot-time.js";
 import { logError } from "../lib/error-reporting.js";
+import { SecretUnreadableError, openSecret, secretScope } from "../lib/secret-box.js";
 
 const router = Router();
 
@@ -310,6 +312,15 @@ router.post("/chat", requireAuth, requireOrg, async (req: AuthRequest, res: Resp
       return;
     }
 
+    let apiKey: string;
+    try {
+      apiKey = openSecret(config.apiKey, secretScope(organizationId, AI_SETTINGS_KEY));
+    } catch (error) {
+      logProviderError(error);
+      res.status(409).json({ error: error instanceof SecretUnreadableError ? error.message : "Failed to answer" });
+      return;
+    }
+
     // Before the snapshot and the provider call, which are what a limit protects.
     const slot = takeChatSlot(req.userId!, organizationId);
     if ("refusal" in slot) {
@@ -317,7 +328,7 @@ router.post("/chat", requireAuth, requireOrg, async (req: AuthRequest, res: Resp
       return;
     }
     try {
-      await answerChat(res, config, organizationId, timeZone, messages);
+      await answerChat(res, { ...config, apiKey }, organizationId, timeZone, messages);
     } finally {
       // Held until the work ends, not until the browser leaves: the snapshot keeps running.
       slot.release();

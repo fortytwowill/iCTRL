@@ -125,6 +125,27 @@ describe("sendEmail", () => {
     expect(JSON.parse(init.body as string).from).toBe("Depot <d@x.test>");
   });
 
+  it("opens a sealed Resend key to send, and fails instead of falling back when it cannot", async () => {
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
+    const { sealSecret, secretScope } = await import("./secret-box.js");
+    storedConfig.mockReturnValue(
+      JSON.stringify({ resendApiKey: sealSecret("re_sealed", secretScope("org-1", "email")) }),
+    );
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { sendEmail } = await import("./email.js");
+
+    await sendEmail(MESSAGE, "org-1");
+    expect(fetchMock.mock.calls[0][1].headers).toMatchObject({ Authorization: "Bearer re_sealed" });
+
+    vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 8).toString("base64"));
+    await expect(sendEmail(MESSAGE, "org-1")).rejects.toThrow("cannot be read");
+    vi.unstubAllEnvs();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
   it("does not leak the provider key or response body in its error", async () => {
     storedConfig.mockReturnValue(JSON.stringify({ resendApiKey: "re_secret_value" }));
     vi.stubGlobal(

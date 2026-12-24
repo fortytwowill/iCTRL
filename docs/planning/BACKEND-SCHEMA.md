@@ -171,7 +171,7 @@ Write both type columns with `ledgerEntry()` from `server/lib/entry-types.ts`.
 
 ### Settings and reports
 
-`settings` has `id`, `key` (required) and `value` (JSON text). A key is unique in an organization.
+`settings` has `id`, `key` (required) and `value` (JSON text). A key is unique in an organization. The Resend key, Twilio token and AI key inside `value` are encrypted (`server/lib/secret-box.ts`); rows saved before that hold plain text until `bun run db:seal-settings` runs.
 
 | Key | Holds | Who can read it |
 | --- | --- | --- |

@@ -10,6 +10,12 @@ Every variable iCTRL reads. `.env.example` is the authoritative template; copy i
 | `BETTER_AUTH_SECRET` | Signs sessions. Generate with `openssl rand -base64 32`; production refuses to start under 32 characters. Unique per environment. Leaking it allows session forgery, so rotate it if it is ever exposed. |
 | `BETTER_AUTH_URL` | The application's own public origin, e.g. `http://localhost:3101` in development. Always a trusted origin. |
 
+## Saved provider keys
+
+| Variable | Purpose |
+| ---------- | --------- |
+| `SETTINGS_ENCRYPTION_KEY` | Encrypts the Resend, Twilio and AI keys that organisations save under Configurations (AES-256-GCM, `server/lib/secret-box.ts`). Generate with `openssl rand -base64 32`, different from `BETTER_AUTH_SECRET`. The server starts without it, but saving a key is refused; a malformed value stops the server. If it is lost or replaced, the saved keys cannot be read and have to be entered again. |
+
 ## Email
 
 One of these is required, or password reset and magic-link sign-in will fail.

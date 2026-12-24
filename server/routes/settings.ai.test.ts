@@ -157,7 +157,13 @@ describe("the AI assistant settings", () => {
 
   describe("when a key is stored for one provider", () => {
     const STORED = { ...COMPLETE, endpoint: "https://one.example.test/v1" };
-    beforeEach(() => store(STORED));
+    beforeEach(() => {
+      vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
+      store(STORED);
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
 
     it.each([
       ["another host", "https://two.example.test/v1"],

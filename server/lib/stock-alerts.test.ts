@@ -28,6 +28,7 @@ vi.mock("./sms.js", async (importActual) => ({
   sendSms: (config: unknown, to: string, body: string) => sendSms(config, to, body),
 }));
 
+import { sealSecret, secretScope } from "./secret-box.js";
 import { deliverStockAlerts } from "./stock-alerts.js";
 
 const SMS = {
@@ -106,6 +107,27 @@ describe("deliverStockAlerts", () => {
     expect(sent.get("a@example.test")).toContain("Rupture de stock : ");
     expect(sent.get("b@example.test")).toContain("Agotado: ");
     expect(sendSms.mock.calls[0][2]).toContain("Out of stock: ");
+  });
+
+  it("opens a sealed Twilio token to send, and still sends email when it cannot", async () => {
+    vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
+    settings.sms = { ...SMS, authToken: sealSecret("tw-sealed", secretScope("org-1", "sms")) };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await deliverStockAlerts("org-1", CHECKOUT);
+      expect(sendSms.mock.calls[0][0]).toMatchObject({ authToken: "tw-sealed" });
+
+      vi.stubEnv("SETTINGS_ENCRYPTION_KEY", "");
+      sendSms.mockClear();
+      sendEmail.mockClear();
+      await deliverStockAlerts("org-1", CHECKOUT);
+      expect(sendSms).not.toHaveBeenCalled();
+      expect(sendEmail).toHaveBeenCalledTimes(2);
+      expect(log).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      log.mockRestore();
+    }
   });
 
   it("keeps sending to the other recipients when one fails", async () => {

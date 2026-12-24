@@ -4,6 +4,7 @@ import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import type * as AiProvider from "../lib/ai-provider.js";
+import { sealSecret, secretScope } from "../lib/secret-box.js";
 
 /** What the model is given: bounded, and marked as data rather than instructions. */
 
@@ -20,13 +21,16 @@ const item = {
 };
 let data: Record<string, unknown>;
 let prompt = "";
+let apiKey = "k";
+let sentKey = "";
 
 vi.mock("../db/index.js", () => ({ db: { transaction: async () => data } }));
 vi.mock("../lib/abc-thresholds.js", () => ({ readAbcThresholds: async () => ({ A: 20, B: 30, C: 40 }) }));
 vi.mock("../lib/ai-provider.js", async (importOriginal) => ({
   ...(await importOriginal<typeof AiProvider>()),
-  readAiConfig: async () => ({ enabled: true, endpoint: "https://provider.test", model: "m", apiKey: "k" }),
-  streamChatCompletion: async function* (_config: unknown, messages: { role: string; content: string }[]) {
+  readAiConfig: async () => ({ enabled: true, endpoint: "https://provider.test", model: "m", apiKey }),
+  streamChatCompletion: async function* (config: { apiKey: string }, messages: { role: string; content: string }[]) {
+    sentKey = config.apiKey;
     prompt = messages[0].content;
     yield "answer";
   },
@@ -76,6 +80,28 @@ describe("the assistant's inventory snapshot", () => {
     if (!match) throw new Error("the snapshot is not delimited");
     return { marker: match[1], body: match[2], instructions: text.slice(0, match.index) };
   }
+
+  it("opens a sealed key for the provider, and explains when it cannot", async () => {
+    vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
+    try {
+      apiKey = sealSecret("ai-sealed", secretScope("o1", "ai_assistant"));
+      await ask();
+      expect(sentKey).toBe("ai-sealed");
+
+      vi.stubEnv("SETTINGS_ENCRYPTION_KEY", "");
+      const { port } = server.address() as AddressInfo;
+      const response = await fetch(`http://127.0.0.1:${port}/api/ai/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: [{ role: "user", content: "stock?" }] }),
+      });
+      expect(response.status).toBe(409);
+      expect((await response.json()).error).toContain("Enter it again");
+    } finally {
+      vi.unstubAllEnvs();
+      apiKey = "k";
+    }
+  });
 
   it("puts everything members typed between two markers and tells the model it is data", async () => {
     const { body, instructions } = marked(await ask());

@@ -30,6 +30,7 @@ import {
 } from "../lib/ai-provider.js";
 import { ALERT_KINDS, ALERT_SETTINGS_KEY, alertRulesFrom, type AlertKind } from "../lib/stock-rules.js";
 import { sendRouteError } from "../lib/route-errors.js";
+import { sealSecret, secretScope } from "../lib/secret-box.js";
 import { SENTRY_SETTINGS_KEY, rememberSentryDsn, sentryDsnFrom, sentryHostProblem } from "../lib/error-reporting.js";
 import { SENTRY_DSN_RULE, isUsableSentryDsn } from "../lib/error-reporting-rules.js";
 
@@ -328,7 +329,7 @@ router.put(
       // An omitted key keeps the stored one; an explicit empty string clears it.
       if (typeof req.body?.resendApiKey === "string") {
         const key = req.body.resendApiKey.trim();
-        if (key) next.resendApiKey = key;
+        if (key) next.resendApiKey = sealSecret(key, secretScope(req.organizationId!, EMAIL_KEY));
         else delete next.resendApiKey;
       }
       if (typeof req.body?.from === "string") {
@@ -448,7 +449,7 @@ router.put(
           res.status(400).json({ error: "Auth Token is too long" });
           return;
         }
-        next.authToken = authToken;
+        next.authToken = sealSecret(authToken, secretScope(org, SMS_SETTINGS_KEY));
       }
       const recipients = body.alertRecipients;
       if (recipients !== undefined) {
@@ -630,7 +631,7 @@ router.put(
           res.status(400).json({ error: "API key is too long" });
           return;
         }
-        next.apiKey = apiKey;
+        next.apiKey = sealSecret(apiKey, secretScope(org, AI_SETTINGS_KEY));
       } else if (endpoint === "") {
         // The key belongs to the provider it was entered for.
         next.apiKey = "";

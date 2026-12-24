@@ -25,11 +25,13 @@ import invitationsRouter from "./routes/invitations.js";
 import bugReportsRouter from "./routes/bug-reports.js";
 import aiRouter from "./routes/ai.js";
 import { handleUncaughtError } from "./lib/error-handler.js";
+import { assertEncryptionKeyUsable } from "./lib/secret-box.js";
 
 const app = express();
 const PORT = process.env.PORT || 3101;
 
 app.set("trust proxy", trustProxySetting());
+assertEncryptionKeyUsable();
 
 // Tracing first, so the http instrumentation wraps the listen call below.
 startTracing();
