@@ -53,6 +53,7 @@ function LocationForm({ location, onClose }: { location?: Location; onClose: () 
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={t("locations.namePlaceholder")}
+          maxLength={200}
           required
         />
         <TextInput
@@ -60,6 +61,7 @@ function LocationForm({ location, onClose }: { location?: Location; onClose: () 
           value={address}
           onChange={(e) => setAddress(e.target.value)}
           placeholder={t("locations.addressPlaceholder")}
+          maxLength={2000}
         />
         <Switch
           label={t("locations.active")}

@@ -168,6 +168,19 @@ describe("the organisation creator's membership", () => {
     },
   );
 
+  it.each(["MASTER_ADMIN", "master_admin ", "Master-Admin"])(
+    "keeps the creator's own authority when stored as %j",
+    async (storedRole) => {
+      selectQueue.push([{ role: storedRole }]);
+      selectQueue.push([{ id: "member-2", user_id: "other-user", role: "admin" }]);
+
+      const response = await fetch(`http://127.0.0.1:${port}/api/users/other-user`, { method: "DELETE" });
+
+      expect(response.status).toBe(200);
+      expect(writes).toEqual(["transaction"]);
+    },
+  );
+
   it("is refused even when the caller is themselves a master_admin", async () => {
     // Two master_admin memberships are reachable through better-auth's own
     // organisation creation, so the guard must not be a caller-role comparison.

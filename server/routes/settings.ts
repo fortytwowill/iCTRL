@@ -8,6 +8,7 @@ import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middlewar
 import { cached, invalidateCache } from "../lib/cache.js";
 import { requireOrgAdmin, requireOrgMasterAdmin } from "../lib/org-role-guards.js";
 import { ABC_THRESHOLDS_KEY, abcThresholdsSchema, readAbcThresholds } from "../lib/abc-thresholds.js";
+import { alertEmailRecipients } from "../lib/alert-recipients.js";
 import { isEmailConfigured } from "../lib/email.js";
 import { asRecord, readSettingObject } from "../lib/org-settings.js";
 import { parseRecipients, stringList } from "../lib/recipients.js";
@@ -25,10 +26,12 @@ import {
   aiConfigReady,
   aiEndpointProblem,
   readAiConfig,
+  sameEndpointOrigin,
   type AiConfig,
 } from "../lib/ai-provider.js";
 import { ALERT_KINDS, ALERT_SETTINGS_KEY, alertRulesFrom, type AlertKind } from "../lib/stock-rules.js";
 import { sendRouteError } from "../lib/route-errors.js";
+import { sealSecret, secretScope } from "../lib/secret-box.js";
 import { SENTRY_SETTINGS_KEY, rememberSentryDsn, sentryDsnFrom, sentryHostProblem } from "../lib/error-reporting.js";
 import { SENTRY_DSN_RULE, isUsableSentryDsn } from "../lib/error-reporting-rules.js";
 
@@ -327,7 +330,7 @@ router.put(
       // An omitted key keeps the stored one; an explicit empty string clears it.
       if (typeof req.body?.resendApiKey === "string") {
         const key = req.body.resendApiKey.trim();
-        if (key) next.resendApiKey = key;
+        if (key) next.resendApiKey = sealSecret(key, secretScope(req.organizationId!, EMAIL_KEY));
         else delete next.resendApiKey;
       }
       if (typeof req.body?.from === "string") {
@@ -447,7 +450,7 @@ router.put(
           res.status(400).json({ error: "Auth Token is too long" });
           return;
         }
-        next.authToken = authToken;
+        next.authToken = sealSecret(authToken, secretScope(org, SMS_SETTINGS_KEY));
       }
       const recipients = body.alertRecipients;
       if (recipients !== undefined) {
@@ -502,7 +505,7 @@ function isAlertKind(key: string): key is AlertKind {
  */
 async function channelReadiness(org: string) {
   const [email, sms] = await Promise.all([readEmail(org), readSmsConfig(org)]);
-  const emailWanted = email.enabled === true && (email.alertRecipients?.length ?? 0) > 0;
+  const emailWanted = (await alertEmailRecipients(org, email)).length > 0;
   return {
     emailReady: emailWanted && (await isEmailConfigured(org)),
     smsReady: smsReady(sms),
@@ -596,7 +599,8 @@ router.put(
     try {
       const org = req.organizationId!;
       const body = asRecord(req.body);
-      const next = await readAiConfig(org);
+      const current = await readAiConfig(org);
+      const next = { ...current };
 
       if (body.enabled !== undefined) {
         if (typeof body.enabled !== "boolean") {
@@ -628,7 +632,13 @@ router.put(
           res.status(400).json({ error: "API key is too long" });
           return;
         }
-        next.apiKey = apiKey;
+        next.apiKey = sealSecret(apiKey, secretScope(org, AI_SETTINGS_KEY));
+      } else if (endpoint === "") {
+        // The key belongs to the provider it was entered for.
+        next.apiKey = "";
+      } else if (endpoint !== undefined && next.apiKey && !sameEndpointOrigin(current.endpoint, next.endpoint)) {
+        res.status(400).json({ error: "Enter the API key again to use it with a different endpoint" });
+        return;
       }
       if (next.enabled && !(next.endpoint && next.model && next.apiKey)) {
         res.status(400).json({

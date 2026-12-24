@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -7,12 +8,19 @@ import { magicLink } from "better-auth/plugins/magic-link";
 import { db } from "../../db/index.js";
 import { accountLanguage } from "../../lib/account-language.js";
 import { sendAccountEmail } from "../../lib/email.js";
-import { asLanguage, messages } from "../../lib/messages.js";
+import { asLanguage, messages, type Messages } from "../../lib/messages.js";
+import { takeAccountMailSlot } from "../../lib/rate-limit.js";
 import { runBackground } from "../../lib/background.js";
 import { resolveInitialOrganizationId } from "../../lib/initial-organization.js";
 import { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from "../../lib/password-policy.js";
 import { resolveAppOrigin, resolveCorsOrigins } from "../../lib/trusted-origins.js";
 export { resolveAppOrigin };
+import {
+  REGISTRANT_COOKIE,
+  REGISTRANT_COOKIE_MAX_AGE,
+  provesRegistrant,
+  registrantProof,
+} from "./registrant-proof.js";
 import { ADMIN_PLUGIN_ADMIN_ROLES, ADMIN_PLUGIN_ROLES } from "./access-control.js";
 
 const serverUrl = process.env.BETTER_AUTH_URL || `http://localhost:${process.env.PORT || 3101}`;
@@ -110,6 +118,64 @@ export const passwordPolicyHook = createAuthMiddleware(async (ctx) => {
   }
 });
 
+/**
+ * Goes with registrant-proof.ts. Marks the browser after a sign-up, and after a sign-in
+ * whose password was right but whose address is unconfirmed. When confirming dropped the
+ * password, sends the owner to choose one instead of straight into the application.
+ */
+const registrantHook = createAuthMiddleware(async (ctx) => {
+  const { internalAdapter, returned, newSession } = ctx.context;
+
+  if (ctx.path === "/verify-email") {
+    if (!newSession) return;
+    const userId = newSession.user.id;
+    const accounts = await internalAdapter.findAccounts(userId);
+    if (accounts.some((account) => account.providerId === "credential")) return;
+
+    const token = randomBytes(24).toString("base64url");
+    await internalAdapter.createVerificationValue({
+      identifier: `reset-password:${token}`,
+      value: userId,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    });
+    const target = new URL("/login", appOrigin);
+    target.searchParams.set("token", token);
+    target.searchParams.set("confirmed", "1");
+    const next = new URL(String(ctx.query?.callbackURL ?? "/"), appOrigin);
+    if (next.origin === target.origin && next.pathname !== "/") {
+      target.searchParams.set("next", next.pathname + next.search);
+    }
+    throw ctx.redirect(target.toString());
+  }
+
+  let userId: string | undefined;
+  if (ctx.path === "/sign-up/email") {
+    userId = (returned as { user?: { id?: string } } | undefined)?.user?.id;
+  } else if (
+    ctx.path === "/sign-in/email" &&
+    returned instanceof APIError &&
+    returned.body?.code === "EMAIL_NOT_VERIFIED"
+  ) {
+    userId = (await internalAdapter.findUserByEmail(String(ctx.body?.email).toLowerCase()))?.user.id;
+  }
+  if (!userId) return;
+  ctx.setCookie(REGISTRANT_COOKIE, registrantProof(ctx.context.secret, userId), {
+    httpOnly: true,
+    // Lax, because the link is opened from a mail client.
+    sameSite: "lax",
+    secure: serverUrl.startsWith("https:"),
+    path: "/api/auth",
+    maxAge: REGISTRANT_COOKIE_MAX_AGE,
+  });
+});
+
+/** Deletes the password and sessions of an account whose address is about to be confirmed by somebody else. */
+async function dropUnprovenAccess(userId: string): Promise<void> {
+  const { internalAdapter } = await auth.$context;
+  for (const account of await internalAdapter.findAccounts(userId)) await internalAdapter.deleteAccount(account.id);
+  await internalAdapter.deleteUserSessions(userId);
+}
+
 // The visual audit bootstraps dozens of disposable accounts from one loopback
 // IP; rate limiting would reject its own fixtures rather than test the UI.
 const visualAudit = process.env.VISUAL_AUDIT === "1";
@@ -141,6 +207,7 @@ export const auth = betterAuth({
   // it at all. This hook is the one place every write path shares.
   hooks: {
     before: passwordPolicyHook,
+    after: registrantHook,
   },
   // Better Auth enables this only in production by default; password
   // guessing and password-reset mail flooding are not development-only
@@ -183,10 +250,7 @@ export const auth = betterAuth({
       // (by design — it must not leak which addresses exist), so the send is
       // dispatched in the background instead of adding up to its 10 s bound
       // to the response.
-      runBackground("reset-password email", async () => {
-        const text = await accountMessages(user.email, request);
-        await sendAccountEmail({ to: user.email, subject: text.resetSubject, text: text.resetText(url) });
-      });
+      mailAccount("reset", user.email, request, (text) => ({ subject: text.resetSubject, text: text.resetText(url) }));
     },
   },
   emailVerification: {
@@ -194,13 +258,17 @@ export const auth = betterAuth({
     // Accounts that predate the requirement, and expired links, get a new one.
     sendOnSignIn: true,
     autoSignInAfterVerification: true,
+    // Runs after the link was checked and before the address counts as confirmed.
+    beforeEmailVerification: async (user, request) => {
+      if (!provesRegistrant(secret, user.id, request?.headers.get("cookie"))) await dropUnprovenAccess(user.id);
+    },
     sendVerificationEmail: async ({ user, url }, request) => {
       const verifyUrl = withAbsoluteCallbacks(url, appOrigin);
       // Dispatched like the reset and magic-link mail above.
-      runBackground("verification email", async () => {
-        const text = await accountMessages(user.email, request);
-        await sendAccountEmail({ to: user.email, subject: text.verifySubject, text: text.verifyText(verifyUrl) });
-      });
+      mailAccount("verification", user.email, request, (text) => ({
+        subject: text.verifySubject,
+        text: text.verifyText(verifyUrl),
+      }));
     },
   },
   plugins: [
@@ -215,10 +283,10 @@ export const auth = betterAuth({
         // Dispatched rather than awaited for the same reason as the reset
         // mail: the sign-in answer does not depend on the send, which is
         // bounded at 10 s and logged if it fails.
-        runBackground("magic-link email", async () => {
-          const text = await accountMessages(email, context?.request);
-          await sendAccountEmail({ to: email, subject: text.magicLinkSubject, text: text.magicLinkText(signInUrl) });
-        });
+        mailAccount("magic-link", email, context?.request, (text) => ({
+          subject: text.magicLinkSubject,
+          text: text.magicLinkText(signInUrl),
+        }));
       },
     }),
     organization({
@@ -239,6 +307,23 @@ export const auth = betterAuth({
   ],
   trustedOrigins: authTrustedOrigins(),
 });
+
+/**
+ * Sends one account message in the background. Over the address's limit it is dropped and
+ * logged, never reported to the caller: the answer must not depend on the address.
+ */
+function mailAccount(
+  kind: Parameters<typeof takeAccountMailSlot>[0],
+  to: string,
+  request: Request | undefined,
+  write: (text: Messages) => { subject: string; text: string },
+): void {
+  runBackground(`${kind} email`, async () => {
+    const slot = takeAccountMailSlot(kind, to);
+    if ("refusal" in slot) throw new Error(slot.refusal);
+    await sendAccountEmail({ to, ...write(await accountMessages(to, request)) });
+  });
+}
 
 /** The account's saved language; without one, the language of the page that asked. */
 async function accountMessages(email: string, request: Request | undefined) {

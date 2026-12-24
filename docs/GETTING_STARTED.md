@@ -23,7 +23,7 @@ bun install
 cp .env.example .env
 ```
 
-Then edit `.env`. Every variable is documented in [reference/environment-variables.md](reference/environment-variables.md). The two you must set:
+Then edit `.env`. Every variable is documented in [reference/environment-variables.md](reference/environment-variables.md). The three you must set:
 
 - `DATABASE_URL` — your PostgreSQL connection string. Replace the `CHANGE_ME` password.
 - `BETTER_AUTH_SECRET` — required; generate your own:
@@ -33,6 +33,10 @@ openssl rand -base64 32
 ```
 
 This secret signs sessions. Treat it like a password, never commit it, and use a different one per environment.
+
+- `SMTP_URL` — remove the `#` in front of it to use a mail catcher on `localhost:1025`. Without a mail transport, nobody can confirm a new account.
+
+To save a Resend, Twilio or AI key in the app, also set `SETTINGS_ENCRYPTION_KEY`, generated the same way.
 
 ## Create the schema
 

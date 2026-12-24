@@ -11,11 +11,22 @@ import path from "path";
 const WEB_PORT = Number(process.env.VITE_WEB_PORT ?? 8080);
 const API_PROXY_TARGET = process.env.VITE_API_PROXY_TARGET ?? "http://localhost:3101";
 
+/**
+ * This machine only by default. To test from a phone or another computer, set
+ * VITE_HOST (for example 0.0.0.0) and, when it is opened by name, list that name
+ * in VITE_ALLOWED_HOSTS. Vite always allows localhost and IP addresses.
+ */
+const WEB_HOST = process.env.VITE_HOST || "localhost";
+const ALLOWED_HOSTS = (process.env.VITE_ALLOWED_HOSTS ?? "")
+  .split(",")
+  .map((host) => host.trim())
+  .filter(Boolean);
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   server: {
-    host: "::",
-    allowedHosts: ["localhost", "192.168.1.69", "192.168.1.77", "100.96.105.10"],
+    host: WEB_HOST,
+    allowedHosts: ALLOWED_HOSTS,
     port: WEB_PORT,
     hmr: {
       overlay: false,

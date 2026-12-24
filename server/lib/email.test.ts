@@ -125,6 +125,46 @@ describe("sendEmail", () => {
     expect(JSON.parse(init.body as string).from).toBe("Depot <d@x.test>");
   });
 
+  it("opens a sealed Resend key to send, and fails instead of falling back when it cannot", async () => {
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
+    const { sealSecret, secretScope } = await import("./secret-box.js");
+    storedConfig.mockReturnValue(
+      JSON.stringify({ resendApiKey: sealSecret("re_sealed", secretScope("org-1", "email")) }),
+    );
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { sendEmail } = await import("./email.js");
+
+    await sendEmail(MESSAGE, "org-1");
+    expect(fetchMock.mock.calls[0][1].headers).toMatchObject({ Authorization: "Bearer re_sealed" });
+
+    vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 8).toString("base64"));
+    await expect(sendEmail(MESSAGE, "org-1")).rejects.toThrow("cannot be read");
+    vi.unstubAllEnvs();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("counts organization mail against the deployment's daily limit, but not account mail or an own key", async () => {
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    vi.stubEnv("ORGANIZATION_MAIL_DAILY_LIMIT", "1");
+    vi.stubGlobal("fetch", async () => new Response("{}"));
+    const { sendAccountEmail, sendEmail } = await import("./email.js");
+    try {
+      await sendEmail(MESSAGE, "org-1");
+      await expect(sendEmail(MESSAGE, "org-2")).rejects.toThrow("too many recent messages for organizations");
+      expect(sendMail).toHaveBeenCalledTimes(1);
+
+      await sendAccountEmail(MESSAGE);
+      expect(sendMail).toHaveBeenCalledTimes(2);
+      storedConfig.mockReturnValue(JSON.stringify({ resendApiKey: "re_own" }));
+      await expect(sendEmail(MESSAGE, "org-2")).resolves.toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("does not leak the provider key or response body in its error", async () => {
     storedConfig.mockReturnValue(JSON.stringify({ resendApiKey: "re_secret_value" }));
     vi.stubGlobal(

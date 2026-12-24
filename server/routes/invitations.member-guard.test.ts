@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
+import { messages } from "../lib/messages.js";
 
 /**
  * Inviting somebody who is already a member used to succeed.
@@ -27,7 +28,11 @@ const inserted: Record<string, unknown>[] = [];
 const updates: Record<string, unknown>[] = [];
 const sentTo: string[] = [];
 const sentMessages: string[] = [];
+const savedLanguages = new Map<string, "en" | "fr" | "es">();
 let insertFailure: unknown = null;
+let emailVerified = true;
+/** Another request already renewed the expired invitation, so the conditional update matches no row. */
+let reissueLost = false;
 
 function selectChain() {
   const chain = {
@@ -72,6 +77,7 @@ vi.mock("../db/index.js", () => ({
       set: (values: Record<string, unknown>) => ({
         where: () => ({
           returning: async () => {
+            if (reissueLost) return [];
             updates.push(values);
             return [
               {
@@ -110,7 +116,9 @@ vi.mock("../db/schema.js", () => ({
   user: { id: "id", name: "name", email: "email" },
 }));
 
-vi.mock("../lib/account-language.js", () => ({ accountLanguages: async () => new Map() }));
+vi.mock("../lib/account-language.js", () => ({
+  accountLanguage: async (email: string) => savedLanguages.get(email) ?? null,
+}));
 
 vi.mock("../lib/email.js", () => ({
   sendEmail: async (message: { to: string; text: string }) => {
@@ -122,7 +130,7 @@ vi.mock("../lib/email.js", () => ({
 vi.mock("../lib/auth-middleware.js", () => ({
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
     req.userId = "admin-user";
-    req.user = { id: "admin-user", email: "admin@example.invalid", name: "Admin" };
+    req.user = { id: "admin-user", email: "admin@example.invalid", name: "Admin", emailVerified };
     req.organizationId = "org-1";
     next();
   },
@@ -152,6 +160,8 @@ describe("POST /api/invitations", () => {
     sentTo.length = 0;
     sentMessages.length = 0;
     insertFailure = null;
+    emailVerified = true;
+    reissueLost = false;
     const started = await startServer();
     server = started.server;
     port = started.port;
@@ -206,6 +216,38 @@ describe("POST /api/invitations", () => {
     expect(inserted).toHaveLength(1);
     expect(inserted[0]).toMatchObject({ email: "fresh@example.com", role: "user" });
     expect(sentTo).toEqual(["fresh@example.com"]);
+  });
+
+  it("sends the same link whether or not the address has an account", async () => {
+    selectQueue.push([{ role: "admin" }], [], [], [{ id: "existing-account" }]);
+    expect((await invite("fresh@example.com")).status).toBe(201);
+
+    const url = new URL(/https?:\S+/.exec(sentMessages[0])![0]);
+    expect([...url.searchParams.keys()]).toEqual(["invitation"]);
+  });
+
+  it("writes in the inviter's language, not that of an account the address may have", async () => {
+    savedLanguages.set("fresh@example.com", "es").set("admin@example.invalid", "fr");
+    try {
+      selectQueue.push([{ role: "admin" }], [], []);
+      expect((await invite("fresh@example.com")).status).toBe(201);
+    } finally {
+      savedLanguages.clear();
+    }
+
+    const url = /https?:\S+/.exec(sentMessages[0])![0];
+    expect(sentMessages[0]).toBe(messages.fr.invitationText(url, 7));
+  });
+
+  it("refuses an inviter whose own email address was never confirmed", async () => {
+    emailVerified = false;
+    selectQueue.push([{ role: "admin" }], [], []);
+
+    const res = await invite("fresh@example.com");
+
+    expect(res.status).toBe(403);
+    expect(inserted).toHaveLength(0);
+    expect(sentTo).toHaveLength(0);
   });
 
   it("still reports an invitation that is already pending", async () => {
@@ -327,6 +369,20 @@ describe("POST /api/invitations", () => {
     expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(inserted).toHaveLength(30);
     expect(sentTo).toHaveLength(30);
+  });
+
+  it("reports already pending when a concurrent request renewed the expired invitation first", async () => {
+    const row = { id: "invitation-0", email: "raced@example.com", status: "pending", role: "admin" };
+    selectQueue.push([{ role: "admin" }], []);
+    selectQueue.push([{ ...row, expires_at: new Date(Date.now() - 60_000) }]);
+    selectQueue.push([{ ...row, expires_at: new Date(Date.now() + 60_000) }]);
+    reissueLost = true;
+
+    const res = await invite("raced@example.com");
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ code: "already_pending", invitation: { role: "admin" } });
+    expect(sentTo).toHaveLength(0);
   });
 
   it("reports already pending when a concurrent request wins the insert race", async () => {

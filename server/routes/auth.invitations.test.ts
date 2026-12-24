@@ -27,6 +27,7 @@ const invitationDeletes: unknown[] = [];
 function chain(result: unknown) {
   const thenable = {
     from: () => thenable,
+    innerJoin: () => thenable,
     where: () => thenable,
     for: () => thenable,
     limit: async () => result,
@@ -115,6 +116,10 @@ async function startServer() {
   });
   const { port } = server.address() as AddressInfo;
   return { server, port };
+}
+
+function preview(port: number) {
+  return fetch(`http://127.0.0.1:${port}/api/auth/invitations/${PENDING_INVITE.id}`);
 }
 
 async function accept(port: number) {
@@ -229,6 +234,71 @@ describe("POST /api/auth/invitations/accept", () => {
 
     expect(response.status).toBe(410);
     expect(insertedMembers).toHaveLength(0);
+  });
+});
+
+/** What an invited person is shown before they decide. It writes nothing. */
+describe("GET /api/auth/invitations/:id", () => {
+  const MINE = { ...PENDING_INVITE, email: "attacker@example.com" };
+  const INVITER = { organizationName: "Acme", inviterName: "Ada", inviterEmail: "ada@acme.test", inviterRole: "admin" };
+  let server: Server;
+  let port = 0;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    insertedMembers.length = 0;
+    invitationUpdates.length = 0;
+    invitationDeletes.length = 0;
+    setActiveOrganization.mockClear();
+    selectInvitation.mockReset();
+    emailVerified = true;
+    ({ server, port } = await startServer());
+  });
+
+  afterEach(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    expect(insertedMembers).toHaveLength(0);
+    expect(invitationUpdates).toHaveLength(0);
+    expect(invitationDeletes).toHaveLength(0);
+    expect(setActiveOrganization).not.toHaveBeenCalled();
+  });
+
+  it("names the organization, the inviter and the role to the invited person", async () => {
+    selectInvitation.mockReturnValueOnce([MINE]).mockReturnValueOnce([INVITER]);
+
+    const response = await preview(port);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      organizationName: "Acme",
+      inviterName: "Ada",
+      inviterEmail: "ada@acme.test",
+      role: "admin",
+    });
+  });
+
+  it.each([
+    ["is addressed to somebody else", 403, [PENDING_INVITE], [INVITER]],
+    ["does not exist", 404, [], []],
+    ["has expired", 410, [{ ...MINE, expiresAt: new Date(Date.now() - 1000) }], [INVITER]],
+    ["carries a role nobody can hand out", 403, [{ ...MINE, role: "owner" }], [INVITER]],
+    ["comes from someone who left", 403, [MINE], []],
+    ["comes from someone who is no longer an administrator", 403, [MINE], [{ ...INVITER, inviterRole: "user" }]],
+  ])("says nothing about an invitation that %s", async (_what, status, invite, inviter) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    selectInvitation.mockReturnValueOnce(invite).mockReturnValueOnce(inviter);
+
+    const response = await preview(port);
+
+    expect(response.status).toBe(status);
+    expect(await response.text()).not.toContain("Acme");
+  });
+
+  it("refuses a session whose email address was never confirmed", async () => {
+    emailVerified = false;
+    selectInvitation.mockReturnValueOnce([MINE]).mockReturnValueOnce([INVITER]);
+
+    expect((await preview(port)).status).toBe(403);
   });
 });
 

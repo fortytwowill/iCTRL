@@ -40,6 +40,21 @@ export function toTrimmedString(value: unknown): string | null {
   return trimmed;
 }
 
+/** The longest text a row may hold, in characters. Nothing on screen comes close. */
+export const TEXT_LIMITS = { code: 100, name: 200, description: 2000 } as const;
+
+/** Refuses a body whose `fields` hold more text than allowed; absent and non-text values are the handler's business. */
+export function requireTextWithin(body: unknown, fields: Record<string, keyof typeof TEXT_LIMITS>): void {
+  if (typeof body !== "object" || body === null) return;
+  for (const [field, kind] of Object.entries(fields)) {
+    const value: unknown = Reflect.get(body, field);
+    const max = TEXT_LIMITS[kind];
+    if (typeof value === "string" && value.length > max) {
+      throw new RequestError(`${field} must be at most ${max} characters`);
+    }
+  }
+}
+
 /** Express 5 types every route param as string | string[]; ours are single. */
 export function toRouteParam(value: string | string[] | undefined): string {
   const raw = Array.isArray(value) ? (value[0] ?? "") : (value ?? "");

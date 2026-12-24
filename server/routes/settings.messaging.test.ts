@@ -12,9 +12,13 @@ import type { Server } from "node:http";
 const rows: { key: string; value: string }[] = [];
 const upserted: [string, unknown][] = [];
 
+/** Addresses the members lookup finds; it is the only query here with a join. */
+const members: string[] = [];
+
 function selectChain() {
   const chain = {
     from: () => chain,
+    innerJoin: () => ({ where: async () => members.map((email) => ({ email })) }),
     where: () => chain,
     limit: async () => rows,
     then: (resolve: (v: unknown) => void) => resolve(rows),
@@ -37,6 +41,8 @@ vi.mock("../db/index.js", () => ({
 
 vi.mock("../db/schema.js", () => ({
   settings: { key: "key", value: "value", organizationId: "organization_id" },
+  member: { userId: "user_id", organizationId: "organization_id" },
+  user: { id: "id", email: "email" },
 }));
 
 vi.mock("../lib/auth-middleware.js", () => ({
@@ -118,6 +124,40 @@ describe("SMS, alerts and alert email settings", () => {
     expect(text).not.toContain("tw_secret_value");
   });
 
+  describe("saving a provider key", () => {
+    const cases: [string, string, string][] = [
+      ["/email", "email", "resendApiKey"],
+      ["/sms", "sms", "authToken"],
+      ["/ai-assistant", "ai_assistant", "apiKey"],
+    ];
+
+    it.each(cases)("through %s never stores the typed text", async (path, key, field) => {
+      vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
+
+      const response = await put(path, { [field]: "typed-secret" });
+
+      expect(response.status).toBe(200);
+      expect(await response.text()).not.toContain("typed-secret");
+      expect(upserted[0][0]).toBe(key);
+      expect(JSON.stringify(upserted[0][1])).not.toContain("typed-secret");
+      expect(upserted[0][1]).toMatchObject({ [field]: expect.stringMatching(/^v1:/) });
+    });
+
+    it.each(cases)("through %s is refused while the server has no encryption key", async (path, key, field) => {
+      vi.stubEnv("SETTINGS_ENCRYPTION_KEY", "");
+
+      const response = await put(path, { [field]: "typed-secret" });
+
+      expect(response.status).toBe(409);
+      expect((await response.json()).error).toContain("SETTINGS_ENCRYPTION_KEY");
+      expect(upserted).toEqual([]);
+
+      // Clearing a key and saving other fields need no encryption.
+      store(key, { [field]: "stored-before" });
+      expect((await put(path, { [field]: "" })).status).toBe(200);
+    });
+  });
+
   it("keeps the stored token when authToken is omitted", async () => {
     store("sms", SMS);
     expect((await put("/sms", { alertRecipients: ["+15557654321"] })).status).toBe(200);
@@ -194,7 +234,14 @@ describe("SMS, alerts and alert email settings", () => {
     store("email", { enabled: false, alertRecipients: ["ops@example.test"] });
     expect(await ready()).toBe(false);
 
+    // Without a key of its own the organisation can mail its members only.
     store("email", { enabled: true, alertRecipients: ["ops@example.test"] });
+    expect(await ready()).toBe(false);
+    members.push("ops@example.test");
+    expect(await ready()).toBe(true);
+    members.length = 0;
+
+    store("email", { enabled: true, resendApiKey: "re_own", alertRecipients: ["ops@example.test"] });
     expect(await ready()).toBe(true);
   });
 

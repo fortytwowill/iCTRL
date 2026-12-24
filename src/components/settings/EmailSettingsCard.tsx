@@ -128,7 +128,7 @@ export function EmailSettingsCard() {
         {!isLoading && !hasStoredKey && (
           <Alert color="blue" variant="light">
             {t("configuration.email.noProviderKeyBefore")} <code>SMTP_URL</code>
-            {t("configuration.email.noProviderKeyAfter")}
+            {t("configuration.email.noProviderKeyAfter")} {t("configuration.email.membersOnlyWithoutKey")}
           </Alert>
         )}
 

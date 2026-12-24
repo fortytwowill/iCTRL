@@ -1,12 +1,12 @@
 import { Router, type Response } from "express";
-import { and, eq, inArray, ne, or } from "drizzle-orm";
+import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { invitation, member, user } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
 import { requireOrgAdmin } from "../lib/org-role-guards.js";
 import { toRouteParam } from "../lib/request-values.js";
 import { sendRouteError } from "../lib/route-errors.js";
-import { ASSIGNABLE_ORG_ROLES, ORG_ADMIN_ROLES, isOrgCreatorRole } from "../lib/org-roles.js";
+import { ASSIGNABLE_ORG_ROLES, ORG_ADMIN_ROLES, isOrgAdminRole, isOrgCreatorRole } from "../lib/org-roles.js";
 
 const router = Router();
 
@@ -75,7 +75,8 @@ async function countOtherOrgAdmins(
     .where(
       and(
         eq(member.organizationId, organizationId),
-        inArray(member.role, ORG_ADMIN_ROLES),
+        // normaliseOrgRole, in SQL.
+        inArray(sql`lower(regexp_replace(btrim(${member.role}), '[[:space:]-]+', '_', 'g'))`, ORG_ADMIN_ROLES),
         ne(member.id, excludeMemberId),
       ),
     )
@@ -150,8 +151,8 @@ router.patch("/:userId/role", requireAuth, requireOrg, requireOrgAdmin, async (r
       return;
     }
 
-    const isTargetAdmin = ORG_ADMIN_ROLES.includes(target.role);
-    const isNewRoleAdmin = ORG_ADMIN_ROLES.includes(role);
+    const isTargetAdmin = isOrgAdminRole(target.role);
+    const isNewRoleAdmin = isOrgAdminRole(role);
 
     // The count and the write are one transaction: checking outside it lets
     // two concurrent demotions both pass a check that is already stale.
@@ -208,7 +209,7 @@ router.delete("/:userId", requireAuth, requireOrg, requireOrgAdmin, async (req: 
 
     // Same reasoning as the role change: the last-admin count only means
     // something if it is taken under a lock in the transaction that writes.
-    const removingAnAdmin = ORG_ADMIN_ROLES.includes(target.role);
+    const removingAnAdmin = isOrgAdminRole(target.role);
     const lastAdmin = await db.transaction(async (tx) => {
       if (removingAnAdmin) {
         const remaining = await countOtherOrgAdmins(req.organizationId!, target.id, tx);

@@ -11,8 +11,8 @@ Routes come from `src/App.tsx`. Button names are the English ones in `src/i18n/l
 | Opens the address while signed out | `/`, the public landing page | `src/pages/Home.tsx` |
 | Opens the address while signed in | `/`, the dashboard | `src/pages/Home.tsx` |
 | Clicks "Self-host free" or "Sign In" on the landing page | `/login`, on the sign-up or sign-in tab | `src/pages/LandingPage.tsx` |
-| Opens an invitation email | `/accept-invitation?invitation=<id>&mode=signin` or `mode=signup` | `server/routes/invitations.ts` |
-| Opens the confirmation email after sign-up | `/`, signed in; an invited person returns to the invitation | `server/src/auth/index.ts`, `src/components/auth/AcceptInvitation.tsx` |
+| Opens an invitation email | `/accept-invitation?invitation=<id>`, the same whether or not the address has an account | `server/routes/invitations.ts` |
+| Opens the confirmation email after sign-up | `/`, signed in; an invited person returns to the invitation. In another browser than the one that signed up, `/login?token=<token>&confirmed=1` to choose a password first | `server/src/auth/index.ts`, `src/components/auth/AcceptInvitation.tsx` |
 | Opens a sign-in link email | `/`, signed in | `server/src/auth/index.ts` |
 | Opens a password reset email | `/login?token=<token>` | `src/pages/Login.tsx` |
 | Follows a deep link while signed out | `/login`, then back to that page | `src/components/ProtectedRoute.tsx` |
@@ -29,7 +29,7 @@ Alert emails and texts contain no link.
 | `/` | Landing page | Present the product; lead to sign-in | Signed out |
 | `/` | Inventory Dashboard | See, search, filter, export and label items | Any member |
 | `/login` | Sign in and sign up | Password, emailed link, reset request, new password | Everyone |
-| `/accept-invitation` | Join your team | Sign in or sign up, then join | Invited person |
+| `/accept-invitation` | Join your team | Sign in or sign up, see who invites you and to which organization, then join or leave | Invited person |
 | `/create-organization` | Create your organization | Name and slug for the first organization | Signed in, no organization |
 | `/scanner` | Scanner | Check out and return | Any member; `read_only` cannot save |
 | `/locations` | Locations | List, add, edit and delete locations | Any member; `read_only` sees no actions |
@@ -87,12 +87,12 @@ Errors from the server show the server's own message. A request that gets no ans
 | Action | Checked | While loading | Success | Error | Next screen |
 | --- | --- | --- | --- | --- | --- |
 | Sign In | Email shape; password of 6 or more characters; confirmed address | Button spinner | Session starts | Red alert above the form. With an unconfirmed address it says that a new link was sent | The requested page or `/` |
-| Create Account | Name, email, password rules ticked live | Button spinner | Account created and a notice to check the email | Red alert above the form | Stays. The emailed link signs in, then `/create-organization` opens |
+| Create Account | Name, email, password rules ticked live | Button spinner | Account created and a notice to check the email | Red alert above the form | Stays. The emailed link signs in, then `/create-organization` opens. In another browser it asks for a password first |
 | Send Magic Link | Server checks the address | Button spinner | "Check your email" replaces the button | Red alert above the form | Stays |
 | Forgot password? | Email shape | The page's buttons spin | Same notice whether or not the account exists | Red alert | Stays |
 | Set New Password | Password rules; both entries match | Button spinner | Green alert on the sign-in form | Red alert in the form | `/login` |
 | Create organization | Name; slug of lowercase letters, numbers and hyphens | Button spinner | Organization created, caller is master admin | Red alert, for example when the slug is taken | `/` |
-| Join (invitation) | Invited and confirmed address, expiry, inviter still an administrator | "Accepting your invitation..." | Membership created and made active | Red alert with the reason | `/` |
+| Join (invitation) | Invited and confirmed address, expiry, inviter still an administrator; opening the link changes nothing | Button spinner | Membership created and made active | Red alert with the reason | `/` |
 | Scan a code | 1.5 second repeat guard; must be an item code; stock above 0 | Camera pauses | High beep, green message, item listed | Low beep, red message | Stays |
 | Complete Checkout | At least one item and a project; server checks stock | Button spinner, actions disabled | Green message with totals | Red message; list kept | Stays, list cleared |
 | Confirm Return | Project and quantity within the allocation | Button spinner | Green message | Red message; form kept | Scanner, ready to scan |

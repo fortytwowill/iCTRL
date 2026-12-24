@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Anchor,
@@ -20,13 +20,21 @@ import { BrandMark } from "@/components/common/BrandMark";
 import { LoadingScreen } from "@/components/common/LoadingScreen";
 import { PasswordRules } from "@/components/auth/PasswordRules";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { useAuth } from "@/contexts/AuthContext";
+import { toUserRole, useAuth, type UserRole } from "@/contexts/AuthContext";
+import { api, errorMessage, type InvitationPreview } from "@/lib/api";
 import { getLoginMode } from "@/lib/authNavigation";
 import { passwordPolicyBreach, signInPasswordBreach } from "@/lib/passwordPolicy";
 import { useTranslation } from "react-i18next";
 
+const ROLE_LABELS: Record<UserRole, string> = {
+  master_admin: "users.roleMasterAdmin",
+  admin: "users.roleAdmin",
+  user: "users.roleUser",
+  read_only: "users.roleReadOnly",
+};
+
 /**
- * Redeems an emailed invitation.
+ * Shows an emailed invitation and redeems it once the invited person agrees.
  *
  * /accept-invitation rendered the plain Login form, and nothing on the client
  * ever called POST /api/auth/invitations/accept: `api.auth.acceptInvitation`
@@ -45,7 +53,8 @@ export default function AcceptInvitation() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, isLoading, signIn, signUp, signOut, acceptInvitation, pendingInvitationToken } = useAuth();
+  const { user, isLoading, signIn, signUp, signOut, acceptInvitation, dismissInvitation, pendingInvitationToken } =
+    useAuth();
 
   /**
    * Three sources, most explicit first: `?invitation=` is what the invitation
@@ -59,43 +68,45 @@ export default function AcceptInvitation() {
   /**
    * Which form opens first.
    *
-   * It was hardcoded to 'signin'. An invited newcomer holds no account yet, so
-   * typing the invited address and a chosen password into that form reached
-   * POST /sign-in/email and came back "Invalid email or password" — the
-   * invitation looked broken although nothing was wrong with it. The
-   * invitation mail now carries `?mode=signup` for an address with no account
-   * (server/routes/invitations.ts), and this reads it the same way
-   * pages/Login.tsx reads its own `?mode=`.
+   * The invitation mail does not say whether the address has an account, so
+   * this opens on sign-in and the text above the forms points newcomers to the
+   * other tab. `?mode=` still works, for a link passed on by hand.
    */
   const [activeTab, setActiveTab] = useState<"signin" | "signup">(getLoginMode(searchParams.get("mode")));
   const [formError, setFormError] = useState<string | null>(null);
   const [verificationSent, setVerificationSent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [redemptionError, setRedemptionError] = useState<string | null>(null);
-  const redeemedToken = useRef<string | null>(null);
+  const [preview, setPreview] = useState<InvitationPreview | null>(null);
 
+  // Opening the link only shows the invitation. Joining adds the account to somebody
+  // else's organisation and switches to it, so it waits for the Join button.
+  const userId: string | undefined = user?.id;
   useEffect(() => {
-    if (!user || !invitationToken) return;
-    // Accepting reloads the session, which re-runs this effect; a second POST
-    // would answer 404 now that the invitation is consumed, and that error
-    // would land on screen as if the acceptance had failed.
-    if (redeemedToken.current === invitationToken) return;
-    redeemedToken.current = invitationToken;
+    if (!userId || !invitationToken) return;
+    let cancelled = false;
+    api.auth
+      .invitation(invitationToken)
+      .then((found) => !cancelled && setPreview(found))
+      .catch((error: unknown) => !cancelled && setRedemptionError(errorMessage(error)));
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, invitationToken]);
 
-    // No cleanup flag guards this callback. Acceptance reloads the session,
-    // which hands down a new `user` identity and so re-runs this effect
-    // before the request settles; a `cancelled` flag set by that cleanup
-    // swallowed the navigation, leaving the invited person parked on this
-    // screen although the membership had been created. The ref above is what
-    // keeps the request to one.
-    acceptInvitation(invitationToken).then(({ error }) => {
-      if (error) {
-        setRedemptionError(error.message);
-        return;
-      }
-      navigate("/", { replace: true });
-    });
-  }, [user, invitationToken, acceptInvitation, navigate]);
+  const handleJoin = async () => {
+    if (!invitationToken) return;
+    setIsSubmitting(true);
+    const { error } = await acceptInvitation(invitationToken);
+    setIsSubmitting(false);
+    if (error) setRedemptionError(error.message);
+    else navigate("/", { replace: true });
+  };
+
+  const handleNotNow = () => {
+    dismissInvitation();
+    navigate("/", { replace: true });
+  };
 
   const signInForm = useForm({
     initialValues: { email: "", password: "" },
@@ -143,7 +154,7 @@ export default function AcceptInvitation() {
   /** Lets someone who signed in with the wrong account try the invited one. */
   const handleUseAnotherAccount = async () => {
     setRedemptionError(null);
-    redeemedToken.current = null;
+    setPreview(null);
     await signOut();
   };
 
@@ -187,12 +198,40 @@ export default function AcceptInvitation() {
           </Button>
         </Stack>
       ) : user ? (
-        <Center py="xl">
-          <Stack align="center" gap="md">
-            <Loader />
-            <Text c="dimmed">{t("auth.acceptingInvitation")}</Text>
+        preview ? (
+          <Stack>
+            <Text>
+              {t("auth.invitePreview", {
+                inviter: `${preview.inviterName} (${preview.inviterEmail})`,
+                organization: preview.organizationName,
+                role: t(ROLE_LABELS[toUserRole(preview.role)]),
+              })}
+            </Text>
+            <Text size="sm" c="dimmed">
+              {t("auth.invitePreviewEffect")}
+            </Text>
+            {/* Wraps: an organisation name may be longer than the button is wide. */}
+            <Button
+              onClick={() => void handleJoin()}
+              loading={isSubmitting}
+              h="auto"
+              py="xs"
+              styles={{ label: { whiteSpace: "normal" } }}
+            >
+              {t("auth.joinOrganization", { organization: preview.organizationName })}
+            </Button>
+            <Button variant="default" onClick={handleNotNow} disabled={isSubmitting}>
+              {t("auth.inviteNotNow")}
+            </Button>
           </Stack>
-        </Center>
+        ) : (
+          <Center py="xl">
+            <Stack align="center" gap="md">
+              <Loader />
+              <Text c="dimmed">{t("auth.loadingInvitation")}</Text>
+            </Stack>
+          </Center>
+        )
       ) : (
         <Stack>
           <Text size="sm" c="dimmed">

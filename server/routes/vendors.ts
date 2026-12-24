@@ -5,10 +5,21 @@ import { db } from "../db/index.js";
 import { items, vendors } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
+import { isNameTaken } from "../lib/name-taken.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
+import { requireTextWithin } from "../lib/request-values.js";
 import { sendRouteError } from "../lib/route-errors.js";
 
 const router = orgRouter();
+
+const VENDOR_TEXT = { name: "name", contact_info: "description" } as const;
+
+const NAMES = {
+  table: vendors,
+  id: vendors.id,
+  organizationId: vendors.organizationId,
+  name: vendors.name,
+};
 
 const DUPLICATE_NAME_MESSAGE = "A vendor with that name already exists";
 
@@ -40,9 +51,15 @@ router.get("/", async (req: AuthRequest, res: Response) => {
 
 router.post("/", async (req: AuthRequest, res: Response) => {
   try {
+    requireTextWithin(req.body, VENDOR_TEXT);
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     if (!name) {
       res.status(400).json({ error: "name is required" });
+      return;
+    }
+
+    if (await isNameTaken(NAMES, req.organizationId!, name)) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
       return;
     }
 
@@ -67,6 +84,7 @@ router.post("/", async (req: AuthRequest, res: Response) => {
 
 router.patch("/:id", async (req: AuthRequest, res: Response) => {
   try {
+    requireTextWithin(req.body, VENDOR_TEXT);
     const updates: { name?: string; contactInfo?: string | null } = {};
     if (typeof req.body?.name === "string" && req.body.name.trim()) {
       updates.name = req.body.name.trim();
@@ -77,6 +95,11 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
 
     if (Object.keys(updates).length === 0) {
       res.status(400).json({ error: "No updatable fields supplied" });
+      return;
+    }
+
+    if (updates.name && (await isNameTaken(NAMES, req.organizationId!, updates.name, String(req.params.id)))) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
       return;
     }
 

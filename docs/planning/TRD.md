@@ -17,7 +17,7 @@ browser -> Express (server/index.ts)
                 -> PostgreSQL through Drizzle ORM
 ```
 
-In development, Vite serves the app on port 8080 and passes `/api` to the server on port 3101 (`vite.config.ts`).
+In development, Vite serves the app on port 8080 and passes `/api` to the server on port 3101 (`vite.config.ts`). It listens on this machine only unless `VITE_HOST` is set.
 
 Phone cameras need a secure page, so scanning from a phone needs HTTPS in practice. The server speaks plain HTTP, so a reverse proxy has to provide TLS (`SECURITY.md`).
 
@@ -78,7 +78,7 @@ Request bodies are limited to 64 KiB on `/api/auth` and 1 MB elsewhere. Screensh
 
 - PostgreSQL 19 in `compose.yaml` and CI. [GETTING_STARTED.md](../GETTING_STARTED.md) says older versions are untested.
 - The schema is `server/db/schema.ts`: 15 tables, described in [BACKEND-SCHEMA.md](BACKEND-SCHEMA.md).
-- Migrations are SQL files in `server/drizzle/`, numbered `0000` to `0010`. `bun run db:generate` writes one and `bun run db:migrate` applies them.
+- Migrations are SQL files in `server/drizzle/`, numbered `0000` to `0011`. `bun run db:generate` writes one and `bun run db:migrate` applies them.
 - Migrations only go forward. There is no rollback command, so back up first ([DEPLOYMENT.md](../DEPLOYMENT.md)).
 - With Compose, data lives in the `pgdata` volume on the operator's machine.
 
@@ -87,9 +87,10 @@ Request bodies are limited to 64 KiB on `/api/auth` and 1 MB elsewhere. Screensh
 - Methods: email and password, or an emailed link. No social login, passkey or second factor is configured in `server/src/auth/index.ts`.
 - Sessions are database rows with a cookie. The repository sets no lifetime, so the Better Auth 1.7.31 defaults apply: 7 days, extended at most once a day.
 - A new account gets no session until its address is confirmed from a mailed link. A password sign-in before that sends a new link. So a server without working account email cannot take new people.
+- The password chosen at sign-up survives confirmation only in a browser that has shown it knows it (`server/src/auth/registrant-proof.ts`). Elsewhere the link opens a form to choose one.
 - Reset links last 1 hour and sign-in links 5 minutes, also library defaults.
 - A password change ends the person's other sessions. A password reset ends all of them.
-- Better Auth's rate limiter is on in development and production. Only the browser tests turn it off. This repository sets 10 sign-ups, 5 reset requests and 5 confirmation emails a minute for each client address.
+- Better Auth's rate limiter is on in development and production. Only the browser tests turn it off. This repository sets 10 sign-ups, 5 reset requests and 5 confirmation emails a minute for each client address. The server also limits account mail to 5 messages of each kind an hour for each mailbox.
 - There is no CAPTCHA and no account lockout.
 - Organization roles are `master_admin`, `admin`, `user` and `read_only`. The server reads the role from the database on every request.
 - A separate account role, `platform_admin`, opens Better Auth's admin endpoints (`server/src/auth/access-control.ts`). No screen or application route grants it.
@@ -143,14 +144,14 @@ Whether the project runs a public instance is not stated in the current document
 | OpenTelemetry collector | Receives traces | Operator, `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional |
 | Google Fonts | Serves Outfit and JetBrains Mono to every browser (`index.html`) | No key | Always requested; the app falls back to system fonts |
 
-By default, the AI and Sentry addresses must be public. The operator can allow private ones with `AI_ALLOW_PRIVATE_ENDPOINTS` and `SENTRY_ALLOW_PRIVATE_HOSTS` (`server/lib/public-http.ts`).
+By default, the AI and Sentry addresses must be public, and the AI address must use HTTPS. The operator can allow private ones with `AI_ALLOW_PRIVATE_ENDPOINTS` and `SENTRY_ALLOW_PRIVATE_HOSTS` (`server/lib/public-http.ts`).
 
 How each one behaves:
 
 - **Email.** Confirmation, reset and sign-in links use the operator's transport only. Organization mail prefers the organization's own Resend key, and its saved From address is used only with that key (`server/lib/email.ts`).
-- **Alerts.** Each stock write calls `dispatchStockAlerts` after its transaction commits. A channel sends only when it is on and has recipients, and each recipient gets a separate message. Sending happens in the background, failures are logged, and an SMS is never retried. The email switch affects alert emails only.
-- **AI.** The server reads a text snapshot in a read-only transaction, sends it with the conversation to `{endpoint}/chat/completions`, and streams the answer. Times in the snapshot use the asker's time zone, or UTC when none is sent.
-- **Settings.** `GET /api/settings` never returns the email, SMS, alert, AI or Sentry rows. Each has its own route in `server/routes/settings.ts`, and no route returns a saved secret.
+- **Alerts.** Each stock write calls `dispatchStockAlerts` after its transaction commits. A channel sends only when it is on and has recipients, and each recipient gets a separate message. Sending happens in the background, failures are logged, and an SMS is never retried. The email switch affects alert emails only. Without the organization's own Resend key, only its members get the email (`server/lib/alert-recipients.ts`).
+- **AI.** The server reads a text snapshot in a read-only transaction, shortens long values, marks it as data rather than instructions, sends it with the conversation to `{endpoint}/chat/completions`, and streams the answer. Times in the snapshot use the asker's time zone, or UTC when none is sent.
+- **Settings.** `GET /api/settings` never returns the email, SMS, alert, AI or Sentry rows. Each has its own route in `server/routes/settings.ts`, and no route returns a saved secret. Saved provider keys are encrypted with `SETTINGS_ENCRYPTION_KEY` and opened only to call the provider.
 
 ## Sensitive data and who sees it
 

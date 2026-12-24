@@ -83,7 +83,7 @@ Check the implementation plan before relying on any of these. Features 17 and 18
 
 - An administrator invites by email with an assignable role. The link lasts 7 days.
 - There is one pending invitation for each address in an organization. Inviting the same address again reports that it is already pending. An expired one is reissued.
-- Only the account with the invited address can accept, and that address must be confirmed.
+- Only the account with the invited address can accept, and that address must be confirmed. Creating an organization and inviting need a confirmed address too.
 - An invitation stops working when its sender is removed or is no longer an administrator.
 
 ### Items
@@ -124,7 +124,9 @@ An item gets the first status that fits (`server/lib/stock-rules.ts`):
 
 An item with stock and no optimal level therefore shows as overstock. Thresholds are 1 to 100, and A cannot exceed B, nor B exceed C.
 
-Nine events can send an alert by email, SMS or both: out of stock, low stock, overstock, back in stock, item added, item removed, checkout, return and restock. Every rule is off until a master admin turns it on. SMS alerts are always in English; emails use the recipient's saved language.
+Nine events can send an alert by email, SMS or both: out of stock, low stock, overstock, back in stock, item added, item removed, checkout, return and restock. Every rule is off until a master admin turns it on. SMS alerts are always in English; emails use the saved language of a member, and the master admin's language for other addresses.
+
+An organization with its own Resend key chooses its alert email recipients freely. Without one, alert emails leave on the deployment's mail account and go only to the organization's own members; other saved addresses are skipped.
 
 ### Scanning and labels
 
@@ -143,12 +145,16 @@ Nine events can send an alert by email, SMS or both: out of stock, low stock, ov
 | Limit | Value | Path |
 | --- | --- | --- |
 | Checkout batch | 200 lines | `server/routes/inventory.ts` |
+| Text | 100 characters for item and vendor codes, 200 for names and categories, 2,000 for descriptions, addresses and contact details | `server/lib/request-values.ts` |
 | List responses | 1,000 rows for items, logs, members and each lookup list | `server/routes/inventory.ts`, `server/routes/users.ts` |
 | Organizations owned by one person | 20 in total, 10 creation requests a day | `server/routes/auth.ts`, `server/lib/rate-limit.ts` |
 | Invitations | 30 an hour for each member, 100 a day for each organization | `server/lib/rate-limit.ts` |
 | AI questions | 10 a minute for each member with 2 running; 60 a minute for each organization with 6 running | `server/lib/rate-limit.ts` |
+| AI snapshot | 200 characters for each value, 120,000 for all items and 40,000 for each other section | `server/routes/ai.ts` |
 | AI answer | 60 seconds and 10 MB of provider stream | `server/routes/ai.ts`, `server/lib/ai-provider.ts` |
 | Alert messages | 60 an hour and 200 a day, for each organization and channel | `server/lib/rate-limit.ts` |
+| Account mail | 5 reset, 5 confirmation and 5 sign-in links an hour for each address; more are dropped without telling the caller | `server/lib/rate-limit.ts` |
+| Mail for organizations on the deployment's account | 500 a day for all organizations together, set with `ORGANIZATION_MAIL_DAILY_LIMIT` | `server/lib/rate-limit.ts` |
 | Alert recipients | 20 for each channel | `server/lib/recipients.ts` |
 | Bug reports | 10 an hour for each person; 500 stored for each organization | `server/routes/bug-reports.ts` |
 | Bug report screenshots | 5 MB each, 50 MB in total for each person | `server/routes/bug-reports.ts` |

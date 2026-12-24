@@ -117,6 +117,27 @@ describe("choosing a new password from a reset link", () => {
     expect(screen.queryByLabelText("New password")).toBeNull();
   });
 
+  it("explains the form to someone who has just confirmed their address, and keeps where they were going", async () => {
+    render(
+      <MemoryRouter initialEntries={["/login?token=t1&confirmed=1&next=%2Faccept-invitation%3Finvitation%3Dabc"]}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/accept-invitation" element={<div>INVITATION SENTINEL</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Your email address is confirmed. Choose a password to finish.")).toBeInTheDocument();
+    submitNewPassword("A-Brand-New-Password-1");
+
+    const form = (await screen.findByRole("button", { name: "Sign In" })).closest("form")!;
+    expect(screen.queryByText(/Choose a password to finish/)).toBeNull();
+    fireEvent.change(form.querySelector('input:not([type="password"])')!, { target: { value: "me@example.test" } });
+    fireEvent.change(form.querySelector('input[type="password"]')!, { target: { value: "A-Brand-New-Password-1" } });
+    fireEvent.submit(form);
+
+    expect(await screen.findByText("INVITATION SENTINEL")).toBeInTheDocument();
+  });
+
   it("refuses a confirmation that does not match", async () => {
     renderLogin("/login?token=reset-token-1");
     submitNewPassword("A-Brand-New-Password-1", "A-Different-Password-1");

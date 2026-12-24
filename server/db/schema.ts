@@ -358,6 +358,10 @@ export const items = pgTable(
     // DELETE /api/locations/:id checks what still points here before refusing,
     // and the location filter narrows by this pair.
     orgLocationIdx: index("items_org_location_idx").on(table.organizationId, table.locationId),
+    // Both foreign keys on each column look rows up by its id: the pair below, and
+    // the single-column one that clears the reference when the parent goes.
+    vendorIdx: index("items_vendor_id_idx").on(table.vendorId),
+    locationIdx: index("items_location_id_idx").on(table.locationId),
     // GET /api/inventory/categories walks the distinct category values per org.
     orgCategoryIdx: index("items_org_category_idx").on(table.organizationId, table.category),
     // Backstop for the application checks in server/routes/inventory.ts: no
@@ -411,6 +415,9 @@ export const transactionLogs = pgTable(
       table.itemCode,
       table.projectId,
     ),
+    // Looked up when a project or an account is deleted.
+    projectIdx: index("transaction_logs_project_id_idx").on(table.projectId),
+    userIdx: index("transaction_logs_user_id_idx").on(table.userId),
     // The ledger code must exist in the caller's own organization. Renames
     // cascade; deleting an item with history is refused until the history is
     // removed through the route.
@@ -452,22 +459,30 @@ export const settings = pgTable(
   }),
 );
 
-export const bugReports = pgTable("bug_reports", {
-  id: text("id").primaryKey(),
-  organizationId: text("organization_id").references(() => organization.id, { onDelete: "cascade" }),
-  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
-  title: text("title").notNull(),
-  description: text("description").notNull(),
-  // Where the reporter was when they hit it; far more useful than a title.
-  pageUrl: text("page_url"),
-  // Optional screenshot: bytes as base64 text (drizzle-orm 0.45 pg-core has
-  // no bytea helper — verified in installed node_modules), mime sniffed
-  // server-side from magic bytes, never the client-supplied header.
-  screenshotMime: text("screenshot_mime"),
-  screenshotData: text("screenshot_data"),
-  screenshotSize: integer("screenshot_size"),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+export const bugReports = pgTable(
+  "bug_reports",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id").references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    // Where the reporter was when they hit it; far more useful than a title.
+    pageUrl: text("page_url"),
+    // Optional screenshot: bytes as base64 text (drizzle-orm 0.45 pg-core has
+    // no bytea helper — verified in installed node_modules), mime sniffed
+    // server-side from magic bytes, never the client-supplied header.
+    screenshotMime: text("screenshot_mime"),
+    screenshotData: text("screenshot_data"),
+    screenshotSize: integer("screenshot_size"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    orgIdx: index("bug_reports_org_idx").on(table.organizationId),
+    // Also read by the per-person quota in server/routes/bug-reports.ts.
+    userIdx: index("bug_reports_user_id_idx").on(table.userId),
+  }),
+);
 
 // --- Domain relations ---
 

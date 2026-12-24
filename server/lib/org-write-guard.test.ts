@@ -84,6 +84,15 @@ describe("requireOrgWrite", () => {
     expect(res.statusCode).toBe(0);
   });
 
+  it("refuses a member holding only the column's default role", async () => {
+    selectRows.mockResolvedValue([{ role: "member" }]);
+
+    const { res, next } = await run();
+
+    expect(res.statusCode).toBe(403);
+    expect(next).not.toHaveBeenCalled();
+  });
+
   it("refuses a caller with no membership row for the active organisation", async () => {
     // A member removed from the organisation keeps activeOrganizationId in
     // their session, so this is the removed-member case, not a hypothetical.

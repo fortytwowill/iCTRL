@@ -97,7 +97,7 @@ Every `id` is text. Times are `timestamp with time zone`. "Required" means the c
 | `id` | text | Yes | Primary key |
 | `organization_id` | text | Yes | Links to `organization` |
 | `user_id` | text | Yes | Links to `user`. Unique together with the organization |
-| `role` | text | Yes | Column default `member`; the app always writes one of its four roles |
+| `role` | text | Yes | Column default `member`, which may only read; the app always writes one of its four roles |
 
 `invitation`
 
@@ -118,17 +118,17 @@ Every `id` is text. Times are `timestamp with time zone`. "Required" means the c
 | Table | Field | Type | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `vendors` | `id` | text | Yes | Primary key |
-| `vendors` | `name` | text | Yes | Unique in the organization |
+| `vendors` | `name` | text | Yes | Unique in the organization. The API also ignores case |
 | `vendors` | `contact_info` | text | No | |
 | `categories` | `id` | text | Yes | Primary key |
-| `categories` | `name` | text | Yes | Unique in the organization |
+| `categories` | `name` | text | Yes | Unique in the organization. The API also ignores case |
 | `categories` | `description` | text | No | |
 | `locations` | `id` | text | Yes | Primary key |
 | `locations` | `name` | text | Yes | Unique in the organization. The API also ignores case |
 | `locations` | `address` | text | No | |
 | `locations` | `is_active` | boolean | Yes | Default true |
 | `projects` | `project_id` | text | Yes | Primary key |
-| `projects` | `project_name` | text | Yes | Unique in the organization |
+| `projects` | `project_name` | text | Yes | Unique in the organization. The API also ignores case |
 | `projects` | `is_active` | boolean | Yes | Default true |
 
 `items`
@@ -171,7 +171,7 @@ Write both type columns with `ledgerEntry()` from `server/lib/entry-types.ts`.
 
 ### Settings and reports
 
-`settings` has `id`, `key` (required) and `value` (JSON text). A key is unique in an organization.
+`settings` has `id`, `key` (required) and `value` (JSON text). A key is unique in an organization. The Resend key, Twilio token and AI key inside `value` are encrypted (`server/lib/secret-box.ts`); rows saved before that hold plain text until `bun run db:seal-settings` runs.
 
 | Key | Holds | Who can read it |
 | --- | --- | --- |
@@ -222,7 +222,7 @@ The links from items to vendors and locations, and from movements to items and p
 
 ## Login
 
-- **Sign up:** email, name and password. Better Auth creates `user` and `account` rows and mails a confirmation link. Opening it confirms the address and starts the first session.
+- **Sign up:** email, name and password. Better Auth creates `user` and `account` rows and mails a confirmation link. Opening it confirms the address and starts the first session. The password is kept only when the link is opened in the browser that signed up, or in one that has since tried to sign in with it. Elsewhere it is deleted, and the person chooses one on the page that opens.
 - **Sign in:** password, or an emailed link. An emailed link also creates an account when the address has none. If a sign-in link is used before the address of a password account was confirmed, Better Auth deletes that password and ends the other sessions. The person then sets a new password through "Forgot password?".
 - **First organization:** a new session starts in the person's oldest membership. With none, the app asks for an organization.
 - **Recovery:** an emailed link opens a form for a new password and works for 1 hour. Saving ends every session.
@@ -231,7 +231,7 @@ The links from items to vendors and locations, and from movements to items and p
 
 ## Who can view, create, edit and delete
 
-This is what the API allows. "All" means all four roles; "writers" means `master_admin`, `admin` and `user`; "admins" means `master_admin` and `admin`.
+This is what the API allows. "All" means all four roles; "writers" means `master_admin`, `admin` and `user`; "admins" means `master_admin` and `admin`. The server compares roles ignoring case, spaces and hyphens. A role it does not know may only read.
 
 | Record | View | Create | Edit | Delete |
 | --- | --- | --- | --- | --- |

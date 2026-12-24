@@ -153,7 +153,8 @@ describe("categories and the items that use them", () => {
   });
 
   it("carries items along when a category is renamed", async () => {
-    selectQueue.push([{ name: "Tools" }]);
+    // No other category has the new name; then the category itself.
+    selectQueue.push([], [{ name: "Tools" }]);
 
     const response = await patch({ name: "Hand Tools" });
 

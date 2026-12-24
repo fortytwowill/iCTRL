@@ -69,6 +69,7 @@ export const publicEn = {
     magicLinkFailed: "Failed to send magic link",
     resetLinkFailed: "Failed to send reset link",
     resetLinkSent: "If an account exists, a reset link has been sent.",
+    confirmedChoosePassword: "Your email address is confirmed. Choose a password to finish.",
     passwordChanged: "Your password has been changed. Sign in with it below.",
     resetLinkExpired:
       "This password reset link has expired or has already been used. Ask for a new one below.",
@@ -94,8 +95,13 @@ export const publicEn = {
     goToSignIn: "Go to sign in",
     inviteWrongAccountText: "An invitation can only be accepted by the account it was addressed to.",
     signOutUseAnother: "Sign Out and Use Another Account",
-    acceptingInvitation: "Accepting your invitation...",
-    inviteInstruction: "Sign in or create an account with the address the invitation was sent to.",
+    loadingInvitation: "Loading your invitation...",
+    invitePreview: "{{inviter}} invited you to join {{organization}} as {{role}}.",
+    invitePreviewEffect: "After you join, this is the organization you work in.",
+    joinOrganization: "Join {{organization}}",
+    inviteNotNow: "Not now",
+    inviteInstruction:
+      "Use the address the invitation was sent to. New to iCTRL? Choose Create Account; otherwise sign in.",
     signInAndJoin: "Sign In and Join",
     orgCreateTitle: "Create your organization",
     orgCreateDescription: "Your account is ready. Create an organization to start tracking inventory.",
@@ -343,6 +349,7 @@ export const publicFr = {
     magicLinkFailed: "Impossible d’envoyer le lien magique",
     resetLinkFailed: "Impossible d’envoyer le lien de réinitialisation",
     resetLinkSent: "Si un compte existe, un lien de réinitialisation a été envoyé.",
+    confirmedChoosePassword: "Votre adresse courriel est confirmée. Choisissez un mot de passe pour terminer.",
     passwordChanged: "Votre mot de passe a été modifié. Connectez-vous ci-dessous avec celui-ci.",
     resetLinkExpired:
       "Ce lien de réinitialisation de mot de passe a expiré ou a déjà été utilisé. Demandez-en un nouveau ci-dessous.",
@@ -369,9 +376,13 @@ export const publicFr = {
     inviteWrongAccountText:
       "Une invitation ne peut être acceptée que par le compte auquel elle était adressée.",
     signOutUseAnother: "Se déconnecter et utiliser un autre compte",
-    acceptingInvitation: "Acceptation de votre invitation...",
+    loadingInvitation: "Chargement de votre invitation...",
+    invitePreview: "{{inviter}} vous invite à rejoindre {{organization}} avec le rôle {{role}}.",
+    invitePreviewEffect: "Une fois l’invitation acceptée, vous travaillerez dans cette organisation.",
+    joinOrganization: "Rejoindre {{organization}}",
+    inviteNotNow: "Plus tard",
     inviteInstruction:
-      "Connectez-vous ou créez un compte avec l’adresse à laquelle l’invitation a été envoyée.",
+      "Utilisez l’adresse à laquelle l’invitation a été envoyée. Vous découvrez iCTRL? Choisissez « Créer un compte ». Sinon, connectez-vous.",
     signInAndJoin: "Se connecter et rejoindre",
     orgCreateTitle: "Créez votre organisation",
     orgCreateDescription:
@@ -627,6 +638,7 @@ export const publicEs = {
     magicLinkFailed: "No se pudo enviar el enlace mágico",
     resetLinkFailed: "No se pudo enviar el enlace de restablecimiento",
     resetLinkSent: "Si existe una cuenta, se ha enviado un enlace de restablecimiento.",
+    confirmedChoosePassword: "Su correo electrónico está confirmado. Elija una contraseña para terminar.",
     passwordChanged: "Su contraseña se cambió. Inicie sesión con ella a continuación.",
     resetLinkExpired:
       "Este enlace de restablecimiento de contraseña venció o ya se usó. Solicite uno nuevo a continuación.",
@@ -652,8 +664,13 @@ export const publicEs = {
     goToSignIn: "Ir a iniciar sesión",
     inviteWrongAccountText: "Una invitación solo puede aceptarla la cuenta a la que se envió.",
     signOutUseAnother: "Cerrar sesión y usar otra cuenta",
-    acceptingInvitation: "Aceptando su invitación...",
-    inviteInstruction: "Inicie sesión o cree una cuenta con la dirección a la que se envió la invitación.",
+    loadingInvitation: "Cargando su invitación...",
+    invitePreview: "{{inviter}} le invitó a unirse a {{organization}} con el rol {{role}}.",
+    invitePreviewEffect: "Después de unirse, trabajará en esta organización.",
+    joinOrganization: "Unirse a {{organization}}",
+    inviteNotNow: "Ahora no",
+    inviteInstruction:
+      "Use la dirección a la que se envió la invitación. ¿Es nuevo en iCTRL? Elija “Crear cuenta”; si no, inicie sesión.",
     signInAndJoin: "Iniciar sesión y unirse",
     orgCreateTitle: "Cree su organización",
     orgCreateDescription: "Su cuenta está lista. Cree una organización para comenzar a controlar el inventario.",

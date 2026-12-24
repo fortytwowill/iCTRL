@@ -45,14 +45,14 @@ export const ORG_CREATOR_ROLE = "master_admin";
  * application's routes, better-auth's organisation flows, hand-run SQL), so a
  * creator row can carry `"MASTER_ADMIN"`, `"master_admin "` or `"master-admin"`.
  * An exact comparison would let an `admin` demote or remove such a creator,
- * which no application path can undo. Use this for protecting the creator's
- * row only; authority checks elsewhere stay exact on purpose, so an odd
- * spelling never *gains* standing.
+ * which no application path can undo.
  */
 /**
  * One spelling for a role name. Direct API writes, older rows and invitations
- * can carry `"Read-Only"` or `"read_only "`; comparing raw strings let such a
- * member keep write access. Only the checks that must not be bypassed use it.
+ * can carry `"Read-Only"` or `"master_admin "`. Every check of a stored role
+ * reads it through this, so a creator whose row is protected keeps the
+ * authority it is protected for. Values an administrator submits are still
+ * matched exactly, by `isAssignableOrgRole`.
  */
 export function normaliseOrgRole(role: string): string {
   return role
@@ -63,6 +63,11 @@ export function normaliseOrgRole(role: string): string {
 
 export function isOrgCreatorRole(role: string): boolean {
   return normaliseOrgRole(role) === ORG_CREATOR_ROLE;
+}
+
+/** Whether a stored role may manage the organisation's members. */
+export function isOrgAdminRole(role: string): boolean {
+  return ORG_ADMIN_ROLES.includes(normaliseOrgRole(role));
 }
 
 /**
@@ -81,32 +86,28 @@ export const ASSIGNABLE_ORG_ROLES = ["admin", "user", "read_only"];
  * `invite-member` endpoint, which validates against its own role vocabulary
  * rather than this one.
  *
- * Matching is exact and case-sensitive, because every consumer of `member.role`
- * compares it exactly: a stored `"ADMIN"` would satisfy no check in the
- * codebase and would read as an ordinary member with an administrator's label.
+ * Matching is exact and case-sensitive, so that every row this application
+ * writes carries the one canonical spelling.
  */
 export function isAssignableOrgRole(value: unknown): value is string {
   return typeof value === "string" && ASSIGNABLE_ORG_ROLES.includes(value);
 }
 
 /**
- * Organisation roles that may read but not change anything.
+ * Organisation roles that may change data. Anything else may only read.
  *
- * This is a deny-list rather than an allow-list of writers on purpose.
- * `member.role` has a column default of `"member"` (server/db/schema.ts) and
- * better-auth's own organisation flows can write values from their vocabulary,
- * so an allow-list of known writers would silently strip write access from any
- * membership row this application did not create itself. Adding a new
- * view-only role therefore means adding it here too.
+ * That includes `"member"`, the column default of `member.role`
+ * (server/db/schema.ts): no route writes it, so a row holding it was never given
+ * a role. An administrator can assign one under Management.
  */
-export const READ_ONLY_ORG_ROLES = ["read_only"];
+export const WRITER_ORG_ROLES = [...ORG_ADMIN_ROLES, "user"];
 
 /**
  * Whether a role may change organisation-scoped data.
  *
- * `canWrite` in src/contexts/AuthContext.tsx is the client-side mirror of this;
+ * `toUserRole` in src/contexts/AuthContext.tsx is the client-side mirror of this;
  * the two must agree, or the UI offers a control the API refuses.
  */
 export function canWriteOrgData(role: string): boolean {
-  return !READ_ONLY_ORG_ROLES.includes(normaliseOrgRole(role));
+  return WRITER_ORG_ROLES.includes(normaliseOrgRole(role));
 }

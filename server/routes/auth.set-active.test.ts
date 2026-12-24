@@ -110,6 +110,18 @@ describe("POST /api/auth/organization/set-active", () => {
     expect(whereArgs).toHaveLength(2);
   });
 
+  it("answers an unknown slug exactly like an organisation the caller is not in", async () => {
+    selectRows.push([]);
+    const unknown = await post({ organizationSlug: "nobody" });
+    selectRows.push([{ id: "foreign-org" }], []);
+    const foreign = await post({ organizationSlug: "acme" });
+
+    expect(unknown.status).toBe(403);
+    expect(foreign.status).toBe(403);
+    expect(await unknown.json()).toEqual(await foreign.json());
+    expect(reached).toBe(0);
+  });
+
   it("refuses a body with neither an id nor a slug", async () => {
     const response = await post({});
 

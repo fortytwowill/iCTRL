@@ -27,6 +27,7 @@ import type { StockChange, StockLevels } from "../lib/stock-rules.js";
 import { ConflictError, RequestError, sendRouteError } from "../lib/route-errors.js";
 import {
   INT4_MAX,
+  requireTextWithin,
   toDate,
   toInt,
   toRouteParam,
@@ -42,6 +43,13 @@ function isForeignKeyViolation(error: unknown, constraint: string): boolean {
 }
 
 const router = orgRouter();
+
+const ITEM_TEXT = {
+  item_code: "code",
+  description: "description",
+  category: "name",
+  vendor_code: "code",
+} as const;
 
 const ABC_CURVES = ["A", "B", "C"] as const;
 const TRANSACTION_TYPES = ["checkout", "restock"] as const;
@@ -319,6 +327,7 @@ router.get("/items/:itemCode", async (req: AuthRequest, res: Response) => {
 router.post("/items", async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
+    requireTextWithin(body, ITEM_TEXT);
 
     const itemCode = toTrimmedString(body.item_code);
     if (!itemCode) {
@@ -460,6 +469,7 @@ router.patch("/items/:itemCode", async (req: AuthRequest, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const patch: Partial<typeof items.$inferInsert> = {};
+    requireTextWithin(body, ITEM_TEXT);
 
     if (body.item_code !== undefined) {
       const nextCode = toTrimmedString(body.item_code);

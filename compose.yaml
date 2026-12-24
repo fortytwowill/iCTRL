@@ -5,6 +5,9 @@ services:
   app:
     build: .
     ports:
+      # Reachable from other machines on purpose: this is the web application, and
+      # a phone has to open it to scan. It is plain HTTP, so on a server put a TLS
+      # proxy in front and block this port at the firewall. docs/DEPLOYMENT.md.
       - "${APP_PORT:-3101}:${APP_PORT:-3101}"
     environment:
       # Inside the compose network the database is reachable as `db` on its own
@@ -18,16 +21,22 @@ services:
       - SMTP_URL=${SMTP_URL:-smtp://mailpit:1025}
       - "RESEND_API_KEY=${RESEND_API_KEY:-}"
       - "EMAIL_FROM=${EMAIL_FROM:-iCTRL <no-reply@ictrl.local>}"
+      - ORGANIZATION_MAIL_DAILY_LIMIT=${ORGANIZATION_MAIL_DAILY_LIMIT:-}
+      # Encrypts saved provider keys. The app starts without it but cannot save one.
+      - SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY:-}
+      # Off by default. Behind a reverse proxy, set the number of proxies in .env.
+      - TRUST_PROXY=${TRUST_PROXY:-}
       - TWILIO_API_BASE_URL=${TWILIO_API_BASE_URL:-}
       - AI_ALLOW_PRIVATE_ENDPOINTS=${AI_ALLOW_PRIVATE_ENDPOINTS:-}
       - SENTRY_ALLOW_PRIVATE_HOSTS=${SENTRY_ALLOW_PRIVATE_HOSTS:-}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     depends_on:
       - db
       - mailpit
     restart: unless-stopped
 
   db:
-    image: postgres:19-alpine
+    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     # Published on 5433 by default: a Homebrew postgres already owns
     # 127.0.0.1:5432 on this machine, and loopback wins over the engine's
     # wildcard bind, so publishing 5432 here silently routes the app to the
@@ -59,7 +68,7 @@ services:
   # provider. SMTP on 1025, web UI on http://localhost:8025. Host ports bind
   # to 127.0.0.1 so neither port is reachable from other machines.
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.33.0@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
     ports:
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
       - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"

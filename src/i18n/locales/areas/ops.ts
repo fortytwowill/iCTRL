@@ -40,6 +40,7 @@ export const opsEn = {
       noProviderKeyBefore: "No provider key is saved. Mail is being handed to the local SMTP server named by",
       noProviderKeyAfter:
         ", which is right for development but will not reach a real inbox once this is deployed.",
+      membersOnlyWithoutKey: "Without your own key, alert emails go only to members of this organization.",
       sendEmailAlerts: "Send email alerts",
       sendEmailAlertsDescription:
         "Switches stock alert emails only. Invitations, sign-in links and password resets are always sent.",
@@ -97,12 +98,13 @@ export const opsEn = {
       apiKey: "API key",
       apiKeySaved: "A key is saved. Leave blank to keep it, or paste a new one to replace it.",
       apiKeyCreate: "Create one with your provider, then paste it here.",
+      apiKeyNewEndpoint: "Enter the API key for this endpoint. The saved key stays with the previous one.",
       apiKeyLocalNote: "Local servers that ignore keys accept any value.",
     },
     alerts: {
       title: "Alerts",
       emailNeeds:
-        'Email alerts need "Send email alerts" switched on, with at least one alert recipient, under Outbound email.',
+        'Email alerts need "Send email alerts" switched on, with at least one alert recipient, under Outbound email. Without your own Resend key, that recipient must be a member of this organization.',
       smsNeeds:
         "SMS alerts need Twilio switched on, with at least one alert recipient number, under Outbound SMS.",
       alertColumn: "Alert",
@@ -377,6 +379,8 @@ export const opsFr = {
         "Aucune clé de fournisseur n'est enregistrée. Le courrier est transmis au serveur SMTP local nommé par",
       noProviderKeyAfter:
         ", ce qui convient au développement, mais n'atteindra pas une vraie boîte de réception une fois déployé.",
+      membersOnlyWithoutKey:
+        "Sans votre propre clé, les courriels d'alerte ne sont envoyés qu'aux membres de cette organisation.",
       sendEmailAlerts: "Envoyer les alertes par courriel",
       sendEmailAlertsDescription:
         "Ne concerne que les courriels d'alerte de stock. Les invitations, les liens de connexion et les réinitialisations de mot de passe sont toujours envoyés.",
@@ -440,12 +444,14 @@ export const opsFr = {
       apiKeySaved:
         "Une clé est enregistrée. Laissez le champ vide pour la conserver, ou collez-en une nouvelle pour la remplacer.",
       apiKeyCreate: "Créez-en une auprès de votre fournisseur, puis collez-la ici.",
+      apiKeyNewEndpoint:
+        "Entrez la clé API de ce point de terminaison. La clé enregistrée reste liée au précédent.",
       apiKeyLocalNote: "Les serveurs locaux qui ignorent les clés acceptent n'importe quelle valeur.",
     },
     alerts: {
       title: "Alertes",
       emailNeeds:
-        'Les alertes courriel nécessitent que "Envoyer les alertes par courriel" soit activé, avec au moins un destinataire, sous Courriel sortant.',
+        'Les alertes courriel nécessitent que "Envoyer les alertes par courriel" soit activé, avec au moins un destinataire, sous Courriel sortant. Sans votre propre clé Resend, ce destinataire doit être membre de cette organisation.',
       smsNeeds:
         "Les alertes par texto nécessitent que Twilio soit activé, avec au moins un numéro destinataire, sous Textos sortants.",
       alertColumn: "Alerte",
@@ -729,6 +735,8 @@ export const opsEs = {
         "No hay ninguna clave de proveedor guardada. El correo se está entregando al servidor SMTP local indicado por",
       noProviderKeyAfter:
         ", lo cual es adecuado para desarrollo, pero no llegará a una bandeja de entrada real una vez que la aplicación esté desplegada.",
+      membersOnlyWithoutKey:
+        "Sin una clave propia, las alertas por correo solo se envían a los miembros de esta organización.",
       sendEmailAlerts: "Enviar alertas por correo",
       sendEmailAlertsDescription:
         "Solo activa o desactiva los correos de alerta de existencias. Las invitaciones, los enlaces de inicio de sesión y el restablecimiento de contraseñas siempre se envían.",
@@ -787,12 +795,13 @@ export const opsEs = {
       apiKey: "Clave de API",
       apiKeySaved: "Hay una clave guardada. Deje el campo vacío para conservarla o pegue una nueva para reemplazarla.",
       apiKeyCreate: "Cree una con su proveedor y luego péguela aquí.",
+      apiKeyNewEndpoint: "Escriba la clave de API de este endpoint. La clave guardada pertenece al anterior.",
       apiKeyLocalNote: "Los servidores locales que ignoran las claves aceptan cualquier valor.",
     },
     alerts: {
       title: "Alertas",
       emailNeeds:
-        "Las alertas por correo requieren que “Enviar alertas por correo” esté activado, con al menos un destinatario, en Correo saliente.",
+        "Las alertas por correo requieren que “Enviar alertas por correo” esté activado, con al menos un destinatario, en Correo saliente. Sin una clave propia de Resend, ese destinatario debe ser miembro de esta organización.",
       smsNeeds:
         "Las alertas por SMS requieren que Twilio esté activado, con al menos un número destinatario, en SMS salientes.",
       alertColumn: "Alerta",

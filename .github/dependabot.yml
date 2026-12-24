@@ -21,3 +21,9 @@ updates:
     directory: "/"
     schedule:
       interval: monthly
+
+  # The images in compose.yaml are pinned by digest, so updates arrive as pull requests.
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: monthly

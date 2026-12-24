@@ -120,6 +120,17 @@ describe("private endpoints", () => {
     expect(internal.requests).toEqual([]);
   });
 
+  it("refuses plain HTTP unless the operator allows private endpoints", () => {
+    expect(aiEndpointProblem("http://api.example.com/v1")).toContain("https");
+
+    vi.stubEnv("AI_ALLOW_PRIVATE_ENDPOINTS", "true");
+    expect(aiEndpointProblem("http://api.example.com/v1")).toBeNull();
+  });
+
+  it("does not send the key to a plain HTTP endpoint saved earlier", async () => {
+    await expect(ask("http://api.example.com/v1")).rejects.toThrow("https");
+  });
+
   it("refuses to save a local endpoint unless the operator allows it", () => {
     for (const endpoint of ["http://localhost:11434/v1", "http://192.168.1.5/v1", "http://[::1]/v1"]) {
       expect(aiEndpointProblem(endpoint), endpoint).toContain("AI_ALLOW_PRIVATE_ENDPOINTS");

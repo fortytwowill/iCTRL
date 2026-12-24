@@ -2,6 +2,8 @@ import { eq, and } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { db } from "../db/index.js";
 import { settings } from "../db/schema.js";
+import { takeDeploymentMailSlot } from "./rate-limit.js";
+import { openSecret, secretScope } from "./secret-box.js";
 
 /**
  * Outbound email.
@@ -25,6 +27,7 @@ export const EMAIL_SETTINGS_KEY = "email";
 
 export interface EmailConfig {
   provider?: "resend" | "smtp";
+  /** Sealed (secret-box.ts), or readable text in a row from before keys were sealed. */
   resendApiKey?: string;
   from?: string;
   /** Switches stock alert emails only; account mail is unaffected. */
@@ -151,13 +154,17 @@ export async function sendEmail(message: OutboundMessage, organizationId?: strin
   const config = await readEmailConfig(organizationId);
   const apiKey = config?.resendApiKey?.trim();
 
-  if (apiKey) {
-    await sendViaResend(apiKey, config?.from?.trim() || DEFAULT_FROM, message);
+  if (organizationId && apiKey) {
+    // A key that cannot be opened fails the send; it must not fall back to the deployment's account.
+    const opened = openSecret(apiKey, secretScope(organizationId, EMAIL_SETTINGS_KEY));
+    await sendViaResend(opened, config?.from?.trim() || DEFAULT_FROM, message);
     return;
   }
 
   const transport = deploymentTransport();
   if (transport) {
+    const slot = takeDeploymentMailSlot();
+    if ("refusal" in slot) throw new Error(slot.refusal);
     await sendVia(transport, DEFAULT_FROM, message);
     return;
   }

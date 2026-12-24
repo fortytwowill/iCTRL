@@ -4,7 +4,9 @@ import { db } from "../db/index.js";
 import { invitation, member, organization, user as userTable } from "../db/schema.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
 import { LANGUAGES } from "../lib/messages.js";
-import { ORG_ADMIN_ROLES, ORG_CREATOR_ROLE, isAssignableOrgRole } from "../lib/org-roles.js";
+import { requireVerifiedEmail } from "../lib/verified-email.js";
+import { toRouteParam } from "../lib/request-values.js";
+import { ORG_CREATOR_ROLE, isAssignableOrgRole, isOrgAdminRole } from "../lib/org-roles.js";
 import { auth } from "../src/auth/index.js";
 import { logError } from "../lib/error-reporting.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
@@ -124,16 +126,17 @@ router.post("/organization/set-active", express.json(), requireAuth, async (req:
     const body = (req.body ?? {}) as Record<string, unknown>;
     let organizationId = typeof body.organizationId === "string" ? body.organizationId : null;
 
-    if (!organizationId && typeof body.organizationSlug === "string") {
+    const bySlug = !organizationId && typeof body.organizationSlug === "string";
+    if (bySlug) {
       const [row] = await db
         .select({ id: organization.id })
         .from(organization)
-        .where(eq(organization.slug, body.organizationSlug))
+        .where(eq(organization.slug, String(body.organizationSlug)))
         .limit(1);
       organizationId = row?.id ?? null;
     }
 
-    if (!organizationId) {
+    if (!organizationId && !bySlug) {
       res.status(400).json({
         code: "INVALID_ORGANIZATION",
         message: "organizationId or organizationSlug is required",
@@ -141,11 +144,14 @@ router.post("/organization/set-active", express.json(), requireAuth, async (req:
       return;
     }
 
-    const [membership] = await db
-      .select({ id: member.id })
-      .from(member)
-      .where(and(eq(member.userId, req.userId!), eq(member.organizationId, organizationId)))
-      .limit(1);
+    // A slug nobody uses gets the same answer as an organisation the caller is not in.
+    const [membership] = organizationId
+      ? await db
+          .select({ id: member.id })
+          .from(member)
+          .where(and(eq(member.userId, req.userId!), eq(member.organizationId, organizationId)))
+          .limit(1)
+      : [];
 
     if (!membership) {
       res.status(403).json({
@@ -337,8 +343,94 @@ router.patch("/profile", express.json(), requireAuth, async (req: AuthRequest, r
   }
 });
 
+/**
+ * A pending invitation this caller may act on, or the refusal to answer with. Showing
+ * and accepting share it, so a page never offers an invitation that cannot be accepted,
+ * nor names an organisation to somebody who was not invited.
+ */
+async function invitationFor(
+  callerEmail: string,
+  invitationId: string,
+): Promise<{ invite: typeof invitation.$inferSelect; role: string } | { status: number; error: string }> {
+  const [invite] = await db
+    .select()
+    .from(invitation)
+    .where(and(eq(invitation.id, invitationId), eq(invitation.status, "pending")))
+    .limit(1);
+
+  if (!invite) {
+    return { status: 404, error: "Invitation not found or already processed" };
+  }
+
+  // An invitation is addressed to exactly one email. Without this check any
+  // authenticated caller holding a pending invitation id could join the
+  // invited organization at the invited role.
+  const inviteEmail = (invite.email ?? "").trim().toLowerCase();
+  if (!inviteEmail || inviteEmail !== callerEmail.trim().toLowerCase()) {
+    return { status: 403, error: "This invitation was issued to a different account" };
+  }
+
+  if (invite.expiresAt && new Date(invite.expiresAt) < new Date()) {
+    return { status: 410, error: "This invitation has expired" };
+  }
+
+  // The invited role is written straight to `member.role`, so it has to be a
+  // role an administrator could actually have handed out.
+  //
+  // `POST /api/invitations` already checks that, but it is not the only writer
+  // of an `invitation` row: better-auth's organization plugin is mounted
+  // wholesale in server/index.ts, and its own `invite-member` accepts that
+  // plugin's vocabulary (`owner`, `admin`, `member`), refusing only the
+  // configured `creatorRole`. An `owner` invitation issued there and redeemed
+  // here would land the caller in ORG_ADMIN_ROLES, which is an escalation past
+  // anything this product offers. A missing role stays the ordinary default.
+  const role = invite.role ?? "user";
+  if (!isAssignableOrgRole(role)) {
+    // Left pending on purpose: consuming it would discard the evidence and
+    // burn a link an administrator may still want to inspect or cancel.
+    console.error("Refused invitation %s: role %j is not assignable", invitationId, invite.role);
+    return { status: 403, error: "This invitation is not valid for this organization" };
+  }
+
+  return { invite, role };
+}
+
+const STALE_INVITATION = "This invitation is no longer valid; ask an administrator for a new one";
+
+// GET /api/auth/invitations/:id — what the invited person decides on; changes nothing
+router.get("/invitations/:id", requireAuth, requireVerifiedEmail, async (req: AuthRequest, res) => {
+  try {
+    const found = await invitationFor(req.user!.email, toRouteParam(req.params.id));
+    if ("error" in found) return res.status(found.status).json({ error: found.error });
+
+    const { inviterId, organizationId } = found.invite;
+    const [from] = await db
+      .select({
+        organizationName: organization.name,
+        inviterName: userTable.name,
+        inviterEmail: userTable.email,
+        inviterRole: member.role,
+      })
+      .from(member)
+      .innerJoin(organization, eq(organization.id, member.organizationId))
+      .innerJoin(userTable, eq(userTable.id, member.userId))
+      .where(and(eq(member.userId, inviterId), eq(member.organizationId, organizationId)))
+      .limit(1);
+    if (!from || !isOrgAdminRole(from.inviterRole)) return res.status(403).json({ error: STALE_INVITATION });
+
+    res.json({
+      organizationName: from.organizationName,
+      inviterName: from.inviterName,
+      inviterEmail: from.inviterEmail,
+      role: found.role,
+    });
+  } catch (error) {
+    sendRouteError(res, error, "GET /api/auth/invitations/:id", "Failed to read invitation");
+  }
+});
+
 // POST /api/auth/invitations/accept
-router.post("/invitations/accept", express.json(), requireAuth, async (req: AuthRequest, res) => {
+router.post("/invitations/accept", express.json(), requireAuth, requireVerifiedEmail, async (req: AuthRequest, res) => {
   try {
     const userId = req.user!.id;
     const { invitationId } = req.body ?? {};
@@ -347,53 +439,9 @@ router.post("/invitations/accept", express.json(), requireAuth, async (req: Auth
       return res.status(400).json({ error: "Invitation ID is required" });
     }
 
-    const [invite] = await db
-      .select()
-      .from(invitation)
-      .where(and(eq(invitation.id, invitationId), eq(invitation.status, "pending")))
-      .limit(1);
-
-    if (!invite) {
-      return res.status(404).json({ error: "Invitation not found or already processed" });
-    }
-
-    // An invitation is addressed to exactly one email. Without this check any
-    // authenticated caller holding a pending invitation id could join the
-    // invited organization at the invited role.
-    const inviteEmail = (invite.email ?? "").trim().toLowerCase();
-    const callerEmail = (req.user!.email ?? "").trim().toLowerCase();
-    if (!inviteEmail || inviteEmail !== callerEmail) {
-      return res.status(403).json({ error: "This invitation was issued to a different account" });
-    }
-
-    // Sessions opened before verification was required can still be unproven.
-    if (!req.user!.emailVerified) {
-      return res.status(403).json({
-        error: "Confirm your email address first: sign out, then sign in again to get a confirmation link",
-      });
-    }
-
-    if (invite.expiresAt && new Date(invite.expiresAt) < new Date()) {
-      return res.status(410).json({ error: "This invitation has expired" });
-    }
-
-    // The invited role is written straight to `member.role` below, so it has to
-    // be a role an administrator could actually have handed out.
-    //
-    // `POST /api/invitations` already checks that, but it is not the only writer
-    // of an `invitation` row: better-auth's organization plugin is mounted
-    // wholesale in server/index.ts, and its own `invite-member` accepts that
-    // plugin's vocabulary (`owner`, `admin`, `member`), refusing only the
-    // configured `creatorRole`. An `owner` invitation issued there and redeemed
-    // here would land the caller in ORG_ADMIN_ROLES, which is an escalation past
-    // anything this product offers. A missing role stays the ordinary default.
-    const invitedRole = invite.role ?? "user";
-    if (!isAssignableOrgRole(invitedRole)) {
-      // Left pending on purpose: consuming it would discard the evidence and
-      // burn a link an administrator may still want to inspect or cancel.
-      console.error("Refused invitation %s: role %j is not assignable", invitationId, invite.role);
-      return res.status(403).json({ error: "This invitation is not valid for this organization" });
-    }
+    const found = await invitationFor(req.user!.email, invitationId);
+    if ("error" in found) return res.status(found.status).json({ error: found.error });
+    const { invite, role: invitedRole } = found;
 
     // Joining and marking the invitation used must not come apart: a membership
     // without a consumed invitation lets the same link be redeemed again.
@@ -421,7 +469,7 @@ router.post("/invitations/accept", express.json(), requireAuth, async (req: Auth
 
       if (!locked) return "gone";
 
-      if (!inviter || !ORG_ADMIN_ROLES.includes(inviter.role)) {
+      if (!inviter || !isOrgAdminRole(inviter.role)) {
         // Deleted, so the address can be invited again.
         await tx.delete(invitation).where(eq(invitation.id, invitationId));
         return "stale";
@@ -454,7 +502,7 @@ router.post("/invitations/accept", express.json(), requireAuth, async (req: Auth
       return res.status(404).json({ error: "Invitation not found or already processed" });
     }
     if (outcome === "stale") {
-      return res.status(403).json({ error: "This invitation is no longer valid; ask an administrator for a new one" });
+      return res.status(403).json({ error: STALE_INVITATION });
     }
 
     // Joining is not enough: the session still has no active organisation, so
@@ -489,7 +537,7 @@ const ORGANIZATION_METADATA_MAX = 4096;
 // Owns the endpoint so a concurrent duplicate slug answers 400 instead of
 // letting the organization_slug_unique violation escape Better Auth as a 500.
 // Better Auth's own route is blocked in auth-surface-guard.ts.
-router.post("/organization/create", express.json(), requireAuth, async (req: AuthRequest, res) => {
+router.post("/organization/create", express.json(), requireAuth, requireVerifiedEmail, async (req: AuthRequest, res) => {
   try {
     const body = req.body ?? {};
     const name = typeof body.name === "string" ? body.name.trim() : "";

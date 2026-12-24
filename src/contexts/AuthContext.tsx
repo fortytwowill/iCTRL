@@ -42,6 +42,22 @@ export interface Profile {
 const orgRoleSchema = z.enum(["admin", "user", "master_admin", "read_only"]);
 
 /**
+ * A stored role as the interface knows it. The browser cannot import
+ * server/lib/org-roles.ts, so keep this in lockstep with it: spelling is
+ * normalised the same way, and a role the server gives no write access to is
+ * shown as read-only.
+ */
+export function toUserRole(stored: string): UserRole {
+  const role = stored
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  if (role === "owner") return "admin";
+  const known = orgRoleSchema.safeParse(role);
+  return known.success ? known.data : "read_only";
+}
+
+/**
  * Geometry is coerced rather than required to be a number, because the
  * custom-format form writes its text inputs straight through: a saved
  * format arrives as `{"sheet":{"width":"10","height":11}}`, mixing
@@ -107,6 +123,8 @@ export interface AuthContextType {
   signOut: () => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<{ error: Error | null }>;
   acceptInvitation: (token: string) => Promise<{ error: Error | null }>;
+  /** Forgets the invitation in this tab without answering it. */
+  dismissInvitation: () => void;
   createOrganization: (name: string, slug: string) => Promise<{ error: Error | null }>;
   canWrite: boolean;
   isReadOnly: boolean;
@@ -209,12 +227,11 @@ function toProfile(user: MeResponse["user"]): Profile | null {
 
 function toOrganizationUser(membership: MeResponse["membership"]): OrganizationUser | null {
   if (!membership) return null;
-  const role = orgRoleSchema.safeParse(membership.role);
   return {
     id: membership.id,
     organizationId: membership.organization_id,
     userId: membership.user_id,
-    role: role.success ? role.data : "user",
+    role: toUserRole(membership.role),
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -404,6 +421,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadSession],
   );
 
+  const dismissInvitation = useCallback(() => {
+    clearPendingInvitationToken();
+    setPendingInvitationToken(null);
+  }, []);
+
   const createOrganization = useCallback(
     async (name: string, slug: string) => {
       try {
@@ -453,14 +475,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return result;
   }, []);
 
-  // Local copy: the browser cannot import server/lib/org-roles.ts. Keep this
-  // in lockstep with canWriteOrgData there, including the odd-spelling cases.
-  const canWrite =
-    !currentOrgUser?.role ||
-    currentOrgUser.role
-      .trim()
-      .toLowerCase()
-      .replace(/[\s-]+/g, "_") !== "read_only";
+  const canWrite = currentOrgUser?.role !== "read_only";
   const isReadOnly = !canWrite;
   const isAdmin = currentOrgUser?.role === "admin" || currentOrgUser?.role === "master_admin";
   const isMasterAdmin = currentOrgUser?.role === "master_admin";
@@ -497,6 +512,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut,
         updateProfile,
         acceptInvitation,
+        dismissInvitation,
         createOrganization,
         canWrite,
         isReadOnly,
