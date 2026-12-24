@@ -23,6 +23,7 @@ services:
       - "RESEND_API_KEY=${RESEND_API_KEY:-}"
       - "EMAIL_FROM=${EMAIL_FROM:-iCTRL <no-reply@ictrl.local>}"
       - ORGANIZATION_MAIL_DAILY_LIMIT=${ORGANIZATION_MAIL_DAILY_LIMIT:-}
+      - ORGANIZATION_MAIL_OWNER_DAILY_LIMIT=${ORGANIZATION_MAIL_OWNER_DAILY_LIMIT:-}
       # Encrypts saved provider keys. The app starts without it but cannot save one.
       - SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY:-}
       # Off by default. Behind a reverse proxy, set the number of proxies in .env.

@@ -60,11 +60,32 @@ describe("takeDeploymentMailSlot", () => {
   });
 
   let days = 1000;
+  /** Sends for one owner after another until the whole server is refused. */
   function taken(now: number): number {
     let sent = 0;
-    while (sent < 5000 && "release" in takeDeploymentMailSlot(now)) sent++;
+    for (let owner = 0; owner < 20; owner++) {
+      while (sent < 5000 && "release" in takeDeploymentMailSlot(`owner-${owner}`, now)) sent++;
+    }
     return sent;
   }
+
+  it.each([
+    [undefined, undefined, 100],
+    ["1000", undefined, 200],
+    ["1000", "40", 40],
+    ["1000", "lots", 200],
+    ["30", "100", 30],
+  ])("with a total of %s and an owner share of %s gives one owner %i a day", (total, share, allowed) => {
+    const start = (days += 10) * DAY;
+    vi.stubEnv("ORGANIZATION_MAIL_DAILY_LIMIT", total);
+    vi.stubEnv("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", share);
+
+    let sent = 0;
+    while (sent < 5000 && "release" in takeDeploymentMailSlot("one", start)) sent++;
+
+    expect(sent).toBe(allowed);
+    release(takeDeploymentMailSlot("one", start + DAY));
+  });
 
   it.each([
     [undefined, 500],
@@ -86,13 +107,31 @@ describe("takeDeploymentMailSlot", () => {
 describe("takeAccountMailSlot", () => {
   const HOUR = 3_600_000;
 
-  it("allows an address five messages of each kind an hour, however it is spelled", () => {
-    for (let i = 0; i < 5; i++) release(takeAccountMailSlot("reset", "Owner@Example.test", 0));
+  it("allows one caller five messages of each kind an hour to an address, however it is spelled", () => {
+    for (let i = 0; i < 5; i++) release(takeAccountMailSlot("reset", "Owner@Example.test", "192.0.2.1", 0));
 
-    expect(takeAccountMailSlot("reset", " owner@example.test", HOUR - 1)).toHaveProperty("refusal");
-    // Another kind and another address have their own count.
-    release(takeAccountMailSlot("magic-link", "owner@example.test", HOUR - 1));
-    release(takeAccountMailSlot("reset", "else@example.test", HOUR - 1));
-    release(takeAccountMailSlot("reset", "owner@example.test", HOUR));
+    expect(takeAccountMailSlot("reset", " owner@example.test", "192.0.2.1", HOUR - 1)).toHaveProperty("refusal");
+    // Another kind, address and caller have their own count.
+    release(takeAccountMailSlot("magic-link", "owner@example.test", "192.0.2.1", HOUR - 1));
+    release(takeAccountMailSlot("reset", "else@example.test", "192.0.2.1", HOUR - 1));
+    release(takeAccountMailSlot("reset", "owner@example.test", "192.0.2.2", HOUR - 1));
+    release(takeAccountMailSlot("reset", "owner@example.test", "192.0.2.1", HOUR));
+  });
+
+  it("counts the addresses of one IPv6 /64 as one caller", () => {
+    for (let i = 0; i < 5; i++) release(takeAccountMailSlot("reset", "six@example.test", `2001:db8::${i}`, 0));
+
+    expect(takeAccountMailSlot("reset", "six@example.test", "2001:DB8::ffff", 0)).toHaveProperty("refusal");
+    release(takeAccountMailSlot("reset", "six@example.test", "2001:db8:0:1::1", 0));
+  });
+
+  it("caps what a mailbox receives at fifteen an hour from all callers, not counting refusals", () => {
+    const take = (caller: number) => takeAccountMailSlot("reset", "many@example.test", `192.0.2.${caller}`, 0);
+    for (let caller = 1; caller <= 3; caller++) {
+      for (let i = 0; i < 5; i++) release(take(caller));
+      expect(take(caller)).toHaveProperty("refusal");
+    }
+
+    expect(take(4)).toHaveProperty("refusal");
   });
 });

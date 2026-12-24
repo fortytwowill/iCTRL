@@ -322,7 +322,8 @@ function mailAccount(
   write: (text: Messages) => { subject: string; text: string },
 ): void {
   runBackground(`${kind} email`, async () => {
-    const slot = takeAccountMailSlot(kind, to);
+    // server/lib/client-ip.ts has replaced this header with the address Express resolved.
+    const slot = takeAccountMailSlot(kind, to, request?.headers.get("x-forwarded-for") ?? "");
     if ("refusal" in slot) throw new Error(slot.refusal);
     await sendAccountEmail({ to, ...write(await accountMessages(to, request)) });
   });
