@@ -4,7 +4,7 @@ import { db } from "../db/index.js";
 import { member } from "../db/schema.js";
 import type { AuthRequest } from "./auth-middleware.js";
 import { logError } from "./error-reporting.js";
-import { ORG_ADMIN_ROLES, ORG_CREATOR_ROLE } from "./org-roles.js";
+import { ORG_ADMIN_ROLES, ORG_CREATOR_ROLE, normaliseOrgRole } from "./org-roles.js";
 
 /**
  * Reads the caller's own membership of the active organisation and requires its
@@ -19,7 +19,7 @@ function requireOrgRoles(allowed: readonly string[], refusal: string) {
         .where(and(eq(member.userId, req.userId!), eq(member.organizationId, req.organizationId!)))
         .limit(1);
 
-      if (!caller || !allowed.includes(caller.role)) {
+      if (!caller || !allowed.includes(normaliseOrgRole(caller.role))) {
         res.status(403).json({ error: refusal });
         return;
       }

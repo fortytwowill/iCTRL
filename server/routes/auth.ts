@@ -4,7 +4,7 @@ import { db } from "../db/index.js";
 import { invitation, member, organization, user as userTable } from "../db/schema.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
 import { LANGUAGES } from "../lib/messages.js";
-import { ORG_ADMIN_ROLES, ORG_CREATOR_ROLE, isAssignableOrgRole } from "../lib/org-roles.js";
+import { ORG_CREATOR_ROLE, isAssignableOrgRole, isOrgAdminRole } from "../lib/org-roles.js";
 import { auth } from "../src/auth/index.js";
 import { logError } from "../lib/error-reporting.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
@@ -425,7 +425,7 @@ router.post("/invitations/accept", express.json(), requireAuth, async (req: Auth
 
       if (!locked) return "gone";
 
-      if (!inviter || !ORG_ADMIN_ROLES.includes(inviter.role)) {
+      if (!inviter || !isOrgAdminRole(inviter.role)) {
         // Deleted, so the address can be invited again.
         await tx.delete(invitation).where(eq(invitation.id, invitationId));
         return "stale";

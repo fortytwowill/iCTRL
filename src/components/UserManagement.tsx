@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { Users, Crown, Shield, User, AlertCircle, Mail, X, Clock, Trash2 } from "lucide-react";
-import { useAuth, UserRole } from "@/contexts/AuthContext";
+import { toUserRole, useAuth, UserRole } from "@/contexts/AuthContext";
 import type { OrganizationInvitation, OrganizationMember } from "@/lib/api";
 import {
   Button,
@@ -434,8 +434,9 @@ export default function UserManagement() {
               {paginatedUsers.map((orgUser) => {
                 // Membership id vs user id: see handleRemoveUser.
                 const isCurrentUser = orgUser.user_id === user?.id;
-                const roleInfo = roleLabels[orgUser.role];
-                const canEditRole = !isCurrentUser && orgUser.role !== "master_admin";
+                const role = toUserRole(orgUser.role);
+                const roleInfo = roleLabels[role];
+                const canEditRole = !isCurrentUser && role !== "master_admin";
 
                 return (
                   <Flex
@@ -493,7 +494,7 @@ export default function UserManagement() {
                       {canEditRole && (
                         <>
                           <Select
-                            value={orgUser.role}
+                            value={role}
                             // Mantine's Select deselects when the option already chosen is
                             // clicked, which sent null through the cast below and on to
                             // PATCH /api/users/:id/role as `{"role":null}`.
@@ -501,9 +502,9 @@ export default function UserManagement() {
                             onChange={(value) => handleRoleChange(orgUser.id, value as UserRole)}
                             disabled={updatingId === orgUser.id || removingId === orgUser.id || !canWrite}
                             w={{ base: "100%", sm: 128 }}
-                            data={editableRoles.map((role) => ({
-                              value: role,
-                              label: t(roleLabels[role].labelKey),
+                            data={editableRoles.map((editable) => ({
+                              value: editable,
+                              label: t(roleLabels[editable].labelKey),
                             }))}
                           />
                           <Button

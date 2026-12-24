@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { canWriteOrgData, isOrgCreatorRole } from "./org-roles.js";
+import { canWriteOrgData, isOrgAdminRole, isOrgCreatorRole } from "./org-roles.js";
 
 describe("canWriteOrgData", () => {
   // A role stored by direct SQL or by a plugin route does not have to use the
@@ -16,8 +16,27 @@ describe("canWriteOrgData", () => {
     expect(canWriteOrgData(role)).toBe(true);
   });
 
+  // `member` is the column default, so a row inserted without a role reads as this.
+  it.each(["member", "", "viewer", "admins"])("refuses the role %j, which is not one of the app's writers", (role) => {
+    expect(canWriteOrgData(role)).toBe(false);
+  });
+
+  it.each(["User", " ADMIN", "Master-Admin"])("allows a writer spelled %j", (role) => {
+    expect(canWriteOrgData(role)).toBe(true);
+  });
+
   it("shares normalisation with the creator check", () => {
     expect(isOrgCreatorRole(" MASTER-ADMIN ")).toBe(true);
     expect(isOrgCreatorRole("admin")).toBe(false);
+  });
+});
+
+describe("isOrgAdminRole", () => {
+  it.each(["admin", "owner", "master_admin", "MASTER_ADMIN", "master-admin "])("accepts %j", (role) => {
+    expect(isOrgAdminRole(role)).toBe(true);
+  });
+
+  it.each(["user", "read_only", "member", "", "not_admin"])("refuses %j", (role) => {
+    expect(isOrgAdminRole(role)).toBe(false);
   });
 });

@@ -97,7 +97,7 @@ Every `id` is text. Times are `timestamp with time zone`. "Required" means the c
 | `id` | text | Yes | Primary key |
 | `organization_id` | text | Yes | Links to `organization` |
 | `user_id` | text | Yes | Links to `user`. Unique together with the organization |
-| `role` | text | Yes | Column default `member`; the app always writes one of its four roles |
+| `role` | text | Yes | Column default `member`, which may only read; the app always writes one of its four roles |
 
 `invitation`
 
@@ -231,7 +231,7 @@ The links from items to vendors and locations, and from movements to items and p
 
 ## Who can view, create, edit and delete
 
-This is what the API allows. "All" means all four roles; "writers" means `master_admin`, `admin` and `user`; "admins" means `master_admin` and `admin`.
+This is what the API allows. "All" means all four roles; "writers" means `master_admin`, `admin` and `user`; "admins" means `master_admin` and `admin`. The server compares roles ignoring case, spaces and hyphens. A role it does not know may only read.
 
 | Record | View | Create | Edit | Delete |
 | --- | --- | --- | --- | --- |
