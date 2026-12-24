@@ -59,13 +59,9 @@ export default function AcceptInvitation() {
   /**
    * Which form opens first.
    *
-   * It was hardcoded to 'signin'. An invited newcomer holds no account yet, so
-   * typing the invited address and a chosen password into that form reached
-   * POST /sign-in/email and came back "Invalid email or password" — the
-   * invitation looked broken although nothing was wrong with it. The
-   * invitation mail now carries `?mode=signup` for an address with no account
-   * (server/routes/invitations.ts), and this reads it the same way
-   * pages/Login.tsx reads its own `?mode=`.
+   * The invitation mail does not say whether the address has an account, so
+   * this opens on sign-in and the text above the forms points newcomers to the
+   * other tab. `?mode=` still works, for a link passed on by hand.
    */
   const [activeTab, setActiveTab] = useState<"signin" | "signup">(getLoginMode(searchParams.get("mode")));
   const [formError, setFormError] = useState<string | null>(null);

@@ -95,7 +95,8 @@ export const publicEn = {
     inviteWrongAccountText: "An invitation can only be accepted by the account it was addressed to.",
     signOutUseAnother: "Sign Out and Use Another Account",
     acceptingInvitation: "Accepting your invitation...",
-    inviteInstruction: "Sign in or create an account with the address the invitation was sent to.",
+    inviteInstruction:
+      "Use the address the invitation was sent to. New to iCTRL? Choose Create Account; otherwise sign in.",
     signInAndJoin: "Sign In and Join",
     orgCreateTitle: "Create your organization",
     orgCreateDescription: "Your account is ready. Create an organization to start tracking inventory.",
@@ -371,7 +372,7 @@ export const publicFr = {
     signOutUseAnother: "Se déconnecter et utiliser un autre compte",
     acceptingInvitation: "Acceptation de votre invitation...",
     inviteInstruction:
-      "Connectez-vous ou créez un compte avec l’adresse à laquelle l’invitation a été envoyée.",
+      "Utilisez l’adresse à laquelle l’invitation a été envoyée. Vous découvrez iCTRL ? Choisissez « Créer un compte » ; sinon, connectez-vous.",
     signInAndJoin: "Se connecter et rejoindre",
     orgCreateTitle: "Créez votre organisation",
     orgCreateDescription:
@@ -653,7 +654,8 @@ export const publicEs = {
     inviteWrongAccountText: "Una invitación solo puede aceptarla la cuenta a la que se envió.",
     signOutUseAnother: "Cerrar sesión y usar otra cuenta",
     acceptingInvitation: "Aceptando su invitación...",
-    inviteInstruction: "Inicie sesión o cree una cuenta con la dirección a la que se envió la invitación.",
+    inviteInstruction:
+      "Use la dirección a la que se envió la invitación. ¿Es nuevo en iCTRL? Elija “Crear cuenta”; si no, inicie sesión.",
     signInAndJoin: "Iniciar sesión y unirse",
     orgCreateTitle: "Cree su organización",
     orgCreateDescription: "Su cuenta está lista. Cree una organización para comenzar a controlar el inventario.",

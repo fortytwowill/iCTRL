@@ -31,6 +31,8 @@ const sentMessages: string[] = [];
 const savedLanguages = new Map<string, "en" | "fr" | "es">();
 let insertFailure: unknown = null;
 let emailVerified = true;
+/** Another request already renewed the expired invitation, so the conditional update matches no row. */
+let reissueLost = false;
 
 function selectChain() {
   const chain = {
@@ -75,6 +77,7 @@ vi.mock("../db/index.js", () => ({
       set: (values: Record<string, unknown>) => ({
         where: () => ({
           returning: async () => {
+            if (reissueLost) return [];
             updates.push(values);
             return [
               {
@@ -158,6 +161,7 @@ describe("POST /api/invitations", () => {
     sentMessages.length = 0;
     insertFailure = null;
     emailVerified = true;
+    reissueLost = false;
     const started = await startServer();
     server = started.server;
     port = started.port;
@@ -212,6 +216,14 @@ describe("POST /api/invitations", () => {
     expect(inserted).toHaveLength(1);
     expect(inserted[0]).toMatchObject({ email: "fresh@example.com", role: "user" });
     expect(sentTo).toEqual(["fresh@example.com"]);
+  });
+
+  it("sends the same link whether or not the address has an account", async () => {
+    selectQueue.push([{ role: "admin" }], [], [], [{ id: "existing-account" }]);
+    expect((await invite("fresh@example.com")).status).toBe(201);
+
+    const url = new URL(/https?:\S+/.exec(sentMessages[0])![0]);
+    expect([...url.searchParams.keys()]).toEqual(["invitation"]);
   });
 
   it("writes in the inviter's language, not that of an account the address may have", async () => {
@@ -357,6 +369,20 @@ describe("POST /api/invitations", () => {
     expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(inserted).toHaveLength(30);
     expect(sentTo).toHaveLength(30);
+  });
+
+  it("reports already pending when a concurrent request renewed the expired invitation first", async () => {
+    const row = { id: "invitation-0", email: "raced@example.com", status: "pending", role: "admin" };
+    selectQueue.push([{ role: "admin" }], []);
+    selectQueue.push([{ ...row, expires_at: new Date(Date.now() - 60_000) }]);
+    selectQueue.push([{ ...row, expires_at: new Date(Date.now() + 60_000) }]);
+    reissueLost = true;
+
+    const res = await invite("raced@example.com");
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ code: "already_pending", invitation: { role: "admin" } });
+    expect(sentTo).toHaveLength(0);
   });
 
   it("reports already pending when a concurrent request wins the insert race", async () => {

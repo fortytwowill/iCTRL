@@ -11,7 +11,7 @@ Routes come from `src/App.tsx`. Button names are the English ones in `src/i18n/l
 | Opens the address while signed out | `/`, the public landing page | `src/pages/Home.tsx` |
 | Opens the address while signed in | `/`, the dashboard | `src/pages/Home.tsx` |
 | Clicks "Self-host free" or "Sign In" on the landing page | `/login`, on the sign-up or sign-in tab | `src/pages/LandingPage.tsx` |
-| Opens an invitation email | `/accept-invitation?invitation=<id>&mode=signin` or `mode=signup` | `server/routes/invitations.ts` |
+| Opens an invitation email | `/accept-invitation?invitation=<id>`, the same whether or not the address has an account | `server/routes/invitations.ts` |
 | Opens the confirmation email after sign-up | `/`, signed in; an invited person returns to the invitation | `server/src/auth/index.ts`, `src/components/auth/AcceptInvitation.tsx` |
 | Opens a sign-in link email | `/`, signed in | `server/src/auth/index.ts` |
 | Opens a password reset email | `/login?token=<token>` | `src/pages/Login.tsx` |

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { invitation, member, user } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
@@ -74,26 +74,8 @@ async function findOrgMemberByEmail(organizationId: string, normalizedEmail: str
   return existing;
 }
 
-/** Whether this address already has an account to sign in with. */
-async function accountExists(normalizedEmail: string) {
-  const [existing] = await db
-    .select({ id: user.id })
-    .from(user)
-    .where(sql`lower(${user.email}) = ${normalizedEmail}`)
-    .limit(1);
-
-  return Boolean(existing);
-}
-
-/**
- * `mode` decides which form /accept-invitation opens on.
- *
- * Without it the page always opened its sign-in form, so an invited newcomer
- * typed the invited address and a chosen password into it and the API answered
- * "Invalid email or password" — correctly, there being no account yet, but it
- * read as a broken invitation. See src/components/auth/AcceptInvitation.tsx.
- */
-function acceptUrl(invitationId: string, mode: "signin" | "signup") {
+/** The same link for every address: anything else would tell the inviter whether it has an account. */
+function acceptUrl(invitationId: string) {
   const appUrl = process.env.APP_URL?.trim();
   const authUrl = process.env.BETTER_AUTH_URL?.trim();
   // A Host header is caller-controlled. Using it here sent a real invitation
@@ -107,7 +89,7 @@ function acceptUrl(invitationId: string, mode: "signin" | "signup") {
     serverUrl: authUrl || `http://localhost:${process.env.PORT || 3101}`,
     isProduction: process.env.NODE_ENV === "production",
   });
-  return `${base}/accept-invitation?invitation=${encodeURIComponent(invitationId)}&mode=${mode}`;
+  return `${base}/accept-invitation?invitation=${encodeURIComponent(invitationId)}`;
 }
 
 // Pending invitations name who is being brought in and at what role. An
@@ -190,9 +172,19 @@ router.post("/", requireAuth, requireVerifiedEmail, requireOrg, requireOrgAdmin,
             eq(invitation.id, existing.id),
             eq(invitation.organizationId, req.organizationId!),
             eq(invitation.status, "pending"),
+            // Still as expired as when it was read: a concurrent request may have
+            // renewed it, with another role, and must not be overwritten.
+            or(isNull(invitation.expiresAt), lte(invitation.expiresAt, now)),
           ),
         )
         .returning(invitationColumns);
+      if (!created) {
+        const winner = await findPendingInvitation(req.organizationId!, normalizedEmail);
+        if (winner) {
+          res.json({ code: "already_pending", invitation: winner });
+          return;
+        }
+      }
     } else {
       try {
         [created] = await db
@@ -225,10 +217,9 @@ router.post("/", requireAuth, requireVerifiedEmail, requireOrg, requireOrgAdmin,
       return;
     }
 
-    const mode = (await accountExists(normalizedEmail)) ? "signin" : "signup";
     // Built outside the delivery try below: a missing production origin is a
     // configuration error (500), not a transport failure (201 email_failed).
-    const url = acceptUrl(created.id, mode);
+    const url = acceptUrl(created.id);
 
     try {
       // The inviter's language: the invitee's would show whether they have an account.
