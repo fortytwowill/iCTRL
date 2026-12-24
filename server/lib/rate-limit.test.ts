@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { takeChatSlot, takeDeploymentMailSlot, takeInvitationSlot, takeStockAlertSlot, type Slot } from "./rate-limit.js";
+import { takeAccountMailSlot, takeChatSlot, takeDeploymentMailSlot, takeInvitationSlot, takeStockAlertSlot, type Slot } from "./rate-limit.js";
 
 function release(slot: Slot): void {
   if ("refusal" in slot) throw new Error(slot.refusal);
@@ -80,5 +80,19 @@ describe("takeDeploymentMailSlot", () => {
     expect(taken(start)).toBe(allowed);
     expect(taken(start + DAY - 1)).toBe(0);
     expect(taken(start + DAY)).toBe(allowed);
+  });
+});
+
+describe("takeAccountMailSlot", () => {
+  const HOUR = 3_600_000;
+
+  it("allows an address five messages of each kind an hour, however it is spelled", () => {
+    for (let i = 0; i < 5; i++) release(takeAccountMailSlot("reset", "Owner@Example.test", 0));
+
+    expect(takeAccountMailSlot("reset", " owner@example.test", HOUR - 1)).toHaveProperty("refusal");
+    // Another kind and another address have their own count.
+    release(takeAccountMailSlot("magic-link", "owner@example.test", HOUR - 1));
+    release(takeAccountMailSlot("reset", "else@example.test", HOUR - 1));
+    release(takeAccountMailSlot("reset", "owner@example.test", HOUR));
   });
 });

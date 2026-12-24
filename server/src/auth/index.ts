@@ -8,7 +8,8 @@ import { magicLink } from "better-auth/plugins/magic-link";
 import { db } from "../../db/index.js";
 import { accountLanguage } from "../../lib/account-language.js";
 import { sendAccountEmail } from "../../lib/email.js";
-import { asLanguage, messages } from "../../lib/messages.js";
+import { asLanguage, messages, type Messages } from "../../lib/messages.js";
+import { takeAccountMailSlot } from "../../lib/rate-limit.js";
 import { runBackground } from "../../lib/background.js";
 import { resolveInitialOrganizationId } from "../../lib/initial-organization.js";
 import { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from "../../lib/password-policy.js";
@@ -249,10 +250,7 @@ export const auth = betterAuth({
       // (by design — it must not leak which addresses exist), so the send is
       // dispatched in the background instead of adding up to its 10 s bound
       // to the response.
-      runBackground("reset-password email", async () => {
-        const text = await accountMessages(user.email, request);
-        await sendAccountEmail({ to: user.email, subject: text.resetSubject, text: text.resetText(url) });
-      });
+      mailAccount("reset", user.email, request, (text) => ({ subject: text.resetSubject, text: text.resetText(url) }));
     },
   },
   emailVerification: {
@@ -267,10 +265,10 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url }, request) => {
       const verifyUrl = withAbsoluteCallbacks(url, appOrigin);
       // Dispatched like the reset and magic-link mail above.
-      runBackground("verification email", async () => {
-        const text = await accountMessages(user.email, request);
-        await sendAccountEmail({ to: user.email, subject: text.verifySubject, text: text.verifyText(verifyUrl) });
-      });
+      mailAccount("verification", user.email, request, (text) => ({
+        subject: text.verifySubject,
+        text: text.verifyText(verifyUrl),
+      }));
     },
   },
   plugins: [
@@ -285,10 +283,10 @@ export const auth = betterAuth({
         // Dispatched rather than awaited for the same reason as the reset
         // mail: the sign-in answer does not depend on the send, which is
         // bounded at 10 s and logged if it fails.
-        runBackground("magic-link email", async () => {
-          const text = await accountMessages(email, context?.request);
-          await sendAccountEmail({ to: email, subject: text.magicLinkSubject, text: text.magicLinkText(signInUrl) });
-        });
+        mailAccount("magic-link", email, context?.request, (text) => ({
+          subject: text.magicLinkSubject,
+          text: text.magicLinkText(signInUrl),
+        }));
       },
     }),
     organization({
@@ -309,6 +307,23 @@ export const auth = betterAuth({
   ],
   trustedOrigins: authTrustedOrigins(),
 });
+
+/**
+ * Sends one account message in the background. Over the address's limit it is dropped and
+ * logged, never reported to the caller: the answer must not depend on the address.
+ */
+function mailAccount(
+  kind: Parameters<typeof takeAccountMailSlot>[0],
+  to: string,
+  request: Request | undefined,
+  write: (text: Messages) => { subject: string; text: string },
+): void {
+  runBackground(`${kind} email`, async () => {
+    const slot = takeAccountMailSlot(kind, to);
+    if ("refusal" in slot) throw new Error(slot.refusal);
+    await sendAccountEmail({ to, ...write(await accountMessages(to, request)) });
+  });
+}
 
 /** The account's saved language; without one, the language of the page that asked. */
 async function accountMessages(email: string, request: Request | undefined) {

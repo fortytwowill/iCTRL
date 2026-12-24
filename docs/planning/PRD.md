@@ -153,6 +153,7 @@ An organization with its own Resend key chooses its alert email recipients freel
 | AI snapshot | 200 characters for each value, 120,000 for all items and 40,000 for each other section | `server/routes/ai.ts` |
 | AI answer | 60 seconds and 10 MB of provider stream | `server/routes/ai.ts`, `server/lib/ai-provider.ts` |
 | Alert messages | 60 an hour and 200 a day, for each organization and channel | `server/lib/rate-limit.ts` |
+| Account mail | 5 reset, 5 confirmation and 5 sign-in links an hour for each address; more are dropped without telling the caller | `server/lib/rate-limit.ts` |
 | Mail for organizations on the deployment's account | 500 a day for all organizations together, set with `ORGANIZATION_MAIL_DAILY_LIMIT` | `server/lib/rate-limit.ts` |
 | Alert recipients | 20 for each channel | `server/lib/recipients.ts` |
 | Bug reports | 10 an hour for each person; 500 stored for each organization | `server/routes/bug-reports.ts` |

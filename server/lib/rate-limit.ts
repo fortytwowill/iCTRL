@@ -143,6 +143,29 @@ export function takeStockAlertSlot(organizationId: string, channel: "email" | "S
   );
 }
 
+/**
+ * Anyone can ask for account mail to any address. Better Auth limits the caller's network
+ * address; this limits what one mailbox receives. Each kind apart, so that asking for
+ * resets does not use up somebody's sign-in links.
+ */
+export function takeAccountMailSlot(
+  kind: "reset" | "verification" | "magic-link",
+  email: string,
+  now = Date.now(),
+): Slot {
+  return countSlot(
+    [
+      {
+        key: `account-mail:${kind}:${email.trim().toLowerCase()}`,
+        limit: { windowMs: HOUR, perWindow: 5 },
+        who: "This address has received",
+      },
+    ],
+    "messages",
+    now,
+  );
+}
+
 const DEFAULT_ORGANIZATION_MAIL_PER_DAY = 500;
 
 /**
