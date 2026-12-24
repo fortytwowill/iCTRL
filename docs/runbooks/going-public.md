@@ -6,7 +6,7 @@ Repository history contains credentials. Making the repository public publishes 
 
 ## What is exposed, and where
 
-Verified against history on 2026-11-05. The current tip is clean — a scan of every tracked file for `sk_live`, `sk_test`, `whsec_`, `phc_`, `re_`, JWTs, AWS access keys, GitHub tokens and PEM private keys returns nothing. Everything below is reachable only through history.
+Verified against history on 2026-11-05, with the Resend key added on 2026-12-24. The current tip is clean — a scan of every tracked file for `sk_live`, `sk_test`, `whsec_`, `phc_`, `re_`, JWTs, AWS access keys, GitHub tokens and PEM private keys returns nothing. Everything below is reachable only through history.
 
 | Commit | Path | Contents |
 | -------- | ------ | ---------- |
@@ -14,21 +14,24 @@ Verified against history on 2026-11-05. The current tip is clean — a scan of e
 | `fe7a62a` | `.env` | `BETTER_AUTH_SECRET`, placeholder value |
 | `edbc99c` | `.env` | `VITE_POSTHOG_API_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_PROJECT_ID`, `VITE_SUPABASE_PUBLISHABLE_KEY` |
 | `8d57177` | `.env` | the four `VITE_SUPABASE_*` values |
+| `e432fbb`, `0922038` | `docs/CONTACT_FORM_FIX.md` | `RESEND_API_KEY`, revoked |
+| `b6102ed` | `strix_runs/inventoryctrl_9cdf/.state/agents.db` | the same `RESEND_API_KEY`, revoked |
 | various | `.source-aware/gitleaks.json` | 5 findings, each quoting the matched value in `Secret` and `Match` |
 | various | `.source-aware/trufflehog.json` | 133 `Raw`/`RawV2` fields; none marked `Verified`, but quoted verbatim |
 | various | `test-terms.js` | Supabase project URL and a complete anon JWT |
 | various | `docs/reference/stripe-secrets-and-config.md` | Stripe configuration documentation |
 | various | 4 PostHog documents under `docs/` | analytics configuration |
 
-`BETTER_AUTH_SECRET` is the serious one. It signs sessions, so anyone holding it can forge a session for any user of a deployment still using that value.
+`BETTER_AUTH_SECRET` was the serious one. It signs sessions, so anyone holding it can forge a session for any user of a deployment still using that value.
 
 ## Step 1 — Rotate. Do this first
 
-**Status as of 2026-11-05: Supabase and PostHog are done. `BETTER_AUTH_SECRET` is not.** That one is the blocker, because it signs sessions.
+**Status as of 2026-12-24: `BETTER_AUTH_SECRET`, Resend, Supabase and PostHog are done.** Stripe and the values quoted by the scanner reports are still to be checked.
 
 Rotation is what actually revokes access. The history rewrite in step 2 cannot un-leak anything already cloned, and the repository has been private but shared, so assume the values are known to everyone who had access.
 
-- [ ] **`BETTER_AUTH_SECRET`** — generate a new value with `openssl rand -base64 32` and deploy it everywhere. This invalidates all existing sessions; users will sign in again. Do not skip this because the app "has moved on" — if any running deployment still uses the old value, it stays forgeable.
+- [x] **`BETTER_AUTH_SECRET`** — rotated, confirmed by the project owner on 2026-12-24. This invalidates all existing sessions; users sign in again. A deployment that still uses the old value stays forgeable: generate a new one with `openssl rand -base64 32`.
+- [x] **Resend** — revoked, confirmed by the project owner on 2026-12-24. A deployment that used the key needs a new one to send account email.
 - [x] **Supabase** — done 2026-11-05. Project `katrzxlydbvuabyhuliq` was deleted, which revokes its anon and publishable keys. The values in history are now inert.
 - [x] **PostHog** — done 2026-11-05. The project API key from `edbc99c` was revoked.
 - [ ] **Stripe** — if `docs/reference/stripe-secrets-and-config.md` named live keys or a webhook secret, roll them in the Stripe dashboard.
@@ -48,6 +51,8 @@ git filter-repo \
   --path .env \
   --path test-terms.js \
   --path .source-aware/ \
+  --path strix_runs/ \
+  --path docs/CONTACT_FORM_FIX.md \
   --path docs/reference/stripe-secrets-and-config.md \
   --path docs/reference/posthog-implementation.md \
   --path docs/reference/posthog-event-taxonomy.md \
@@ -59,7 +64,7 @@ Then verify the purge before pushing anything:
 
 ```bash
 # Each of these must print nothing.
-git log --all --diff-filter=A --name-only --format= | sort -u | grep -E '^(\.env|test-terms\.js|\.source-aware/)'
+git log --all --diff-filter=A --name-only --format= | sort -u | grep -E '^(\.env$|test-terms\.js|\.source-aware/|strix_runs/|docs/CONTACT_FORM_FIX\.md)'
 git grep -I -n 'BETTER_AUTH_SECRET=' $(git rev-list --all) -- .env
 ```
 
