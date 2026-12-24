@@ -366,6 +366,13 @@ router.post("/invitations/accept", express.json(), requireAuth, async (req: Auth
       return res.status(403).json({ error: "This invitation was issued to a different account" });
     }
 
+    // Sessions opened before verification was required can still be unproven.
+    if (!req.user!.emailVerified) {
+      return res.status(403).json({
+        error: "Confirm your email address first: sign out, then sign in again to get a confirmation link",
+      });
+    }
+
     if (invite.expiresAt && new Date(invite.expiresAt) < new Date()) {
       return res.status(410).json({ error: "This invitation has expired" });
     }

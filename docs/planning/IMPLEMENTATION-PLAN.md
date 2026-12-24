@@ -1,6 +1,6 @@
 # iCTRL implementation plan
 
-Checked against `c2a26bf` on 2026-12-23.
+Checked against `02c4b84` on 2026-12-23.
 
 This is the only place that records what is built.
 
@@ -53,7 +53,7 @@ Statuses come from reading the code. The test commands below were not run while 
 - **Status:** Done.
 - **Goes in:** `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, and SMTP or Resend.
 - **Comes out:** 15 tables, sign-up, sign-in, reset, organizations, roles and invitations.
-- **How to test:** `bun run db:migrate` on an empty database, then `bun run test`. By hand: sign up, create an organization, reset the password, and invite a second person. Mailpit shows the emails at `http://localhost:8025`.
+- **How to test:** `bun run db:migrate` on an empty database, then `bun run test`. By hand: sign up, open the confirmation link, create an organization, reset the password, and invite a second person. Mailpit shows the emails at `http://localhost:8025`.
 - **What is left:** nothing for one organization per person. A switcher for several is an open question.
 
 ### Step 3: main user path

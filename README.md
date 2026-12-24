@@ -91,13 +91,14 @@ Set `POSTGRES_USER`, `POSTGRES_PASSWORD` and a fresh `BETTER_AUTH_SECRET` in `.e
 git clone https://github.com/fortytwowill/iCTRL.git
 cd iCTRL
 cp .env.example .env
-# set POSTGRES_USER, POSTGRES_PASSWORD and a fresh BETTER_AUTH_SECRET in .env
+# set POSTGRES_USER, POSTGRES_PASSWORD and a fresh BETTER_AUTH_SECRET in .env,
+# and delete the SMTP_URL line so mail goes to the bundled Mailpit
 kiri compose up -d --wait db
 kiri compose up -d
 kiri compose exec app bun run db:migrate
 ```
 
-Open `http://localhost:3101`. Sign up. The first sign-in opens a form to create your organisation (name and slug) before the dashboard.
+Open `http://localhost:3101`. Sign up, then open the confirmation link sent by mail (locally, in Mailpit at `http://localhost:8025`). The first sign-in opens a form to create your organisation (name and slug) before the dashboard.
 
 For a server deployment, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -113,7 +114,7 @@ bun run db:migrate
 bun run dev
 ```
 
-Web: <http://localhost:8080> · API: <http://localhost:3101>.
+Web: <http://localhost:8080> · API: <http://localhost:3101>. Sign up and open the confirmation link sent by mail; the first sign-in opens the organisation form.
 
 The full walkthrough is in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md), and every command is in [AGENTS.md](AGENTS.md#commands).
 

@@ -1,4 +1,5 @@
 import { expect, test as setup, type APIRequestContext } from "@playwright/test";
+import { confirmEmail } from "./behaviour/helpers";
 
 /**
  * Signs up one throwaway account, gives it an organisation, and fills that
@@ -62,6 +63,7 @@ setup("seed a signed-in organisation", async ({ page, baseURL }) => {
     [200, 201, 400, 422].includes(signUp.status()),
     `sign-up returned ${signUp.status()}: ${await signUp.text()}`,
   ).toBe(true);
+  await confirmEmail(ACCOUNT.email);
 
   const signIn = await post(
     api,

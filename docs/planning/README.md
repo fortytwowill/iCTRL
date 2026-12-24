@@ -1,6 +1,6 @@
 # iCTRL planning documents
 
-Checked against `c2a26bf` on 2026-12-23.
+Checked against `02c4b84` on 2026-12-23.
 
 These six documents say what iCTRL is, how it is built and what is left. They are written so that a person or an AI can work on the project without guessing. Each was checked against the source code.
 

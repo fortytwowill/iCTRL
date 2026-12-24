@@ -1,6 +1,6 @@
 # iCTRL technical requirements
 
-Checked against `c2a26bf` on 2026-12-23.
+Checked against `02c4b84` on 2026-12-23.
 
 ## Where it runs
 
@@ -86,9 +86,10 @@ Request bodies are limited to 64 KiB on `/api/auth` and 1 MB elsewhere. Screensh
 
 - Methods: email and password, or an emailed link. No social login, passkey or second factor is configured in `server/src/auth/index.ts`.
 - Sessions are database rows with a cookie. The repository sets no lifetime, so the Better Auth 1.7.31 defaults apply: 7 days, extended at most once a day.
+- A new account gets no session until its address is confirmed from a mailed link. A password sign-in before that sends a new link. So a server without working account email cannot take new people.
 - Reset links last 1 hour and sign-in links 5 minutes, also library defaults.
 - A password change ends the person's other sessions. A password reset ends all of them.
-- Better Auth's rate limiter is on in development and production. Only the browser tests turn it off. This repository sets 10 sign-ups and 5 reset requests a minute for each client address.
+- Better Auth's rate limiter is on in development and production. Only the browser tests turn it off. This repository sets 10 sign-ups, 5 reset requests and 5 confirmation emails a minute for each client address.
 - There is no CAPTCHA and no account lockout.
 - Organization roles are `master_admin`, `admin`, `user` and `read_only`. The server reads the role from the database on every request.
 - A separate account role, `platform_admin`, opens Better Auth's admin endpoints (`server/src/auth/access-control.ts`). No screen or application route grants it.
@@ -133,7 +134,7 @@ Whether the project runs a public instance is not stated in the current document
 
 | Service | What it does | Who holds the key | Required or optional |
 | --- | --- | --- | --- |
-| SMTP server | Sends account email, and organization email when no organization key is saved | Operator, `SMTP_URL` | One of SMTP or Resend is required for reset and sign-in links |
+| SMTP server | Sends account email, and organization email when no organization key is saved | Operator, `SMTP_URL` | One of SMTP or Resend is required for confirmation, reset and sign-in links |
 | Resend, for the deployment | Same as SMTP. Used first when both are set | Operator, `RESEND_API_KEY` | See above |
 | Resend, for an organization | Sends that organization's invitations and stock alerts | Master admin, in Configurations | Optional |
 | Twilio | Sends stock alert texts | Master admin, in Configurations | Optional |
@@ -146,7 +147,7 @@ By default, the AI and Sentry addresses must be public. The operator can allow p
 
 How each one behaves:
 
-- **Email.** Reset and sign-in links use the operator's transport only. Organization mail prefers the organization's own Resend key, and its saved From address is used only with that key (`server/lib/email.ts`).
+- **Email.** Confirmation, reset and sign-in links use the operator's transport only. Organization mail prefers the organization's own Resend key, and its saved From address is used only with that key (`server/lib/email.ts`).
 - **Alerts.** Each stock write calls `dispatchStockAlerts` after its transaction commits. A channel sends only when it is on and has recipients, and each recipient gets a separate message. Sending happens in the background, failures are logged, and an SMS is never retried. The email switch affects alert emails only.
 - **AI.** The server reads a text snapshot in a read-only transaction, sends it with the conversation to `{endpoint}/chat/completions`, and streams the answer. Times in the snapshot use the asker's time zone, or UTC when none is sent.
 - **Settings.** `GET /api/settings` never returns the email, SMS, alert, AI or Sentry rows. Each has its own route in `server/routes/settings.ts`, and no route returns a saved secret.

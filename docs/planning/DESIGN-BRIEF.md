@@ -1,6 +1,6 @@
 # iCTRL design brief
 
-Checked against `c2a26bf` on 2026-12-23.
+Checked against `02c4b84` on 2026-12-23.
 
 The theme is `src/theme.ts`. Values it does not set come from the defaults of Mantine 9.9.1, the version in `bun.lock`.
 

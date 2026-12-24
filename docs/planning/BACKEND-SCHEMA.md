@@ -1,6 +1,6 @@
 # iCTRL back-end schema
 
-Checked against `c2a26bf` on 2026-12-23.
+Checked against `02c4b84` on 2026-12-23.
 
 The source is `server/db/schema.ts`. It defines 15 tables, counted by its `pgTable` calls and matched by 15 `CREATE TABLE` statements in `server/drizzle/`.
 
@@ -39,7 +39,7 @@ Every `id` is text. Times are `timestamp with time zone`. "Required" means the c
 | `id` | text | Yes | Primary key |
 | `name` | text | Yes | Display name |
 | `email` | text | Yes | Unique |
-| `email_verified` | boolean | Yes | Default false |
+| `email_verified` | boolean | Yes | Default false. Must be true to sign in or accept an invitation |
 | `image` | text | No | |
 | `role` | text | No | Account role: `user` or `platform_admin`. Not the organization role |
 | `banned` | boolean | No | Default false |
@@ -222,8 +222,8 @@ The links from items to vendors and locations, and from movements to items and p
 
 ## Login
 
-- **Sign up:** email, name and password. Better Auth creates `user`, `account` and `session` rows.
-- **Sign in:** password, or an emailed link. An emailed link also creates an account when the address has none. The first time an emailed link proves an address that signed up with a password, Better Auth deletes that password and ends the other sessions. The person then sets a new password through "Forgot password?".
+- **Sign up:** email, name and password. Better Auth creates `user` and `account` rows and mails a confirmation link. Opening it confirms the address and starts the first session.
+- **Sign in:** password, or an emailed link. An emailed link also creates an account when the address has none. If a sign-in link is used before the address of a password account was confirmed, Better Auth deletes that password and ends the other sessions. The person then sets a new password through "Forgot password?".
 - **First organization:** a new session starts in the person's oldest membership. With none, the app asks for an organization.
 - **Recovery:** an emailed link opens a form for a new password and works for 1 hour. Saving ends every session.
 - **Change password:** needs the current one and ends the other sessions.
@@ -277,6 +277,6 @@ Nothing is deleted on a schedule by application code. There is no trash and no u
 - Should people be able to delete their account, or a master admin the organization?
 - What happens to an organization when its master admin leaves? The role cannot be passed on.
 - How long should movements, sessions and bug reports be kept?
-- Should the app warn people that their first emailed link removes the password they signed up with?
+- Should the app warn people that a sign-in link opened before confirming the address removes the password they signed up with?
 - Who should read bug reports, and where?
 - Should `reorder_point`, `logo` and `metadata` stay?

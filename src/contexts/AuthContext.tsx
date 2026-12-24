@@ -97,7 +97,13 @@ export interface AuthContextType {
   sessionLoadFailed: boolean;
   retrySession: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signUp: (email: string, password: string, name: string) => Promise<{ error: Error | null }>;
+  /** `verificationSent` means no session yet: the address has to be confirmed first. */
+  signUp: (
+    email: string,
+    password: string,
+    name: string,
+    callbackURL?: string,
+  ) => Promise<{ error: Error | null; verificationSent?: boolean }>;
   signOut: () => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<{ error: Error | null }>;
   acceptInvitation: (token: string) => Promise<{ error: Error | null }>;
@@ -301,7 +307,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const { error } = await authClient.signIn.email({ email, password });
         if (error) {
-          return { error: new Error(error.message || "Sign in failed") };
+          const message =
+            error.code === "EMAIL_NOT_VERIFIED"
+              ? i18n.t("auth.emailNotVerified")
+              : error.message || "Sign in failed";
+          return { error: new Error(message) };
         }
         await loadSession();
         return { error: null };
@@ -313,12 +323,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signUp = useCallback(
-    async (email: string, password: string, name: string) => {
+    async (email: string, password: string, name: string, callbackURL?: string) => {
       try {
-        const { error } = await authClient.signUp.email({ email, password, name });
+        const { data, error } = await authClient.signUp.email({ email, password, name, callbackURL });
         if (error) {
           return { error: new Error(error.message || "Sign up failed") };
         }
+        if (data && !data.token) return { error: null, verificationSent: true };
         await loadSession();
         return { error: null };
       } catch (e: any) {

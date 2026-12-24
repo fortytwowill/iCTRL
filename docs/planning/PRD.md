@@ -1,6 +1,6 @@
 # iCTRL product requirements
 
-Checked against `c2a26bf` on 2026-12-23.
+Checked against `02c4b84` on 2026-12-23.
 
 This document says what the product does and should do. Some of it is not built. What works today, feature by feature, is recorded only in [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 
@@ -59,7 +59,7 @@ Check the implementation plan before relying on any of these. Features 17 and 18
 
 ### Accounts and organizations
 
-- Sign in by email and password or by an emailed link. Sign-up is open to anyone who can reach the server; there is no setting that closes it (`server/src/auth/index.ts`).
+- Sign in by email and password or by an emailed link. A new account must confirm its email address from a mailed link before anyone can use it. Sign-up is open to anyone who can reach the server; there is no setting that closes it (`server/src/auth/index.ts`).
 - A new password needs at least 10 characters, one uppercase letter, one lowercase letter and one number (`server/lib/password-policy.ts`).
 - A person with no organization is sent to `/create-organization`. The creator becomes `master_admin`.
 - An organization name is at most 100 characters. Its slug is 1 to 64 lowercase letters, numbers and inner hyphens, and is unique on the server.
@@ -83,7 +83,7 @@ Check the implementation plan before relying on any of these. Features 17 and 18
 
 - An administrator invites by email with an assignable role. The link lasts 7 days.
 - There is one pending invitation for each address in an organization. Inviting the same address again reports that it is already pending. An expired one is reissued.
-- Only the account with the invited address can accept.
+- Only the account with the invited address can accept, and that address must be confirmed.
 - An invitation stops working when its sender is removed or is no longer an administrator.
 
 ### Items

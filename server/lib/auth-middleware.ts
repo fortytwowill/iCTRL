@@ -6,7 +6,7 @@ import { member } from "../db/schema.js";
 import { logError } from "./error-reporting.js";
 
 export interface AuthRequest extends Request {
-  user?: { id: string; email: string; name: string };
+  user?: { id: string; email: string; name: string; emailVerified: boolean };
   userId?: string;
   organizationId?: string;
   /** Platform-level role from the admin plugin, not the organisation role. */
@@ -39,6 +39,7 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
     req.user = {
       id: session.user.id,
       email: session.user.email,
+      emailVerified: session.user.emailVerified,
       name: session.user.name,
     };
     req.userId = session.user.id;

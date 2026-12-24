@@ -1,6 +1,6 @@
 # iCTRL screens and flow
 
-Checked against `c2a26bf` on 2026-12-23.
+Checked against `02c4b84` on 2026-12-23.
 
 Routes come from `src/App.tsx`. Button names are the English ones in `src/i18n/locales/areas/`.
 
@@ -12,6 +12,7 @@ Routes come from `src/App.tsx`. Button names are the English ones in `src/i18n/l
 | Opens the address while signed in | `/`, the dashboard | `src/pages/Home.tsx` |
 | Clicks "Self-host free" or "Sign In" on the landing page | `/login`, on the sign-up or sign-in tab | `src/pages/LandingPage.tsx` |
 | Opens an invitation email | `/accept-invitation?invitation=<id>&mode=signin` or `mode=signup` | `server/routes/invitations.ts` |
+| Opens the confirmation email after sign-up | The page they were going to, signed in; an invited person returns to the invitation | `server/src/auth/index.ts`, `src/components/auth/AcceptInvitation.tsx` |
 | Opens a sign-in link email | `/`, signed in | `server/src/auth/index.ts` |
 | Opens a password reset email | `/login?token=<token>` | `src/pages/Login.tsx` |
 | Follows a deep link while signed out | `/login`, then back to that page | `src/components/ProtectedRoute.tsx` |
@@ -85,8 +86,8 @@ Errors from the server show the server's own message. A request that gets no ans
 
 | Action | Checked | While loading | Success | Error | Next screen |
 | --- | --- | --- | --- | --- | --- |
-| Sign In | Email shape; password of 6 or more characters | Button spinner | Session starts | Red alert above the form | The requested page or `/` |
-| Create Account | Name, email, password rules ticked live | Button spinner | Account and session created | Red alert above the form | The requested page, then `/create-organization` |
+| Sign In | Email shape; password of 6 or more characters; confirmed address | Button spinner | Session starts | Red alert above the form. With an unconfirmed address it says that a new link was sent | The requested page or `/` |
+| Create Account | Name, email, password rules ticked live | Button spinner | Account created and a notice to check the email | Red alert above the form | Stays. The emailed link signs in, then `/create-organization` opens |
 | Send Magic Link | Server checks the address | Button spinner | "Check your email" replaces the button | Red alert above the form | Stays |
 | Forgot password? | Email shape | The page's buttons spin | Same notice whether or not the account exists | Red alert | Stays |
 | Set New Password | Password rules; both entries match | Button spinner | Green alert on the sign-in form | Red alert in the form | `/login` |
@@ -138,11 +139,11 @@ There is no offline mode. Scans are not queued, and a scanned list is lost if th
 For the operator:
 
 1. Set the environment, start the database and the app, and run the migrations ([DEPLOYMENT.md](../DEPLOYMENT.md)).
-2. Check that account email works. Without it, reset and sign-in links never arrive.
+2. Check that account email works. Without it, nobody new can confirm an account, and reset and sign-in links never arrive.
 
 For the first person:
 
-1. Open the address, choose sign-up, and create an account.
+1. Open the address, choose sign-up, create an account, and open the confirmation link in the email.
 2. The app opens `/create-organization`. Type a name; the slug fills itself in and can be edited.
 3. The dashboard opens with no items.
 4. Add locations on the Locations page.
