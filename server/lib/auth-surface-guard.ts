@@ -77,6 +77,10 @@ export const BLOCKED_AUTH_SUBPATHS: readonly string[] = [
   "/organization/update",
   "/organization/delete",
   "/organization/create",
+  // No screen looks a slug up: creating an organisation reports a taken one.
+  "/organization/check-slug",
+  // GET /api/auth/me names the active organisation.
+  "/organization/get-organization",
   // Dynamic access control is not enabled; these would only ever add a second
   // role vocabulary on top of the one this app already struggles to keep single.
   "/organization/create-role",

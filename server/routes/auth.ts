@@ -124,16 +124,17 @@ router.post("/organization/set-active", express.json(), requireAuth, async (req:
     const body = (req.body ?? {}) as Record<string, unknown>;
     let organizationId = typeof body.organizationId === "string" ? body.organizationId : null;
 
-    if (!organizationId && typeof body.organizationSlug === "string") {
+    const bySlug = !organizationId && typeof body.organizationSlug === "string";
+    if (bySlug) {
       const [row] = await db
         .select({ id: organization.id })
         .from(organization)
-        .where(eq(organization.slug, body.organizationSlug))
+        .where(eq(organization.slug, String(body.organizationSlug)))
         .limit(1);
       organizationId = row?.id ?? null;
     }
 
-    if (!organizationId) {
+    if (!organizationId && !bySlug) {
       res.status(400).json({
         code: "INVALID_ORGANIZATION",
         message: "organizationId or organizationSlug is required",
@@ -141,11 +142,14 @@ router.post("/organization/set-active", express.json(), requireAuth, async (req:
       return;
     }
 
-    const [membership] = await db
-      .select({ id: member.id })
-      .from(member)
-      .where(and(eq(member.userId, req.userId!), eq(member.organizationId, organizationId)))
-      .limit(1);
+    // A slug nobody uses gets the same answer as an organisation the caller is not in.
+    const [membership] = organizationId
+      ? await db
+          .select({ id: member.id })
+          .from(member)
+          .where(and(eq(member.userId, req.userId!), eq(member.organizationId, organizationId)))
+          .limit(1)
+      : [];
 
     if (!membership) {
       res.status(403).json({

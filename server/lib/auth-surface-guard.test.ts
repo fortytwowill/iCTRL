@@ -99,6 +99,14 @@ describe("blockReimplementedAuthRoutes", () => {
     expect(BLOCKED_AUTH_SUBPATHS).toContain("/organization/list-members");
   });
 
+  it("blocks the slug and organisation lookups, which no screen uses", async () => {
+    await withServer(async (call, reached) => {
+      expect((await call("/api/auth/organization/check-slug")).status).toBe(404);
+      expect((await call("/api/auth/organization/get-organization?organizationSlug=acme", "GET")).status).toBe(404);
+      expect(reached).toEqual([]);
+    });
+  });
+
   it("ignores case and a trailing slash, which the matcher must not be fooled by", async () => {
     await withServer(async (call, reached) => {
       for (const variant of [
