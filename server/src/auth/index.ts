@@ -184,6 +184,8 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg" }),
   baseURL: serverUrl,
   secret,
+  // Reset tokens are looked up by identifier; a database reader must not get a usable one.
+  verification: { storeIdentifier: "hashed" },
   // Every sign-in starts with activeOrganizationId null — Better Auth leaves
   // the choice to the application. Nothing made it, so a password or
   // magic-link sign-in produced a session that failed `requireOrg` on every
@@ -275,6 +277,7 @@ export const auth = betterAuth({
     // Likewise `magicLink: { enabled: true }` at the top level did nothing:
     // magic link is a plugin, and the client needs magicLinkClient() to match.
     magicLink({
+      storeToken: "hashed",
       sendMagicLink: async ({ email, url }, context) => {
         // The link's callbackURL was relative, so the browser was redirected
         // to the API's own root after verifying. See withAbsoluteCallbacks.
