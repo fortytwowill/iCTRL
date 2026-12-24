@@ -56,7 +56,7 @@
     "i18next": "^27.2.15",
     "lucide-react": "^1.94.0",
     "multer": "^2.5.0",
-    "nodemailer": "^10.6.8",
+    "nodemailer": "^10.6.10",
     "postgres": "^4.3.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
