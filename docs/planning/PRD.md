@@ -83,7 +83,7 @@ Check the implementation plan before relying on any of these. Features 17 and 18
 
 - An administrator invites by email with an assignable role. The link lasts 7 days.
 - There is one pending invitation for each address in an organization. Inviting the same address again reports that it is already pending. An expired one is reissued.
-- Only the account with the invited address can accept, and that address must be confirmed.
+- Only the account with the invited address can accept, and that address must be confirmed. Creating an organization and inviting need a confirmed address too.
 - An invitation stops working when its sender is removed or is no longer an administrator.
 
 ### Items

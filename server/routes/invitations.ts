@@ -9,6 +9,7 @@ import { messages } from "../lib/messages.js";
 import { takeInvitationSlot } from "../lib/rate-limit.js";
 import { toRouteParam } from "../lib/request-values.js";
 import { requireOrgAdmin } from "../lib/org-role-guards.js";
+import { requireVerifiedEmail } from "../lib/verified-email.js";
 import { ASSIGNABLE_ORG_ROLES } from "../lib/org-roles.js";
 import { sendRouteError } from "../lib/route-errors.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
@@ -127,7 +128,7 @@ router.get("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
   }
 });
 
-router.post("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthRequest, res) => {
+router.post("/", requireAuth, requireVerifiedEmail, requireOrg, requireOrgAdmin, async (req: AuthRequest, res) => {
   try {
     const { email, role } = req.body ?? {};
 

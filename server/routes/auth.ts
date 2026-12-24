@@ -4,6 +4,7 @@ import { db } from "../db/index.js";
 import { invitation, member, organization, user as userTable } from "../db/schema.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
 import { LANGUAGES } from "../lib/messages.js";
+import { requireVerifiedEmail } from "../lib/verified-email.js";
 import { ORG_CREATOR_ROLE, isAssignableOrgRole, isOrgAdminRole } from "../lib/org-roles.js";
 import { auth } from "../src/auth/index.js";
 import { logError } from "../lib/error-reporting.js";
@@ -342,7 +343,7 @@ router.patch("/profile", express.json(), requireAuth, async (req: AuthRequest, r
 });
 
 // POST /api/auth/invitations/accept
-router.post("/invitations/accept", express.json(), requireAuth, async (req: AuthRequest, res) => {
+router.post("/invitations/accept", express.json(), requireAuth, requireVerifiedEmail, async (req: AuthRequest, res) => {
   try {
     const userId = req.user!.id;
     const { invitationId } = req.body ?? {};
@@ -368,13 +369,6 @@ router.post("/invitations/accept", express.json(), requireAuth, async (req: Auth
     const callerEmail = (req.user!.email ?? "").trim().toLowerCase();
     if (!inviteEmail || inviteEmail !== callerEmail) {
       return res.status(403).json({ error: "This invitation was issued to a different account" });
-    }
-
-    // Sessions opened before verification was required can still be unproven.
-    if (!req.user!.emailVerified) {
-      return res.status(403).json({
-        error: "Confirm your email address first: sign out, then sign in again to get a confirmation link",
-      });
     }
 
     if (invite.expiresAt && new Date(invite.expiresAt) < new Date()) {
@@ -493,7 +487,7 @@ const ORGANIZATION_METADATA_MAX = 4096;
 // Owns the endpoint so a concurrent duplicate slug answers 400 instead of
 // letting the organization_slug_unique violation escape Better Auth as a 500.
 // Better Auth's own route is blocked in auth-surface-guard.ts.
-router.post("/organization/create", express.json(), requireAuth, async (req: AuthRequest, res) => {
+router.post("/organization/create", express.json(), requireAuth, requireVerifiedEmail, async (req: AuthRequest, res) => {
   try {
     const body = req.body ?? {};
     const name = typeof body.name === "string" ? body.name.trim() : "";

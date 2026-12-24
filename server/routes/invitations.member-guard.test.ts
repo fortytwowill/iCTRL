@@ -30,6 +30,7 @@ const sentTo: string[] = [];
 const sentMessages: string[] = [];
 const savedLanguages = new Map<string, "en" | "fr" | "es">();
 let insertFailure: unknown = null;
+let emailVerified = true;
 
 function selectChain() {
   const chain = {
@@ -126,7 +127,7 @@ vi.mock("../lib/email.js", () => ({
 vi.mock("../lib/auth-middleware.js", () => ({
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
     req.userId = "admin-user";
-    req.user = { id: "admin-user", email: "admin@example.invalid", name: "Admin" };
+    req.user = { id: "admin-user", email: "admin@example.invalid", name: "Admin", emailVerified };
     req.organizationId = "org-1";
     next();
   },
@@ -156,6 +157,7 @@ describe("POST /api/invitations", () => {
     sentTo.length = 0;
     sentMessages.length = 0;
     insertFailure = null;
+    emailVerified = true;
     const started = await startServer();
     server = started.server;
     port = started.port;
@@ -223,6 +225,17 @@ describe("POST /api/invitations", () => {
 
     const url = /https?:\S+/.exec(sentMessages[0])![0];
     expect(sentMessages[0]).toBe(messages.fr.invitationText(url, 7));
+  });
+
+  it("refuses an inviter whose own email address was never confirmed", async () => {
+    emailVerified = false;
+    selectQueue.push([{ role: "admin" }], [], []);
+
+    const res = await invite("fresh@example.com");
+
+    expect(res.status).toBe(403);
+    expect(inserted).toHaveLength(0);
+    expect(sentTo).toHaveLength(0);
   });
 
   it("still reports an invitation that is already pending", async () => {

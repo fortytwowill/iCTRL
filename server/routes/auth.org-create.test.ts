@@ -14,6 +14,7 @@ import type { Server } from "node:http";
 const inserted: { table: string; values: Record<string, unknown> }[] = [];
 let slugConflict = false;
 let ownedCount = 0;
+let emailVerified = true;
 
 vi.mock("../db/index.js", () => ({
   db: {
@@ -56,7 +57,7 @@ vi.mock("../src/auth/index.js", () => ({
 
 vi.mock("../lib/auth-middleware.js", () => ({
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
-    req.user = { id: "user-1", email: "owner@example.com", name: "Owner" };
+    req.user = { id: "user-1", email: "owner@example.com", name: "Owner", emailVerified };
     req.userId = "user-1";
     next();
   },
@@ -84,6 +85,7 @@ describe("POST /api/auth/organization/create", () => {
     inserted.length = 0;
     slugConflict = false;
     ownedCount = 0;
+    emailVerified = true;
     setActiveOrganization.mockClear();
     ({ server, port } = await startServer());
   });
@@ -127,6 +129,16 @@ describe("POST /api/auth/organization/create", () => {
       organizationId: inserted[0].values.id,
     });
     expect(setActiveOrganization).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a session whose email address was never confirmed", async () => {
+    emailVerified = false;
+
+    const response = await create({ name: "Audit Depot", slug: "audit-depot" });
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).message).toContain("Confirm your email address");
+    expect(inserted).toEqual([]);
   });
 
   it.each([
