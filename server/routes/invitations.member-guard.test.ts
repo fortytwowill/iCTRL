@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
+import { messages } from "../lib/messages.js";
 
 /**
  * Inviting somebody who is already a member used to succeed.
@@ -27,6 +28,7 @@ const inserted: Record<string, unknown>[] = [];
 const updates: Record<string, unknown>[] = [];
 const sentTo: string[] = [];
 const sentMessages: string[] = [];
+const savedLanguages = new Map<string, "en" | "fr" | "es">();
 let insertFailure: unknown = null;
 
 function selectChain() {
@@ -110,7 +112,9 @@ vi.mock("../db/schema.js", () => ({
   user: { id: "id", name: "name", email: "email" },
 }));
 
-vi.mock("../lib/account-language.js", () => ({ accountLanguages: async () => new Map() }));
+vi.mock("../lib/account-language.js", () => ({
+  accountLanguage: async (email: string) => savedLanguages.get(email) ?? null,
+}));
 
 vi.mock("../lib/email.js", () => ({
   sendEmail: async (message: { to: string; text: string }) => {
@@ -206,6 +210,19 @@ describe("POST /api/invitations", () => {
     expect(inserted).toHaveLength(1);
     expect(inserted[0]).toMatchObject({ email: "fresh@example.com", role: "user" });
     expect(sentTo).toEqual(["fresh@example.com"]);
+  });
+
+  it("writes in the inviter's language, not that of an account the address may have", async () => {
+    savedLanguages.set("fresh@example.com", "es").set("admin@example.invalid", "fr");
+    try {
+      selectQueue.push([{ role: "admin" }], [], []);
+      expect((await invite("fresh@example.com")).status).toBe(201);
+    } finally {
+      savedLanguages.clear();
+    }
+
+    const url = /https?:\S+/.exec(sentMessages[0])![0];
+    expect(sentMessages[0]).toBe(messages.fr.invitationText(url, 7));
   });
 
   it("still reports an invitation that is already pending", async () => {

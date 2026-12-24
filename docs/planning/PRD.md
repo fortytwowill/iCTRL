@@ -124,7 +124,9 @@ An item gets the first status that fits (`server/lib/stock-rules.ts`):
 
 An item with stock and no optimal level therefore shows as overstock. Thresholds are 1 to 100, and A cannot exceed B, nor B exceed C.
 
-Nine events can send an alert by email, SMS or both: out of stock, low stock, overstock, back in stock, item added, item removed, checkout, return and restock. Every rule is off until a master admin turns it on. SMS alerts are always in English; emails use the recipient's saved language.
+Nine events can send an alert by email, SMS or both: out of stock, low stock, overstock, back in stock, item added, item removed, checkout, return and restock. Every rule is off until a master admin turns it on. SMS alerts are always in English; emails use the saved language of a member, and the master admin's language for other addresses.
+
+An organization with its own Resend key chooses its alert email recipients freely. Without one, alert emails leave on the deployment's mail account and go only to the organization's own members; other saved addresses are skipped.
 
 ### Scanning and labels
 
@@ -151,6 +153,7 @@ Nine events can send an alert by email, SMS or both: out of stock, low stock, ov
 | AI snapshot | 200 characters for each value, 120,000 for all items and 40,000 for each other section | `server/routes/ai.ts` |
 | AI answer | 60 seconds and 10 MB of provider stream | `server/routes/ai.ts`, `server/lib/ai-provider.ts` |
 | Alert messages | 60 an hour and 200 a day, for each organization and channel | `server/lib/rate-limit.ts` |
+| Mail for organizations on the deployment's account | 500 a day for all organizations together, set with `ORGANIZATION_MAIL_DAILY_LIMIT` | `server/lib/rate-limit.ts` |
 | Alert recipients | 20 for each channel | `server/lib/recipients.ts` |
 | Bug reports | 10 an hour for each person; 500 stored for each organization | `server/routes/bug-reports.ts` |
 | Bug report screenshots | 5 MB each, 50 MB in total for each person | `server/routes/bug-reports.ts` |

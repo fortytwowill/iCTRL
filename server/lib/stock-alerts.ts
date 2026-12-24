@@ -1,4 +1,5 @@
-import { accountLanguages, organizationLanguage } from "./account-language.js";
+import { memberLanguages, organizationLanguage } from "./account-language.js";
+import { alertEmailRecipients } from "./alert-recipients.js";
 import { runBackground } from "./background.js";
 import { logError } from "./error-reporting.js";
 import { readAbcThresholds } from "./abc-thresholds.js";
@@ -6,7 +7,6 @@ import { readEmailConfig, sendEmail } from "./email.js";
 import { readSettingObject } from "./org-settings.js";
 import type { Language } from "./messages.js";
 import { takeStockAlertSlot } from "./rate-limit.js";
-import { stringList } from "./recipients.js";
 import { openSmsConfig, readSmsConfig, sendSms, smsReady } from "./sms.js";
 import {
   ALERT_SETTINGS_KEY,
@@ -59,10 +59,12 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
       if (!admitted) dropped++;
       return admitted;
     });
-  const emailRecipients = email?.enabled === true ? stringList(email.alertRecipients) : [];
-  if (emailRecipients.length > 0 && alerts.some((a) => rules[a.kind].email)) {
+  const emailRecipients = alerts.some((a) => rules[a.kind].email)
+    ? await alertEmailRecipients(organizationId, email)
+    : [];
+  if (emailRecipients.length > 0) {
     const [languages, fallback] = await Promise.all([
-      accountLanguages(emailRecipients),
+      memberLanguages(organizationId, emailRecipients),
       organizationLanguage(organizationId),
     ]);
     for (const to of admit("email", emailRecipients)) {

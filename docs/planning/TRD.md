@@ -148,7 +148,7 @@ By default, the AI and Sentry addresses must be public, and the AI address must 
 How each one behaves:
 
 - **Email.** Confirmation, reset and sign-in links use the operator's transport only. Organization mail prefers the organization's own Resend key, and its saved From address is used only with that key (`server/lib/email.ts`).
-- **Alerts.** Each stock write calls `dispatchStockAlerts` after its transaction commits. A channel sends only when it is on and has recipients, and each recipient gets a separate message. Sending happens in the background, failures are logged, and an SMS is never retried. The email switch affects alert emails only.
+- **Alerts.** Each stock write calls `dispatchStockAlerts` after its transaction commits. A channel sends only when it is on and has recipients, and each recipient gets a separate message. Sending happens in the background, failures are logged, and an SMS is never retried. The email switch affects alert emails only. Without the organization's own Resend key, only its members get the email (`server/lib/alert-recipients.ts`).
 - **AI.** The server reads a text snapshot in a read-only transaction, shortens long values, marks it as data rather than instructions, sends it with the conversation to `{endpoint}/chat/completions`, and streams the answer. Times in the snapshot use the asker's time zone, or UTC when none is sent.
 - **Settings.** `GET /api/settings` never returns the email, SMS, alert, AI or Sentry rows. Each has its own route in `server/routes/settings.ts`, and no route returns a saved secret. Saved provider keys are encrypted with `SETTINGS_ENCRYPTION_KEY` and opened only to call the provider.
 

@@ -9,10 +9,19 @@ let emailConfig: Record<string, unknown> | null = null;
 const savedLanguages = new Map<string, "en" | "fr" | "es">();
 let adminLanguage: "en" | "fr" | "es" = "en";
 
+/** The organisation's members, as the lower-cased addresses the recipient lookup returns. */
+let members: string[] = [];
+
 vi.mock("./account-language.js", () => ({
-  accountLanguages: async () => savedLanguages,
+  memberLanguages: async () => savedLanguages,
   organizationLanguage: async () => adminLanguage,
 }));
+vi.mock("../db/index.js", () => {
+  const query: Record<string, unknown> = {};
+  for (const step of ["select", "from", "innerJoin"]) query[step] = () => query;
+  query.where = async () => members.map((email) => ({ email }));
+  return { db: query };
+});
 
 // The readers go through org-settings, which opens the database; here they read this map.
 vi.mock("./org-settings.js", () => ({
@@ -60,6 +69,7 @@ describe("deliverStockAlerts", () => {
     };
     settings.sms = { ...SMS };
     emailConfig = { enabled: true, alertRecipients: ["a@example.test", "b@example.test"] };
+    members = ["a@example.test", "b@example.test"];
     sendEmail.mockResolvedValue();
     sendSms.mockResolvedValue();
   });
@@ -82,6 +92,26 @@ describe("deliverStockAlerts", () => {
 
     expect(sendEmail).not.toHaveBeenCalled();
     expect(sendSms).toHaveBeenCalledTimes(2);
+  });
+
+  it("mails only the organization's members through the deployment's transport", async () => {
+    emailConfig = { enabled: true, alertRecipients: ["A@example.test", "outside@example.test"] };
+
+    await deliverStockAlerts("org-1", CHECKOUT);
+
+    expect(sendEmail.mock.calls.map(([m]) => m.to)).toEqual(["A@example.test"]);
+  });
+
+  it("mails every recipient when the organization sends with its own key", async () => {
+    emailConfig = {
+      enabled: true,
+      resendApiKey: "re_own",
+      alertRecipients: ["a@example.test", "outside@example.test"],
+    };
+
+    await deliverStockAlerts("org-1", CHECKOUT);
+
+    expect(sendEmail.mock.calls.map(([m]) => m.to)).toEqual(["a@example.test", "outside@example.test"]);
   });
 
   it("sends no SMS while Twilio is switched off", async () => {

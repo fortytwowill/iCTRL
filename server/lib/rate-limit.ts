@@ -56,7 +56,7 @@ function takeSlot(takers: Taker[], what: string, now: number): Slot {
       return { refusal: `${who} too many ${what} in progress. Wait for one to finish.`, retryAfter: 5 };
     }
     if (entry.started.length >= limit.perWindow) {
-      const retryAfter = Math.ceil((entry.started[0] + limit.windowMs - now) / 1000);
+      const retryAfter = Math.ceil(((entry.started[0] ?? now) + limit.windowMs - now) / 1000);
       return { refusal: `${who} too many recent ${what}. Try again in ${wait(retryAfter)}.`, retryAfter };
     }
   }
@@ -139,6 +139,23 @@ export function takeStockAlertSlot(organizationId: string, channel: "email" | "S
       { key: `alert:day:${channel}:${organizationId}`, limit: { windowMs: 24 * HOUR, perWindow: 200 }, who },
     ],
     `${channel} alerts`,
+    now,
+  );
+}
+
+const DEFAULT_ORGANIZATION_MAIL_PER_DAY = 500;
+
+/**
+ * Invitations and stock alerts of every organisation without its own mail key leave on
+ * the deployment's account, so they share one daily allowance. Account mail is not
+ * counted: organisations must not be able to use up the sign-in links.
+ */
+export function takeDeploymentMailSlot(now = Date.now()): Slot {
+  const configured = process.env.ORGANIZATION_MAIL_DAILY_LIMIT?.trim() ?? "";
+  const perWindow = /^\d+$/.test(configured) ? Number(configured) : DEFAULT_ORGANIZATION_MAIL_PER_DAY;
+  return countSlot(
+    [{ key: "organization-mail", limit: { windowMs: 24 * HOUR, perWindow }, who: "This server has sent" }],
+    "messages for organizations",
     now,
   );
 }

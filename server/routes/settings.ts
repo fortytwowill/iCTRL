@@ -8,6 +8,7 @@ import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middlewar
 import { cached, invalidateCache } from "../lib/cache.js";
 import { requireOrgAdmin, requireOrgMasterAdmin } from "../lib/org-role-guards.js";
 import { ABC_THRESHOLDS_KEY, abcThresholdsSchema, readAbcThresholds } from "../lib/abc-thresholds.js";
+import { alertEmailRecipients } from "../lib/alert-recipients.js";
 import { isEmailConfigured } from "../lib/email.js";
 import { asRecord, readSettingObject } from "../lib/org-settings.js";
 import { parseRecipients, stringList } from "../lib/recipients.js";
@@ -504,7 +505,7 @@ function isAlertKind(key: string): key is AlertKind {
  */
 async function channelReadiness(org: string) {
   const [email, sms] = await Promise.all([readEmail(org), readSmsConfig(org)]);
-  const emailWanted = email.enabled === true && (email.alertRecipients?.length ?? 0) > 0;
+  const emailWanted = (await alertEmailRecipients(org, email)).length > 0;
   return {
     emailReady: emailWanted && (await isEmailConfigured(org)),
     smsReady: smsReady(sms),

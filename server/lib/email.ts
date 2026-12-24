@@ -2,6 +2,7 @@ import { eq, and } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { db } from "../db/index.js";
 import { settings } from "../db/schema.js";
+import { takeDeploymentMailSlot } from "./rate-limit.js";
 import { openSecret, secretScope } from "./secret-box.js";
 
 /**
@@ -162,6 +163,8 @@ export async function sendEmail(message: OutboundMessage, organizationId?: strin
 
   const transport = deploymentTransport();
   if (transport) {
+    const slot = takeDeploymentMailSlot();
+    if ("refusal" in slot) throw new Error(slot.refusal);
     await sendVia(transport, DEFAULT_FROM, message);
     return;
   }

@@ -3,7 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { invitation, member, user } from "../db/schema.js";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
-import { accountLanguages } from "../lib/account-language.js";
+import { accountLanguage } from "../lib/account-language.js";
 import { sendEmail } from "../lib/email.js";
 import { messages } from "../lib/messages.js";
 import { takeInvitationSlot } from "../lib/rate-limit.js";
@@ -230,10 +230,8 @@ router.post("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReque
     const url = acceptUrl(created.id, mode);
 
     try {
-      // The invitee's saved language if they have an account, else the inviter's.
-      const inviterEmail = req.user!.email;
-      const languages = await accountLanguages([normalizedEmail, inviterEmail]);
-      const text = messages[languages.get(normalizedEmail) ?? languages.get(inviterEmail.toLowerCase()) ?? "en"];
+      // The inviter's language: the invitee's would show whether they have an account.
+      const text = messages[(await accountLanguage(req.user!.email)) ?? "en"];
       await sendEmail(
         {
           to: created.email,

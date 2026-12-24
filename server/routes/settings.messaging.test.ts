@@ -12,9 +12,13 @@ import type { Server } from "node:http";
 const rows: { key: string; value: string }[] = [];
 const upserted: [string, unknown][] = [];
 
+/** Addresses the members lookup finds; it is the only query here with a join. */
+const members: string[] = [];
+
 function selectChain() {
   const chain = {
     from: () => chain,
+    innerJoin: () => ({ where: async () => members.map((email) => ({ email })) }),
     where: () => chain,
     limit: async () => rows,
     then: (resolve: (v: unknown) => void) => resolve(rows),
@@ -37,6 +41,8 @@ vi.mock("../db/index.js", () => ({
 
 vi.mock("../db/schema.js", () => ({
   settings: { key: "key", value: "value", organizationId: "organization_id" },
+  member: { userId: "user_id", organizationId: "organization_id" },
+  user: { id: "id", email: "email" },
 }));
 
 vi.mock("../lib/auth-middleware.js", () => ({
@@ -228,7 +234,14 @@ describe("SMS, alerts and alert email settings", () => {
     store("email", { enabled: false, alertRecipients: ["ops@example.test"] });
     expect(await ready()).toBe(false);
 
+    // Without a key of its own the organisation can mail its members only.
     store("email", { enabled: true, alertRecipients: ["ops@example.test"] });
+    expect(await ready()).toBe(false);
+    members.push("ops@example.test");
+    expect(await ready()).toBe(true);
+    members.length = 0;
+
+    store("email", { enabled: true, resendApiKey: "re_own", alertRecipients: ["ops@example.test"] });
     expect(await ready()).toBe(true);
   });
 

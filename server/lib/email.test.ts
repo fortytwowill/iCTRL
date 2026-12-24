@@ -146,6 +146,25 @@ describe("sendEmail", () => {
     expect(sendMail).not.toHaveBeenCalled();
   });
 
+  it("counts organization mail against the deployment's daily limit, but not account mail or an own key", async () => {
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    vi.stubEnv("ORGANIZATION_MAIL_DAILY_LIMIT", "1");
+    vi.stubGlobal("fetch", async () => new Response("{}"));
+    const { sendAccountEmail, sendEmail } = await import("./email.js");
+    try {
+      await sendEmail(MESSAGE, "org-1");
+      await expect(sendEmail(MESSAGE, "org-2")).rejects.toThrow("too many recent messages for organizations");
+      expect(sendMail).toHaveBeenCalledTimes(1);
+
+      await sendAccountEmail(MESSAGE);
+      expect(sendMail).toHaveBeenCalledTimes(2);
+      storedConfig.mockReturnValue(JSON.stringify({ resendApiKey: "re_own" }));
+      await expect(sendEmail(MESSAGE, "org-2")).resolves.toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("does not leak the provider key or response body in its error", async () => {
     storedConfig.mockReturnValue(JSON.stringify({ resendApiKey: "re_secret_value" }));
     vi.stubGlobal(
