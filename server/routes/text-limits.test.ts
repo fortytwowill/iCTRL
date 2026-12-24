@@ -25,7 +25,7 @@ const dbMock = {
   transaction: (run: (tx: unknown) => unknown) => run(dbMock),
 };
 
-vi.mock("../db/index.js", () => ({ db: dbMock }));
+vi.mock("../db/index.js", () => ({ db: dbMock, accountDb: dbMock }));
 vi.mock("../lib/stock-alerts.js", () => ({ dispatchStockAlerts: vi.fn() }));
 vi.mock("../lib/auth-middleware.js", () => ({
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {

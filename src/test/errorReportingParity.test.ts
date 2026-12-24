@@ -54,3 +54,31 @@ describe("error reporting rules shared by the server and the browser", () => {
     expect(client.SENTRY_DSN_RULE).toBe(server.SENTRY_DSN_RULE);
   });
 });
+
+describe("what a server log line keeps of a failed query", () => {
+  const failed = Object.assign(new Error("Failed query: select 1\nparams: someone@example.com"), {
+    cause: Object.assign(new Error('duplicate key "someone@example.com"'), { code: "23505" }),
+  });
+
+  it.each([server, client])("drops bound values and keeps the database code", (rules) => {
+    const line = rules.describeError(failed);
+    expect(line).toContain("Failed query: select 1");
+    expect(line).toContain("cause: 23505 duplicate key");
+    expect(line).not.toContain("someone@example.com");
+  });
+
+  it("keeps the stack frames that follow the bound values", () => {
+    const line = server.describeError(failed);
+    expect(line).toMatch(/\n\s+at /);
+    expect(line).not.toContain("someone@example.com");
+  });
+
+  it("does not print the fields of a cause that has no message", () => {
+    const error = Object.assign(new Error("boom"), { cause: { detail: "secret" } });
+    expect(server.describeError(error)).toContain("cause: (no message)");
+  });
+
+  it("scrubs a value that is not an Error", () => {
+    expect(server.describeError("to jane@example.com")).toBe("to [email]");
+  });
+});

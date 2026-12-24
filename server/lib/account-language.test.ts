@@ -4,7 +4,11 @@ vi.mock("../db/index.js", () => {
   const query: Record<string, unknown> = {};
   for (const step of ["select", "from", "where", "innerJoin", "orderBy", "limit"]) query[step] = () => query;
   query.catch = (handle: (e: Error) => unknown) => Promise.reject(new Error("db down")).catch(handle);
-  return { db: query };
+  return {
+    get accountDb() {
+      return (this as { db?: unknown }).db;
+    },
+    db: query };
 });
 
 const { accountLanguage, organizationLanguage } = await import("./account-language.js");

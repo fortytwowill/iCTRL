@@ -1,6 +1,6 @@
 import express, { Router, type NextFunction, type Request, type Response } from "express";
 import { and, count, eq, sql } from "drizzle-orm";
-import { db } from "../db/index.js";
+import { accountDb } from "../db/index.js";
 import { invitation, member, organization, user as userTable } from "../db/schema.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
 import { LANGUAGES } from "../lib/messages.js";
@@ -128,7 +128,7 @@ router.post("/organization/set-active", express.json(), requireAuth, async (req:
 
     const bySlug = !organizationId && typeof body.organizationSlug === "string";
     if (bySlug) {
-      const [row] = await db
+      const [row] = await accountDb
         .select({ id: organization.id })
         .from(organization)
         .where(eq(organization.slug, String(body.organizationSlug)))
@@ -146,7 +146,7 @@ router.post("/organization/set-active", express.json(), requireAuth, async (req:
 
     // A slug nobody uses gets the same answer as an organisation the caller is not in.
     const [membership] = organizationId
-      ? await db
+      ? await accountDb
           .select({ id: member.id })
           .from(member)
           .where(and(eq(member.userId, req.userId!), eq(member.organizationId, organizationId)))
@@ -225,7 +225,7 @@ router.get("/me", requireAuth, async (req: AuthRequest, res) => {
     // instead of stacking three round-trips on this endpoint, which the
     // app shell calls on every load.
     const [profileRows, orgRows, memberRows] = await Promise.all([
-      db
+      accountDb
         .select({
           id: userTable.id,
           name: userTable.name,
@@ -241,14 +241,14 @@ router.get("/me", requireAuth, async (req: AuthRequest, res) => {
       // A user who has not joined or created an organisation yet is a normal
       // state, not an error: the client routes them to accept an invitation.
       orgId
-        ? db
+        ? accountDb
             .select({ id: organization.id, name: organization.name })
             .from(organization)
             .where(eq(organization.id, orgId))
             .limit(1)
         : Promise.resolve([]),
       orgId
-        ? db
+        ? accountDb
             .select({
               id: member.id,
               organization_id: member.organizationId,
@@ -319,7 +319,7 @@ router.patch("/profile", express.json(), requireAuth, async (req: AuthRequest, r
       return res.status(400).json({ error: "No supported fields to update" });
     }
 
-    const [updated] = await db.update(userTable).set(updates).where(eq(userTable.id, userId)).returning({
+    const [updated] = await accountDb.update(userTable).set(updates).where(eq(userTable.id, userId)).returning({
       id: userTable.id,
       name: userTable.name,
       email: userTable.email,
@@ -352,7 +352,7 @@ async function invitationFor(
   callerEmail: string,
   invitationId: string,
 ): Promise<{ invite: typeof invitation.$inferSelect; role: string } | { status: number; error: string }> {
-  const [invite] = await db
+  const [invite] = await accountDb
     .select()
     .from(invitation)
     .where(and(eq(invitation.id, invitationId), eq(invitation.status, "pending")))
@@ -404,7 +404,7 @@ router.get("/invitations/:id", requireAuth, requireVerifiedEmail, async (req: Au
     if ("error" in found) return res.status(found.status).json({ error: found.error });
 
     const { inviterId, organizationId } = found.invite;
-    const [from] = await db
+    const [from] = await accountDb
       .select({
         organizationName: organization.name,
         inviterName: userTable.name,
@@ -448,7 +448,7 @@ router.post("/invitations/accept", express.json(), requireAuth, requireVerifiedE
     // The row lock serialises concurrent accepts of the same invitation: the
     // second request waits, then finds no pending row and gets the same 404 as
     // a sequential retry instead of a unique-constraint 500.
-    const outcome = await db.transaction(async (tx) => {
+    const outcome = await accountDb.transaction(async (tx) => {
       // An invitation is only as good as its issuer's standing now: an admin who was
       // since removed or demoted must not keep letting people, or themselves, in.
       // The member row is locked before the invitation, the order ./users.ts writes
@@ -581,7 +581,7 @@ router.post("/organization/create", express.json(), requireAuth, requireVerified
       return res.status(429).json({ code: "TOO_MANY_REQUESTS", message: slot.refusal });
     }
 
-    const created = await db
+    const created = await accountDb
       .transaction(async (tx) => {
         // Held until commit, so parallel requests cannot all read the same count.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${req.userId!}))`);

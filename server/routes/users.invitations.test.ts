@@ -34,6 +34,9 @@ const writer = {
 };
 
 vi.mock("../db/index.js", () => ({
+  get accountDb() {
+    return (this as { db?: unknown }).db;
+  },
   db: { ...writer, transaction: async (run: (tx: typeof writer) => unknown) => run(writer) },
 }));
 

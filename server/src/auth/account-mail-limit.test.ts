@@ -11,7 +11,7 @@ vi.mock("better-auth/adapters/drizzle", async () => {
   const { memoryAdapter } = await import("better-auth/adapters/memory");
   return { drizzleAdapter: () => memoryAdapter(store) };
 });
-vi.mock("../../db/index.js", () => ({ db: {} }));
+vi.mock("../../db/index.js", () => ({ db: {}, accountDb: {} }));
 vi.mock("../../lib/initial-organization.js", () => ({ resolveInitialOrganizationId: async () => null }));
 vi.mock("../../lib/account-language.js", () => ({ accountLanguage: async () => null }));
 vi.mock("../../lib/email.js", () => ({
@@ -66,5 +66,20 @@ describe("account mail to one address", () => {
     await vi.waitFor(() => expect(mail).toHaveLength(5));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(mail).toEqual(Array(5).fill(email));
+  });
+
+  it("counts each caller's network address apart", async () => {
+    const email = "callers@example.com";
+    const sendFrom = (address: string) =>
+      auth.api.signInMagicLink({
+        body: { email },
+        headers,
+        request: new Request("http://localhost:3001", { headers: { "x-forwarded-for": address } }),
+      });
+
+    for (let i = 0; i < 7; i++) await sendFrom("192.0.2.1");
+    await sendFrom("192.0.2.2");
+
+    await vi.waitFor(() => expect(mail).toEqual(Array(6).fill(email)));
   });
 });

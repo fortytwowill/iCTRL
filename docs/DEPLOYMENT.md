@@ -28,14 +28,16 @@ Images are pinned by digest in `compose.yaml` and `Dockerfile`, so a rebuild use
 
 Compose forwards the documented application variables from `.env` into `app`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `SETTINGS_ENCRYPTION_KEY`, `APP_URL`, `SMTP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `ORGANIZATION_MAIL_DAILY_LIMIT`, `TWILIO_API_BASE_URL`, `AI_ALLOW_PRIVATE_ENDPOINTS`, `SENTRY_ALLOW_PRIVATE_HOSTS`, `TRUST_PROXY`, `OTEL_EXPORTER_OTLP_ENDPOINT` and `PORT` (`APP_PORT`). While `SMTP_URL` is unset, mail goes to the bundled catcher at `mailpit:1025`. Do not set it to `localhost`: inside the container that is the container itself. Set `SMTP_URL` to a real server or remove its mailpit default and set `RESEND_API_KEY` before dropping the `mailpit` service.
 
-`POSTGRES_USER` and `POSTGRES_PASSWORD` have no defaults — compose fails fast if they are unset, by design.
+`POSTGRES_USER`, `POSTGRES_PASSWORD` and `APP_DB_PASSWORD` have no defaults — compose fails fast if they are unset, by design.
+
+The app does not connect as the database owner. It logs in as `ictrl_app`, which row-level security applies to, and it refuses to start with a superuser. The one-shot `migrate` service runs as the owner and creates that login.
 
 ```bash
 cp .env.example .env
-# set POSTGRES_USER, POSTGRES_PASSWORD, and a fresh BETTER_AUTH_SECRET
+# set POSTGRES_USER, POSTGRES_PASSWORD, APP_DB_PASSWORD (openssl rand -hex 24) and a fresh BETTER_AUTH_SECRET
 kiri compose up -d --wait db
-kiri compose up -d
-kiri compose exec app bun run db:migrate
+kiri compose run --rm --build migrate
+kiri compose up -d --build
 ```
 
 The database keeps its data in a named volume, so `kiri compose down` does not destroy it. `kiri compose down -v` does.
@@ -47,7 +49,7 @@ The image is a two-stage build on `oven/bun:1.5.0-alpine`: the first stage build
 ```bash
 bun install --frozen-lockfile
 bun run build
-bun run db:migrate
+bun run db:migrate   # needs DATABASE_URL and MIGRATION_DATABASE_URL
 NODE_ENV=production bun server/index.ts
 ```
 
@@ -80,7 +82,7 @@ Backups made before step 3 still hold the keys in readable form. Replace the key
 
 ## Migrations
 
-`bun run db:migrate` runs `drizzle-kit migrate` against `DATABASE_URL`. Run it on every deploy that carries a new file in `server/drizzle/`. Take a database backup first; the command applies forward migrations and has no rollback.
+`bun run db:migrate` applies the migrations as `MIGRATION_DATABASE_URL`, then the row-level security policies, then creates or updates the login named in `DATABASE_URL`. With Compose, run `kiri compose run --rm --build migrate`. Run it on every deploy, before the new app starts. Take a database backup first; the command applies forward migrations and has no rollback.
 
 ## Upgrades
 
@@ -91,7 +93,9 @@ bun run build
 bun run db:migrate
 ```
 
-Then restart the process, or `kiri compose up -d --build`.
+Then restart the process. With Compose: `kiri compose run --rm --build migrate`, then `kiri compose up -d --build`.
+
+Upgrading from a release without `APP_DB_PASSWORD`: add it to `.env` (and `MIGRATION_DATABASE_URL` outside Compose, with `DATABASE_URL` changed to the `ictrl_app` login), then run the migrate step. The old app keeps working while it runs.
 
 The Compose file is named `compose.yaml`; it was `docker-compose.yml` in earlier releases. `kiri compose` finds it by itself, so drop any `-f docker-compose.yml` from your own scripts.
 
@@ -113,9 +117,12 @@ kiri compose down -v
 git pull
 kiri compose up -d --wait db
 kiri compose exec -T db sh -c 'until pg_isready -q -h 127.0.0.1; do sleep 1; done'
+# A dump carries the policies and grants but not the roles, so create those first.
+kiri compose run --rm --build migrate bun server/db/migrate.ts --roles-only
 kiri compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < ictrl-dump.sql
 
-# 4. Start everything else.
+# 4. Migrate, then start everything else.
+kiri compose run --rm --build migrate
 kiri compose up -d --build
 ```
 

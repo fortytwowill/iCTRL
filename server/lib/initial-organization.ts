@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
-import { db } from "../db/index.js";
+import { accountDb } from "../db/index.js";
 import { member } from "../db/schema.js";
+import { describeError } from "./error-reporting-rules.js";
 
 /**
  * The organisation a new session starts in.
@@ -19,7 +20,7 @@ import { member } from "../db/schema.js";
  */
 export async function resolveInitialOrganizationId(userId: string): Promise<string | null> {
   try {
-    const [row] = await db
+    const [row] = await accountDb
       .select({ organizationId: member.organizationId })
       .from(member)
       .where(eq(member.userId, userId))
@@ -32,7 +33,7 @@ export async function resolveInitialOrganizationId(userId: string): Promise<stri
     // failed membership lookup must not turn a correct sign-in into an error.
     // The session is created without an active organisation, exactly as every
     // session was before this hook existed.
-    console.error("Could not resolve the initial active organization:", error);
+    console.error("Could not resolve the initial active organization:", describeError(error));
     return null;
   }
 }

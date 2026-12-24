@@ -20,7 +20,11 @@ vi.mock("../db/index.js", () => {
   const query: Record<string, unknown> = {};
   for (const step of ["select", "from", "innerJoin"]) query[step] = () => query;
   query.where = async () => members.map((email) => ({ email }));
-  return { db: query };
+  return {
+    get accountDb() {
+      return (this as { db?: unknown }).db;
+    },
+    db: query };
 });
 
 // The readers go through org-settings, which opens the database; here they read this map.

@@ -2,6 +2,7 @@
  * How often one member, and one organisation, may do something that costs money or
  * sends mail.
  */
+import { normalizeIP } from "@better-auth/core/utils/ip";
 
 interface Limit {
   windowMs: number;
@@ -144,22 +145,27 @@ export function takeStockAlertSlot(organizationId: string, channel: "email" | "S
 }
 
 /**
- * Anyone can ask for account mail to any address. Better Auth limits the caller's network
- * address; this limits what one mailbox receives. Each kind apart, so that asking for
- * resets does not use up somebody's sign-in links.
+ * Anyone can ask for account mail to any address, so there are two counts: what one
+ * caller may have sent to a mailbox, and the higher total that mailbox receives from all
+ * callers. Each kind apart, so that asking for resets does not use up somebody's sign-in
+ * links. `callerAddress` is the network address; IPv6 counts by /64.
  */
 export function takeAccountMailSlot(
   kind: "reset" | "verification" | "magic-link",
   email: string,
+  callerAddress: string,
   now = Date.now(),
 ): Slot {
+  const mailbox = `${kind}:${email.trim().toLowerCase()}`;
+  const who = "This address has received";
   return countSlot(
     [
       {
-        key: `account-mail:${kind}:${email.trim().toLowerCase()}`,
+        key: `account-mail:caller:${normalizeIP(callerAddress)}:${mailbox}`,
         limit: { windowMs: HOUR, perWindow: 5 },
-        who: "This address has received",
+        who: "This caller has sent",
       },
+      { key: `account-mail:${mailbox}`, limit: { windowMs: HOUR, perWindow: 15 }, who },
     ],
     "messages",
     now,
@@ -168,16 +174,29 @@ export function takeAccountMailSlot(
 
 const DEFAULT_ORGANIZATION_MAIL_PER_DAY = 500;
 
+function dailyLimit(variable: string, fallback: number): number {
+  const configured = process.env[variable]?.trim() ?? "";
+  return /^\d+$/.test(configured) ? Number(configured) : fallback;
+}
+
 /**
  * Invitations and stock alerts of every organisation without its own mail key leave on
- * the deployment's account, so they share one daily allowance. Account mail is not
- * counted: organisations must not be able to use up the sign-in links.
+ * the deployment's account, so they share one daily allowance, and one owner gets only
+ * part of it across all their organisations. Account mail is not counted: organisations
+ * must not be able to use up the sign-in links.
  */
-export function takeDeploymentMailSlot(now = Date.now()): Slot {
-  const configured = process.env.ORGANIZATION_MAIL_DAILY_LIMIT?.trim() ?? "";
-  const perWindow = /^\d+$/.test(configured) ? Number(configured) : DEFAULT_ORGANIZATION_MAIL_PER_DAY;
+export function takeDeploymentMailSlot(ownerId: string, now = Date.now()): Slot {
+  const total = dailyLimit("ORGANIZATION_MAIL_DAILY_LIMIT", DEFAULT_ORGANIZATION_MAIL_PER_DAY);
+  const share = dailyLimit("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", Math.ceil(total / 5));
   return countSlot(
-    [{ key: "organization-mail", limit: { windowMs: 24 * HOUR, perWindow }, who: "This server has sent" }],
+    [
+      {
+        key: `organization-mail:owner:${ownerId}`,
+        limit: { windowMs: 24 * HOUR, perWindow: share },
+        who: "Your organizations have sent",
+      },
+      { key: "organization-mail", limit: { windowMs: 24 * HOUR, perWindow: total }, who: "This server has sent" },
+    ],
     "messages for organizations",
     now,
   );

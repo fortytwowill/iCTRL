@@ -26,6 +26,7 @@ import bugReportsRouter from "./routes/bug-reports.js";
 import aiRouter from "./routes/ai.js";
 import { handleUncaughtError } from "./lib/error-handler.js";
 import { assertEncryptionKeyUsable } from "./lib/secret-box.js";
+import { assertRuntimeRole } from "./db/index.js";
 
 const app = express();
 const PORT = process.env.PORT || 3101;
@@ -177,6 +178,14 @@ if (process.env.NODE_ENV === "production") {
 
 // Last: an error handler only sees errors from what is mounted above it.
 app.use(handleUncaughtError);
+
+// A superuser login would ignore row-level security, so refuse to serve with one.
+try {
+  await assertRuntimeRole();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+}
 
 app.listen(PORT, () => {
   console.log(`iCTRL server running on http://localhost:${PORT}`);

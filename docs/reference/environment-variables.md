@@ -6,7 +6,9 @@ Every variable iCTRL reads. `.env.example` is the authoritative template; copy i
 
 | Variable | Purpose |
 | ---------- | --------- |
-| `DATABASE_URL` | PostgreSQL connection string, e.g. `postgresql://user:password@localhost:5432/ictl`. Used by the server at runtime and by Drizzle Kit for migrations. |
+| `DATABASE_URL` | The app's login, e.g. `postgresql://ictrl_app:password@localhost:5432/ictl`. Row-level security applies to it; the server refuses to start as a superuser. |
+| `MIGRATION_DATABASE_URL` | The database owner. Used by `bun run db:migrate`, the owner scripts and Drizzle Kit, never by the server. |
+| `APP_DB_PASSWORD` | Compose only: the password `compose.yaml` puts into the app's `DATABASE_URL`. |
 | `BETTER_AUTH_SECRET` | Signs sessions. Generate with `openssl rand -base64 32`; production refuses to start under 32 characters. Unique per environment. Leaking it allows session forgery, so rotate it if it is ever exposed. |
 | `BETTER_AUTH_URL` | The application's own public origin, e.g. `http://localhost:3101` in development. Always a trusted origin. |
 
@@ -28,7 +30,7 @@ One of these is required, or password reset and magic-link sign-in will fail.
 
 Account mail — password reset and magic-link sign-in — uses the deployment's own transport only. It ignores any Resend key an organisation has saved in Settings, so that account credentials never travel on a tenant's provider. Organisation mail such as invitations still prefers the organisation's own key. The From address saved in Settings is used only with that key; mail sent through the deployment's own transport always comes from `EMAIL_FROM`.
 
-`ORGANIZATION_MAIL_DAILY_LIMIT` (default `500`) caps how many invitations and stock alerts all organizations together may send on the deployment's transport in 24 hours. Set it below your provider's daily quota. Account mail and organizations with their own Resend key are not counted. `0` sends none. Over the limit an alert is dropped and logged, and an invitation is saved but reported as not mailed.
+`ORGANIZATION_MAIL_DAILY_LIMIT` (default `500`) caps how many invitations and stock alerts all organizations together may send on the deployment's transport in 24 hours. Set it below your provider's daily quota. Account mail and organizations with their own Resend key are not counted. `0` sends none. `ORGANIZATION_MAIL_OWNER_DAILY_LIMIT` (default a fifth of the total, so `100`) is the part of it that the organizations of one owner (their earliest master admin) may send; if you run a single team, set it to the total. Over the limit an alert is dropped and logged, and an invitation is saved but reported as not mailed.
 
 ## Optional
 

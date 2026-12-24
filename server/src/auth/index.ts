@@ -5,7 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { organization } from "better-auth/plugins/organization";
 import { admin } from "better-auth/plugins/admin";
 import { magicLink } from "better-auth/plugins/magic-link";
-import { db } from "../../db/index.js";
+import { accountDb } from "../../db/index.js";
 import { accountLanguage } from "../../lib/account-language.js";
 import { sendAccountEmail } from "../../lib/email.js";
 import { asLanguage, messages, type Messages } from "../../lib/messages.js";
@@ -181,9 +181,11 @@ async function dropUnprovenAccess(userId: string): Promise<void> {
 const visualAudit = process.env.VISUAL_AUDIT === "1";
 
 export const auth = betterAuth({
-  database: drizzleAdapter(db, { provider: "pg" }),
+  database: drizzleAdapter(accountDb, { provider: "pg" }),
   baseURL: serverUrl,
   secret,
+  // Reset tokens are looked up by identifier; a database reader must not get a usable one.
+  verification: { storeIdentifier: "hashed" },
   // Every sign-in starts with activeOrganizationId null — Better Auth leaves
   // the choice to the application. Nothing made it, so a password or
   // magic-link sign-in produced a session that failed `requireOrg` on every
@@ -275,6 +277,7 @@ export const auth = betterAuth({
     // Likewise `magicLink: { enabled: true }` at the top level did nothing:
     // magic link is a plugin, and the client needs magicLinkClient() to match.
     magicLink({
+      storeToken: "hashed",
       sendMagicLink: async ({ email, url }, context) => {
         // The link's callbackURL was relative, so the browser was redirected
         // to the API's own root after verifying. See withAbsoluteCallbacks.
@@ -319,7 +322,8 @@ function mailAccount(
   write: (text: Messages) => { subject: string; text: string },
 ): void {
   runBackground(`${kind} email`, async () => {
-    const slot = takeAccountMailSlot(kind, to);
+    // server/lib/client-ip.ts has replaced this header with the address Express resolved.
+    const slot = takeAccountMailSlot(kind, to, request?.headers.get("x-forwarded-for") ?? "");
     if ("refusal" in slot) throw new Error(slot.refusal);
     await sendAccountEmail({ to, ...write(await accountMessages(to, request)) });
   });

@@ -12,7 +12,8 @@ services:
     environment:
       # Inside the compose network the database is reachable as `db` on its own
       # port 5432, regardless of which host port is published below.
-      - DATABASE_URL=postgresql://${POSTGRES_USER:?set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-ictl}
+      # A login that row-level security applies to. The migrate service creates it.
+      - DATABASE_URL=postgresql://ictrl_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/${POSTGRES_DB:-ictl}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       - BETTER_AUTH_URL=${BETTER_AUTH_URL:-http://localhost:3101}
       - BETTER_AUTH_TRUSTED_ORIGINS=${BETTER_AUTH_TRUSTED_ORIGINS:-}
@@ -22,6 +23,7 @@ services:
       - "RESEND_API_KEY=${RESEND_API_KEY:-}"
       - "EMAIL_FROM=${EMAIL_FROM:-iCTRL <no-reply@ictrl.local>}"
       - ORGANIZATION_MAIL_DAILY_LIMIT=${ORGANIZATION_MAIL_DAILY_LIMIT:-}
+      - ORGANIZATION_MAIL_OWNER_DAILY_LIMIT=${ORGANIZATION_MAIL_OWNER_DAILY_LIMIT:-}
       # Encrypts saved provider keys. The app starts without it but cannot save one.
       - SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY:-}
       # Off by default. Behind a reverse proxy, set the number of proxies in .env.
@@ -34,6 +36,19 @@ services:
       - db
       - mailpit
     restart: unless-stopped
+
+  # One-shot: migrations, row-level security and the app's login, as the database owner.
+  # Run before the app starts: kiri compose run --rm --build migrate
+  migrate:
+    build: .
+    profiles: ["migrate"]
+    command: ["bun", "server/db/migrate.ts"]
+    environment:
+      - DATABASE_URL=postgresql://ictrl_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/${POSTGRES_DB:-ictl}
+      - MIGRATION_DATABASE_URL=postgresql://${POSTGRES_USER:?set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-ictl}
+    depends_on:
+      db:
+        condition: service_healthy
 
   db:
     image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f

@@ -23,9 +23,10 @@ bun install
 cp .env.example .env
 ```
 
-Then edit `.env`. Every variable is documented in [reference/environment-variables.md](reference/environment-variables.md). The three you must set:
+Then edit `.env`. Every variable is documented in [reference/environment-variables.md](reference/environment-variables.md). The four you must set:
 
-- `DATABASE_URL` — your PostgreSQL connection string. Replace the `CHANGE_ME` password.
+- `MIGRATION_DATABASE_URL` — the connection string of the database owner. Replace the `CHANGE_ME` password.
+- `DATABASE_URL` — the app's own login, `ictrl_app`, on the same database. Pick a new password (`openssl rand -hex 24`); `bun run db:migrate` creates the login.
 - `BETTER_AUTH_SECRET` — required; generate your own:
 
 ```bash
@@ -44,7 +45,7 @@ To save a Resend, Twilio or AI key in the app, also set `SETTINGS_ENCRYPTION_KEY
 bun run db:migrate
 ```
 
-This runs `drizzle-kit migrate`, which reads `drizzle.config.ts` and applies the migrations in `server/drizzle/` to the database named by `DATABASE_URL`.
+This applies the migrations in `server/drizzle/` as `MIGRATION_DATABASE_URL`, then the row-level security policies, then creates the login named in `DATABASE_URL`.
 
 To change the schema, edit `server/db/schema.ts`, then:
 

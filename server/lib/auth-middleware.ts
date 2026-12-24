@@ -1,8 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
 import { and, eq } from "drizzle-orm";
 import { auth } from "../src/auth/index.js";
-import { db } from "../db/index.js";
+import { accountDb } from "../db/index.js";
 import { member } from "../db/schema.js";
+import { runInOrg } from "../db/scope.js";
 import { logError } from "./error-reporting.js";
 
 export interface AuthRequest extends Request {
@@ -84,7 +85,7 @@ export async function requireOrg(req: AuthRequest, res: Response, next: NextFunc
   }
 
   try {
-    const [caller] = await db
+    const [caller] = await accountDb
       .select({ role: member.role })
       .from(member)
       .where(and(eq(member.userId, req.userId!), eq(member.organizationId, req.organizationId)))
@@ -96,7 +97,8 @@ export async function requireOrg(req: AuthRequest, res: Response, next: NextFunc
     }
 
     req.orgRole = caller.role;
-    next();
+    // Everything the rest of the request does sees this organisation's rows only.
+    return runInOrg(req.organizationId, () => next());
   } catch (error) {
     // Fail closed: a lookup that did not answer is not proof of membership.
     logError("Error verifying organization membership:", error, req.organizationId);

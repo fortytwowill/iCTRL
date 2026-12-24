@@ -27,7 +27,7 @@ const dbMock = {
   transaction: (run: (tx: unknown) => unknown) => run(dbMock),
 };
 
-vi.mock("../db/index.js", () => ({ db: dbMock }));
+vi.mock("../db/index.js", () => ({ db: dbMock, accountDb: dbMock }));
 
 vi.mock("../db/schema.js", () => ({
   vendors: {

@@ -37,6 +37,9 @@ function chain(result: unknown) {
 }
 
 vi.mock("../db/index.js", () => ({
+  get accountDb() {
+    return (this as { db?: unknown }).db;
+  },
   db: {
     select: () => chain(selectInvitation()),
     transaction: async (run: (tx: unknown) => Promise<unknown>) => {

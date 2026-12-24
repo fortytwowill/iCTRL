@@ -1,5 +1,5 @@
 import type { ErrorEvent as SentryErrorEvent, Scope } from "@sentry/core";
-import { isUsableSentryDsn, scrubText } from "./error-reporting-rules.js";
+import { describeError, isUsableSentryDsn, scrubText } from "./error-reporting-rules.js";
 import { BlockedAddressError, isLocalUrl, post } from "./public-http.js";
 
 export const SENTRY_SETTINGS_KEY = "sentry";
@@ -135,8 +135,8 @@ export function reportError(error: unknown, where: string, organizationId: strin
     });
 }
 
-/** What `console.error(message, error)` did, plus the report. */
+/** Logs the error without bound query values, then reports it. */
 export function logError(message: string, error: unknown, organizationId: string | undefined): void {
-  console.error(message, error);
+  console.error(message, describeError(error));
   reportError(error, message, organizationId);
 }

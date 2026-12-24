@@ -37,18 +37,20 @@ const WEB_URL = `http://127.0.0.1:${WEB_PORT}`;
  */
 const VIEWPORT_WIDTHS = [320, 768, 1024, 1440];
 
+// The owner, for the specs that write rows directly; the server gets its own login.
 const databaseUrl = process.env.VISUAL_DATABASE_URL;
+const appDatabaseUrl = process.env.VISUAL_APP_DATABASE_URL;
 const authSecret = process.env.VISUAL_AUTH_SECRET;
 
-if (!databaseUrl || !authSecret) {
+if (!databaseUrl || !appDatabaseUrl || !authSecret) {
   throw new Error(
-    "VISUAL_DATABASE_URL and VISUAL_AUTH_SECRET must be set. Run `bun run visual`, " +
+    "VISUAL_DATABASE_URL, VISUAL_APP_DATABASE_URL and VISUAL_AUTH_SECRET must be set. Run `bun run visual`, " +
       "which provisions a throwaway database and a per-run secret.",
   );
 }
 
 const serverEnv = {
-  DATABASE_URL: databaseUrl,
+  DATABASE_URL: appDatabaseUrl,
   BETTER_AUTH_SECRET: authSecret,
   BETTER_AUTH_URL: `http://127.0.0.1:${API_PORT}`,
   BETTER_AUTH_TRUSTED_ORIGINS: `${WEB_URL},http://localhost:${WEB_PORT}`,

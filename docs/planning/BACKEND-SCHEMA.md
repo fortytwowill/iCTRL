@@ -218,7 +218,25 @@ The links from items to vendors and locations, and from movements to items and p
 - Inventory data and settings belong to the organization, not to the person who typed them.
 - `user`, `session` and `account` belong to the person. One person can be in several organizations.
 - The server takes the organization from the session, never from the request.
-- PostgreSQL row-level security is not used. The guards in `server/lib/` enforce ownership, and the constraints above back them up.
+- PostgreSQL row-level security enforces organization isolation; the guards in `server/lib/` enforce roles.
+
+## Database roles and row-level security
+
+The server logs in as `ictrl_app`, which holds no table privileges and may only switch, for one transaction, to one of two group roles. The policies are in `server/db/rls.ts` and are applied by `bun run db:migrate`.
+
+| Handle | Role | Sees |
+| --- | --- | --- |
+| `db` | `ictrl_org` | One organization: the one `requireOrg` put the request in. Without one, every statement is refused. |
+| `accountDb` | `ictrl_account` | The identity tables across organizations, for sign-in, joining, switching and bug reports. No inventory data. |
+
+| Tables | `ictrl_org` | `ictrl_account` |
+| --- | --- | --- |
+| `items`, `transaction_logs`, `projects`, `categories`, `vendors`, `locations`, `settings` | Own organization | Nothing |
+| `member`, `invitation` | Own organization | All |
+| `user` | Read: own members and authors in own log | All |
+| `organization`, `session`, `account`, `verification`, `bug_reports` | Nothing | All |
+
+This stops a query that forgot its organization filter. It does not stop SQL injection, because injected SQL can change the setting.
 
 ## Login
 

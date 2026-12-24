@@ -1,11 +1,12 @@
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { db } from "../db/index.js";
+import { accountDb, db } from "../db/index.js";
 import { member, user } from "../db/schema.js";
+import { describeError } from "./error-reporting-rules.js";
 import { asLanguage, type Language } from "./messages.js";
 
 /** A failed lookup costs the translation, never the email or alert being sent. */
 function unreadable(error: unknown): [] {
-  console.error("Failed to read the saved language", error);
+  console.error("Failed to read the saved language", describeError(error));
   return [];
 }
 
@@ -18,7 +19,7 @@ const hasAddress = (emails: string[]) =>
 
 /** For mail about the account itself. Mail an organisation sends uses `memberLanguages`. */
 export async function accountLanguage(email: string): Promise<Language | null> {
-  const [row]: { language: string | null }[] = await db
+  const [row]: { language: string | null }[] = await accountDb
     .select({ language: user.language })
     .from(user)
     .where(hasAddress([email]))

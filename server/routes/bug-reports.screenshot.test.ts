@@ -36,6 +36,9 @@ vi.mock("../db/index.js", () => {
   });
   const tx = { execute: async () => [], select: makeSelect, insert: makeInsert };
   return {
+    get accountDb() {
+      return (this as { db?: unknown }).db;
+    },
     db: {
       select: makeSelect,
       insert: makeInsert,
