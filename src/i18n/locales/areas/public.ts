@@ -94,7 +94,11 @@ export const publicEn = {
     goToSignIn: "Go to sign in",
     inviteWrongAccountText: "An invitation can only be accepted by the account it was addressed to.",
     signOutUseAnother: "Sign Out and Use Another Account",
-    acceptingInvitation: "Accepting your invitation...",
+    loadingInvitation: "Loading your invitation...",
+    invitePreview: "{{inviter}} invited you to join {{organization}} as {{role}}.",
+    invitePreviewEffect: "After you join, this is the organization you work in.",
+    joinOrganization: "Join {{organization}}",
+    inviteNotNow: "Not now",
     inviteInstruction:
       "Use the address the invitation was sent to. New to iCTRL? Choose Create Account; otherwise sign in.",
     signInAndJoin: "Sign In and Join",
@@ -370,9 +374,13 @@ export const publicFr = {
     inviteWrongAccountText:
       "Une invitation ne peut être acceptée que par le compte auquel elle était adressée.",
     signOutUseAnother: "Se déconnecter et utiliser un autre compte",
-    acceptingInvitation: "Acceptation de votre invitation...",
+    loadingInvitation: "Chargement de votre invitation...",
+    invitePreview: "{{inviter}} vous invite à rejoindre {{organization}} avec le rôle {{role}}.",
+    invitePreviewEffect: "Une fois l’invitation acceptée, vous travaillerez dans cette organisation.",
+    joinOrganization: "Rejoindre {{organization}}",
+    inviteNotNow: "Plus tard",
     inviteInstruction:
-      "Utilisez l’adresse à laquelle l’invitation a été envoyée. Vous découvrez iCTRL ? Choisissez « Créer un compte » ; sinon, connectez-vous.",
+      "Utilisez l’adresse à laquelle l’invitation a été envoyée. Vous découvrez iCTRL? Choisissez « Créer un compte ». Sinon, connectez-vous.",
     signInAndJoin: "Se connecter et rejoindre",
     orgCreateTitle: "Créez votre organisation",
     orgCreateDescription:
@@ -653,7 +661,11 @@ export const publicEs = {
     goToSignIn: "Ir a iniciar sesión",
     inviteWrongAccountText: "Una invitación solo puede aceptarla la cuenta a la que se envió.",
     signOutUseAnother: "Cerrar sesión y usar otra cuenta",
-    acceptingInvitation: "Aceptando su invitación...",
+    loadingInvitation: "Cargando su invitación...",
+    invitePreview: "{{inviter}} le invitó a unirse a {{organization}} con el rol {{role}}.",
+    invitePreviewEffect: "Después de unirse, trabajará en esta organización.",
+    joinOrganization: "Unirse a {{organization}}",
+    inviteNotNow: "Ahora no",
     inviteInstruction:
       "Use la dirección a la que se envió la invitación. ¿Es nuevo en iCTRL? Elija “Crear cuenta”; si no, inicie sesión.",
     signInAndJoin: "Iniciar sesión y unirse",

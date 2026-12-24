@@ -123,6 +123,8 @@ export interface AuthContextType {
   signOut: () => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<{ error: Error | null }>;
   acceptInvitation: (token: string) => Promise<{ error: Error | null }>;
+  /** Forgets the invitation in this tab without answering it. */
+  dismissInvitation: () => void;
   createOrganization: (name: string, slug: string) => Promise<{ error: Error | null }>;
   canWrite: boolean;
   isReadOnly: boolean;
@@ -419,6 +421,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadSession],
   );
 
+  const dismissInvitation = useCallback(() => {
+    clearPendingInvitationToken();
+    setPendingInvitationToken(null);
+  }, []);
+
   const createOrganization = useCallback(
     async (name: string, slug: string) => {
       try {
@@ -505,6 +512,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut,
         updateProfile,
         acceptInvitation,
+        dismissInvitation,
         createOrganization,
         canWrite,
         isReadOnly,

@@ -65,6 +65,14 @@ export interface InviteResult {
   invitation?: OrganizationInvitation;
 }
 
+/** What an invited person is shown before joining. */
+export interface InvitationPreview {
+  organizationName: string;
+  inviterName: string;
+  inviterEmail: string;
+  role: string;
+}
+
 /**
  * Bound on every API call: a hung server or dead connection must surface as an
  * error the UI can show, not a spinner that never ends. A caller that manages
@@ -153,6 +161,8 @@ export const api = {
         method: "POST",
         body: JSON.stringify(data),
       }),
+    invitation: (invitationId: string) =>
+      fetchAuth<InvitationPreview>(`/auth/invitations/${encodeURIComponent(invitationId)}`),
     // The server route reads `invitationId` from the body, not `token`.
     acceptInvitation: (invitationId: string) =>
       fetchAuth<{ success?: boolean }>("/auth/invitations/accept", {

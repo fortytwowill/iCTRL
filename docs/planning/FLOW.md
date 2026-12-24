@@ -29,7 +29,7 @@ Alert emails and texts contain no link.
 | `/` | Landing page | Present the product; lead to sign-in | Signed out |
 | `/` | Inventory Dashboard | See, search, filter, export and label items | Any member |
 | `/login` | Sign in and sign up | Password, emailed link, reset request, new password | Everyone |
-| `/accept-invitation` | Join your team | Sign in or sign up, then join | Invited person |
+| `/accept-invitation` | Join your team | Sign in or sign up, see who invites you and to which organization, then join or leave | Invited person |
 | `/create-organization` | Create your organization | Name and slug for the first organization | Signed in, no organization |
 | `/scanner` | Scanner | Check out and return | Any member; `read_only` cannot save |
 | `/locations` | Locations | List, add, edit and delete locations | Any member; `read_only` sees no actions |
@@ -92,7 +92,7 @@ Errors from the server show the server's own message. A request that gets no ans
 | Forgot password? | Email shape | The page's buttons spin | Same notice whether or not the account exists | Red alert | Stays |
 | Set New Password | Password rules; both entries match | Button spinner | Green alert on the sign-in form | Red alert in the form | `/login` |
 | Create organization | Name; slug of lowercase letters, numbers and hyphens | Button spinner | Organization created, caller is master admin | Red alert, for example when the slug is taken | `/` |
-| Join (invitation) | Invited and confirmed address, expiry, inviter still an administrator | "Accepting your invitation..." | Membership created and made active | Red alert with the reason | `/` |
+| Join (invitation) | Invited and confirmed address, expiry, inviter still an administrator; opening the link changes nothing | Button spinner | Membership created and made active | Red alert with the reason | `/` |
 | Scan a code | 1.5 second repeat guard; must be an item code; stock above 0 | Camera pauses | High beep, green message, item listed | Low beep, red message | Stays |
 | Complete Checkout | At least one item and a project; server checks stock | Button spinner, actions disabled | Green message with totals | Red message; list kept | Stays, list cleared |
 | Confirm Return | Project and quantity within the allocation | Button spinner | Green message | Red message; form kept | Scanner, ready to scan |

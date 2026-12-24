@@ -30,10 +30,12 @@ vi.mock("@/lib/authClient", () => ({
 }));
 
 vi.mock("@/lib/api", () => ({
+  errorMessage: (error: unknown) => (error instanceof Error ? error.message : String(error)),
   api: {
     auth: {
       me: vi.fn(),
       acceptInvitation: vi.fn(),
+      invitation: vi.fn(),
       updateProfile: vi.fn(),
     },
     users: { list: vi.fn() },
@@ -49,6 +51,14 @@ const signInEmail = vi.mocked(authClient.signIn.email);
 const signUpEmail = vi.mocked(authClient.signUp.email);
 const me = vi.mocked(api.auth.me);
 const acceptInvitationRequest = vi.mocked(api.auth.acceptInvitation);
+const invitationRequest = vi.mocked(api.auth.invitation);
+
+/** Joining is a decision: nothing is accepted until the invited person presses this. */
+async function join() {
+  const button = await screen.findByRole("button", { name: "Join Acme Warehouse" });
+  expect(acceptInvitationRequest).not.toHaveBeenCalled();
+  fireEvent.click(button);
+}
 
 type SessionResult = { data: unknown };
 
@@ -115,6 +125,12 @@ describe("redeeming an invitation at /accept-invitation", () => {
         }),
     );
     acceptInvitationRequest.mockResolvedValue({ success: true });
+    invitationRequest.mockResolvedValue({
+      organizationName: "Acme Warehouse",
+      inviterName: "Ada",
+      inviterEmail: "ada@acme.test",
+      role: "read_only",
+    });
     signInEmail.mockResolvedValue({ error: null } as never);
     signUpEmail.mockResolvedValue({ error: null } as never);
   });
@@ -122,6 +138,7 @@ describe("redeeming an invitation at /accept-invitation", () => {
   it("redeems the id from ?invitation= for a visitor who is already signed in", async () => {
     getSession.mockImplementation(resolvesSignedIn());
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
+    await join();
 
     await waitFor(() => {
       expect(acceptInvitationRequest).toHaveBeenCalledWith(INVITATION_ID);
@@ -134,6 +151,7 @@ describe("redeeming an invitation at /accept-invitation", () => {
   it("also accepts the ?token= that ProtectedRoute's bounce carries", async () => {
     getSession.mockImplementation(resolvesSignedIn());
     renderAcceptInvitation(`/accept-invitation?token=${INVITATION_ID}`);
+    await join();
 
     await waitFor(() => {
       expect(acceptInvitationRequest).toHaveBeenCalledWith(INVITATION_ID);
@@ -143,11 +161,11 @@ describe("redeeming an invitation at /accept-invitation", () => {
   it("redeems only once even though acceptance reloads the session", async () => {
     getSession.mockImplementation(resolvesSignedIn());
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
+    await join();
 
-    await waitFor(() => {
-      expect(acceptInvitationRequest).toHaveBeenCalledTimes(1);
-    });
+    expect(await screen.findByText("ROOT SENTINEL")).toBeInTheDocument();
     expect(acceptInvitationRequest).toHaveBeenCalledTimes(1);
+    expect(invitationRequest).toHaveBeenCalledTimes(1);
   });
 
   it("lets a signed-out visitor sign in on the page and then redeems", async () => {
@@ -167,6 +185,7 @@ describe("redeeming an invitation at /accept-invitation", () => {
     await waitFor(() => {
       expect(signInEmail).toHaveBeenCalled();
     });
+    await join();
     await waitFor(() => {
       expect(acceptInvitationRequest).toHaveBeenCalledWith(INVITATION_ID);
     });
@@ -229,6 +248,7 @@ describe("redeeming an invitation at /accept-invitation", () => {
     await waitFor(() => {
       expect(signUpEmail).toHaveBeenCalled();
     });
+    await join();
     await waitFor(() => {
       expect(acceptInvitationRequest).toHaveBeenCalledWith(INVITATION_ID);
     });
@@ -319,12 +339,37 @@ describe("redeeming an invitation at /accept-invitation", () => {
 
   it("reports the server's refusal when the signed-in account is the wrong one", async () => {
     getSession.mockImplementation(resolvesSignedIn());
-    acceptInvitationRequest.mockRejectedValue(new Error("This invitation was issued to a different account"));
+    invitationRequest.mockRejectedValue(new Error("This invitation was issued to a different account"));
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
 
     await waitFor(() => {
       expect(screen.getByText("This invitation was issued to a different account")).toBeInTheDocument();
     });
+    expect(screen.queryByText("ROOT SENTINEL")).toBeNull();
+  });
+
+  it("shows who invites, where and as what, and joins nothing when the person leaves", async () => {
+    getSession.mockImplementation(resolvesSignedIn());
+    renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
+
+    expect(
+      await screen.findByText("Ada (ada@acme.test) invited you to join Acme Warehouse as Read Only."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+
+    expect(await screen.findByText("ROOT SENTINEL")).toBeInTheDocument();
+    expect(acceptInvitationRequest).not.toHaveBeenCalled();
+    // Forgotten in this tab, so the app does not lead back here.
+    expect(window.sessionStorage.getItem("ictrl.pendingInvitationToken")).toBeNull();
+  });
+
+  it("shows the reason when joining is refused after all", async () => {
+    getSession.mockImplementation(resolvesSignedIn());
+    acceptInvitationRequest.mockRejectedValue(new Error("This invitation has expired"));
+    renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
+    await join();
+
+    expect(await screen.findByText("This invitation has expired")).toBeInTheDocument();
     expect(screen.queryByText("ROOT SENTINEL")).toBeNull();
   });
 
