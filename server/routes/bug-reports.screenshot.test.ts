@@ -13,6 +13,7 @@ import type { Server } from "node:http";
 
 const inserted: Record<string, unknown>[] = [];
 let quotaUsed = 0;
+let reportCount = 0;
 let isMember = true;
 
 vi.mock("../db/index.js", () => {
@@ -24,13 +25,13 @@ vi.mock("../db/index.js", () => {
       };
     },
   });
-  const makeSelect = () => ({
+  const makeSelect = (columns: object) => ({
     from: (table: object) => ({
       // The membership lookup ends in limit(); the quota sum is awaited as it is.
       where: () =>
         "role" in table
           ? { limit: async () => (isMember ? [{ role: "user" }] : []) }
-          : Promise.resolve([{ total: quotaUsed }]),
+          : Promise.resolve(["reports" in columns ? { reports: reportCount } : { total: quotaUsed }]),
     }),
   });
   const tx = { execute: async () => [], select: makeSelect, insert: makeInsert };
@@ -90,6 +91,7 @@ describe("POST /api/bug-reports screenshot", () => {
     vi.resetModules();
     inserted.length = 0;
     quotaUsed = 0;
+    reportCount = 0;
     isMember = true;
     ({ server, port } = await startServer());
   });
@@ -224,6 +226,25 @@ describe("POST /api/bug-reports screenshot", () => {
     expect(response.status).toBe(429);
     expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(inserted).toHaveLength(10);
+  });
+
+  it.each([
+    { stored: 499, member: true, status: 201, error: undefined },
+    { stored: 500, member: true, status: 429, error: "Your organization has reached the maximum of 500 bug reports" },
+    { stored: 500, member: false, status: 429, error: "You have reached the maximum of 500 bug reports" },
+  ])("answers $status with $stored reports already stored (member: $member)", async (c) => {
+    reportCount = c.stored;
+    isMember = c.member;
+
+    const response = await fetch(url(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ description: "One more" }),
+    });
+
+    expect(response.status).toBe(c.status);
+    expect(((await response.json()) as { error?: string }).error).toBe(c.error);
+    expect(inserted).toHaveLength(c.status === 201 ? 1 : 0);
   });
 
   it("files a removed member's report under no organisation", async () => {

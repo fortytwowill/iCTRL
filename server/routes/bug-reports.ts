@@ -5,9 +5,12 @@ import { bugReports, member } from "../db/schema.js";
 import { takeBugReportSlot } from "../lib/rate-limit.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
 import { sendRouteError } from "../lib/route-errors.js";
-import { and, eq, sql } from "drizzle-orm";
+import { and, count, eq, isNull, sql } from "drizzle-orm";
 
 const router = Router();
+
+/** Per organisation; a reporter with no organisation gets the same number of their own. */
+const MAX_BUG_REPORTS = 500;
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 5000;
@@ -150,33 +153,49 @@ router.post("/", requireAuth, limitReports, parseScreenshot, async (req: AuthReq
       created_at: bugReports.createdAt,
     };
 
-    // With a screenshot, sum+insert run under a per-user advisory lock so
-    // concurrent uploads cannot all read the same pre-insert total and
-    // overshoot the quota. The sum counts NULL-size legacy rows by their
-    // base64 data length instead of 0.
-    const created = req.file
-      ? await db.transaction(async (tx) => {
-          await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${req.userId!}))`);
-          const [{ total }] = await tx
-            .select({
-              total: sql<number>`coalesce(sum(coalesce(${bugReports.screenshotSize}, length(${bugReports.screenshotData}) * 3 / 4)), 0)`,
-            })
-            .from(bugReports)
-            .where(eq(bugReports.userId, req.userId!));
-          if (Number(total) + screenshotSize! > MAX_SCREENSHOT_BYTES_PER_USER) {
-            return null;
-          }
-          const [row] = await tx.insert(bugReports).values(reportValues).returning(returning);
-          return row;
-        })
-      : (await db.insert(bugReports).values(reportValues).returning(returning))[0];
+    // Count, sum and insert run under advisory locks so concurrent requests cannot
+    // overshoot either cap. User lock first, always, so the two cannot deadlock.
+    const organizationId = reportValues.organizationId;
+    const created = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${req.userId!}))`);
+      if (organizationId) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${organizationId}))`);
 
-    if (!created) {
-      res.status(429).json({ error: "Screenshot storage quota exceeded" });
+      const [{ reports }] = await tx
+        .select({ reports: count() })
+        .from(bugReports)
+        .where(
+          organizationId
+            ? eq(bugReports.organizationId, organizationId)
+            : and(isNull(bugReports.organizationId), eq(bugReports.userId, req.userId!)),
+        );
+      if (reports >= MAX_BUG_REPORTS) {
+        return {
+          refusal: `${organizationId ? "Your organization has" : "You have"} reached the maximum of ${MAX_BUG_REPORTS} bug reports`,
+        };
+      }
+
+      if (req.file) {
+        // The sum counts NULL-size legacy rows by their base64 data length instead of 0.
+        const [{ total }] = await tx
+          .select({
+            total: sql<number>`coalesce(sum(coalesce(${bugReports.screenshotSize}, length(${bugReports.screenshotData}) * 3 / 4)), 0)`,
+          })
+          .from(bugReports)
+          .where(eq(bugReports.userId, req.userId!));
+        if (Number(total) + screenshotSize! > MAX_SCREENSHOT_BYTES_PER_USER) {
+          return { refusal: "Screenshot storage quota exceeded" };
+        }
+      }
+
+      const [row] = await tx.insert(bugReports).values(reportValues).returning(returning);
+      return { row };
+    });
+    if ("refusal" in created) {
+      res.status(429).json({ error: created.refusal });
       return;
     }
 
-    res.status(201).json({ success: true, bug_report: created });
+    res.status(201).json({ success: true, bug_report: created.row });
   } catch (error) {
     sendRouteError(res, error, "POST /api/bug-reports", "Failed to submit bug report");
   }
