@@ -22,7 +22,7 @@ Kiri is still in beta. The `Dockerfile` and `compose.yaml` are standard files, s
 | `db` | `postgres:19-alpine` | published on 127.0.0.1 only, on `POSTGRES_PORT` (default 5433) to avoid clashing with a local Postgres |
 | `mailpit` | `axllent/mailpit:latest` | catches outbound mail; drop it in production and point `SMTP_URL` or `RESEND_API_KEY` at a real transport |
 
-Compose forwards the documented application variables from `.env` into `app`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `APP_URL`, `SMTP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `TWILIO_API_BASE_URL`, `AI_ALLOW_PRIVATE_ENDPOINTS`, `SENTRY_ALLOW_PRIVATE_HOSTS` and `PORT` (`APP_PORT`). Set `SMTP_URL` to a real server or remove its mailpit default and set `RESEND_API_KEY` before dropping the `mailpit` service.
+Compose forwards the documented application variables from `.env` into `app`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `APP_URL`, `SMTP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `TWILIO_API_BASE_URL`, `AI_ALLOW_PRIVATE_ENDPOINTS`, `SENTRY_ALLOW_PRIVATE_HOSTS`, `TRUST_PROXY`, `OTEL_EXPORTER_OTLP_ENDPOINT` and `PORT` (`APP_PORT`). While `SMTP_URL` is unset, mail goes to the bundled catcher at `mailpit:1025`. Do not set it to `localhost`: inside the container that is the container itself. Set `SMTP_URL` to a real server or remove its mailpit default and set `RESEND_API_KEY` before dropping the `mailpit` service.
 
 `POSTGRES_USER` and `POSTGRES_PASSWORD` have no defaults — compose fails fast if they are unset, by design.
 
@@ -56,7 +56,7 @@ See [reference/environment-variables.md](reference/environment-variables.md). Be
 - `BETTER_AUTH_SECRET` — a fresh, unique value of at least 32 characters. This signs sessions; a shared or leaked secret lets anyone forge one.
 - `BETTER_AUTH_URL` — the public origin, over HTTPS.
 - `BETTER_AUTH_TRUSTED_ORIGINS` — every other origin that calls the API. The value of `BETTER_AUTH_URL` is always trusted and does not need repeating.
-- `TRUST_PROXY` — only when a reverse proxy sits in front of the API. Set it to the number of proxy hops (usually `1`) or to the proxy's IP/CIDR, so Express derives the client address from `X-Forwarded-For` correctly. It defaults to `false`: without a trusted proxy the socket address is the only safe client address. `true` trusts every hop and is safe only if the proxy overwrites the header instead of appending to it. Better Auth uses this address as the sign-in rate-limit key.
+- `TRUST_PROXY` — required when a reverse proxy sits in front of the API, and only then. Without it every visitor has the proxy's address and shares one rate limit for sign-in, sign-up and password reset. Set it to the number of proxy hops (usually `1`) or to the proxy's IP/CIDR, so Express derives the client address from `X-Forwarded-For` correctly. It defaults to `false`: without a trusted proxy the socket address is the only safe client address. Avoid `true`: it trusts every hop and is safe only if the proxy overwrites the header instead of appending to it.
 - `RESEND_API_KEY` or `SMTP_URL` — without one, nobody can confirm a new account, so nobody new can sign in; password reset and magic-link sign-in fail too.
 - `NODE_ENV=production`.
 - `APP_URL` or `BETTER_AUTH_URL` — invitation links are built from a configured origin; production refuses to send invitation mail when both are absent.

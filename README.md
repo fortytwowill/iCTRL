@@ -91,8 +91,7 @@ Set `POSTGRES_USER`, `POSTGRES_PASSWORD` and a fresh `BETTER_AUTH_SECRET` in `.e
 git clone https://github.com/fortytwowill/iCTRL.git
 cd iCTRL
 cp .env.example .env
-# set POSTGRES_USER, POSTGRES_PASSWORD and a fresh BETTER_AUTH_SECRET in .env,
-# and delete the SMTP_URL line so mail goes to the bundled Mailpit
+# set POSTGRES_USER, POSTGRES_PASSWORD and a fresh BETTER_AUTH_SECRET in .env
 kiri compose up -d --wait db
 kiri compose up -d
 kiri compose exec app bun run db:migrate
@@ -109,7 +108,7 @@ You need Bun 1.5.0 or newer, PostgreSQL 19, and Node.js 24 or newer for `bun run
 ```bash
 bun install
 cp .env.example .env
-# set DATABASE_URL and a fresh BETTER_AUTH_SECRET in .env
+# set DATABASE_URL, a fresh BETTER_AUTH_SECRET and SMTP_URL in .env
 bun run db:migrate
 bun run dev
 ```

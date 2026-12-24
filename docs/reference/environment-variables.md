@@ -17,7 +17,7 @@ One of these is required, or password reset and magic-link sign-in will fail.
 | Variable | Purpose |
 | ---------- | --------- |
 | `RESEND_API_KEY` | Resend API key for outbound mail. |
-| `SMTP_URL` | SMTP connection string, e.g. `smtp://localhost:1025` for a local catcher. |
+| `SMTP_URL` | SMTP connection string, e.g. `smtp://localhost:1025` for a local catcher with `bun run dev`. With Compose, leave it unset to use the bundled Mailpit; `localhost` there is the app container itself. |
 | `EMAIL_FROM` | From address, e.g. `iCTRL <no-reply@ictrl.local>`. |
 
 Account mail — password reset and magic-link sign-in — uses the deployment's own transport only. It ignores any Resend key an organisation has saved in Settings, so that account credentials never travel on a tenant's provider. Organisation mail such as invitations still prefers the organisation's own key. The From address saved in Settings is used only with that key; mail sent through the deployment's own transport always comes from `EMAIL_FROM`.
@@ -26,7 +26,7 @@ Account mail — password reset and magic-link sign-in — uses the deployment's
 
 | Variable | Default | Purpose |
 | ---------- | --------- | --------- |
-| `TRUST_PROXY` | `false` | Set only behind a reverse proxy: the number of proxy hops (usually `1`) or the proxy's IP/CIDR, so Express derives the client address from `X-Forwarded-For`. Better Auth keys its rate limit on that address. `true` trusts every hop and is safe only if the proxy overwrites the header. |
+| `TRUST_PROXY` | `false` | Required behind a reverse proxy, and only there: the number of proxy hops (usually `1`) or the proxy's IP/CIDR, so Express derives the client address from `X-Forwarded-For`. Better Auth keys its rate limit on that address; without the setting, everyone behind the proxy shares one limit. Avoid `true`: it trusts every hop and is safe only if the proxy overwrites the header. |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | — | Comma-separated extra origins allowed to call the auth API, e.g. the Vite dev server on `http://localhost:8080`. `BETTER_AUTH_URL` is trusted automatically. |
 | `APP_URL` | the Vite dev server outside production, `BETTER_AUTH_URL` in production | The web application's own public origin. Emailed links send the browser here once the API has done its part: invitation accept links, and the magic-link callback. Set it whenever the web app and the API are on different origins, as they are in development (web `http://localhost:8080`, API `http://localhost:3101`). In a single-origin production deployment Express serves the built app from the API's origin, so the default is already right. The value is trusted as an auth origin, because `magic-link/verify` runs an origin check on the callback it redirects to. |
 | `PORT` | `3101` | Port the Express server listens on. |
