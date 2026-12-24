@@ -85,16 +85,16 @@ Read the [technical requirements](docs/planning/TRD.md) for the stack, the route
 
 The easiest way to run iCTRL is with [Kiri](https://runkiri.com), a free container runtime for Mac, Windows and Linux. [Install Kiri](https://runkiri.com/download/), then:
 
-Set `POSTGRES_USER`, `POSTGRES_PASSWORD` and a fresh `BETTER_AUTH_SECRET` in `.env` after copying `.env.example` and before the first start. Compose builds its own `DATABASE_URL` from the Postgres values and refuses to start without them. `.env.example` ships placeholders, so change them before the first start, not after.
+Set `POSTGRES_USER`, `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` and a fresh `BETTER_AUTH_SECRET` in `.env` after copying `.env.example` and before the first start. Compose builds its own connection strings from these values and refuses to start without them. `.env.example` ships placeholders, so change them before the first start, not after.
 
 ```bash
 git clone https://github.com/fortytwowill/iCTRL.git
 cd iCTRL
 cp .env.example .env
-# set POSTGRES_USER, POSTGRES_PASSWORD and a fresh BETTER_AUTH_SECRET in .env
+# set POSTGRES_USER, POSTGRES_PASSWORD, APP_DB_PASSWORD and a fresh BETTER_AUTH_SECRET in .env
 kiri compose up -d --wait db
-kiri compose up -d
-kiri compose exec app bun run db:migrate
+kiri compose run --rm --build migrate
+kiri compose up -d --build
 ```
 
 Open `http://localhost:3101`. Sign up, then open the confirmation link sent by mail (locally, in Mailpit at `http://localhost:8025`). The first sign-in opens a form to create your organisation (name and slug) before the dashboard.
@@ -108,7 +108,7 @@ You need Bun 1.5.0 or newer, PostgreSQL 19, and Node.js 24 or newer for `bun run
 ```bash
 bun install
 cp .env.example .env
-# set DATABASE_URL, a fresh BETTER_AUTH_SECRET and SMTP_URL in .env
+# set DATABASE_URL, MIGRATION_DATABASE_URL, a fresh BETTER_AUTH_SECRET and SMTP_URL in .env
 bun run db:migrate
 bun run dev
 ```

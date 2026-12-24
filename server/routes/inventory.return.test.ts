@@ -59,6 +59,9 @@ function selectChain(result: () => unknown[]) {
 }
 
 vi.mock("../db/index.js", () => ({
+  get accountDb() {
+    return (this as { db?: unknown }).db;
+  },
   db: {
     // Used by isOwnProject, outside the transaction.
     select: () => selectChain(() => projectOwnershipRows.shift() ?? []),

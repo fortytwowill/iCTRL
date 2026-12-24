@@ -11,7 +11,7 @@ vi.mock("better-auth/adapters/drizzle", async () => {
   const { memoryAdapter } = await import("better-auth/adapters/memory");
   return { drizzleAdapter: () => memoryAdapter(store) };
 });
-vi.mock("../../db/index.js", () => ({ db: {} }));
+vi.mock("../../db/index.js", () => ({ db: {}, accountDb: {} }));
 vi.mock("../../lib/initial-organization.js", () => ({ resolveInitialOrganizationId: async () => null }));
 vi.mock("../../lib/account-language.js", () => ({ accountLanguage: async () => null }));
 vi.mock("../../lib/email.js", () => ({

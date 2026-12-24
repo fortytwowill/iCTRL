@@ -74,6 +74,9 @@ function updateChain(table: string) {
 }
 
 vi.mock("../db/index.js", () => ({
+  get accountDb() {
+    return (this as { db?: unknown }).db;
+  },
   db: {
     select: () => selectChain(() => txSelectQueue.shift() ?? []),
     transaction: async (run: (tx: unknown) => Promise<unknown>) => {

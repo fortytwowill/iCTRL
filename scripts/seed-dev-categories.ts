@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { asc } from "drizzle-orm";
-import { db } from "../server/db/index.js";
+import { openOwnerDb } from "../server/db/owner.js";
 import { categories, organization } from "../server/db/schema.js";
 
 /**
@@ -16,6 +16,9 @@ import { categories, organization } from "../server/db/schema.js";
  * would leave the account being used with an empty filter. Safe to re-run.
  */
 const CATEGORY_NAMES = ["Adapters", "Cables", "Consumables", "Docks", "Peripherals", "Storage"];
+
+// As the database owner: it seeds every organisation.
+const { db } = openOwnerDb();
 
 const orgs = await db
   .select({ id: organization.id, name: organization.name })

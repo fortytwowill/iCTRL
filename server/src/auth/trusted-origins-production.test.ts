@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../db/index.js", () => ({ db: {} }));
+vi.mock("../../db/index.js", () => ({ db: {}, accountDb: {} }));
 
 describe("Better Auth trusted origins with nothing configured", () => {
   afterEach(() => vi.unstubAllEnvs());

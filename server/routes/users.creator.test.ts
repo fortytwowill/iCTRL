@@ -38,6 +38,9 @@ function selectChain() {
 }
 
 vi.mock("../db/index.js", () => ({
+  get accountDb() {
+    return (this as { db?: unknown }).db;
+  },
   db: {
     select: () => selectChain(),
     // Reaching either of these means the guard let the request through.

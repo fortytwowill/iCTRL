@@ -37,6 +37,9 @@ function selectChain() {
 }
 
 vi.mock("../db/index.js", () => ({
+  get accountDb() {
+    return (this as { db?: unknown }).db;
+  },
   db: { select: () => selectChain() },
 }));
 

@@ -1,14 +1,16 @@
 import "dotenv/config";
 import { and, eq, inArray } from "drizzle-orm";
 import { SECRET_SETTING_KEYS, sealedSettingValue } from "../lib/secret-box.js";
-import { db } from "./index.js";
+import { openOwnerDb } from "./owner.js";
 import { settings } from "./schema.js";
 
 /**
  * Seals the provider keys that were saved before SETTINGS_ENCRYPTION_KEY existed.
  * Prints counts only. Safe to run again, and while the application is running: a row
  * an administrator changes in between is left alone and picked up by the next run.
+ * Runs as the database owner: it works across organisations.
  */
+const { db } = openOwnerDb();
 const rows = await db
   .select({ id: settings.id, organizationId: settings.organizationId, key: settings.key, value: settings.value })
   .from(settings)
