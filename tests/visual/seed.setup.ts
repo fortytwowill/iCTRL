@@ -1,4 +1,5 @@
-import { expect, test as setup, type APIRequestContext } from "@playwright/test"; import { confirmEmail } from "./behaviour/helpers";
+import { expect, test as setup, type APIRequestContext } from "@playwright/test";
+import { confirmEmail } from "./behaviour/helpers";
 
 /**
  * Signs up one throwaway account, gives it an organisation, and fills that
