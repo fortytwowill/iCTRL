@@ -201,9 +201,12 @@ export default function Login() {
     setError(null);
     setNotice(null);
     try {
-      const { error } = await signUp(values.email, values.password, values.name);
+      const { error, verificationSent } = await signUp(values.email, values.password, values.name);
       if (error) {
         setError(error.message || t("auth.signUpFailed"));
+      } else if (verificationSent) {
+        signUpForm.reset();
+        setNotice(t("auth.checkEmailVerification"));
       } else {
         rememberMethod("password");
         navigate(destination, { replace: true });

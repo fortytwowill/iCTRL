@@ -58,7 +58,7 @@ InventoryCTRL solves this by making **project-based inventory consumption** the 
 
 | Password recovery | Forgot-password email flow; in-app reset-password form |
 
-| Sign-up | New user creates an account; with no membership yet, `/create-organization` collects name and slug and calls `POST /api/auth/organization/create`, making the caller `master_admin`. A user may make 10 such requests a day; the name is limited to 100 characters |
+| Sign-up | New user creates an account and must confirm the email address from a mailed link before any session is opened (password sign-in re-sends the link; invitations are accepted only by a confirmed address); with no membership yet, `/create-organization` collects name and slug and calls `POST /api/auth/organization/create`, making the caller `master_admin`. A user may make 10 such requests a day; the name is limited to 100 characters |
 
 ### 4.2 User Roles & Permissions
 

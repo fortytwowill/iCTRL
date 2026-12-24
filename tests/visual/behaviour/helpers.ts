@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import postgres from "postgres";
 
 /**
  * Shared bootstrap for the behaviour lane.
@@ -80,6 +81,16 @@ export type Account = {
   orgId: string;
 };
 
+/** Sign-up ends at a mailed link; the lanes have no mailbox, so confirm in the database. */
+export async function confirmEmail(email: string) {
+  const sql = postgres(process.env.VISUAL_DATABASE_URL!, { max: 1 });
+  try {
+    await sql`update "user" set email_verified = true where email = ${email}`;
+  } finally {
+    await sql.end();
+  }
+}
+
 /**
  * Signs up through the HTTP API rather than the form: the form's own
  * behaviour is under test in the unit suite, and driving it here would make
@@ -106,7 +117,7 @@ export async function bootstrapAccount(
 
   await page.goto("/login", { waitUntil: "domcontentloaded" });
 
-  const signedIn = await page.evaluate(async (acc) => {
+  const signedUp = await page.evaluate(async (acc) => {
     const post = (path: string, body: unknown) =>
       fetch(path, {
         method: "POST",
@@ -123,6 +134,21 @@ export async function bootstrapAccount(
     if (!signUp.ok && signUp.status !== 400 && signUp.status !== 422) {
       return { error: `sign-up ${signUp.status}: ${await signUp.text()}` };
     }
+
+    return { error: "" };
+  }, account);
+
+  expect(signedUp.error, "bootstrap could not sign the account up").toBe("");
+  await confirmEmail(account.email);
+
+  const signedIn = await page.evaluate(async (acc) => {
+    const post = (path: string, body: unknown) =>
+      fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
 
     const signIn = await post("/api/auth/sign-in/email", {
       email: acc.email,

@@ -7,7 +7,7 @@ Run iCTRL locally for development.
 - Bun 1.5.0 or newer (the repository pins `bun@1.5.0` via `packageManager`)
 - Node.js 24 or newer, for `bun run test` only: Vitest's module mocking does not work on the Bun runtime
 - PostgreSQL 19, reachable from your machine (the version the Compose file and CI run; older majors are untested)
-- An SMTP server or a Resend API key, if you want password reset and magic-link sign-in to deliver mail. For local work, a catcher such as Mailpit on `smtp://localhost:1025` is enough.
+- An SMTP server or a Resend API key: sign-up sends a confirmation link, and password reset and magic-link sign-in need it too. For local work, a catcher such as Mailpit on `smtp://localhost:1025` is enough.
 
 [Kiri](https://runkiri.com) is an alternative to installing Postgres yourself — see [DEPLOYMENT.md](DEPLOYMENT.md).
 

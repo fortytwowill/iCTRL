@@ -172,6 +172,45 @@ describe("redeeming an invitation at /accept-invitation", () => {
     });
   });
 
+  it("asks a new account to confirm its address, and brings the link back to the invitation", async () => {
+    getSession.mockResolvedValue(signedOut() as never);
+    signUpEmail.mockResolvedValue({ data: { token: null }, error: null } as never);
+    renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Create Account" }));
+    const submit = await screen.findByRole("button", { name: "Create Account and Join" });
+    const form = submit.closest("form")!;
+    const texts = form.querySelectorAll('input:not([type="password"])');
+    fireEvent.change(texts[0]!, { target: { value: "Rosalind Achebe" } });
+    fireEvent.change(texts[1]!, { target: { value: INVITED_EMAIL } });
+    fireEvent.change(form.querySelector('input[type="password"]')!, {
+      target: { value: "Str0ng-Password-1" },
+    });
+    fireEvent.submit(form);
+
+    expect(await screen.findByText(/Check your email to confirm your address/)).toBeInTheDocument();
+    expect(signUpEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ callbackURL: `/accept-invitation?invitation=${INVITATION_ID}` }),
+    );
+    expect(acceptInvitationRequest).not.toHaveBeenCalled();
+  });
+
+  it("says why an unconfirmed address cannot sign in", async () => {
+    getSession.mockResolvedValue(signedOut() as never);
+    signInEmail.mockResolvedValue({
+      error: { code: "EMAIL_NOT_VERIFIED", message: "Email not verified" },
+    } as never);
+    renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
+
+    const password = await screen.findByLabelText(/^Password/, { selector: "input" });
+    const form = password.closest("form")!;
+    fireEvent.change(form.querySelector('input:not([type="password"])')!, { target: { value: INVITED_EMAIL } });
+    fireEvent.change(password, { target: { value: "Str0ng-Password-1" } });
+    fireEvent.submit(form);
+
+    expect(await screen.findByText(/Confirm your email address first/)).toBeInTheDocument();
+  });
+
   it("lets a signed-out visitor create an account on the page and then redeems", async () => {
     getSession.mockResolvedValueOnce(signedOut() as never).mockImplementation(resolvesSignedIn());
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);

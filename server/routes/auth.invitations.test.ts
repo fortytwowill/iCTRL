@@ -86,10 +86,12 @@ vi.mock("../src/auth/index.js", () => ({
   auth: { api: { setActiveOrganization: (args?: unknown) => setActiveOrganization(args) } },
 }));
 
+let emailVerified = true;
+
 // The caller is authenticated, but as a different person than the invitee.
 vi.mock("../lib/auth-middleware.js", () => ({
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
-    req.user = { id: "attacker-user-id", email: "attacker@example.com", name: "Attacker" };
+    req.user = { id: "attacker-user-id", email: "attacker@example.com", name: "Attacker", emailVerified };
     req.organizationId = "org-attacker";
     next();
   },
@@ -136,6 +138,7 @@ describe("POST /api/auth/invitations/accept", () => {
     invitationDeletes.length = 0;
     setActiveOrganization.mockClear();
     selectInvitation.mockReset();
+    emailVerified = true;
     selectInvitation.mockReturnValue([PENDING_INVITE]);
     ({ server, port } = await startServer());
   });
@@ -169,6 +172,19 @@ describe("POST /api/auth/invitations/accept", () => {
     // Without this the new member holds a session with no active organisation
     // and every org-scoped route answers 403 immediately after accepting.
     expect(setActiveOrganization).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a session whose email address was never confirmed", async () => {
+    selectInvitation.mockReturnValue([{ ...PENDING_INVITE, email: "attacker@example.com" }]);
+    emailVerified = false;
+
+    const response = await accept(port);
+
+    expect(response.status).toBe(403);
+    expect(insertedMembers).toHaveLength(0);
+    // Left pending: the same person can accept once confirmed.
+    expect(invitationUpdates).toHaveLength(0);
+    expect(invitationDeletes).toHaveLength(0);
   });
 
   it.each([
@@ -246,6 +262,7 @@ describe("POST /api/auth/invitations/accept role validation", () => {
     invitationDeletes.length = 0;
     setActiveOrganization.mockClear();
     selectInvitation.mockReset();
+    emailVerified = true;
     ({ server, port } = await startServer());
   });
 

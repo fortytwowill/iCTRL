@@ -151,6 +151,7 @@ export const auth = betterAuth({
     customRules: {
       "/sign-up/email": { window: 60, max: 10 },
       "/request-password-reset": { window: 60, max: 5 },
+      "/send-verification-email": { window: 60, max: 5 },
     },
   },
   advanced: {
@@ -161,7 +162,9 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: false,
+    // No session until the address is proven: invitations and magic links are
+    // addressed by email, so an unproven one must not stand for its owner.
+    requireEmailVerification: true,
     // Better Auth's own floor, below the product's ten-character policy. The
     // full policy is applied by the `hooks.before` above and by the Express
     // guard in server/routes/auth.ts; this value only stops a direct
@@ -183,6 +186,20 @@ export const auth = betterAuth({
       runBackground("reset-password email", async () => {
         const text = await accountMessages(user.email, request);
         await sendAccountEmail({ to: user.email, subject: text.resetSubject, text: text.resetText(url) });
+      });
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    // Accounts that predate the requirement, and expired links, get a new one.
+    sendOnSignIn: true,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url }, request) => {
+      const verifyUrl = withAbsoluteCallbacks(url, appOrigin);
+      // Dispatched like the reset and magic-link mail above.
+      runBackground("verification email", async () => {
+        const text = await accountMessages(user.email, request);
+        await sendAccountEmail({ to: user.email, subject: text.verifySubject, text: text.verifyText(verifyUrl) });
       });
     },
   },
