@@ -19,7 +19,7 @@ import type { Server } from "node:http";
  * on intact.
  */
 
-vi.mock("../db/index.js", () => ({ db: {} }));
+vi.mock("../db/index.js", () => ({ db: {}, accountDb: {} }));
 vi.mock("../db/schema.js", () => ({ invitation: {}, member: {}, organization: {}, user: {} }));
 vi.mock("../src/auth/index.js", () => ({ auth: { api: {} } }));
 vi.mock("../lib/auth-middleware.js", () => ({

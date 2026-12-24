@@ -5,7 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { organization } from "better-auth/plugins/organization";
 import { admin } from "better-auth/plugins/admin";
 import { magicLink } from "better-auth/plugins/magic-link";
-import { db } from "../../db/index.js";
+import { accountDb } from "../../db/index.js";
 import { accountLanguage } from "../../lib/account-language.js";
 import { sendAccountEmail } from "../../lib/email.js";
 import { asLanguage, messages, type Messages } from "../../lib/messages.js";
@@ -181,7 +181,7 @@ async function dropUnprovenAccess(userId: string): Promise<void> {
 const visualAudit = process.env.VISUAL_AUDIT === "1";
 
 export const auth = betterAuth({
-  database: drizzleAdapter(db, { provider: "pg" }),
+  database: drizzleAdapter(accountDb, { provider: "pg" }),
   baseURL: serverUrl,
   secret,
   // Reset tokens are looked up by identifier; a database reader must not get a usable one.

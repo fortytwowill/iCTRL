@@ -26,6 +26,9 @@ import type { Server } from "node:http";
 const writes: Record<string, unknown>[] = [];
 
 vi.mock("../db/index.js", () => ({
+  get accountDb() {
+    return (this as { db?: unknown }).db;
+  },
   db: {
     update: () => ({
       set: (values: Record<string, unknown>) => {

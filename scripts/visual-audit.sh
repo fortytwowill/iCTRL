@@ -49,10 +49,15 @@ else
 fi
 export VISUAL_DATABASE_URL
 
+# The server under test logs in as production does, so row-level security applies to it.
+VISUAL_APP_DATABASE_URL="postgresql://ictrl_visual:$(openssl rand -hex 16)@$PGHOST_:$PGPORT_/$DB_NAME"
+export VISUAL_APP_DATABASE_URL
+
 # The migration run is a check, not just setup: if the committed migrations
 # cannot build a schema the application can query, everything after this is
 # noise and the failure belongs here where it is readable.
-DATABASE_URL="$VISUAL_DATABASE_URL" bun --bun drizzle-kit migrate
+MIGRATION_DATABASE_URL="$VISUAL_DATABASE_URL" DATABASE_URL="$VISUAL_APP_DATABASE_URL" \
+  bun --bun server/db/migrate.ts
 
 # Generated per run and never written to disk, so no audit run can be signed
 # with, or leak, a real secret.

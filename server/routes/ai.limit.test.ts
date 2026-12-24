@@ -21,7 +21,12 @@ const snapshots = vi.fn(async () => ({
 }));
 const providerCalls = vi.fn();
 
-vi.mock("../db/index.js", () => ({ db: { transaction: () => snapshots() } }));
+vi.mock("../db/index.js", () => ({
+  get accountDb() {
+    return (this as { db?: unknown }).db;
+  },
+  db: { transaction: () => snapshots() }
+}));
 vi.mock("../lib/abc-thresholds.js", () => ({ readAbcThresholds: async () => ({ A: 20, B: 30, C: 40 }) }));
 vi.mock("../lib/ai-provider.js", async (importOriginal) => ({
   ...(await importOriginal<typeof AiProvider>()),

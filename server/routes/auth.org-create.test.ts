@@ -17,6 +17,9 @@ let ownedCount = 0;
 let emailVerified = true;
 
 vi.mock("../db/index.js", () => ({
+  get accountDb() {
+    return (this as { db?: unknown }).db;
+  },
   db: {
     transaction: async (run: (tx: unknown) => Promise<unknown>) => {
       const tx = {

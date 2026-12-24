@@ -23,7 +23,7 @@ RUN bun install --frozen-lockfile --production
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server ./server
-# drizzle-kit reads this for `bun run db:migrate` inside the container.
+# For drizzle-kit commands inside the container.
 COPY drizzle.config.ts ./
 
 # Run as non-root user (trivy DS-0002)

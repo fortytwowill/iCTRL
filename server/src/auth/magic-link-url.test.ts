@@ -16,7 +16,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 process.env.BETTER_AUTH_SECRET = "test-secret-not-a-real-one";
 
-vi.mock("../../db/index.js", () => ({ db: {} }));
+vi.mock("../../db/index.js", () => ({ db: {}, accountDb: {} }));
 
 vi.mock("../../lib/email.js", () => ({
   sendAccountEmail: vi.fn(),

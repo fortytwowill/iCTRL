@@ -6,7 +6,9 @@ Every variable iCTRL reads. `.env.example` is the authoritative template; copy i
 
 | Variable | Purpose |
 | ---------- | --------- |
-| `DATABASE_URL` | PostgreSQL connection string, e.g. `postgresql://user:password@localhost:5432/ictl`. Used by the server at runtime and by Drizzle Kit for migrations. |
+| `DATABASE_URL` | The app's login, e.g. `postgresql://ictrl_app:password@localhost:5432/ictl`. Row-level security applies to it; the server refuses to start as a superuser. |
+| `MIGRATION_DATABASE_URL` | The database owner. Used by `bun run db:migrate`, the owner scripts and Drizzle Kit, never by the server. |
+| `APP_DB_PASSWORD` | Compose only: the password `compose.yaml` puts into the app's `DATABASE_URL`. |
 | `BETTER_AUTH_SECRET` | Signs sessions. Generate with `openssl rand -base64 32`; production refuses to start under 32 characters. Unique per environment. Leaking it allows session forgery, so rotate it if it is ever exposed. |
 | `BETTER_AUTH_URL` | The application's own public origin, e.g. `http://localhost:3101` in development. Always a trusted origin. |
 

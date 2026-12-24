@@ -20,6 +20,9 @@ const storedConfig = vi.fn<() => string | null>();
 const dbSelect = vi.fn();
 
 vi.mock("../db/index.js", () => ({
+  get accountDb() {
+    return (this as { db?: unknown }).db;
+  },
   db: {
     select: () => {
       dbSelect();

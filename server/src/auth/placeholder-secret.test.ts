@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../db/index.js", () => ({ db: {} }));
+vi.mock("../../db/index.js", () => ({ db: {}, accountDb: {} }));
 
 // A secret printed in this public repo lets anyone forge a session.
 describe("example BETTER_AUTH_SECRET", () => {

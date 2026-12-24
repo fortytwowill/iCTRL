@@ -57,6 +57,9 @@ function selectChain(result: () => unknown[], onLock?: (mode: string) => void) {
 }
 
 vi.mock("../db/index.js", () => ({
+  get accountDb() {
+    return (this as { db?: unknown }).db;
+  },
   db: {
     select: () => selectChain(() => dbSelectQueue.shift() ?? []),
     transaction: async (run: (tx: unknown) => Promise<unknown>) => {

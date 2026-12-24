@@ -27,7 +27,12 @@ function chain() {
   return c;
 }
 
-vi.mock("../db/index.js", () => ({ db: { select: () => chain() } }));
+vi.mock("../db/index.js", () => ({
+  get accountDb() {
+    return (this as { db?: unknown }).db;
+  },
+  db: { select: () => chain() }
+}));
 vi.mock("../db/schema.js", () => ({
   invitation: {},
   member: { id: "id", userId: "user_id", organizationId: "organization_id" },

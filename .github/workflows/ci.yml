@@ -80,6 +80,7 @@ jobs:
           --health-retries 10
     env:
       VISUAL_DATABASE_URL: postgresql://ictrl:ictrl@127.0.0.1:5432/ictrl_visual_audit
+      VISUAL_APP_DATABASE_URL: postgresql://ictrl_visual:ictrl_visual@127.0.0.1:5432/ictrl_visual_audit
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -100,9 +101,15 @@ jobs:
         run: bun --bun playwright install --with-deps chromium
 
       - name: Apply migrations to an empty database
-        run: bun --bun drizzle-kit migrate
+        run: bun --bun server/db/migrate.ts
         env:
-          DATABASE_URL: ${{ env.VISUAL_DATABASE_URL }}
+          MIGRATION_DATABASE_URL: ${{ env.VISUAL_DATABASE_URL }}
+          DATABASE_URL: ${{ env.VISUAL_APP_DATABASE_URL }}
+
+      - name: Row-level security against a real database
+        run: bun run test server/db/rls.integration.test.ts
+        env:
+          TEST_DATABASE_URL: ${{ env.VISUAL_DATABASE_URL }}
 
       # The runner's database is already provisioned above, so Playwright is
       # invoked directly rather than through scripts/visual-audit.sh, which

@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from "express";
 import multer from "multer";
-import { db } from "../db/index.js";
+import { accountDb } from "../db/index.js";
 import { bugReports, member } from "../db/schema.js";
 import { takeBugReportSlot } from "../lib/rate-limit.js";
 import { requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
@@ -128,7 +128,7 @@ router.post("/", requireAuth, limitReports, parseScreenshot, async (req: AuthReq
 
     // Removal leaves the organisation on the live session, so check before filing under it.
     const [membership] = req.organizationId
-      ? await db
+      ? await accountDb
           .select({ role: member.role })
           .from(member)
           .where(and(eq(member.userId, req.userId!), eq(member.organizationId, req.organizationId)))
@@ -156,7 +156,7 @@ router.post("/", requireAuth, limitReports, parseScreenshot, async (req: AuthReq
     // Count, sum and insert run under advisory locks so concurrent requests cannot
     // overshoot either cap. User lock first, always, so the two cannot deadlock.
     const organizationId = reportValues.organizationId;
-    const created = await db.transaction(async (tx) => {
+    const created = await accountDb.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${req.userId!}))`);
       if (organizationId) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${organizationId}))`);
 
