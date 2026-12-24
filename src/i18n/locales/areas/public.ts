@@ -69,6 +69,7 @@ export const publicEn = {
     magicLinkFailed: "Failed to send magic link",
     resetLinkFailed: "Failed to send reset link",
     resetLinkSent: "If an account exists, a reset link has been sent.",
+    confirmedChoosePassword: "Your email address is confirmed. Choose a password to finish.",
     passwordChanged: "Your password has been changed. Sign in with it below.",
     resetLinkExpired:
       "This password reset link has expired or has already been used. Ask for a new one below.",
@@ -348,6 +349,7 @@ export const publicFr = {
     magicLinkFailed: "Impossible d’envoyer le lien magique",
     resetLinkFailed: "Impossible d’envoyer le lien de réinitialisation",
     resetLinkSent: "Si un compte existe, un lien de réinitialisation a été envoyé.",
+    confirmedChoosePassword: "Votre adresse courriel est confirmée. Choisissez un mot de passe pour terminer.",
     passwordChanged: "Votre mot de passe a été modifié. Connectez-vous ci-dessous avec celui-ci.",
     resetLinkExpired:
       "Ce lien de réinitialisation de mot de passe a expiré ou a déjà été utilisé. Demandez-en un nouveau ci-dessous.",
@@ -636,6 +638,7 @@ export const publicEs = {
     magicLinkFailed: "No se pudo enviar el enlace mágico",
     resetLinkFailed: "No se pudo enviar el enlace de restablecimiento",
     resetLinkSent: "Si existe una cuenta, se ha enviado un enlace de restablecimiento.",
+    confirmedChoosePassword: "Su correo electrónico está confirmado. Elija una contraseña para terminar.",
     passwordChanged: "Su contraseña se cambió. Inicie sesión con ella a continuación.",
     resetLinkExpired:
       "Este enlace de restablecimiento de contraseña venció o ya se usó. Solicite uno nuevo a continuación.",

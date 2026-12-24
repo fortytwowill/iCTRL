@@ -222,7 +222,7 @@ The links from items to vendors and locations, and from movements to items and p
 
 ## Login
 
-- **Sign up:** email, name and password. Better Auth creates `user` and `account` rows and mails a confirmation link. Opening it confirms the address and starts the first session.
+- **Sign up:** email, name and password. Better Auth creates `user` and `account` rows and mails a confirmation link. Opening it confirms the address and starts the first session. The password is kept only when the link is opened in the browser that signed up, or in one that has since tried to sign in with it. Elsewhere it is deleted, and the person chooses one on the page that opens.
 - **Sign in:** password, or an emailed link. An emailed link also creates an account when the address has none. If a sign-in link is used before the address of a password account was confirmed, Better Auth deletes that password and ends the other sessions. The person then sets a new password through "Forgot password?".
 - **First organization:** a new session starts in the person's oldest membership. With none, the app asks for an organization.
 - **Recovery:** an emailed link opens a form for a new password and works for 1 hour. Saving ends every session.

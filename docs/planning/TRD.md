@@ -87,6 +87,7 @@ Request bodies are limited to 64 KiB on `/api/auth` and 1 MB elsewhere. Screensh
 - Methods: email and password, or an emailed link. No social login, passkey or second factor is configured in `server/src/auth/index.ts`.
 - Sessions are database rows with a cookie. The repository sets no lifetime, so the Better Auth 1.7.31 defaults apply: 7 days, extended at most once a day.
 - A new account gets no session until its address is confirmed from a mailed link. A password sign-in before that sends a new link. So a server without working account email cannot take new people.
+- The password chosen at sign-up survives confirmation only in a browser that has shown it knows it (`server/src/auth/registrant-proof.ts`). Elsewhere the link opens a form to choose one.
 - Reset links last 1 hour and sign-in links 5 minutes, also library defaults.
 - A password change ends the person's other sessions. A password reset ends all of them.
 - Better Auth's rate limiter is on in development and production. Only the browser tests turn it off. This repository sets 10 sign-ups, 5 reset requests and 5 confirmation emails a minute for each client address.

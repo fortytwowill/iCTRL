@@ -18,7 +18,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { useForm } from "@mantine/form";
 import { useAuth } from "@/contexts/AuthContext";
 import { authClient } from "@/lib/authClient";
-import { getSafeInternalPath, getSafePathFromLocation } from "@/lib/authNavigation";
+import { buildLoginHref, getSafeInternalPath, getSafePathFromLocation } from "@/lib/authNavigation";
 import { passwordPolicyBreach, signInPasswordBreach } from "@/lib/passwordPolicy";
 import { PasswordResetForm } from "@/components/auth/PasswordResetForm";
 import { PasswordRules } from "@/components/auth/PasswordRules";
@@ -70,6 +70,9 @@ export default function Login() {
    */
   const resetToken = searchParams.get("token");
   const resetLinkError = searchParams.get("error");
+  // The address was confirmed in another browser than the one that registered it
+  // (server/src/auth/registrant-proof.ts), so the account has no password yet.
+  const choosesFirstPassword = resetToken !== null && searchParams.get("confirmed") === "1";
   const sessionExpired = searchParams.get("expired") === "1";
 
   /**
@@ -193,7 +196,7 @@ export default function Login() {
     setPasswordWasReset(true);
     setError(null);
     setNotice(null);
-    navigate("/login", { replace: true });
+    navigate(buildLoginHref({ next: searchParams.get("next") }), { replace: true });
   };
 
   const handleSignUp = async (values: typeof signUpForm.values) => {
@@ -238,6 +241,11 @@ export default function Login() {
       {passwordWasReset && (
         <Alert color="green" mb="md">
           {t("auth.passwordChanged")}
+        </Alert>
+      )}
+      {choosesFirstPassword && (
+        <Alert color="green" mb="md">
+          {t("auth.confirmedChoosePassword")}
         </Alert>
       )}
       {sessionExpired && (

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -13,6 +14,12 @@ import { resolveInitialOrganizationId } from "../../lib/initial-organization.js"
 import { MIN_PASSWORD_LENGTH, passwordPolicyBreach } from "../../lib/password-policy.js";
 import { resolveAppOrigin, resolveCorsOrigins } from "../../lib/trusted-origins.js";
 export { resolveAppOrigin };
+import {
+  REGISTRANT_COOKIE,
+  REGISTRANT_COOKIE_MAX_AGE,
+  provesRegistrant,
+  registrantProof,
+} from "./registrant-proof.js";
 import { ADMIN_PLUGIN_ADMIN_ROLES, ADMIN_PLUGIN_ROLES } from "./access-control.js";
 
 const serverUrl = process.env.BETTER_AUTH_URL || `http://localhost:${process.env.PORT || 3101}`;
@@ -110,6 +117,64 @@ export const passwordPolicyHook = createAuthMiddleware(async (ctx) => {
   }
 });
 
+/**
+ * Goes with registrant-proof.ts. Marks the browser after a sign-up, and after a sign-in
+ * whose password was right but whose address is unconfirmed. When confirming dropped the
+ * password, sends the owner to choose one instead of straight into the application.
+ */
+const registrantHook = createAuthMiddleware(async (ctx) => {
+  const { internalAdapter, returned, newSession } = ctx.context;
+
+  if (ctx.path === "/verify-email") {
+    if (!newSession) return;
+    const userId = newSession.user.id;
+    const accounts = await internalAdapter.findAccounts(userId);
+    if (accounts.some((account) => account.providerId === "credential")) return;
+
+    const token = randomBytes(24).toString("base64url");
+    await internalAdapter.createVerificationValue({
+      identifier: `reset-password:${token}`,
+      value: userId,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    });
+    const target = new URL("/login", appOrigin);
+    target.searchParams.set("token", token);
+    target.searchParams.set("confirmed", "1");
+    const next = new URL(String(ctx.query?.callbackURL ?? "/"), appOrigin);
+    if (next.origin === target.origin && next.pathname !== "/") {
+      target.searchParams.set("next", next.pathname + next.search);
+    }
+    throw ctx.redirect(target.toString());
+  }
+
+  let userId: string | undefined;
+  if (ctx.path === "/sign-up/email") {
+    userId = (returned as { user?: { id?: string } } | undefined)?.user?.id;
+  } else if (
+    ctx.path === "/sign-in/email" &&
+    returned instanceof APIError &&
+    returned.body?.code === "EMAIL_NOT_VERIFIED"
+  ) {
+    userId = (await internalAdapter.findUserByEmail(String(ctx.body?.email).toLowerCase()))?.user.id;
+  }
+  if (!userId) return;
+  ctx.setCookie(REGISTRANT_COOKIE, registrantProof(ctx.context.secret, userId), {
+    httpOnly: true,
+    // Lax, because the link is opened from a mail client.
+    sameSite: "lax",
+    secure: serverUrl.startsWith("https:"),
+    path: "/api/auth",
+    maxAge: REGISTRANT_COOKIE_MAX_AGE,
+  });
+});
+
+/** Deletes the password and sessions of an account whose address is about to be confirmed by somebody else. */
+async function dropUnprovenAccess(userId: string): Promise<void> {
+  const { internalAdapter } = await auth.$context;
+  for (const account of await internalAdapter.findAccounts(userId)) await internalAdapter.deleteAccount(account.id);
+  await internalAdapter.deleteUserSessions(userId);
+}
+
 // The visual audit bootstraps dozens of disposable accounts from one loopback
 // IP; rate limiting would reject its own fixtures rather than test the UI.
 const visualAudit = process.env.VISUAL_AUDIT === "1";
@@ -141,6 +206,7 @@ export const auth = betterAuth({
   // it at all. This hook is the one place every write path shares.
   hooks: {
     before: passwordPolicyHook,
+    after: registrantHook,
   },
   // Better Auth enables this only in production by default; password
   // guessing and password-reset mail flooding are not development-only
@@ -194,6 +260,10 @@ export const auth = betterAuth({
     // Accounts that predate the requirement, and expired links, get a new one.
     sendOnSignIn: true,
     autoSignInAfterVerification: true,
+    // Runs after the link was checked and before the address counts as confirmed.
+    beforeEmailVerification: async (user, request) => {
+      if (!provesRegistrant(secret, user.id, request?.headers.get("cookie"))) await dropUnprovenAccess(user.id);
+    },
     sendVerificationEmail: async ({ user, url }, request) => {
       const verifyUrl = withAbsoluteCallbacks(url, appOrigin);
       // Dispatched like the reset and magic-link mail above.
