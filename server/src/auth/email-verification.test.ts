@@ -152,6 +152,21 @@ describe("the password an address was registered with", () => {
     await expect(signInWith("second@example.com", PASSWORD)).rejects.toMatchObject({ status: "UNAUTHORIZED" });
   });
 
+  // The library does this one, not our hooks, so an upgrade could silently undo it.
+  it("is dropped when the address is confirmed by a sign-in link, even in the registering browser", async () => {
+    mail.length = 0;
+    const registrant = browser();
+    await registrant("/api/auth/sign-up/email", signUp("linked@example.com"));
+    await vi.waitFor(() => expect(mail).toHaveLength(1));
+    await registrant("/api/auth/sign-in/magic-link", { email: "linked@example.com", callbackURL: `${APP}/` });
+    await vi.waitFor(() => expect(mail).toHaveLength(2));
+
+    const response = await registrant(mailedLink());
+
+    expect(response.headers.get("set-cookie")).toContain("session_token");
+    await expect(signInWith("linked@example.com", PASSWORD)).rejects.toMatchObject({ status: "UNAUTHORIZED" });
+  });
+
   it("is not touched by a link that is forged or used again", async () => {
     const forged = await browser()("/api/auth/verify-email?token=e30.e30.x&callbackURL=%2F");
     expect(forged.headers.get("location")).toContain("error=INVALID_TOKEN");
