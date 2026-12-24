@@ -19,6 +19,9 @@ const en = {
   resetSubject: "Reset your iCTRL password",
   resetText: (url: string) =>
     `Open this link to choose a new password:\n\n${url}\n\nIf you did not ask for this, ignore this message and your password stays as it is.`,
+  verifySubject: "Confirm your iCTRL email address",
+  verifyText: (url: string) =>
+    `Open this link to confirm your email address:\n\n${url}\n\nIf you did not create this account, ignore this message and do not open the link.`,
   magicLinkSubject: "Your iCTRL sign-in link",
   magicLinkText: (url: string) => `Open this link to sign in:\n\n${url}\n\nThe link can be used once and expires shortly.`,
   itemAdded: (label: string, amount: number) => `Item added: ${label} (${amount} on hand)`,
@@ -46,6 +49,9 @@ const fr: Messages = {
   resetSubject: "Réinitialisez votre mot de passe iCTRL",
   resetText: (url) =>
     `Ouvrez ce lien pour choisir un nouveau mot de passe :\n\n${url}\n\nSi vous n’avez pas fait cette demande, ignorez ce message et votre mot de passe restera inchangé.`,
+  verifySubject: "Confirmez votre adresse courriel iCTRL",
+  verifyText: (url) =>
+    `Ouvrez ce lien pour confirmer votre adresse courriel :\n\n${url}\n\nSi vous n’avez pas créé ce compte, ignorez ce message et n’ouvrez pas le lien.`,
   magicLinkSubject: "Votre lien de connexion iCTRL",
   magicLinkText: (url) =>
     `Ouvrez ce lien pour vous connecter :\n\n${url}\n\nCe lien ne peut servir qu’une fois et expire bientôt.`,
@@ -72,6 +78,9 @@ const es: Messages = {
   resetSubject: "Restablezca su contraseña de iCTRL",
   resetText: (url) =>
     `Abra este enlace para elegir una contraseña nueva:\n\n${url}\n\nSi no lo solicitó, ignore este mensaje y su contraseña no cambiará.`,
+  verifySubject: "Confirme su correo electrónico de iCTRL",
+  verifyText: (url) =>
+    `Abra este enlace para confirmar su correo electrónico:\n\n${url}\n\nSi no creó esta cuenta, ignore este mensaje y no abra el enlace.`,
   magicLinkSubject: "Su enlace de acceso a iCTRL",
   magicLinkText: (url) =>
     `Abra este enlace para iniciar sesión:\n\n${url}\n\nEl enlace solo se puede usar una vez y vence en poco tiempo.`,

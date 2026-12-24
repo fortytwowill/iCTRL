@@ -33,8 +33,7 @@ vi.mock("@/contexts/AuthContext", async () => {
   return {
     useAuth: () => ({
       signIn: (email: string, password: string) => viaClient(authClient.signIn.email({ email, password })),
-      signUp: (email: string, password: string, name: string) =>
-        viaClient(authClient.signUp.email({ email, password, name })),
+      signUp: async () => ({ error: null, verificationSent: true }),
     }),
   };
 });
@@ -123,6 +122,21 @@ describe("the magic-link form", () => {
       expect(screen.getByText("Failed to send magic link")).toBeInTheDocument();
     });
     expect(screen.queryByText(SUCCESS_ALERT)).toBeNull();
+  });
+
+  it("tells a new account to confirm its address instead of leaving the page", async () => {
+    renderLogin();
+    fireEvent.click(screen.getByRole("tab", { name: "Sign Up" }));
+    const password = await screen.findByLabelText(/^Password/, { selector: "input" });
+    const form = password.closest("form")!;
+    const texts = form.querySelectorAll('input:not([type="password"])');
+    fireEvent.change(texts[0]!, { target: { value: "Rosalind Achebe" } });
+    fireEvent.change(texts[1]!, { target: { value: "auditor@example.invalid" } });
+    fireEvent.change(password, { target: { value: "Str0ng-Password-1" } });
+    fireEvent.submit(form);
+
+    expect(await screen.findByText(/Check your email to confirm your address/)).toBeInTheDocument();
+    expect(screen.queryByText("OFF THE FORM SENTINEL")).toBeNull();
   });
 
   it("reopens on the method used last time", async () => {

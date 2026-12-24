@@ -69,6 +69,7 @@ export default function AcceptInvitation() {
    */
   const [activeTab, setActiveTab] = useState<"signin" | "signup">(getLoginMode(searchParams.get("mode")));
   const [formError, setFormError] = useState<string | null>(null);
+  const [verificationSent, setVerificationSent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [redemptionError, setRedemptionError] = useState<string | null>(null);
   const redeemedToken = useRef<string | null>(null);
@@ -126,9 +127,17 @@ export default function AcceptInvitation() {
   const handleSignUp = async (values: typeof signUpForm.values) => {
     setIsSubmitting(true);
     setFormError(null);
-    const { error } = await signUp(values.email, values.password, values.name);
+    setVerificationSent(false);
+    // The confirmation link opens in a new tab, so it has to carry the invitation.
+    const { error, verificationSent } = await signUp(
+      values.email,
+      values.password,
+      values.name,
+      `/accept-invitation?invitation=${encodeURIComponent(invitationToken ?? "")}`,
+    );
     setIsSubmitting(false);
     if (error) setFormError(error.message || t("auth.signUpFailed"));
+    else setVerificationSent(Boolean(verificationSent));
   };
 
   /** Lets someone who signed in with the wrong account try the invited one. */
@@ -191,6 +200,7 @@ export default function AcceptInvitation() {
           </Text>
 
           {formError && <Alert color="red">{formError}</Alert>}
+          {verificationSent && <Alert color="blue">{t("auth.checkEmailVerification")}</Alert>}
 
           {/* keepMounted={false} for the reason pages/Login.tsx gives: Mantine
               keeps every panel in the DOM, so both forms were mounted and a
