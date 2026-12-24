@@ -12,7 +12,7 @@ Routes come from `src/App.tsx`. Button names are the English ones in `src/i18n/l
 | Opens the address while signed in | `/`, the dashboard | `src/pages/Home.tsx` |
 | Clicks "Self-host free" or "Sign In" on the landing page | `/login`, on the sign-up or sign-in tab | `src/pages/LandingPage.tsx` |
 | Opens an invitation email | `/accept-invitation?invitation=<id>&mode=signin` or `mode=signup` | `server/routes/invitations.ts` |
-| Opens the confirmation email after sign-up | The page they were going to, signed in; an invited person returns to the invitation | `server/src/auth/index.ts`, `src/components/auth/AcceptInvitation.tsx` |
+| Opens the confirmation email after sign-up | `/`, signed in; an invited person returns to the invitation | `server/src/auth/index.ts`, `src/components/auth/AcceptInvitation.tsx` |
 | Opens a sign-in link email | `/`, signed in | `server/src/auth/index.ts` |
 | Opens a password reset email | `/login?token=<token>` | `src/pages/Login.tsx` |
 | Follows a deep link while signed out | `/login`, then back to that page | `src/components/ProtectedRoute.tsx` |
@@ -92,7 +92,7 @@ Errors from the server show the server's own message. A request that gets no ans
 | Forgot password? | Email shape | The page's buttons spin | Same notice whether or not the account exists | Red alert | Stays |
 | Set New Password | Password rules; both entries match | Button spinner | Green alert on the sign-in form | Red alert in the form | `/login` |
 | Create organization | Name; slug of lowercase letters, numbers and hyphens | Button spinner | Organization created, caller is master admin | Red alert, for example when the slug is taken | `/` |
-| Join (invitation) | Invited address, expiry, inviter still an administrator | "Accepting your invitation..." | Membership created and made active | Red alert with the reason | `/` |
+| Join (invitation) | Invited and confirmed address, expiry, inviter still an administrator | "Accepting your invitation..." | Membership created and made active | Red alert with the reason | `/` |
 | Scan a code | 1.5 second repeat guard; must be an item code; stock above 0 | Camera pauses | High beep, green message, item listed | Low beep, red message | Stays |
 | Complete Checkout | At least one item and a project; server checks stock | Button spinner, actions disabled | Green message with totals | Red message; list kept | Stays, list cleared |
 | Confirm Return | Project and quantity within the allocation | Button spinner | Green message | Red message; form kept | Scanner, ready to scan |
