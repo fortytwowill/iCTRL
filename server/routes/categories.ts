@@ -5,6 +5,7 @@ import { db } from "../db/index.js";
 import { categories, items } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
+import { isNameTaken } from "../lib/name-taken.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
 import { requireTextWithin } from "../lib/request-values.js";
 import { sendRouteError } from "../lib/route-errors.js";
@@ -12,6 +13,13 @@ import { sendRouteError } from "../lib/route-errors.js";
 const router = orgRouter();
 
 const CATEGORY_TEXT = { name: "name", description: "description" } as const;
+
+const NAMES = {
+  table: categories,
+  id: categories.id,
+  organizationId: categories.organizationId,
+  name: categories.name,
+};
 
 const DUPLICATE_NAME_MESSAGE = "A category with that name already exists";
 
@@ -48,6 +56,11 @@ router.post("/", async (req: AuthRequest, res: Response) => {
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     if (!name) {
       res.status(400).json({ error: "name is required" });
+      return;
+    }
+
+    if (await isNameTaken(NAMES, req.organizationId!, name)) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
       return;
     }
 
@@ -95,6 +108,11 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
 
     if (Object.keys(updates).length === 0) {
       res.status(400).json({ error: "No updatable fields supplied" });
+      return;
+    }
+
+    if (updates.name && (await isNameTaken(NAMES, req.organizationId!, updates.name, String(req.params.id)))) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
       return;
     }
 

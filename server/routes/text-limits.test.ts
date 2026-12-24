@@ -18,8 +18,8 @@ function query(rows: unknown[]) {
 }
 const row = { id: "row-1", name: "Old", amount: 0, optimalInventory: 0, restockLevel: 0, abcCurve: "C" };
 const dbMock = {
-  // `isNameTaken` asks for an id alone; everything else needs the row to exist.
-  select: (columns: object) => query(Object.keys(columns).join() === "id" ? [] : [row]),
+  // `isNameTaken` asks for an id and a name; everything else needs the row to exist.
+  select: (columns: object) => query(["id", "id,name"].includes(Object.keys(columns).join()) ? [] : [row]),
   insert: () => ({ values: (values: object) => (writes++, query([{ ...row, ...values }])) }),
   update: () => ({ set: (values: object) => (writes++, query([{ ...row, ...values }])) }),
   transaction: (run: (tx: unknown) => unknown) => run(dbMock),

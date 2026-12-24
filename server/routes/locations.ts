@@ -1,10 +1,11 @@
 import type { Response } from "express";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
 import { items, locations } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
+import { isNameTaken } from "../lib/name-taken.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
 import { requireTextWithin } from "../lib/request-values.js";
 import { sendRouteError } from "../lib/route-errors.js";
@@ -20,29 +21,13 @@ const DUPLICATE_NAME_MESSAGE = "A location with that name already exists";
  * shown: the dashboard filter, the item's location column and the transaction
  * log all display `locations.name` and nothing else, so stock could be moved
  * to the wrong "Warehouse" with no way to tell which one was picked.
- *
- * Compared case-insensitively, because "Warehouse" and "warehouse" read as the
- * same place. `categories` has carried a unique index on
- * (organization_id, name) from the first migration; `locations` now has one
- * too. This check enforces the case-insensitive rule, which the case-sensitive
- * index cannot; two identical names arriving at once both pass it, and the
- * index's refusal of the second is caught in the handlers and answered 409 as
- * well.
  */
-async function isNameTaken(organizationId: string, name: string, exceptId?: string): Promise<boolean> {
-  const conditions = [
-    eq(locations.organizationId, organizationId),
-    sql`lower(${locations.name}) = lower(${name})`,
-  ];
-  if (exceptId) conditions.push(ne(locations.id, exceptId));
-
-  const [row] = await db
-    .select({ id: locations.id })
-    .from(locations)
-    .where(and(...conditions))
-    .limit(1);
-  return Boolean(row);
-}
+const NAMES = {
+  table: locations,
+  id: locations.id,
+  organizationId: locations.organizationId,
+  name: locations.name,
+};
 
 // The client reads these fields verbatim off the JSON (src/types/inventory.ts),
 // so every select aliases drizzle's camelCase columns back to snake_case.
@@ -81,7 +66,7 @@ router.post("/", async (req: AuthRequest, res: Response) => {
       return;
     }
 
-    if (await isNameTaken(req.organizationId!, name)) {
+    if (await isNameTaken(NAMES, req.organizationId!, name)) {
       res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
       return;
     }
@@ -131,7 +116,7 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
 
     if (
       updates.name !== undefined &&
-      (await isNameTaken(req.organizationId!, updates.name, String(req.params.id)))
+      (await isNameTaken(NAMES, req.organizationId!, updates.name, String(req.params.id)))
     ) {
       res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
       return;

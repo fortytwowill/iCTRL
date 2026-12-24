@@ -5,6 +5,7 @@ import { db } from "../db/index.js";
 import { projects, transactionLogs } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
+import { isNameTaken } from "../lib/name-taken.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
 import { requireTextWithin } from "../lib/request-values.js";
 import { ConflictError, sendRouteError } from "../lib/route-errors.js";
@@ -12,6 +13,13 @@ import { ConflictError, sendRouteError } from "../lib/route-errors.js";
 const router = orgRouter();
 
 const PROJECT_TEXT = { project_name: "name" } as const;
+
+const NAMES = {
+  table: projects,
+  id: projects.projectId,
+  organizationId: projects.organizationId,
+  name: projects.projectName,
+};
 
 const DUPLICATE_NAME_MESSAGE = "A project with that name already exists";
 
@@ -50,6 +58,11 @@ router.post("/", async (req: AuthRequest, res: Response) => {
       return;
     }
 
+    if (await isNameTaken(NAMES, req.organizationId!, projectName)) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
+      return;
+    }
+
     const [created] = await db
       .insert(projects)
       .values({
@@ -82,6 +95,11 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
 
     if (Object.keys(updates).length === 0) {
       res.status(400).json({ error: "No updatable fields supplied" });
+      return;
+    }
+
+    if (updates.projectName && (await isNameTaken(NAMES, req.organizationId!, updates.projectName, String(req.params.id)))) {
+      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
       return;
     }
 

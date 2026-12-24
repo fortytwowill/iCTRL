@@ -118,17 +118,17 @@ Every `id` is text. Times are `timestamp with time zone`. "Required" means the c
 | Table | Field | Type | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `vendors` | `id` | text | Yes | Primary key |
-| `vendors` | `name` | text | Yes | Unique in the organization |
+| `vendors` | `name` | text | Yes | Unique in the organization. The API also ignores case |
 | `vendors` | `contact_info` | text | No | |
 | `categories` | `id` | text | Yes | Primary key |
-| `categories` | `name` | text | Yes | Unique in the organization |
+| `categories` | `name` | text | Yes | Unique in the organization. The API also ignores case |
 | `categories` | `description` | text | No | |
 | `locations` | `id` | text | Yes | Primary key |
 | `locations` | `name` | text | Yes | Unique in the organization. The API also ignores case |
 | `locations` | `address` | text | No | |
 | `locations` | `is_active` | boolean | Yes | Default true |
 | `projects` | `project_id` | text | Yes | Primary key |
-| `projects` | `project_name` | text | Yes | Unique in the organization |
+| `projects` | `project_name` | text | Yes | Unique in the organization. The API also ignores case |
 | `projects` | `is_active` | boolean | Yes | Default true |
 
 `items`
