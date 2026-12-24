@@ -23,7 +23,7 @@ const router = Router();
  * unmatched request falls through to the Better Auth handler mounted after
  * this one, and that handler needs the body stream untouched.
  *
- * They were written against libsql's `accountDb.execute({ sql, args })` with `?`
+ * They were written against libsql's `db.execute({ sql, args })` with `?`
  * placeholders. The database is postgres-js, where that call does not exist and
  * `?` is not a parameter marker, so every one of them threw. Rewritten on the
  * drizzle query builder, which also parameterises rather than interpolating.
