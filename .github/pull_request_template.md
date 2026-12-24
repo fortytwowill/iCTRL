@@ -12,7 +12,7 @@
 - [ ] No changes to docs/config contracts
 - [ ] Updated docs for Edge Function secrets/config changes
 - [ ] Updated `docs/reference/environment-variables.md` if any variable was added, removed or renamed
-- [ ] Updated `docs/ARCHITECTURE.md` or `docs/CONTEXT.md` if the shape of the system changed
+- [ ] Updated the matching file in `docs/planning/` if behaviour, stack, screens, design, data or build status changed
 
 ## Security review
 

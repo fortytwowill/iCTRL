@@ -1,5 +1,7 @@
 # iCTRL → Open-Source Self-Hosted Fork Migration Plan
 
+Archived: historical record, not maintained. Current status: [implementation plan](../planning/IMPLEMENTATION-PLAN.md).
+
 ## Context
 
 Fork/copy InventoryCtrl (local clone at `/Volumes/External/WILL/InventoryCtrl`, branch `feat/integration-fixes`, commit `91c84ee`) and publish as an open-source self-hosted app named **iCTRL** under the `fortytwowill` GitHub account.

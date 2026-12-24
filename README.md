@@ -10,7 +10,7 @@
 # InventoryCTRL (iCTRL)
 
 **The open-source, self-hosted inventory platform for teams that want their stock data on their own servers.**
-Items, locations and projects, barcode and QR check-in and check-out, stock alerts and a full transaction log, with no user, item or organisation caps.
+Items, locations and projects, barcode and QR check-in and check-out, stock alerts and a full transaction log, with no paid tiers.
 
 [Quick start](#quick-start-kiri) · [Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Development](#local-development) · [Contributing](#contributing) · [Docs](docs/README.md)
 
@@ -26,17 +26,17 @@ iCTRL is open source under the MIT licence. **Self-host it, change it, or use it
 
 ## Why iCTRL is different
 
-- **No caps.** There are no limits on users, items or organisations, and no vendor account to create.
+- **No paid tiers.** No licence limits the number of users or items, and there is no vendor account to create. Technical limits, such as 20 organisations per owner, are listed in the [product requirements](docs/planning/PRD.md#limits).
 - **One process, one database.** A single Express 5 server serves the React single-page app and the JSON API over PostgreSQL. There are no serverless functions and no hosted backend in the request path.
 - **Every stock change is logged.** Inputs, outputs, returns and adjustments all land in the transaction logs, so you can answer "who took it, for which project, and when".
-- **Authorisation in one place.** Organisation scoping, role checks and the auth surface are enforced by shared guards, not by each handler. Each guard has tests beside it.
+- **Authorisation in one place.** Organisation scoping, role checks and the auth surface are enforced by shared guards, not by each handler. Tests cover allowed and refused requests.
 - **Field-first.** Scan barcodes and QR codes from the browser camera or type the code in by hand.
 
 ## Features
 
 ### Inventory
 
-- **Items, categories, vendors, locations and projects.** Manage each list in the app, with a custom label for projects.
+- **Items, categories, vendors, locations and projects.** Locations have their own screen, and projects can have a custom label. Not every list can be edited on screen: see the [implementation plan](docs/planning/IMPLEMENTATION-PLAN.md) for what needs the API.
 - **Transaction logs.** Input (restock), output (checkout to a project), return and adjustment entries, each with its project and category.
 - **Dashboard.** Stock warnings, totals and the item table at a glance, in light or dark mode.
 - **Excel export.** Download inventory and logs as spreadsheets.
@@ -44,7 +44,7 @@ iCTRL is open source under the MIT licence. **Self-host it, change it, or use it
 ### Scanning
 
 - **Barcode and QR scanning** with `html5-qrcode`, plus manual code entry when the camera is not an option.
-- **QR labels** generated in the app for items and locations.
+- **QR labels** generated in the app for items.
 
 ### Alerts
 
@@ -55,7 +55,7 @@ iCTRL is open source under the MIT licence. **Self-host it, change it, or use it
 
 - **Multi-organisation.** Each organisation has its own items, locations, projects and members.
 - **Invitations.** Invite members by email and accept them in the app.
-- **Four roles.** See [User roles](#user-roles).
+- **Four roles.** `master_admin`, `admin`, `user` and `read_only`. See [who can do what](docs/planning/BACKEND-SCHEMA.md#who-can-view-create-edit-and-delete).
 - **Profile and password policy.** Users manage their own profile and password.
 
 ### Optional
@@ -63,7 +63,7 @@ iCTRL is open source under the MIT licence. **Self-host it, change it, or use it
 - **AI assistant.** Configured per organisation by its master admin, using any OpenAI-compatible endpoint, model and key. It answers from a read-only snapshot of the inventory and cannot change anything.
 - **Sentry error reporting.** Set up per organisation under Configurations.
 - **In-app bug reports.** Users can send a report with a screenshot.
-- **Public landing page.** A front page for the organisation.
+- **Public landing page.** A front page that presents iCTRL to signed-out visitors.
 
 ## Screenshots
 
@@ -75,43 +75,11 @@ iCTRL is open source under the MIT licence. **Self-host it, change it, or use it
 | **Configurations** | **Landing page** |
 | ![Configurations: outbound email and SMS alert settings](docs/screenshots/configurations.png) | ![Public landing page](docs/screenshots/landing.png) |
 
-## User roles
-
-| Role | Manage entities | Scan and restock | View dashboard and logs | Manage users |
-| --- | --- | --- | --- | --- |
-| `master_admin` | ✅ | ✅ | ✅ | ✅ |
-| `admin` | ✅ | ✅ | ✅ | ✅ |
-| `user` | ✅ | ✅ | ✅ | ❌ |
-| `read_only` | ❌ | ❌ | ✅ | ❌ |
-
-- `master_admin` goes to the organisation creator automatically and cannot be reassigned.
-- The server allows writes for every role except `read_only`. Invitation, user, settings and configuration routes add narrower admin or master-admin checks.
-
-## Tech stack
-
-| Layer | Choice |
-| --- | --- |
-| Frontend | React 19 with TypeScript, Vite 8, Mantine 9, TanStack Query, React Router 7, i18next |
-| Backend | Express 5 on Bun, Better Auth 1.7 |
-| Database | PostgreSQL 19 with Drizzle ORM |
-| Email and SMS | Nodemailer over SMTP, Resend, Twilio |
-| Tooling | Vitest, `bun test`, Playwright, ESLint, markdownlint |
-
 ## Architecture
 
-iCTRL is one deployable process. The browser loads the SPA, which calls the API under `/api`. In production the same Express server serves the built `dist/` folder.
+iCTRL is one deployable process. An Express 5 server on Bun serves the React and Mantine app and the JSON API, over PostgreSQL 19 with Drizzle ORM. Better Auth handles sign-in.
 
-```text
-browser ──► Express 5 (server/)
-              ├── /api/auth/*     Better Auth + app auth routes
-              ├── /api/*          inventory, categories, locations, vendors,
-              │                   projects, settings, users, invitations, bug reports
-              └── static dist/    the built SPA (production only)
-                      │
-                      └──► PostgreSQL via Drizzle ORM
-```
-
-Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the router table, the authorisation layer and the data flow.
+Read the [technical requirements](docs/planning/TRD.md) for the stack, the routes and the authorisation layer, and the [implementation plan](docs/planning/IMPLEMENTATION-PLAN.md) for what is built.
 
 ## Quick start (Kiri)
 
@@ -135,82 +103,27 @@ For a server deployment, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Local development
 
-### Prerequisites
+You need Bun 1.5.0 or newer, PostgreSQL 19, and Node.js 24 or newer for `bun run test`.
 
-- **Bun 1.5.0+**
-- **Node.js 24+** (for `bun run test` only)
-- **PostgreSQL 19**
-
-### Setup
-
-1. **Install dependencies.**
-
-   ```bash
-   bun install
-   ```
-
-2. **Configure the environment.** Copy `.env.example` to `.env`, update `DATABASE_URL`, and set a fresh `BETTER_AUTH_SECRET`:
-
-   ```bash
-   openssl rand -base64 32
-   ```
-
-3. **Run the database migrations.**
-
-   ```bash
-   bun run db:migrate
-   ```
-
-4. **Start the development servers.**
-
-   ```bash
-   bun run dev
-   ```
-
-   Web: <http://localhost:8080> · API: <http://localhost:3101>. Sign up; the first sign-in opens the organisation form.
-
-Full walkthrough: [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
-
-### Commands
-
-| Command | What it does |
-| --- | --- |
-| `bun run dev` | Vite web server and API server together |
-| `bun run build` | Production build of the SPA into `dist/` |
-| `bun run typecheck` | TypeScript build check across the app and server |
-| `bun run lint` | ESLint over the repo |
-| `bun run test` | Vitest suite (web and server) |
-| `bun run test:bun` | `bun test` suite, run in parallel |
-| `bun run db:generate` | Generate a Drizzle migration from schema changes |
-| `bun run db:migrate` | Apply committed migrations |
-| `bun run db:seed` | Seed development categories |
-| `bun run docs:check` | Lint the Markdown docs and check their links |
-| `bun run visual` | Playwright visual audit |
-
-## Project structure
-
-```text
-iCTRL/
-  src/                   # Frontend app (React + Mantine)
-  server/                # Backend API (Express 5 + Better Auth)
-  server/db/             # Drizzle schema and database client
-  server/drizzle/        # Committed database migrations
-  server/routes/         # Route handlers, one file per resource
-  server/lib/            # Shared guards and helpers
-  tests/                 # Playwright specs and visual checks
-  scripts/               # Seed, doc-link check, visual audit and brand assets
-  public/                # Static assets (favicons)
-  docs/                  # Documentation
-  compose.yaml           # Local stack: app, PostgreSQL and Mailpit
+```bash
+bun install
+cp .env.example .env
+# set DATABASE_URL and a fresh BETTER_AUTH_SECRET in .env
+bun run db:migrate
+bun run dev
 ```
+
+Web: <http://localhost:8080> · API: <http://localhost:3101>.
+
+The full walkthrough is in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md), and every command is in [AGENTS.md](AGENTS.md#commands).
 
 ## Documentation
 
 - [docs/README.md](docs/README.md): index of all docs.
 - [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md): run iCTRL locally.
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): deploy with Kiri or as a plain Bun process.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit together.
-- [docs/PRD.md](docs/PRD.md): product requirements and feature behaviour.
+- [docs/planning/](docs/planning/README.md): requirements, architecture, screens, design, database and build status.
+- [AGENTS.md](AGENTS.md): commands and rules for coding agents.
 - [docs/reference/environment-variables.md](docs/reference/environment-variables.md): every variable iCTRL reads.
 
 ## Contributing
