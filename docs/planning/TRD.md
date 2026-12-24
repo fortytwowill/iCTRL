@@ -78,7 +78,7 @@ Request bodies are limited to 64 KiB on `/api/auth` and 1 MB elsewhere. Screensh
 
 - PostgreSQL 19 in `compose.yaml` and CI. [GETTING_STARTED.md](../GETTING_STARTED.md) says older versions are untested.
 - The schema is `server/db/schema.ts`: 15 tables, described in [BACKEND-SCHEMA.md](BACKEND-SCHEMA.md).
-- Migrations are SQL files in `server/drizzle/`, numbered `0000` to `0010`. `bun run db:generate` writes one and `bun run db:migrate` applies them.
+- Migrations are SQL files in `server/drizzle/`, numbered `0000` to `0011`. `bun run db:generate` writes one and `bun run db:migrate` applies them.
 - Migrations only go forward. There is no rollback command, so back up first ([DEPLOYMENT.md](../DEPLOYMENT.md)).
 - With Compose, data lives in the `pgdata` volume on the operator's machine.
 
