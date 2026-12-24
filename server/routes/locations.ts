@@ -6,9 +6,12 @@ import { items, locations } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
+import { requireTextWithin } from "../lib/request-values.js";
 import { sendRouteError } from "../lib/route-errors.js";
 
 const router = orgRouter();
+
+const LOCATION_TEXT = { name: "name", address: "description" } as const;
 
 const DUPLICATE_NAME_MESSAGE = "A location with that name already exists";
 
@@ -71,6 +74,7 @@ router.get("/", async (req: AuthRequest, res: Response) => {
 
 router.post("/", async (req: AuthRequest, res: Response) => {
   try {
+    requireTextWithin(req.body, LOCATION_TEXT);
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     if (!name) {
       res.status(400).json({ error: "name is required" });
@@ -106,6 +110,7 @@ router.post("/", async (req: AuthRequest, res: Response) => {
 
 router.patch("/:id", async (req: AuthRequest, res: Response) => {
   try {
+    requireTextWithin(req.body, LOCATION_TEXT);
     const updates: { name?: string; address?: string | null; isActive?: boolean } = {};
     if (typeof req.body?.name === "string" && req.body.name.trim()) {
       updates.name = req.body.name.trim();

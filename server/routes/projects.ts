@@ -6,9 +6,12 @@ import { projects, transactionLogs } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
+import { requireTextWithin } from "../lib/request-values.js";
 import { ConflictError, sendRouteError } from "../lib/route-errors.js";
 
 const router = orgRouter();
+
+const PROJECT_TEXT = { project_name: "name" } as const;
 
 const DUPLICATE_NAME_MESSAGE = "A project with that name already exists";
 
@@ -40,6 +43,7 @@ router.get("/", async (req: AuthRequest, res: Response) => {
 
 router.post("/", async (req: AuthRequest, res: Response) => {
   try {
+    requireTextWithin(req.body, PROJECT_TEXT);
     const projectName = typeof req.body?.project_name === "string" ? req.body.project_name.trim() : "";
     if (!projectName) {
       res.status(400).json({ error: "project_name is required" });
@@ -67,6 +71,7 @@ router.post("/", async (req: AuthRequest, res: Response) => {
 
 router.patch("/:id", async (req: AuthRequest, res: Response) => {
   try {
+    requireTextWithin(req.body, PROJECT_TEXT);
     const updates: { projectName?: string; isActive?: boolean } = {};
     if (typeof req.body?.project_name === "string" && req.body.project_name.trim()) {
       updates.projectName = req.body.project_name.trim();
