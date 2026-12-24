@@ -18,9 +18,13 @@ Kiri is still in beta. The `Dockerfile` and `compose.yaml` are standard files, s
 
 | Service | Image | Notes |
 | --------- | ------- | ------- |
-| `app` | built from `Dockerfile` | the Express server, serving the built SPA |
+| `app` | built from `Dockerfile` | the Express server, serving the built SPA; published on every interface, on `APP_PORT` (default 3101) |
 | `db` | `postgres:19-alpine` | published on 127.0.0.1 only, on `POSTGRES_PORT` (default 5433) to avoid clashing with a local Postgres |
-| `mailpit` | `axllent/mailpit:latest` | catches outbound mail; drop it in production and point `SMTP_URL` or `RESEND_API_KEY` at a real transport |
+| `mailpit` | `axllent/mailpit` | catches outbound mail; drop it in production and point `SMTP_URL` or `RESEND_API_KEY` at a real transport |
+
+`app` is the only service other machines can reach. It speaks plain HTTP, so on a server put a TLS proxy in front of it and block `APP_PORT` at the firewall, or sessions and passwords cross the network unencrypted. `db` and `mailpit` listen on `127.0.0.1` only.
+
+Images are pinned by digest in `compose.yaml` and `Dockerfile`, so a rebuild uses the same content every time. Dependabot proposes the updates.
 
 Compose forwards the documented application variables from `.env` into `app`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `APP_URL`, `SMTP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `TWILIO_API_BASE_URL`, `AI_ALLOW_PRIVATE_ENDPOINTS`, `SENTRY_ALLOW_PRIVATE_HOSTS`, `TRUST_PROXY`, `OTEL_EXPORTER_OTLP_ENDPOINT` and `PORT` (`APP_PORT`). While `SMTP_URL` is unset, mail goes to the bundled catcher at `mailpit:1025`. Do not set it to `localhost`: inside the container that is the container itself. Set `SMTP_URL` to a real server or remove its mailpit default and set `RESEND_API_KEY` before dropping the `mailpit` service.
 

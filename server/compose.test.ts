@@ -38,6 +38,21 @@ describe(".env.example with Compose", () => {
   });
 });
 
+describe("container images", () => {
+  // A tag can be moved to other content; a digest cannot.
+  it("are pinned to a version and a digest", () => {
+    const images = [
+      ...compose.matchAll(/^\s+image: (\S+)$/gm),
+      ...readFileSync("Dockerfile", "utf8").matchAll(/^FROM (\S+)/gm),
+    ].map((match) => match[1]);
+    expect(images).toHaveLength(4);
+    for (const image of images) {
+      expect(image).toMatch(/:[\w.-]+@sha256:[0-9a-f]{64}$/);
+      expect(image).not.toContain(":latest@");
+    }
+  });
+});
+
 describe(".dockerignore", () => {
   it("keeps every .env file out of the image but lets the template in", () => {
     const lines = readFileSync(".dockerignore", "utf8").split("\n");
