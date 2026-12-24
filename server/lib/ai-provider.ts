@@ -45,6 +45,9 @@ function privateEndpointsAllowed(): boolean {
 export const AI_PRIVATE_ENDPOINT =
   "The AI endpoint must be a public address. For a model server on this machine or your network, the server operator sets AI_ALLOW_PRIVATE_ENDPOINTS=true";
 
+export const AI_INSECURE_ENDPOINT =
+  "The AI endpoint must start with https://. For a model server on your own network, the server operator sets AI_ALLOW_PRIVATE_ENDPOINTS=true";
+
 export function aiEndpointProblem(raw: string): string | null {
   let url: URL;
   try {
@@ -59,7 +62,24 @@ export function aiEndpointProblem(raw: string): string | null {
     return "Endpoint must not contain credentials; put the key in the API key field";
   }
   if (isLocalUrl(url) && !privateEndpointsAllowed()) return AI_PRIVATE_ENDPOINT;
+  if (sendsKeyInClear(url)) return AI_INSECURE_ENDPOINT;
   return null;
+}
+
+/** Plain HTTP would carry the API key unencrypted, so only an operator who allows private endpoints may use it. */
+function sendsKeyInClear(url: URL): boolean {
+  return url.protocol === "http:" && !privateEndpointsAllowed();
+}
+
+export class InsecureEndpointError extends Error {
+  constructor() {
+    super(AI_INSECURE_ENDPOINT);
+  }
+}
+
+/** Whether both endpoints are on the same server, so a key given for one may be sent to the other. */
+export function sameEndpointOrigin(a: string, b: string): boolean {
+  return URL.canParse(a) && URL.canParse(b) && new URL(a).origin === new URL(b).origin;
 }
 
 export class AiProviderError extends Error {
@@ -91,7 +111,10 @@ export async function* streamChatCompletion(
   messages: AiMessage[],
   signal: AbortSignal,
 ): AsyncGenerator<string> {
-  const res = await post(new URL(`${c.endpoint}/chat/completions`), {
+  const url = new URL(`${c.endpoint}/chat/completions`);
+  // Saved before https was required. A local address is refused by `post` instead.
+  if (sendsKeyInClear(url) && !isLocalUrl(url)) throw new InsecureEndpointError();
+  const res = await post(url, {
     headers: {
       Authorization: `Bearer ${c.apiKey}`,
       "Content-Type": "application/json",

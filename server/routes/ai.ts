@@ -9,8 +9,10 @@ import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middlewar
 import { readAbcThresholds } from "../lib/abc-thresholds.js";
 import { takeChatSlot } from "../lib/rate-limit.js";
 import {
+  AI_INSECURE_ENDPOINT,
   AI_PRIVATE_ENDPOINT,
   AiProviderError,
+  InsecureEndpointError,
   aiConfigReady,
   readAiConfig,
   streamChatCompletion,
@@ -270,6 +272,7 @@ function providerFailure(error: unknown): { status: number; message: string } {
     }
     return { status: 502, message: `The AI provider failed (HTTP ${error.status})` };
   }
+  if (error instanceof InsecureEndpointError) return { status: 502, message: AI_INSECURE_ENDPOINT };
   if (error instanceof BlockedAddressError) return { status: 502, message: AI_PRIVATE_ENDPOINT };
   return { status: 502, message: "Could not reach the AI endpoint" };
 }

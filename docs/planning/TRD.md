@@ -143,7 +143,7 @@ Whether the project runs a public instance is not stated in the current document
 | OpenTelemetry collector | Receives traces | Operator, `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional |
 | Google Fonts | Serves Outfit and JetBrains Mono to every browser (`index.html`) | No key | Always requested; the app falls back to system fonts |
 
-By default, the AI and Sentry addresses must be public. The operator can allow private ones with `AI_ALLOW_PRIVATE_ENDPOINTS` and `SENTRY_ALLOW_PRIVATE_HOSTS` (`server/lib/public-http.ts`).
+By default, the AI and Sentry addresses must be public, and the AI address must use HTTPS. The operator can allow private ones with `AI_ALLOW_PRIVATE_ENDPOINTS` and `SENTRY_ALLOW_PRIVATE_HOSTS` (`server/lib/public-http.ts`).
 
 How each one behaves:
 
