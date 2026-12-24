@@ -163,7 +163,7 @@ export function takeAccountMailSlot(
       {
         key: `account-mail:caller:${normalizeIP(callerAddress)}:${mailbox}`,
         limit: { windowMs: HOUR, perWindow: 5 },
-        who,
+        who: "This caller has sent",
       },
       { key: `account-mail:${mailbox}`, limit: { windowMs: HOUR, perWindow: 15 }, who },
     ],
