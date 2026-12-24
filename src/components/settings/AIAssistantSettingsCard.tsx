@@ -5,6 +5,11 @@ import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
 import { useAIAssistantConfig, useUpdateAIAssistantConfig } from "@/hooks/useAIAssistant";
 
+/** Mirrors sameEndpointOrigin in server/lib/ai-provider.ts. */
+function sameOrigin(a: string, b: string): boolean {
+  return URL.canParse(a) && URL.canParse(b) && new URL(a).origin === new URL(b).origin;
+}
+
 /**
  * The organisation's OpenAI-compatible AI provider. Rendered only on the
  * master-admin route; the server enforces the role and re-checks the endpoint
@@ -42,8 +47,18 @@ export function AIAssistantSettingsCard() {
     }
   })();
 
+  // The server refuses to send a saved key to another server than it was entered for.
+  const keyProblem =
+    hasStoredKey &&
+    !problem &&
+    endpoint.trim() !== "" &&
+    apiKey.trim() === "" &&
+    !sameOrigin(endpoint.trim(), config?.endpoint ?? "")
+      ? t("configuration.ai.apiKeyNewEndpoint")
+      : null;
+
   const handleSave = () => {
-    if (problem || !config) return;
+    if (problem || keyProblem || !config) return;
     const payload: { enabled?: boolean; endpoint?: string; model?: string; apiKey?: string } = {};
     if (enabled !== config.enabled) payload.enabled = enabled;
     if (endpoint.trim() !== config.endpoint) payload.endpoint = endpoint.trim();
@@ -119,6 +134,7 @@ export function AIAssistantSettingsCard() {
             setApiKey(e.currentTarget.value);
             setTouched(true);
           }}
+          error={keyProblem}
           disabled={isLoading}
           autoComplete="off"
         />
@@ -127,7 +143,7 @@ export function AIAssistantSettingsCard() {
           <Button
             onClick={handleSave}
             loading={updateConfig.isPending}
-            disabled={problem !== null}
+            disabled={problem !== null || keyProblem !== null}
             leftSection={<Save size={16} />}
           >
             {t("misc.save")}

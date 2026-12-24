@@ -97,6 +97,7 @@ export const opsEn = {
       apiKey: "API key",
       apiKeySaved: "A key is saved. Leave blank to keep it, or paste a new one to replace it.",
       apiKeyCreate: "Create one with your provider, then paste it here.",
+      apiKeyNewEndpoint: "Enter the API key for this endpoint. The saved key stays with the previous one.",
       apiKeyLocalNote: "Local servers that ignore keys accept any value.",
     },
     alerts: {
@@ -440,6 +441,8 @@ export const opsFr = {
       apiKeySaved:
         "Une clé est enregistrée. Laissez le champ vide pour la conserver, ou collez-en une nouvelle pour la remplacer.",
       apiKeyCreate: "Créez-en une auprès de votre fournisseur, puis collez-la ici.",
+      apiKeyNewEndpoint:
+        "Entrez la clé API de ce point de terminaison. La clé enregistrée reste liée au précédent.",
       apiKeyLocalNote: "Les serveurs locaux qui ignorent les clés acceptent n'importe quelle valeur.",
     },
     alerts: {
@@ -787,6 +790,7 @@ export const opsEs = {
       apiKey: "Clave de API",
       apiKeySaved: "Hay una clave guardada. Deje el campo vacío para conservarla o pegue una nueva para reemplazarla.",
       apiKeyCreate: "Cree una con su proveedor y luego péguela aquí.",
+      apiKeyNewEndpoint: "Escriba la clave de API de este endpoint. La clave guardada pertenece al anterior.",
       apiKeyLocalNote: "Los servidores locales que ignoran las claves aceptan cualquier valor.",
     },
     alerts: {

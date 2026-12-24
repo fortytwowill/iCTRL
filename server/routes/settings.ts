@@ -25,6 +25,7 @@ import {
   aiConfigReady,
   aiEndpointProblem,
   readAiConfig,
+  sameEndpointOrigin,
   type AiConfig,
 } from "../lib/ai-provider.js";
 import { ALERT_KINDS, ALERT_SETTINGS_KEY, alertRulesFrom, type AlertKind } from "../lib/stock-rules.js";
@@ -596,7 +597,8 @@ router.put(
     try {
       const org = req.organizationId!;
       const body = asRecord(req.body);
-      const next = await readAiConfig(org);
+      const current = await readAiConfig(org);
+      const next = { ...current };
 
       if (body.enabled !== undefined) {
         if (typeof body.enabled !== "boolean") {
@@ -629,6 +631,12 @@ router.put(
           return;
         }
         next.apiKey = apiKey;
+      } else if (endpoint === "") {
+        // The key belongs to the provider it was entered for.
+        next.apiKey = "";
+      } else if (endpoint !== undefined && next.apiKey && !sameEndpointOrigin(current.endpoint, next.endpoint)) {
+        res.status(400).json({ error: "Enter the API key again to use it with a different endpoint" });
+        return;
       }
       if (next.enabled && !(next.endpoint && next.model && next.apiKey)) {
         res.status(400).json({

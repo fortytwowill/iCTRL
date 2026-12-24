@@ -155,6 +155,40 @@ describe("the AI assistant settings", () => {
     expect(upserted[0][1]).toMatchObject({ endpoint: "https://api.example.test/v1" });
   });
 
+  describe("when a key is stored for one provider", () => {
+    const STORED = { ...COMPLETE, endpoint: "https://one.example.test/v1" };
+    beforeEach(() => store(STORED));
+
+    it.each([
+      ["another host", "https://two.example.test/v1"],
+      ["another port", "https://one.example.test:8443/v1"],
+    ])("asks for the key again to move to %s", async (_what, endpoint) => {
+      const response = await send("/ai-assistant", "PUT", { endpoint });
+
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toContain("API key");
+      expect(upserted).toEqual([]);
+    });
+
+    it("moves when the request brings a key", async () => {
+      const body = { endpoint: "https://two.example.test/v1", apiKey: "two-key" };
+
+      expect((await send("/ai-assistant", "PUT", body)).status).toBe(200);
+      expect(upserted[0][1]).toMatchObject({ endpoint: body.endpoint });
+      expect(JSON.stringify(upserted[0][1])).not.toContain(STORED.apiKey);
+    });
+
+    it("keeps the key for another path on the same server", async () => {
+      expect((await send("/ai-assistant", "PUT", { endpoint: "https://one.example.test/v2" })).status).toBe(200);
+      expect(upserted[0][1]).toMatchObject({ endpoint: "https://one.example.test/v2", apiKey: STORED.apiKey });
+    });
+
+    it("forgets the key when the endpoint is cleared", async () => {
+      expect((await send("/ai-assistant", "PUT", { enabled: false, endpoint: "" })).status).toBe(200);
+      expect(upserted[0][1]).toMatchObject({ endpoint: "", apiKey: "" });
+    });
+  });
+
   it.each(["ftp://x.test", "not a url", "https://user:pw@x.test/v1"])(
     "refuses the endpoint %j",
     async (endpoint) => {
