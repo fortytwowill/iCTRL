@@ -14,19 +14,21 @@ Verified against history on 2026-11-05, with the Resend key added on 2026-12-24.
 | `fe7a62a` | `.env` | `BETTER_AUTH_SECRET`, placeholder value |
 | `edbc99c` | `.env` | `VITE_POSTHOG_API_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_PROJECT_ID`, `VITE_SUPABASE_PUBLISHABLE_KEY` |
 | `8d57177` | `.env` | the four `VITE_SUPABASE_*` values |
+| `b4bade6`, `75e57ed` | `.env` | three of the same `VITE_SUPABASE_*` values, without the anon key |
+| `8be62dc` | `.env` | URL and anon key of an earlier Supabase project, `kwrkvbvexjmvdisyweqp` |
 | `e432fbb`, `0922038` | `docs/CONTACT_FORM_FIX.md` | `RESEND_API_KEY`, revoked |
 | `b6102ed` | `strix_runs/inventoryctrl_9cdf/.state/agents.db` | the same `RESEND_API_KEY`, revoked |
 | various | `.source-aware/gitleaks.json` | 5 findings, each quoting the matched value in `Secret` and `Match` |
 | various | `.source-aware/trufflehog.json` | 133 `Raw`/`RawV2` fields; none marked `Verified`, but quoted verbatim |
 | various | `test-terms.js` | Supabase project URL and a complete anon JWT |
-| various | `docs/reference/stripe-secrets-and-config.md` | Stripe configuration documentation |
+| various | `docs/reference/stripe-secrets-and-config.md` | Stripe configuration documentation, no keys |
 | various | 4 PostHog documents under `docs/` | analytics configuration |
 
 `BETTER_AUTH_SECRET` was the serious one. It signs sessions, so anyone holding it can forge a session for any user of a deployment still using that value.
 
 ## Step 1 — Rotate. Do this first
 
-**Status as of 2026-12-24: `BETTER_AUTH_SECRET`, Resend, Supabase and PostHog are done.** Stripe and the values quoted by the scanner reports are still to be checked.
+**Status as of 2026-12-24: done, except confirming in the Supabase dashboard that the earlier project is deleted.**
 
 Rotation is what actually revokes access. The history rewrite in step 2 cannot un-leak anything already cloned, and the repository has been private but shared, so assume the values are known to everyone who had access.
 
@@ -34,8 +36,9 @@ Rotation is what actually revokes access. The history rewrite in step 2 cannot u
 - [x] **Resend** — revoked, confirmed by the project owner on 2026-12-24. A deployment that used the key needs a new one to send account email.
 - [x] **Supabase** — done 2026-11-05. Project `katrzxlydbvuabyhuliq` was deleted, which revokes its anon and publishable keys. The values in history are now inert.
 - [x] **PostHog** — done 2026-11-05. The project API key from `edbc99c` was revoked.
-- [ ] **Stripe** — if `docs/reference/stripe-secrets-and-config.md` named live keys or a webhook secret, roll them in the Stripe dashboard.
-- [ ] **Anything the scanner reports quoted** — read `.source-aware/gitleaks.json` and `trufflehog.json` from history, and rotate whatever they found. They were committed, so treat every quoted value as public.
+- [ ] **Earlier Supabase project** — `kwrkvbvexjmvdisyweqp`, used before `katrzxlydbvuabyhuliq`. Its address no longer resolved on 2026-12-24, so it is not reachable. Confirm in the Supabase dashboard that it is deleted and not only paused.
+- [x] **Stripe** — checked 2026-12-24. No file version in history contains a Stripe secret, restricted, publishable or webhook key.
+- [x] **Anything the scanner reports quoted** — checked 2026-12-24. The real values are the Supabase and PostHog ones above, and three Supabase sign-in tokens that expired on 2026-09-27. The rest are examples from third-party packages, or chance matches inside encoded text. A new gitleaks run over the whole history found no other credential, but it does not report the Resend key in either place, so do not rely on it alone.
 
 ## Step 2 — Rewrite history
 
