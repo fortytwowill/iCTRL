@@ -44,7 +44,7 @@ export function scrubText(text: string): string {
 export function describeError(error: unknown): string {
   if (!(error instanceof Error)) return scrubText(String(error));
   const described = scrubText(error.stack ?? error.message);
-  const cause = error.cause as { code?: unknown; message?: unknown } | undefined;
+  const { cause } = error as { cause?: { code?: unknown; message?: unknown } };
   if (!cause) return described;
   const code = typeof cause.code === "string" ? `${cause.code} ` : "";
   return `${described}\ncause: ${code}${scrubText(String(cause.message ?? cause))}`;

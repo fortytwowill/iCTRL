@@ -56,7 +56,7 @@ describe("error reporting rules shared by the server and the browser", () => {
 });
 
 describe("what a server log line keeps of a failed query", () => {
-  const failed = new Error("Failed query: select 1\nparams: someone@example.com", {
+  const failed = Object.assign(new Error("Failed query: select 1\nparams: someone@example.com"), {
     cause: Object.assign(new Error('duplicate key "someone@example.com"'), { code: "23505" }),
   });
 
