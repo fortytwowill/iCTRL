@@ -239,6 +239,16 @@ describe("PUT /api/settings/email", () => {
     expect(response.status).toBe(200);
     expect(upserted).toEqual([["email", { resendApiKey: "re_k", from: "iCTRL <no-reply@example.test>" }]]);
   });
+
+  it.each(["iCTRL\r\nBcc: x@evil.test <a@b.test>", "iCTRL\n<a@b.test>", "iCTRL\u2028 <a@b.test>"])(
+    "refuses a From with a line break: %j",
+    async (from) => {
+      const response = await put({ from });
+
+      expect(response.status).toBe(400);
+      expect(upserted).toEqual([]);
+    },
+  );
 });
 
 describe("generic PUT /api/settings", () => {

@@ -51,6 +51,7 @@ const DISPLAY_NAME_ADDRESS = /^[^<>]*<([^<>]+)>$/;
 
 export function isUsableFromAddress(value: string): boolean {
   const trimmed = value.trim();
+  if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(trimmed)) return false;
   const bracketed = DISPLAY_NAME_ADDRESS.exec(trimmed);
   const address = (bracketed ? bracketed[1] : trimmed).trim();
   return z.string().email().safeParse(address).success;

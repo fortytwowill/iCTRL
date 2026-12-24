@@ -274,6 +274,8 @@ const DISPLAY_NAME_ADDRESS = /^[^<>]*<([^<>]+)>$/;
 const FROM_ADDRESS_RULE = 'From must be an email address, optionally as "Name <address@domain>"';
 
 function isUsableFromAddress(from: string): boolean {
+  // It ends up in a mail header: no line breaks or other control characters.
+  if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(from.trim())) return false;
   const bracketed = DISPLAY_NAME_ADDRESS.exec(from.trim());
   const address = (bracketed ? bracketed[1] : from).trim();
   return z.string().email().safeParse(address).success;

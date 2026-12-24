@@ -137,6 +137,9 @@ describe("isUsableFromAddress", () => {
     "iCTRL <no-reply@>",
     "<a@b.test> trailing",
     "a@b.test, c@d.test",
+    "iCTRL\r\nBcc: x@evil.test <a@b.test>",
+    "iCTRL\n<a@b.test>",
+    "iCTRL\u2028 <a@b.test>",
   ])("rejects %j", (value) => {
     expect(isUsableFromAddress(value)).toBe(false);
   });
