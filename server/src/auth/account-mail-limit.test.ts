@@ -67,4 +67,19 @@ describe("account mail to one address", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(mail).toEqual(Array(5).fill(email));
   });
+
+  it("counts each caller's network address apart", async () => {
+    const email = "callers@example.com";
+    const sendFrom = (address: string) =>
+      auth.api.signInMagicLink({
+        body: { email },
+        headers,
+        request: new Request("http://localhost:3001", { headers: { "x-forwarded-for": address } }),
+      });
+
+    for (let i = 0; i < 7; i++) await sendFrom("192.0.2.1");
+    await sendFrom("192.0.2.2");
+
+    await vi.waitFor(() => expect(mail).toEqual(Array(6).fill(email)));
+  });
 });

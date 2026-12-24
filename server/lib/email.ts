@@ -1,7 +1,8 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, asc } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { db } from "../db/index.js";
-import { settings } from "../db/schema.js";
+import { member, settings } from "../db/schema.js";
+import { ORG_CREATOR_ROLE } from "./org-roles.js";
 import { takeDeploymentMailSlot } from "./rate-limit.js";
 import { openSecret, secretScope } from "./secret-box.js";
 
@@ -139,6 +140,20 @@ async function sendVia(transport: DeploymentTransport, from: string, message: Ou
 }
 
 /**
+ * Whose daily share an organisation's mail counts against: its earliest master admin, or
+ * the organisation itself when it has none.
+ */
+async function mailAllowanceOwner(organizationId: string): Promise<string> {
+  const [owner] = await db
+    .select({ userId: member.userId })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.role, ORG_CREATOR_ROLE)))
+    .orderBy(asc(member.createdAt))
+    .limit(1);
+  return owner?.userId ?? organizationId;
+}
+
+/**
  * Sends mail *on behalf of an organisation* — currently invitations.
  *
  * The organisation's own stored Resend key and `from` take precedence, which is
@@ -150,11 +165,11 @@ async function sendVia(transport: DeploymentTransport, from: string, message: Ou
  * where Resend checks it against domains that account has verified. On the
  * deployment's transport it would let any tenant send as any address.
  */
-export async function sendEmail(message: OutboundMessage, organizationId?: string | null): Promise<void> {
+export async function sendEmail(message: OutboundMessage, organizationId: string): Promise<void> {
   const config = await readEmailConfig(organizationId);
   const apiKey = config?.resendApiKey?.trim();
 
-  if (organizationId && apiKey) {
+  if (apiKey) {
     // A key that cannot be opened fails the send; it must not fall back to the deployment's account.
     const opened = openSecret(apiKey, secretScope(organizationId, EMAIL_SETTINGS_KEY));
     await sendViaResend(opened, config?.from?.trim() || DEFAULT_FROM, message);
@@ -163,7 +178,7 @@ export async function sendEmail(message: OutboundMessage, organizationId?: strin
 
   const transport = deploymentTransport();
   if (transport) {
-    const slot = takeDeploymentMailSlot();
+    const slot = takeDeploymentMailSlot(await mailAllowanceOwner(organizationId));
     if ("refusal" in slot) throw new Error(slot.refusal);
     await sendVia(transport, DEFAULT_FROM, message);
     return;

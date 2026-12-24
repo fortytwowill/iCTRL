@@ -16,6 +16,7 @@ vi.mock("nodemailer", () => ({
 }));
 
 const storedConfig = vi.fn<() => string | null>();
+const ownerOfOrganization = vi.fn<() => string>();
 /** Counts organisation-settings lookups, so a path can assert it made none. */
 const dbSelect = vi.fn();
 
@@ -30,6 +31,8 @@ vi.mock("../db/index.js", () => ({
               const value = storedConfig();
               return value === null ? [] : [{ value }];
             },
+            // Only the owner lookup is ordered.
+            orderBy: () => ({ limit: async () => [{ userId: ownerOfOrganization() }] }),
           }),
         }),
       };
@@ -37,7 +40,7 @@ vi.mock("../db/index.js", () => ({
   },
 }));
 
-vi.mock("../db/schema.js", () => ({ settings: {} }));
+vi.mock("../db/schema.js", () => ({ settings: {}, member: {} }));
 
 const MESSAGE = { to: "operator@example.com", subject: "Your link", text: "https://example/x" };
 
@@ -48,6 +51,7 @@ describe("sendEmail", () => {
     createTransport.mockClear();
     dbSelect.mockClear();
     storedConfig.mockReturnValue(null);
+    ownerOfOrganization.mockReturnValue("owner-1");
     delete process.env.SMTP_URL;
     delete process.env.RESEND_API_KEY;
     vi.unstubAllGlobals();
@@ -57,6 +61,20 @@ describe("sendEmail", () => {
     delete process.env.SMTP_URL;
     delete process.env.RESEND_API_KEY;
     delete process.env.EMAIL_FROM;
+  });
+
+  it("counts the organisations of one owner against one daily share", async () => {
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    vi.stubEnv("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", "1");
+    const { sendEmail } = await import("./email.js");
+
+    await sendEmail(MESSAGE, "org-1");
+    await expect(sendEmail(MESSAGE, "org-2")).rejects.toThrow(/too many recent messages/i);
+
+    ownerOfOrganization.mockReturnValue("owner-2");
+    await sendEmail(MESSAGE, "org-3");
+    expect(sendMail).toHaveBeenCalledTimes(2);
+    vi.unstubAllEnvs();
   });
 
   it("throws when no transport is configured, rather than reporting success", async () => {
@@ -217,6 +235,7 @@ describe("sendAccountEmail", () => {
     createTransport.mockClear();
     dbSelect.mockClear();
     storedConfig.mockReturnValue(null);
+    ownerOfOrganization.mockReturnValue("owner-1");
     delete process.env.SMTP_URL;
     delete process.env.RESEND_API_KEY;
     process.env.EMAIL_FROM = FROM;
