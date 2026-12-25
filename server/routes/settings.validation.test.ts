@@ -364,7 +364,7 @@ describe("PUT /api/settings keys", () => {
   });
 
   it("refuses a key the app does not use", async () => {
-    const response = await fetch(`http://127.0.0.1:${port}/api/settings`, {
+    const response = await fetch(new URL("/api/settings", `http://127.0.0.1:${port}`), {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ projectLabel: "Jobs", anything: "x" }),
