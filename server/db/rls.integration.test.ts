@@ -5,6 +5,8 @@
  */
 import { randomBytes } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
+import express from "express";
+import type { AddressInfo } from "node:net";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { openSecret, secretScope } from "../lib/secret-box.js";
@@ -13,6 +15,23 @@ import { runMigrate } from "./migrate.js";
 import { openOwnerDb } from "./owner.js";
 import * as schema from "./schema.js";
 import { runInOrg } from "./scope.js";
+
+// The routes under test run as a request of organisation "a".
+vi.mock("../lib/auth-middleware.js", async () => {
+  const { runInOrg } = await import("./scope.js");
+  return {
+    requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+      req.organizationId = "a";
+      next();
+    },
+    requireOrg: (_req: unknown, _res: unknown, next: () => void) => runInOrg("a", () => next()),
+    requireRole: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+    requireOrgAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
+  };
+});
+vi.mock("../lib/org-write-guard.js", () => ({
+  requireOrgWrite: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
 
 const adminUrl = process.env.TEST_DATABASE_URL;
 const database = `ictrl_rls_${randomBytes(4).toString("hex")}`;
@@ -170,6 +189,36 @@ describe.skipIf(!adminUrl)("row-level security", () => {
       .from(schema.transactionLogHistory)
       .where(eq(schema.transactionLogHistory.organizationId, "c"));
     expect(left).toEqual([]);
+  });
+
+  it.each([
+    ["vendors", "vendor_id", () => import("../routes/vendors.js")],
+    ["locations", "location_id", () => import("../routes/locations.js")],
+  ] as const)("refuses to delete from %s while an item is being assigned", async (table, column, route) => {
+    const id = `${table}-race`;
+    await owner.db.insert(schema[table]).values({ id, organizationId: "a", name: id });
+    const { default: router } = await route();
+    const server = express().use(router).listen(0, "127.0.0.1");
+    let isAssigned!: () => void;
+    let commit!: () => void;
+    const assigned = new Promise<void>((resolve) => (isAssigned = resolve));
+    const held = new Promise<void>((resolve) => (commit = resolve));
+
+    // A second connection assigns the item and has not committed yet.
+    const assignment = owner.client.begin(async (tx) => {
+      await tx`update items set ${tx(column)} = ${id} where id = 'item-a'`;
+      isAssigned();
+      await held;
+    });
+    await assigned;
+    const { port } = server.address() as AddressInfo;
+    const answer = fetch(`http://127.0.0.1:${port}/${id}`, { method: "DELETE" });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    commit();
+    await assignment;
+
+    expect((await answer).status).toBe(409);
+    server.close();
   });
 
   it("enables row-level security on every table and runs as an ordinary login", async () => {
