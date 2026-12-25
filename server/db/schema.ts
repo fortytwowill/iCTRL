@@ -9,6 +9,7 @@ import {
   integer,
   check,
   foreignKey,
+  jsonb,
 } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
@@ -433,6 +434,30 @@ export const transactionLogs = pgTable(
       columns: [table.organizationId, table.projectId],
       foreignColumns: [projects.organizationId, projects.projectId],
     }),
+  }),
+);
+
+// What a ledger row said before each edit or delete. Written only by the trigger of
+// migration 0014, as the database owner; the app can read it and never change it.
+export const transactionLogHistory = pgTable(
+  "transaction_log_history",
+  {
+    id: text("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()::text`),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    // No foreign key: the history outlives the row, and the account that changed it.
+    logId: text("log_id").notNull(),
+    operation: text("operation").notNull(),
+    changedBy: text("changed_by"),
+    changedAt: timestamp("changed_at", { withTimezone: true }).defaultNow().notNull(),
+    oldRow: jsonb("old_row").notNull(),
+    newRow: jsonb("new_row"),
+  },
+  (table) => ({
+    orgLogIdx: index("transaction_log_history_org_log_idx").on(table.organizationId, table.logId, table.changedAt),
   }),
 );
 

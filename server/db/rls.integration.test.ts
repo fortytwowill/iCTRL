@@ -128,6 +128,50 @@ describe.skipIf(!adminUrl)("row-level security", () => {
     expect(rows.map((row) => row.id).sort()).toEqual(["former", "user-a"]);
   });
 
+  it("keeps every ledger change in a history no app role can rewrite", async () => {
+    const log = { organizationId: "a", itemCode: "X", quantity: 1, transactionType: "restock" };
+    await owner.db.insert(schema.transactionLogs).values({ ...log, id: "log-h" });
+    const asUser = <T>(run: () => PromiseLike<T>) => runInOrg("a", async () => await run(), "user-a");
+
+    await asUser(() =>
+      app.db.update(schema.transactionLogs).set({ quantity: 2 }).where(eq(schema.transactionLogs.id, "log-h")),
+    );
+    await asUser(() =>
+      app.db.transaction((tx) => tx.delete(schema.transactionLogs).where(eq(schema.transactionLogs.id, "log-h"))),
+    );
+
+    const history = schema.transactionLogHistory;
+    const rows = await inOrg("a", () =>
+      app.db.select().from(history).where(eq(history.logId, "log-h")).orderBy(history.changedAt),
+    );
+    expect(rows.map((row) => [row.operation, row.changedBy])).toEqual([
+      ["update", "user-a"],
+      ["delete", "user-a"],
+    ]);
+    expect(rows[0]).toMatchObject({ oldRow: { quantity: 1 }, newRow: { quantity: 2 } });
+
+    const forged = { organizationId: "a", logId: "log-h", operation: "update", oldRow: {} };
+    await expect(asUser(() => app.db.insert(history).values(forged))).rejects.toMatchObject(denied);
+    await expect(asUser(() => app.db.update(history).set({ operation: "none" }))).rejects.toMatchObject(denied);
+    await expect(asUser(() => app.db.delete(history))).rejects.toMatchObject(denied);
+    expect(await inOrg("b", () => app.db.select().from(history))).toEqual([]);
+  });
+
+  it("lets the owner delete an organisation that has ledger history", async () => {
+    await owner.db.insert(schema.organization).values({ id: "c", name: "c", slug: "c", createdAt: new Date() });
+    await owner.db.insert(schema.items).values({ id: "item-c", organizationId: "c", itemCode: "X" });
+    const log = { id: "log-c", organizationId: "c", itemCode: "X", quantity: 1, transactionType: "restock" };
+    await owner.db.insert(schema.transactionLogs).values(log);
+    await owner.db.update(schema.transactionLogs).set({ quantity: 3 }).where(eq(schema.transactionLogs.id, "log-c"));
+
+    await owner.db.delete(schema.organization).where(eq(schema.organization.id, "c"));
+    const left = await owner.db
+      .select()
+      .from(schema.transactionLogHistory)
+      .where(eq(schema.transactionLogHistory.organizationId, "c"));
+    expect(left).toEqual([]);
+  });
+
   it("enables row-level security on every table and runs as an ordinary login", async () => {
     const [unprotected] = await owner.db.execute<{ count: number }>(
       sql`select count(*)::int as count from pg_class c join pg_namespace n on n.oid = c.relnamespace

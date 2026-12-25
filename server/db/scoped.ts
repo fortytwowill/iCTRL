@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
 
-export type Scope = { role: "ictrl_org" | "ictrl_account"; orgId?: string };
+export type Scope = { role: "ictrl_org" | "ictrl_account"; orgId?: string; userId?: string };
 
 /**
  * A Drizzle handle whose statements run as `scopeOf().role`, limited by the row-level
@@ -26,7 +26,7 @@ export function scopedDb<S extends Record<string, unknown>>(
       const run = () =>
         root
           .begin((tx) => [
-            tx`select set_config('role', ${scope.role}, true), set_config('app.org_id', ${scope.orgId ?? ""}, true)`,
+            tx`select set_config('role', ${scope.role}, true), set_config('app.org_id', ${scope.orgId ?? ""}, true), set_config('app.user_id', ${scope.userId ?? ""}, true)`,
             values ? tx.unsafe(query, params, options).values() : tx.unsafe(query, params, options),
           ])
           .then((results) => results[1]);
@@ -50,7 +50,7 @@ export function scopedDb<S extends Record<string, unknown>>(
       const scope = scopeOf();
       if (scope) {
         await tx.execute(
-          sql`select set_config('role', ${scope.role}, true), set_config('app.org_id', ${scope.orgId ?? ""}, true)`,
+          sql`select set_config('role', ${scope.role}, true), set_config('app.org_id', ${scope.orgId ?? ""}, true), set_config('app.user_id', ${scope.userId ?? ""}, true)`,
         );
       }
       return work(tx);

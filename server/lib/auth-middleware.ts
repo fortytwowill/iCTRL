@@ -98,7 +98,7 @@ export async function requireOrg(req: AuthRequest, res: Response, next: NextFunc
 
     req.orgRole = caller.role;
     // Everything the rest of the request does sees this organisation's rows only.
-    return runInOrg(req.organizationId, () => next());
+    return runInOrg(req.organizationId, () => next(), req.userId);
   } catch (error) {
     // Fail closed: a lookup that did not answer is not proof of membership.
     logError("Error verifying organization membership:", error, req.organizationId);

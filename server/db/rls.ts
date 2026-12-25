@@ -25,6 +25,15 @@ const orgIsolation: Policy = {
   columns: ["organization_id"],
 };
 
+/** The ledger's change history: written by the trigger alone, so nobody can rewrite it. */
+const orgHistoryRead: Policy = {
+  name: "org_history_read",
+  role: "ictrl_org",
+  command: "SELECT",
+  using: "organization_id = app.org_id()",
+  columns: ["organization_id"],
+};
+
 /** Identity tables: sign-in, joining and switching organisations work across them. */
 const accountAccess: Policy = {
   name: "account_access",
@@ -52,6 +61,7 @@ export const RULES: Record<string, Policy[]> = {
   projects: [orgIsolation],
   items: [orgIsolation],
   transaction_logs: [orgIsolation],
+  transaction_log_history: [orgHistoryRead],
   settings: [orgIsolation],
   member: [orgIsolation, accountAccess],
   invitation: [orgIsolation, accountAccess],
