@@ -176,6 +176,24 @@ describe.skipIf(!adminUrl)("row-level security", () => {
     expect(await inOrg("b", () => app.db.select().from(history))).toEqual([]);
   });
 
+  it("lets no app role attach the history function to a table of its own", async () => {
+    const attack = inOrg("a", () =>
+      app.db.transaction(async (tx) => {
+        await tx.execute(sql`create temp table forged (id text, organization_id text) on commit drop`);
+        await tx.execute(sql`create trigger forge after delete on forged
+          for each row execute function public.record_transaction_log_change()`);
+        await tx.execute(sql`insert into forged values ('log-forged', 'b')`);
+        await tx.execute(sql`delete from forged`);
+      }),
+    );
+    await expect(attack).rejects.toMatchObject(denied);
+    const forged = await owner.db
+      .select()
+      .from(schema.transactionLogHistory)
+      .where(eq(schema.transactionLogHistory.logId, "log-forged"));
+    expect(forged).toEqual([]);
+  });
+
   it("lets the owner delete an organisation that has ledger history", async () => {
     await owner.db.insert(schema.organization).values({ id: "c", name: "c", slug: "c", createdAt: new Date() });
     await owner.db.insert(schema.items).values({ id: "item-c", organizationId: "c", itemCode: "X" });
@@ -212,7 +230,7 @@ describe.skipIf(!adminUrl)("row-level security", () => {
     });
     await assigned;
     const { port } = server.address() as AddressInfo;
-    const answer = fetch(`http://127.0.0.1:${port}/${id}`, { method: "DELETE" });
+    const answer = fetch(new URL(id, `http://127.0.0.1:${port}`), { method: "DELETE" });
     await new Promise((resolve) => setTimeout(resolve, 300));
     commit();
     await assignment;

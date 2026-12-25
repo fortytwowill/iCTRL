@@ -93,6 +93,9 @@ export async function applyRls(owner: postgres.Sql): Promise<void> {
       `CREATE OR REPLACE FUNCTION app.org_id() RETURNS text LANGUAGE sql STABLE PARALLEL SAFE
          AS $$ SELECT nullif(current_setting('app.org_id', true), '') $$`,
       "REVOKE CREATE ON SCHEMA public FROM PUBLIC",
+      // A SECURITY DEFINER function runs as the owner. With the default PUBLIC execute, any role
+      // could attach the history trigger to its own temp table and forge another organisation's rows.
+      "REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC",
       `GRANT USAGE ON SCHEMA app TO ${roles}`,
       `REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${roles}`,
       `REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${roles}`,
