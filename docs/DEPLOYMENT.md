@@ -86,6 +86,8 @@ Backups made before step 3 still hold the keys in readable form. Replace the key
 
 ## Upgrades
 
+For the release that hashes session tokens, stop the old app before migrating (`kiri compose stop app`, run the migrate step, then start). Then nobody is signed out. An old app left running against the hashed tokens finds no session and clears the visitor's cookie, and going back to an older release signs everyone out. The endpoints that list or revoke single sessions (`/list-sessions`, `/revoke-session`, `/revoke-other-sessions`, `/admin/list-user-sessions`, `/admin/revoke-user-session`) now answer 404. Revoking all of a user's sessions and banning still work.
+
 ```bash
 git pull
 bun install --frozen-lockfile
@@ -95,7 +97,7 @@ bun run db:migrate
 
 Then restart the process. With Compose: `kiri compose run --rm --build migrate`, then `kiri compose up -d --build`.
 
-Upgrading from a release without `APP_DB_PASSWORD`: add it to `.env` (and `MIGRATION_DATABASE_URL` outside Compose, with `DATABASE_URL` changed to the `ictrl_app` login), then run the migrate step. The old app keeps working while it runs.
+Upgrading from a release without `APP_DB_PASSWORD`: add it to `.env` (and `MIGRATION_DATABASE_URL` outside Compose, with `DATABASE_URL` changed to the `ictrl_app` login), then run the migrate step.
 
 The Compose file is named `compose.yaml`; it was `docker-compose.yml` in earlier releases. `kiri compose` finds it by itself, so drop any `-f docker-compose.yml` from your own scripts.
 
