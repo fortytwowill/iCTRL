@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { openSecret, secretScope } from "../lib/secret-box.js";
 import type * as Index from "./index.js";
 import { runMigrate } from "./migrate.js";
 import { openOwnerDb } from "./owner.js";
@@ -69,6 +70,25 @@ describe.skipIf(!adminUrl)("row-level security", () => {
     await admin?.end();
     vi.unstubAllEnvs();
   });
+
+  it("seals saved provider keys during migrate, once, and never under a wrong key", async () => {
+    const value = JSON.stringify({ apiKey: "plain-key" });
+    await owner.db.insert(schema.settings).values({ id: "ai-a", organizationId: "a", key: "ai_assistant", value });
+    const read = async (id: string) =>
+      (await owner.db.select().from(schema.settings).where(eq(schema.settings.id, id)))[0]!.value!;
+
+    vi.stubEnv("SETTINGS_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+    await runMigrate();
+    const sealed = JSON.parse(await read("ai-a")).apiKey as string;
+    expect(openSecret(sealed, secretScope("a", "ai_assistant"))).toBe("plain-key");
+    await runMigrate();
+    expect(JSON.parse(await read("ai-a")).apiKey).toBe(sealed);
+
+    await owner.db.insert(schema.settings).values({ id: "ai-b", organizationId: "b", key: "ai_assistant", value });
+    vi.stubEnv("SETTINGS_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+    await runMigrate();
+    expect(await read("ai-b")).toBe(value);
+  }, 60_000);
 
   it("refuses a query that has no organisation", async () => {
     await expect(app.db.select().from(schema.items)).rejects.toMatchObject(denied);

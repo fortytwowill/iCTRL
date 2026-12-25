@@ -46,6 +46,8 @@ services:
     environment:
       - DATABASE_URL=postgresql://ictrl_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/${POSTGRES_DB:-ictl}
       - MIGRATION_DATABASE_URL=postgresql://${POSTGRES_USER:?set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-ictl}
+      # Lets the migrate step seal provider keys that were saved before encryption.
+      - SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY:-}
     depends_on:
       db:
         condition: service_healthy
