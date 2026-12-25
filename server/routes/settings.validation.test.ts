@@ -347,3 +347,30 @@ describe("generic PUT /api/settings", () => {
     expect(JSON.parse(text)).toEqual({ projectLabel: "Jobs", ai_assistant_enabled: false });
   });
 });
+
+describe("PUT /api/settings keys", () => {
+  let server: Server | undefined;
+  let port = 0;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    rows.length = 0;
+    upserted.length = 0;
+    ({ server, port } = await startServer());
+  });
+
+  afterEach(async () => {
+    await new Promise<void>((resolve) => server!.close(() => resolve()));
+  });
+
+  it("refuses a key the app does not use", async () => {
+    const response = await fetch(`http://127.0.0.1:${port}/api/settings`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectLabel: "Jobs", anything: "x" }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(upserted).toHaveLength(0);
+  });
+});

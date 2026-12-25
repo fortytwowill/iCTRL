@@ -104,6 +104,9 @@ const PROTECTED_KEYS = new Set([
   SENTRY_SETTINGS_KEY,
 ]);
 
+/** What the generic PUT may store: the settings without a route of their own. */
+const GENERIC_KEYS = new Set(["projectLabel", ABC_THRESHOLDS_KEY]);
+
 /**
  * Derived, never stored: true when the organisation's assistant is on and fully
  * configured. Served to every member by GET /api/settings so the assistant
@@ -191,6 +194,13 @@ router.put("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
         return;
       }
       entries[thresholdIndex] = [ABC_THRESHOLDS_KEY, parsed.data];
+    }
+
+    // Only the keys the app writes here, so a caller cannot fill the table with its own.
+    const unknown = entries.find(([key]) => !GENERIC_KEYS.has(key));
+    if (unknown) {
+      res.status(400).json({ error: `"${unknown[0]}" is not a valid setting key` });
+      return;
     }
 
     if (entries.length === 0) {
