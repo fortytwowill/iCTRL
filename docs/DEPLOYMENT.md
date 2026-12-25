@@ -70,13 +70,17 @@ See [reference/environment-variables.md](reference/environment-variables.md). Be
 
 Keep secrets out of the repository. `.env` is gitignored; supply it through your orchestrator's secret mechanism rather than baking it into an image.
 
+## Database on another host
+
+The bundled database is reached over the Compose network without TLS. For a database on another machine, change the host in `DATABASE_URL` and `MIGRATION_DATABASE_URL` and add `?sslmode=verify-full` to both. With Compose, edit the host in `compose.yaml` and set `PGSSLMODE=verify-full` in `.env`. `verify-full` checks the certificate and host name; for a private certificate authority add `&sslrootcert=/path/to/ca.pem` to the URL. Do not rely on `sslmode=require`: the driver then encrypts without checking who it is talking to.
+
 ## Saved provider keys
 
 The Resend, Twilio and AI keys that organisations save are encrypted with `SETTINGS_ENCRYPTION_KEY`. On a deployment that already has saved keys:
 
 1. Take a database backup.
-2. Set `SETTINGS_ENCRYPTION_KEY` and restart the app. Keys saved earlier keep working.
-3. Encrypt them once with `bun run db:seal-settings` (`kiri compose exec app bun run db:seal-settings`). It prints counts only and is safe to run again.
+2. Set `SETTINGS_ENCRYPTION_KEY`, then stop an app that is running without it (`kiri compose stop app`), or restart it with the key. An app without the key cannot read an encrypted one.
+3. Run the migrate step, then start the app. The migrate step encrypts the keys saved earlier and prints counts only. Without the variable, or with one that cannot read keys already encrypted, it warns and encrypts nothing. `bun run db:seal-settings` does the same on its own.
 
 Backups made before step 3 still hold the keys in readable form. Replace the keys at the providers if such a backup may have left your control. An older release cannot read encrypted keys, so after going back to one, enter them again.
 
@@ -85,6 +89,8 @@ Backups made before step 3 still hold the keys in readable form. Replace the key
 `bun run db:migrate` applies the migrations as `MIGRATION_DATABASE_URL`, then the row-level security policies, then creates or updates the login named in `DATABASE_URL`. With Compose, run `kiri compose run --rm --build migrate`. Run it on every deploy, before the new app starts. Take a database backup first; the command applies forward migrations and has no rollback.
 
 ## Upgrades
+
+For the release that hashes session tokens, stop the old app before migrating (`kiri compose stop app`, run the migrate step, then start). Then nobody is signed out. An old app left running against the hashed tokens finds no session and clears the visitor's cookie, and going back to an older release signs everyone out. The endpoints that list or revoke single sessions (`/list-sessions`, `/revoke-session`, `/revoke-other-sessions`, `/admin/list-user-sessions`, `/admin/revoke-user-session`) now answer 404. Revoking all of a user's sessions and banning still work.
 
 ```bash
 git pull
@@ -95,7 +101,7 @@ bun run db:migrate
 
 Then restart the process. With Compose: `kiri compose run --rm --build migrate`, then `kiri compose up -d --build`.
 
-Upgrading from a release without `APP_DB_PASSWORD`: add it to `.env` (and `MIGRATION_DATABASE_URL` outside Compose, with `DATABASE_URL` changed to the `ictrl_app` login), then run the migrate step. The old app keeps working while it runs.
+Upgrading from a release without `APP_DB_PASSWORD`: add it to `.env` (and `MIGRATION_DATABASE_URL` outside Compose, with `DATABASE_URL` changed to the `ictrl_app` login), then run the migrate step.
 
 The Compose file is named `compose.yaml`; it was `docker-compose.yml` in earlier releases. `kiri compose` finds it by itself, so drop any `-f docker-compose.yml` from your own scripts.
 

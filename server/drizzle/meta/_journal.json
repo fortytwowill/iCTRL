@@ -85,6 +85,27 @@
       "when": 1798113150169,
       "tag": "0011_youthful_betty_brant",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798162130786,
+      "tag": "0012_hash_session_tokens",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798162202381,
+      "tag": "0013_ledger_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798162202569,
+      "tag": "0014_ledger_history_triggers",
+      "breakpoints": true
     }
   ]
 }

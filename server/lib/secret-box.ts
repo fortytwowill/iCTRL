@@ -91,8 +91,8 @@ const SECRET_FIELDS = new Map([
 
 export const SECRET_SETTING_KEYS = [...SECRET_FIELDS.keys()];
 
-/** A settings row's value with its secret sealed, or null when there is nothing to seal. */
-export function sealedSettingValue(organizationId: string, settingKey: string, value: string | null): string | null {
+/** The stored secret of a settings row, or null when the row holds none. */
+function settingSecret(settingKey: string, value: string | null) {
   const field = SECRET_FIELDS.get(settingKey);
   if (!field || !value) return null;
   let config: unknown;
@@ -103,6 +103,20 @@ export function sealedSettingValue(organizationId: string, settingKey: string, v
   }
   if (typeof config !== "object" || config === null) return null;
   const secret: unknown = Reflect.get(config, field);
-  if (typeof secret !== "string" || secret === "" || isSealed(secret)) return null;
+  if (typeof secret !== "string" || secret === "") return null;
+  return { config, field, secret };
+}
+
+/** A settings row's value with its secret sealed, or null when there is nothing to seal. */
+export function sealedSettingValue(organizationId: string, settingKey: string, value: string | null): string | null {
+  const found = settingSecret(settingKey, value);
+  if (!found || isSealed(found.secret)) return null;
+  const { config, field, secret } = found;
   return JSON.stringify({ ...config, [field]: sealSecret(secret, secretScope(organizationId, settingKey)) });
+}
+
+/** Throws SecretUnreadableError when a row is sealed under another key than this process has. */
+export function assertSettingReadable(organizationId: string, settingKey: string, value: string | null): void {
+  const found = settingSecret(settingKey, value);
+  if (found && isSealed(found.secret)) openSecret(found.secret, secretScope(organizationId, settingKey));
 }

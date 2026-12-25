@@ -453,11 +453,17 @@ router.post("/items", async (req: AuthRequest, res: Response) => {
     }
     // The ownership reads run before the insert; a reference deleted in
     // between would otherwise surface as a 500 from the FK.
-    if (isForeignKeyViolation(error, "items_org_vendor_fk")) {
+    if (
+      isForeignKeyViolation(error, "items_org_vendor_fk") ||
+      isForeignKeyViolation(error, "items_vendor_id_vendors_id_fk")
+    ) {
       res.status(400).json({ error: "Unknown vendor_id" });
       return;
     }
-    if (isForeignKeyViolation(error, "items_org_location_fk")) {
+    if (
+      isForeignKeyViolation(error, "items_org_location_fk") ||
+      isForeignKeyViolation(error, "items_location_id_locations_id_fk")
+    ) {
       res.status(400).json({ error: "Unknown location_id" });
       return;
     }
@@ -684,11 +690,17 @@ router.patch("/items/:itemCode", async (req: AuthRequest, res: Response) => {
       res.status(409).json({ error: DUPLICATE_ITEM_CODE_MESSAGE });
       return;
     }
-    if (isForeignKeyViolation(error, "items_org_vendor_fk")) {
+    if (
+      isForeignKeyViolation(error, "items_org_vendor_fk") ||
+      isForeignKeyViolation(error, "items_vendor_id_vendors_id_fk")
+    ) {
       res.status(400).json({ error: "Unknown vendor_id" });
       return;
     }
-    if (isForeignKeyViolation(error, "items_org_location_fk")) {
+    if (
+      isForeignKeyViolation(error, "items_org_location_fk") ||
+      isForeignKeyViolation(error, "items_location_id_locations_id_fk")
+    ) {
       res.status(400).json({ error: "Unknown location_id" });
       return;
     }
@@ -1426,7 +1438,8 @@ router.get("/categories", async (req: AuthRequest, res: Response) => {
       .selectDistinct({ category: items.category })
       .from(items)
       .where(eq(items.organizationId, req.organizationId!))
-      .orderBy(asc(items.category));
+      .orderBy(asc(items.category))
+      .limit(1000);
 
     res.json(rows.map((row) => row.category).filter((category) => category !== ""));
   } catch (error) {

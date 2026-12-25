@@ -25,11 +25,13 @@ const selectQueue: unknown[][] = [];
 const deletes: string[] = [];
 
 function selectChain() {
+  const rows = () => Promise.resolve(selectQueue.shift() ?? []);
   const chain = {
     from: () => chain,
     where: () => chain,
-    orderBy: async () => selectQueue.shift() ?? [],
-    limit: async () => selectQueue.shift() ?? [],
+    orderBy: rows,
+    // Awaited directly, or locked first with .for("update").
+    limit: () => ({ for: rows, then: (ok: (value: unknown[]) => unknown) => rows().then(ok) }),
   };
   return chain;
 }
@@ -41,14 +43,14 @@ vi.mock("../db/index.js", () => ({
   db: {
     select: () => selectChain(),
     delete: () => ({
-      where: () => ({
-        // Reaching this means the guard let the delete through.
-        returning: async () => {
-          deletes.push("delete");
-          return [{ id: "loc-1" }];
-        },
-      }),
+      // Reaching this means the guard let the delete through.
+      where: async () => {
+        deletes.push("delete");
+      },
     }),
+    transaction(work: (tx: unknown) => unknown) {
+      return work(this);
+    },
   },
 }));
 
@@ -117,6 +119,7 @@ describe("DELETE /api/locations/:id", () => {
   }
 
   it("refuses while an item still references the location", async () => {
+    selectQueue.push([{ id: "loc-1" }]);
     selectQueue.push([{ itemCode: "FST-0041" }, { itemCode: "PWR-0113" }]);
 
     const response = await del();
@@ -130,6 +133,7 @@ describe("DELETE /api/locations/:id", () => {
   });
 
   it("says how many items are in the way without listing all of them", async () => {
+    selectQueue.push([{ id: "loc-1" }]);
     selectQueue.push(Array.from({ length: 6 }, (_, i) => ({ itemCode: `ITEM-${i}` })));
 
     const response = await del();
@@ -141,6 +145,7 @@ describe("DELETE /api/locations/:id", () => {
   });
 
   it("deletes a location nothing references", async () => {
+    selectQueue.push([{ id: "loc-1" }]);
     selectQueue.push([]);
 
     const response = await del();
@@ -148,5 +153,12 @@ describe("DELETE /api/locations/:id", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ id: "loc-1" });
     expect(deletes).toEqual(["delete"]);
+  });
+
+  it("answers 404 for a row that is not there", async () => {
+    const response = await del();
+
+    expect(response.status).toBe(404);
+    expect(deletes).toEqual([]);
   });
 });

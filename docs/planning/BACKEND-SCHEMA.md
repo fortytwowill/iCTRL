@@ -53,7 +53,7 @@ Every `id` is text. Times are `timestamp with time zone`. "Required" means the c
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `id` | text | Yes | Primary key |
-| `token` | text | Yes | Unique |
+| `token` | text | Yes | Unique. SHA-256 of the token in the cookie; the raw value is never stored |
 | `expires_at` | timestamp | Yes | |
 | `user_id` | text | Yes | Links to `user` |
 | `active_organization_id` | text | No | Links to `organization`; emptied if the organization is deleted |
@@ -169,6 +169,19 @@ Every `id` is text. Times are `timestamp with time zone`. "Required" means the c
 
 Write both type columns with `ledgerEntry()` from `server/lib/entry-types.ts`.
 
+**`transaction_log_history`**: what a ledger row said before each edit or delete, including changes cascaded from an item rename or a deleted project or account. Database triggers write it; the app can read it and cannot change it. It goes only when the organization is deleted. History starts when migration 0014 is applied, and no screen shows it.
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `id` | text | Yes | Primary key |
+| `organization_id` | text | Yes | Links to `organization` |
+| `log_id` | text | Yes | The `transaction_logs` row; no foreign key, so it outlives the row |
+| `operation` | text | Yes | `update` or `delete` |
+| `changed_by` | text | No | The signed-in person; empty for changes made outside a request |
+| `changed_at` | timestamp | Yes | |
+| `old_row` | jsonb | Yes | The row before the change |
+| `new_row` | jsonb | No | The row after an update |
+
 ### Settings and reports
 
 `settings` has `id`, `key` (required) and `value` (JSON text). A key is unique in an organization. The Resend key, Twilio token and AI key inside `value` are encrypted (`server/lib/secret-box.ts`); rows saved before that hold plain text until `bun run db:seal-settings` runs.
@@ -233,6 +246,7 @@ The server logs in as `ictrl_app`, which holds no table privileges and may only 
 | --- | --- | --- |
 | `items`, `transaction_logs`, `projects`, `categories`, `vendors`, `locations`, `settings` | Own organization | Nothing |
 | `member`, `invitation` | Own organization | All |
+| `transaction_log_history` | Read: own organization | Nothing |
 | `user` | Read: own members and authors in own log | All |
 | `organization`, `session`, `account`, `verification`, `bug_reports` | Nothing | All |
 

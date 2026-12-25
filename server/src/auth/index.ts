@@ -22,6 +22,7 @@ import {
   registrantProof,
 } from "./registrant-proof.js";
 import { ADMIN_PLUGIN_ADMIN_ROLES, ADMIN_PLUGIN_ROLES } from "./access-control.js";
+import { withHashedSessionTokens } from "./session-storage.js";
 
 const serverUrl = process.env.BETTER_AUTH_URL || `http://localhost:${process.env.PORT || 3101}`;
 const secret = process.env.BETTER_AUTH_SECRET;
@@ -181,7 +182,15 @@ async function dropUnprovenAccess(userId: string): Promise<void> {
 const visualAudit = process.env.VISUAL_AUDIT === "1";
 
 export const auth = betterAuth({
-  database: drizzleAdapter(accountDb, { provider: "pg" }),
+  database: withHashedSessionTokens(drizzleAdapter(accountDb, { provider: "pg" })),
+  // These read session tokens back from the database, which holds only hashes.
+  disabledPaths: [
+    "/list-sessions",
+    "/revoke-session",
+    "/revoke-other-sessions",
+    "/admin/list-user-sessions",
+    "/admin/revoke-user-session",
+  ],
   baseURL: serverUrl,
   secret,
   // Reset tokens are looked up by identifier; a database reader must not get a usable one.

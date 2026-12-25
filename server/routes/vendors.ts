@@ -8,7 +8,7 @@ import { orgRouter } from "../lib/org-router.js";
 import { isNameTaken } from "../lib/name-taken.js";
 import { isUniqueViolation } from "../lib/unique-violation.js";
 import { requireTextWithin } from "../lib/request-values.js";
-import { sendRouteError } from "../lib/route-errors.js";
+import { ConflictError, sendRouteError } from "../lib/route-errors.js";
 
 const router = orgRouter();
 
@@ -141,40 +141,44 @@ const REPORTED_BLOCKING_ITEMS = 5;
 router.delete("/:id", async (req: AuthRequest, res: Response) => {
   try {
     const vendorId = String(req.params.id);
+    const vendorRow = and(eq(vendors.id, vendorId), eq(vendors.organizationId, req.organizationId!));
 
-    // One more than reported, so the message can tell "exactly five" from
-    // "more than five" without a second COUNT query.
-    const blocking = await db
-      .select({ itemCode: items.itemCode })
-      .from(items)
-      .where(and(eq(items.organizationId, req.organizationId!), eq(items.vendorId, vendorId)))
-      .limit(REPORTED_BLOCKING_ITEMS + 1);
+    const found = await db.transaction(async (tx) => {
+      // Locked so an item assigned in between waits, then is refused, instead of
+      // silently losing its vendor to ON DELETE SET NULL.
+      const [vendor] = await tx.select({ id: vendors.id }).from(vendors).where(vendorRow).limit(1).for("update");
+      if (!vendor) return false;
 
-    if (blocking.length > 0) {
-      const named = blocking.slice(0, REPORTED_BLOCKING_ITEMS).map((row) => row.itemCode);
-      const scale =
-        blocking.length > REPORTED_BLOCKING_ITEMS
-          ? `more than ${REPORTED_BLOCKING_ITEMS} items`
-          : `${blocking.length} item${blocking.length === 1 ? "" : "s"}`;
-      res.status(409).json({
-        error:
+      // One more than reported, so the message can tell "exactly five" from
+      // "more than five" without a second COUNT query.
+      const blocking = await tx
+        .select({ itemCode: items.itemCode })
+        .from(items)
+        .where(and(eq(items.organizationId, req.organizationId!), eq(items.vendorId, vendorId)))
+        .limit(REPORTED_BLOCKING_ITEMS + 1);
+
+      if (blocking.length > 0) {
+        const named = blocking.slice(0, REPORTED_BLOCKING_ITEMS).map((row) => row.itemCode);
+        const scale =
+          blocking.length > REPORTED_BLOCKING_ITEMS
+            ? `more than ${REPORTED_BLOCKING_ITEMS} items`
+            : `${blocking.length} item${blocking.length === 1 ? "" : "s"}`;
+        throw new ConflictError(
           `This vendor is still assigned to ${scale} (${named.join(", ")}` +
-          `${blocking.length > REPORTED_BLOCKING_ITEMS ? ", …" : ""}). ` +
-          "Reassign those items before deleting.",
-      });
-      return;
-    }
+            `${blocking.length > REPORTED_BLOCKING_ITEMS ? ", …" : ""}). ` +
+            "Reassign those items before deleting.",
+        );
+      }
 
-    const [deleted] = await db
-      .delete(vendors)
-      .where(and(eq(vendors.id, vendorId), eq(vendors.organizationId, req.organizationId!)))
-      .returning({ id: vendors.id });
+      await tx.delete(vendors).where(vendorRow);
+      return true;
+    });
 
-    if (!deleted) {
+    if (!found) {
       res.status(404).json({ error: "Vendor not found" });
       return;
     }
-    res.json({ id: deleted.id });
+    res.json({ id: vendorId });
   } catch (error) {
     sendRouteError(res, error, "DELETE /api/vendors/:id", "Failed to delete vendor");
   }
