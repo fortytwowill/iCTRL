@@ -102,7 +102,8 @@ router.get("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthReques
       .select(invitationColumns)
       .from(invitation)
       .where(and(eq(invitation.organizationId, req.organizationId!), eq(invitation.status, "pending")))
-      .orderBy(desc(invitation.createdAt));
+      .orderBy(desc(invitation.createdAt))
+      .limit(1000);
 
     res.json(rows);
   } catch (error) {
