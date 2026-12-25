@@ -79,8 +79,8 @@ The bundled database is reached over the Compose network without TLS. For a data
 The Resend, Twilio and AI keys that organisations save are encrypted with `SETTINGS_ENCRYPTION_KEY`. On a deployment that already has saved keys:
 
 1. Take a database backup.
-2. Set `SETTINGS_ENCRYPTION_KEY`.
-3. Run the migrate step, then restart the app. The migrate step encrypts the keys saved earlier and prints counts only. Without the variable, or with one that cannot read keys already encrypted, it warns and encrypts nothing. `bun run db:seal-settings` does the same on its own.
+2. Set `SETTINGS_ENCRYPTION_KEY`, then stop an app that is running without it (`kiri compose stop app`), or restart it with the key. An app without the key cannot read an encrypted one.
+3. Run the migrate step, then start the app. The migrate step encrypts the keys saved earlier and prints counts only. Without the variable, or with one that cannot read keys already encrypted, it warns and encrypts nothing. `bun run db:seal-settings` does the same on its own.
 
 Backups made before step 3 still hold the keys in readable form. Replace the keys at the providers if such a backup may have left your control. An older release cannot read encrypted keys, so after going back to one, enter them again.
 
