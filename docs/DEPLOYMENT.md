@@ -70,6 +70,10 @@ See [reference/environment-variables.md](reference/environment-variables.md). Be
 
 Keep secrets out of the repository. `.env` is gitignored; supply it through your orchestrator's secret mechanism rather than baking it into an image.
 
+## Database on another host
+
+The bundled database is reached over the Compose network without TLS. For a database on another machine, change the host in `DATABASE_URL` and `MIGRATION_DATABASE_URL` and add `?sslmode=verify-full` to both. With Compose, edit the host in `compose.yaml` and set `PGSSLMODE=verify-full` in `.env`. `verify-full` checks the certificate and host name; for a private certificate authority add `&sslrootcert=/path/to/ca.pem` to the URL. Do not rely on `sslmode=require`: the driver then encrypts without checking who it is talking to.
+
 ## Saved provider keys
 
 The Resend, Twilio and AI keys that organisations save are encrypted with `SETTINGS_ENCRYPTION_KEY`. On a deployment that already has saved keys:

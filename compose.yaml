@@ -14,6 +14,8 @@ services:
       # port 5432, regardless of which host port is published below.
       # A login that row-level security applies to. The migrate service creates it.
       - DATABASE_URL=postgresql://ictrl_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/${POSTGRES_DB:-ictl}
+      # Empty keeps TLS off, as the bundled database needs. See docs/DEPLOYMENT.md.
+      - PGSSLMODE=${PGSSLMODE:-}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       - BETTER_AUTH_URL=${BETTER_AUTH_URL:-http://localhost:3101}
       - BETTER_AUTH_TRUSTED_ORIGINS=${BETTER_AUTH_TRUSTED_ORIGINS:-}
@@ -46,6 +48,7 @@ services:
     environment:
       - DATABASE_URL=postgresql://ictrl_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/${POSTGRES_DB:-ictl}
       - MIGRATION_DATABASE_URL=postgresql://${POSTGRES_USER:?set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-ictl}
+      - PGSSLMODE=${PGSSLMODE:-}
       # Lets the migrate step seal provider keys that were saved before encryption.
       - SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY:-}
     depends_on:
