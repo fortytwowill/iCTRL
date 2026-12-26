@@ -56,7 +56,7 @@ services:
         condition: service_healthy
 
   db:
-    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     # Published on 5433 by default: a Homebrew postgres already owns
     # 127.0.0.1:5432 on this machine, and loopback wins over the engine's
     # wildcard bind, so publishing 5432 here silently routes the app to the
@@ -88,7 +88,7 @@ services:
   # provider. SMTP on 1025, web UI on http://localhost:8025. Host ports bind
   # to 127.0.0.1 so neither port is reachable from other machines.
   mailpit:
-    image: axllent/mailpit:v1.33.0@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     ports:
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
       - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
