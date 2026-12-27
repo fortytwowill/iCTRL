@@ -1,25 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  ENTRY_TYPES as SERVER_ENTRY_TYPES,
-  ledgerEntry,
-  movesProjectAllocation,
-} from "../../server/lib/entry-types";
-import { ENTRY_TYPES, type EntryType } from "@/types/inventory";
+import { ledgerEntry, movesProjectAllocation, type EntryType, ENTRY_TYPES } from "@shared/entry-types";
+import i18n from "@/i18n";
+import { entryTypeLabelKey } from "@/lib/entryTypeLabel";
 import { logTypeLabel } from "@/lib/exportExcel";
 
-/**
- * The server decides which side a ledger row sits on and which rows move a
- * project's allocation; the logs screens and the edit dialog read the client's
- * copy. If the two disagree, a screen offers a project change the server
- * refuses, or hides one it allows.
- */
 describe("ledger entry kinds", () => {
-  it("are the same kinds, sides and project flags on client and server", () => {
-    const pick = (table: Record<string, { side: string; project: boolean }>) =>
-      Object.fromEntries(Object.entries(table).map(([k, v]) => [k, { side: v.side, project: v.project }]));
-    expect(pick(ENTRY_TYPES)).toEqual(pick(SERVER_ENTRY_TYPES));
-  });
-
   it("write each kind on its own side of the ledger", () => {
     expect(ledgerEntry("return")).toEqual({ transactionType: "restock", entryType: "return" });
     expect(ledgerEntry("adjustment_out")).toEqual({
@@ -29,10 +14,20 @@ describe("ledger entry kinds", () => {
   });
 
   it("let only checkouts and returns move a project's allocation", () => {
-    const moving = (Object.keys(SERVER_ENTRY_TYPES) as EntryType[]).filter(movesProjectAllocation);
+    const moving = (Object.keys(ENTRY_TYPES) as EntryType[]).filter(movesProjectAllocation);
     expect(moving.sort()).toEqual(["checkout", "return"]);
     expect(movesProjectAllocation(null)).toBe(false);
     expect(movesProjectAllocation("toString")).toBe(false);
+  });
+});
+
+describe("the name of a ledger row on screen", () => {
+  it("exists for every kind and side", () => {
+    for (const entry_type of [...(Object.keys(ENTRY_TYPES) as EntryType[]), null]) {
+      for (const transaction_type of ["checkout", "restock"] as const) {
+        expect(i18n.exists(entryTypeLabelKey({ entry_type, transaction_type }))).toBe(true);
+      }
+    }
   });
 });
 

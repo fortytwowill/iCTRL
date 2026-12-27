@@ -83,3 +83,30 @@ describe("account mail to one address", () => {
     await vi.waitFor(() => expect(mail).toEqual(Array(6).fill(email)));
   });
 });
+
+describe("requests from one network address", () => {
+  it.each([
+    ["/sign-up/email", 10, { email: "burst@example.com", password: "weak", name: "N" }],
+    ["/request-password-reset", 5, { email: "burst@example.com" }],
+    ["/send-verification-email", 5, { email: "burst@example.com" }],
+  ])("%s takes %i a minute, then answers 429", async (path, allowed, body) => {
+    const send = async (address: string) => {
+      const response = await auth.handler(
+        new Request(`http://localhost:3001/api/auth${path}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "http://localhost:3001",
+            "X-Forwarded-For": address,
+          },
+          body: JSON.stringify(body),
+        }),
+      );
+      return response.status;
+    };
+
+    for (let i = 0; i < allowed; i++) expect(await send("198.51.100.1")).not.toBe(429);
+    expect(await send("198.51.100.1")).toBe(429);
+    expect(await send("198.51.100.2")).not.toBe(429);
+  });
+});

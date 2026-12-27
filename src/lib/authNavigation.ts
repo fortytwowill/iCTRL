@@ -8,15 +8,13 @@ type LocationLike = {
 
 const APP_ORIGIN = "https://inventoryctrl.local";
 
+/** The path when it stays inside this app, else null: a crafted `?next=` must not lead elsewhere. */
 export function getSafeInternalPath(path: string | null | undefined): string | null {
-  if (!path || !path.startsWith("/") || path.startsWith("//")) {
-    return null;
-  }
+  if (!path?.startsWith("/") || !URL.canParse(path, APP_ORIGIN)) return null;
 
   const url = new URL(path, APP_ORIGIN);
-  if (url.origin !== APP_ORIGIN || url.pathname === "/login") {
-    return null;
-  }
+  // `/x/..//host` normalises to `//host`, which a browser reads as another site.
+  if (url.origin !== APP_ORIGIN || url.pathname.startsWith("//") || url.pathname === "/login") return null;
 
   return `${url.pathname}${url.search}${url.hash}`;
 }

@@ -56,22 +56,18 @@ function Mark({ size, selected }: { size: number; selected: boolean }) {
 }
 
 type BrandMarkProps = {
-  /** Rendered edge length in px. The mark is vector, so any size stays sharp. */
   size?: number;
 };
 
-/** The full iCTRL mark. */
 export function BrandMark({ size = 44 }: BrandMarkProps) {
   return <Mark size={size} selected />;
 }
 
 type BrandStateMarkProps = {
-  /** "loading" shows the full mark; "empty" leaves a pair of brackets where the selected cell was. */
   state: "loading" | "empty";
   size?: number;
 };
 
-/** The iCTRL mark for its two static states: a wait, and a list or page with nothing in it. */
 export function BrandStateMark({ state, size = 72 }: BrandStateMarkProps) {
   return <Mark size={size} selected={state === "loading"} />;
 }

@@ -1,10 +1,9 @@
-import type { ErrorEvent as SentryErrorEvent, Scope } from "@sentry/core";
-import { describeError, isUsableSentryDsn, scrubText } from "./error-reporting-rules.js";
+import type { Scope } from "@sentry/core";
+import { describeError, isUsableSentryDsn, scrubEvent } from "../../shared/error-reporting-rules.js";
 import { BlockedAddressError, isLocalUrl, post } from "./public-http.js";
 
 export const SENTRY_SETTINGS_KEY = "sentry";
 
-/** The stored DSN, or "" when the row is missing or does not hold a usable one. */
 export function sentryDsnFrom(raw: Record<string, unknown>): string {
   return typeof raw.dsn === "string" && isUsableSentryDsn(raw.dsn) ? raw.dsn : "";
 }
@@ -15,7 +14,6 @@ const privateHostsAllowed = () => process.env.SENTRY_ALLOW_PRIVATE_HOSTS === "tr
 const PRIVATE_DSN_HOST =
   "The DSN host must be a public address. For a Sentry on this machine or your network, the server operator sets SENTRY_ALLOW_PRIVATE_HOSTS=true";
 
-/** Why this server will not take the DSN, for a usable one; null when it will. */
 export function sentryHostProblem(dsn: string): string | null {
   if (privateHostsAllowed() || !URL.canParse(dsn) || !isLocalUrl(new URL(dsn))) return null;
   return PRIVATE_DSN_HOST;
@@ -50,19 +48,8 @@ export function rememberSentryDsn(organizationId: string, dsn: string): void {
   if (previous && previous !== dsn && ![...dsnByOrganization.values()].includes(previous)) dropClient(previous);
 }
 
-function scrubEvent(event: SentryErrorEvent): SentryErrorEvent {
-  for (const exception of event.exception?.values ?? []) {
-    if (exception.value) exception.value = scrubText(exception.value);
-  }
-  if (event.message) event.message = scrubText(event.message);
-  return event;
-}
-
 /** Loads Sentry only once an organisation has a DSN; a deployment without one never imports it. */
 async function createScope(dsn: string): Promise<Scope> {
-  // Lazy load on purpose: a deployment that never saves a DSN must never import,
-  // instrument or initialise Sentry at all — the module specifier is known, but
-  // loading it is runtime-selected by the stored DSN.
   const core = await import("@sentry/core");
   const { ServerRuntimeClient, nodeStackLineParser } = await import("@sentry/core/server");
   const client = new ServerRuntimeClient({
@@ -135,7 +122,6 @@ export function reportError(error: unknown, where: string, organizationId: strin
     });
 }
 
-/** Logs the error without bound query values, then reports it. */
 export function logError(message: string, error: unknown, organizationId: string | undefined): void {
   console.error(message, describeError(error));
   reportError(error, message, organizationId);

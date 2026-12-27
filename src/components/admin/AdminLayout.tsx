@@ -1,4 +1,3 @@
-import { ReactNode } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import { Users, LogOut } from "lucide-react";
 import { AppShell, Burger, Group, Text, NavLink as MantineNavLink, Box, Button } from "@mantine/core";
@@ -7,17 +6,11 @@ import { useTranslation } from "react-i18next";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BRAND_GRADIENT } from "@/theme";
 
-interface AdminLayoutProps {
-  children?: ReactNode;
-}
-
-export function AdminLayout({ children }: AdminLayoutProps) {
+export function AdminLayout() {
   const { t } = useTranslation();
   const location = useLocation();
   const [opened, { toggle }] = useDisclosure();
 
-  // Statistics and Admins were listed here but src/pages/admin/ is empty, so
-  // both links led to the 404 screen. They return when the pages do.
   const navItems = [{ label: t("nav.accounts"), href: "/admin/accounts", icon: Users }];
 
   return (
@@ -88,7 +81,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         <Group justify="flex-end" mb="md" hiddenFrom="sm">
           <ThemeToggle />
         </Group>
-        {children ?? <Outlet />}
+        <Outlet />
       </AppShell.Main>
     </AppShell>
   );

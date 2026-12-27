@@ -1,16 +1,26 @@
-import { Router, type Response } from "express";
-import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
-import { db } from "../db/index.js";
-import { invitation, member, user } from "../db/schema.js";
-import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
+import type { Response } from "express";
+import { and, eq, inArray, ne, or } from "drizzle-orm";
+import { db, type Tx } from "../db/index.js";
+import { member, user } from "../db/schema.js";
+import type { AuthRequest } from "../lib/auth-middleware.js";
+import { RequestError } from "../lib/errors.js";
+import { cancelInvitationsFrom } from "../lib/invitations.js";
 import { requireOrgAdmin } from "../lib/org-role-guards.js";
+import { storedOrgRole } from "../lib/org-roles.js";
+import { orgRouter } from "../lib/org-router.js";
 import { toRouteParam } from "../lib/request-values.js";
 import { sendRouteError } from "../lib/route-errors.js";
-import { ASSIGNABLE_ORG_ROLES, ORG_ADMIN_ROLES, isOrgAdminRole, isOrgCreatorRole } from "../lib/org-roles.js";
+import {
+  ASSIGNABLE_ORG_ROLES,
+  ORG_ADMIN_ROLES,
+  isAssignableOrgRole,
+  isOrgAdminRole,
+  isOrgCreatorRole,
+} from "../../shared/org-roles.js";
 
-const router = Router();
+const router = orgRouter();
 
-/** Explicit snake_case projection; the client reads these keys verbatim. */
+/** The client reads these names verbatim off the JSON. */
 function selectOrgMembers() {
   return db
     .select({
@@ -25,212 +35,112 @@ function selectOrgMembers() {
     .innerJoin(user, eq(member.userId, user.id));
 }
 
+const memberRow = (organizationId: string, memberId: string) =>
+  and(eq(member.id, memberId), eq(member.organizationId, organizationId));
+
 /**
- * The client holds whichever identifier its list rendered, which may be the
- * membership row id or the user id, so the lookup accepts either. Both arms
- * stay scoped to the caller's organisation, so neither can reach another
- * tenant's membership.
+ * The member an administrator is about to change, or undefined once it has refused. The
+ * creator is out of reach whoever asks: that role cannot be assigned, so taking it away could
+ * not be undone.
  */
-async function findOrgMember(organizationId: string, idOrUserId: string) {
-  const [row] = await db
+async function changeableMember(req: AuthRequest, res: Response, refusal: { self: string; creator: string }) {
+  // The client holds the membership id or the user id, depending on the list it came from.
+  const id = toRouteParam(req.params.userId);
+  const [target] = await db
     .select({ id: member.id, user_id: member.userId, role: member.role })
     .from(member)
-    .where(
-      and(
-        eq(member.organizationId, organizationId),
-        or(eq(member.id, idOrUserId), eq(member.userId, idOrUserId)),
-      ),
-    )
+    .where(and(eq(member.organizationId, req.organizationId!), or(eq(member.id, id), eq(member.userId, id))))
     .limit(1);
 
-  return row;
-}
-
-/** What someone invited lapses with the standing they invited from. */
-async function cancelInvitationsFrom(organizationId: string, userId: string, tx: Pick<typeof db, "delete">) {
-  await tx
-    .delete(invitation)
-    .where(
-      and(
-        eq(invitation.organizationId, organizationId),
-        eq(invitation.inviterId, userId),
-        eq(invitation.status, "pending"),
-      ),
-    );
+  if (!target) {
+    res.status(404).json({ error: "Member not found in this organization" });
+    return undefined;
+  }
+  if (target.user_id === req.userId) throw new RequestError(refusal.self);
+  if (isOrgCreatorRole(target.role)) {
+    res.status(403).json({ error: refusal.creator });
+    return undefined;
+  }
+  return target;
 }
 
 /**
- * Counts the organisation's remaining administrators once the given membership
- * is discounted. An organisation with zero admins cannot be administered at
- * all — no one left can invite, promote or remove — so the last one is pinned.
+ * Refuses to take away the last administrator: nobody would be left to appoint another. The
+ * other administrators' rows stay locked until the write commits, so two of them demoting
+ * each other at the same moment cannot both pass.
  */
-async function countOtherOrgAdmins(
-  organizationId: string,
-  excludeMemberId: string,
-  tx: Pick<typeof db, "select"> = db,
-) {
-  const rows = await tx
+async function requireAnotherAdmin(tx: Tx, organizationId: string, memberId: string): Promise<void> {
+  const others = await tx
     .select({ id: member.id })
     .from(member)
     .where(
       and(
         eq(member.organizationId, organizationId),
-        // normaliseOrgRole, in SQL.
-        inArray(sql`lower(regexp_replace(btrim(${member.role}), '[[:space:]-]+', '_', 'g'))`, ORG_ADMIN_ROLES),
-        ne(member.id, excludeMemberId),
+        inArray(storedOrgRole(member.role), ORG_ADMIN_ROLES),
+        ne(member.id, memberId),
       ),
     )
-    // Locking the other admin rows is what makes the count a decision rather
-    // than a guess. Two admins demoting each other at the same moment each
-    // counted the other, each saw one remaining, and both writes committed —
-    // leaving an organisation with no administrator and no way back.
     .for("update");
-
-  return rows.length;
+  if (others.length === 0) throw new RequestError("This organization must keep at least one administrator");
 }
 
-/**
- * The member directory. Administrators only, like the two routes below that
- * consume the membership ids it hands out.
- *
- * It used to mount `requireAuth` and `requireOrg` alone, so any member could
- * enumerate every colleague's membership id, name, email address and role.
- * `UserManagement` is the only caller and is already behind `isMasterAdmin`,
- * so nothing in the UI loses a capability here.
- */
-router.get("/", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthRequest, res) => {
+router.get("/", requireOrgAdmin, async (req: AuthRequest, res) => {
   try {
     const members = await selectOrgMembers()
       .where(eq(member.organizationId, req.organizationId!))
-      // Bounded by the org's own headcount, capped so no client can pull an
-      // unbounded table.
       .orderBy(member.createdAt)
       .limit(1000);
-
     res.json(members);
   } catch (error) {
     sendRouteError(res, error, "GET /api/users", "Failed to fetch organization members");
   }
 });
 
-router.patch("/:userId/role", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthRequest, res) => {
+router.patch("/:userId/role", requireOrgAdmin, async (req: AuthRequest, res) => {
   try {
-    const { role } = req.body ?? {};
-
-    if (typeof role !== "string" || !ASSIGNABLE_ORG_ROLES.includes(role)) {
-      res.status(400).json({
-        error: `Role must be one of: ${ASSIGNABLE_ORG_ROLES.join(", ")}`,
-      });
-      return;
+    const organizationId = req.organizationId!;
+    const role: unknown = req.body?.role;
+    if (!isAssignableOrgRole(role)) {
+      throw new RequestError(`Role must be one of: ${ASSIGNABLE_ORG_ROLES.join(", ")}`);
     }
 
-    const target = await findOrgMember(req.organizationId!, toRouteParam(req.params.userId));
+    const target = await changeableMember(req, res, {
+      self: "You cannot change your own role",
+      creator: "The organization creator's role cannot be changed",
+    });
+    if (!target) return;
 
-    if (!target) {
-      res.status(404).json({ error: "Member not found in this organization" });
-      return;
-    }
+    await db.transaction(async (tx) => {
+      const staysAdmin = isOrgAdminRole(role);
+      if (isOrgAdminRole(target.role) && !staysAdmin) await requireAnotherAdmin(tx, organizationId, target.id);
 
-    // Covers self-demotion and self-promotion in one rule: an admin changing
-    // their own standing is either locking themselves out or escalating past
-    // the role they were granted.
-    if (target.user_id === req.userId) {
-      res.status(400).json({ error: "You cannot change your own role" });
-      return;
-    }
-
-    // Checked before the last-administrator rule, which cannot catch this:
-    // demoting the creator leaves the demoting admin behind as an
-    // administrator, so the count never reaches zero.
-    // Authority here is ordered, not flat: `ORG_ADMIN_ROLES` says who may
-    // manage members, but the creator sits above the roles an administrator
-    // was granted, so this refuses outright rather than comparing the
-    // caller's own role.
-    if (isOrgCreatorRole(target.role)) {
-      res.status(403).json({ error: "The organization creator's role cannot be changed" });
-      return;
-    }
-
-    const isTargetAdmin = isOrgAdminRole(target.role);
-    const isNewRoleAdmin = isOrgAdminRole(role);
-
-    // The count and the write are one transaction: checking outside it lets
-    // two concurrent demotions both pass a check that is already stale.
-    const demotingAnAdmin = isTargetAdmin && !isNewRoleAdmin;
-    const lastAdmin = await db.transaction(async (tx) => {
-      if (demotingAnAdmin) {
-        const remaining = await countOtherOrgAdmins(req.organizationId!, target.id, tx);
-        if (remaining === 0) return true;
-      }
-
-      await tx
-        .update(member)
-        .set({ role })
-        .where(and(eq(member.id, target.id), eq(member.organizationId, req.organizationId!)));
-      if (!isNewRoleAdmin) await cancelInvitationsFrom(req.organizationId!, target.user_id, tx);
-      return false;
+      await tx.update(member).set({ role }).where(memberRow(organizationId, target.id));
+      if (!staysAdmin) await cancelInvitationsFrom(tx, organizationId, target.user_id);
     });
 
-    if (lastAdmin) {
-      res.status(400).json({ error: "This organization must keep at least one administrator" });
-      return;
-    }
-
-    const [updated] = await selectOrgMembers()
-      .where(and(eq(member.id, target.id), eq(member.organizationId, req.organizationId!)))
-      .limit(1);
-
+    const [updated] = await selectOrgMembers().where(memberRow(organizationId, target.id)).limit(1);
     res.json(updated);
   } catch (error) {
     sendRouteError(res, error, "PATCH /api/users/:userId/role", "Failed to update member role");
   }
 });
 
-router.delete("/:userId", requireAuth, requireOrg, requireOrgAdmin, async (req: AuthRequest, res) => {
+router.delete("/:userId", requireOrgAdmin, async (req: AuthRequest, res) => {
   try {
-    const target = await findOrgMember(req.organizationId!, toRouteParam(req.params.userId));
-
-    if (!target) {
-      res.status(404).json({ error: "Member not found in this organization" });
-      return;
-    }
-
-    if (target.user_id === req.userId) {
-      res.status(400).json({ error: "You cannot remove yourself from the organization" });
-      return;
-    }
-
-    // Removal is the same loss as demotion and is equally irreversible: a
-    // re-invitation can only carry an ASSIGNABLE_ORG_ROLES role.
-    if (isOrgCreatorRole(target.role)) {
-      res.status(403).json({ error: "The organization creator cannot be removed" });
-      return;
-    }
-
-    // Same reasoning as the role change: the last-admin count only means
-    // something if it is taken under a lock in the transaction that writes.
-    const removingAnAdmin = isOrgAdminRole(target.role);
-    const lastAdmin = await db.transaction(async (tx) => {
-      if (removingAnAdmin) {
-        const remaining = await countOtherOrgAdmins(req.organizationId!, target.id, tx);
-        if (remaining === 0) return true;
-      }
-
-      // Only the membership goes. The user record is shared: the same
-      // account may be a member of other organisations, and deleting it
-      // here would cascade their sessions and history away from those too.
-      await tx
-        .delete(member)
-        .where(and(eq(member.id, target.id), eq(member.organizationId, req.organizationId!)));
-      await cancelInvitationsFrom(req.organizationId!, target.user_id, tx);
-      return false;
+    const organizationId = req.organizationId!;
+    const target = await changeableMember(req, res, {
+      self: "You cannot remove yourself from the organization",
+      creator: "The organization creator cannot be removed",
     });
+    if (!target) return;
 
-    if (lastAdmin) {
-      res.status(400).json({ error: "This organization must keep at least one administrator" });
-      return;
-    }
+    await db.transaction(async (tx) => {
+      if (isOrgAdminRole(target.role)) await requireAnotherAdmin(tx, organizationId, target.id);
 
+      // Only the membership: the account may belong to other organisations.
+      await tx.delete(member).where(memberRow(organizationId, target.id));
+      await cancelInvitationsFrom(tx, organizationId, target.user_id);
+    });
     res.json({ success: true });
   } catch (error) {
     sendRouteError(res, error, "DELETE /api/users/:userId", "Failed to remove member");

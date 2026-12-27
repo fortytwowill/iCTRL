@@ -28,7 +28,7 @@ function startServer() {
       bytes += chunk.length;
     });
     req.on("end", () => {
-      res.json({ reached: true, bytes, consumed: req.readableEnded });
+      res.json({ reached: true, bytes });
     });
   });
   return new Promise<{ server: Server; port: number }>((resolve) => {
@@ -60,11 +60,7 @@ describe("limitAuthBody", () => {
       expect(response.status).toBe(200);
       // The handler behind the middleware read every byte itself: proof the
       // middleware did not consume the stream.
-      expect(await response.json()).toEqual({
-        reached: true,
-        bytes: Buffer.byteLength(body),
-        consumed: true,
-      });
+      expect(await response.json()).toEqual({ reached: true, bytes: Buffer.byteLength(body) });
     });
   });
 

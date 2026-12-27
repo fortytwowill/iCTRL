@@ -1,13 +1,8 @@
 /*
- * Animations and hover affordances recovered from the deleted src/index.css
- * (see commit 98ac31e^). They were referenced by bare class names that stopped
- * resolving when Tailwind and index.css were removed, so every one of these
- * was silently inert.
- *
- * The original file killed motion with a blanket
- * `* { animation-duration: 0.001ms !important }` under prefers-reduced-motion.
- * That also destroys feedback the user needs, so each rule below opts out
- * individually: decorative and infinite motion stops, state changes stay.
+ * A blanket `* { animation-duration: 0.001ms !important }` under
+ * prefers-reduced-motion also destroys feedback the user needs, so each rule
+ * below opts out individually: decorative and infinite motion stops, state
+ * changes stay.
  */
 
 .pageEnter {
@@ -38,8 +33,6 @@
   }
 }
 
-/* Row and card hover feedback. Inline styles cannot express :hover, which is
-   why the Tailwind `hover:` variants had no replacement during conversion. */
 .hoverCard {
   transition:
     border-color 150ms ease,

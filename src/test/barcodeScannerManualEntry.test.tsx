@@ -2,17 +2,6 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "./render";
 import { BarcodeScanner } from "@/components/scanner/BarcodeScanner";
 
-/**
- * A device whose camera is denied, missing or already in use used to leave the
- * operator with nothing to type into: the manual-entry form rendered only when
- * `useCamera` was false, and the camera-error panel's "Use Manual Entry" button
- * was the only thing that set it. On a kiosk or a shared tablet where the
- * permission prompt had been dismissed once, the scanner page was a dead panel.
- *
- * The form now renders alongside the error panel, which keeps saying why the
- * camera is not running.
- */
-
 const START_FAILURE = new Error("NotAllowedError: Permission denied");
 
 vi.mock("html5-qrcode", () => ({
@@ -38,7 +27,6 @@ vi.mock("html5-qrcode", () => ({
   },
 }));
 
-// Mutable so one test can hand the component a catalogue to suggest from.
 const items: { item_code: string; vendor_code: string | null; description: string }[] = [];
 
 vi.mock("@/hooks/useInventory", () => ({
@@ -55,7 +43,7 @@ describe("BarcodeScanner with no usable camera", () => {
 
   it("offers manual entry as soon as the camera fails", async () => {
     const onScan = vi.fn();
-    render(<BarcodeScanner onScan={onScan} isActive />);
+    render(<BarcodeScanner onScan={onScan} isBusy={false} />);
 
     await waitFor(() => {
       expect(screen.getByText("Camera access denied or unavailable")).toBeInTheDocument();
@@ -70,7 +58,7 @@ describe("BarcodeScanner with no usable camera", () => {
   });
 
   it("still lets the error panel switch the mode over explicitly", async () => {
-    render(<BarcodeScanner onScan={vi.fn()} isActive />);
+    render(<BarcodeScanner onScan={vi.fn()} isBusy={false} />);
 
     const button = await screen.findByRole("button", { name: "Use Manual Entry" });
     fireEvent.click(button);
@@ -91,7 +79,7 @@ describe("BarcodeScanner with no usable camera", () => {
   it("renders the suggestions outside the component's container, where no card can clip them", async () => {
     items.push({ item_code: "FST-0041", vendor_code: "ACME-9", description: "Hex bolt M10x60" });
     try {
-      const { container } = render(<BarcodeScanner onScan={vi.fn()} isActive />);
+      const { container } = render(<BarcodeScanner onScan={vi.fn()} isBusy={false} />);
 
       const input = await screen.findByPlaceholderText("Scan or enter code...");
       fireEvent.focus(input);
@@ -102,6 +90,24 @@ describe("BarcodeScanner with no usable camera", () => {
       // query, which walks the accessibility tree, would never see it.
       const option = await screen.findByRole("option", { name: /FST-0041/, hidden: true });
       expect(container).not.toContainElement(option);
+    } finally {
+      items.length = 0;
+    }
+  });
+
+  it("keeps a suggestion picked during another request in the field, instead of scanning it", async () => {
+    items.push({ item_code: "FST-0041", vendor_code: null, description: "Hex bolt M10x60" });
+    try {
+      const onScan = vi.fn();
+      render(<BarcodeScanner onScan={onScan} isBusy />);
+
+      const input = await screen.findByPlaceholderText("Scan or enter code...");
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: "FST" } });
+      fireEvent.click(await screen.findByRole("option", { name: /FST-0041/, hidden: true }));
+
+      expect(onScan).not.toHaveBeenCalled();
+      expect(input).toHaveValue("FST");
     } finally {
       items.length = 0;
     }

@@ -63,11 +63,10 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-vi.mock("../lib/org-write-guard.js", () => ({
-  requireOrgWrite: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "admin";
+    next();
+  },
 }));
 
 vi.mock("../lib/stock-alerts.js", () => ({ dispatchStockAlerts: vi.fn() }));

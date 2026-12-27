@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { fireEvent, render, screen, waitFor } from "./render";
+import { cleanup, fireEvent, render, screen, waitFor } from "./render";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import CreateOrganization from "@/pages/CreateOrganization";
@@ -253,7 +253,13 @@ describe("creating the first organisation after sign-in", () => {
   });
 
   it("keeps a pending invitation ahead of organisation creation", async () => {
-    window.sessionStorage.setItem("ictrl.pendingInvitationToken", "invite-1");
+    window.history.replaceState(null, "", "/accept-invitation?invitation=invite-1");
+    renderAt("/accept-invitation");
+    await screen.findByText("ACCEPT SENTINEL");
+    cleanup();
+
+    // Back from sign-in on a full page load, which drops the query string.
+    window.history.replaceState(null, "", "/");
     renderAt("/");
 
     expect(await screen.findByText("ACCEPT SENTINEL")).toBeInTheDocument();

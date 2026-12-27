@@ -149,9 +149,9 @@ describe("sendEmail", () => {
   it("opens a sealed Resend key to send, and fails instead of falling back when it cannot", async () => {
     process.env.SMTP_URL = "smtp://localhost:1025";
     vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
-    const { sealSecret, secretScope } = await import("./secret-box.js");
+    const { sealSettingSecret } = await import("./setting-secrets.js");
     storedConfig.mockReturnValue(
-      JSON.stringify({ resendApiKey: sealSecret("re_sealed", secretScope("org-1", "email")) }),
+      JSON.stringify({ resendApiKey: sealSettingSecret("org-1", "email", "re_sealed") }),
     );
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response("{}"));
     vi.stubGlobal("fetch", fetchMock);
@@ -217,7 +217,7 @@ describe("sendEmail", () => {
  * Account email — password reset and magic link — must never travel on a
  * tenant-supplied transport.
  *
- * It used to. `sendEmailToAddress` resolved an organisation from the
+ * It used to: an organisation was resolved from the
  * *recipient's* membership rows with an unordered `LIMIT 1`, then let that
  * organisation's stored Resend key carry the message. Any organisation
  * administrator could store their own Resend key — and any account can create

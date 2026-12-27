@@ -27,57 +27,11 @@ const API_ORIGIN = "http://localhost:3101";
 const APP_ORIGIN = "http://localhost:8080";
 const VERIFY_URL = `${API_ORIGIN}/api/auth/magic-link/verify?token=abc123&callbackURL=%2F`;
 
-let resolveAppOrigin: (typeof import("./index.js"))["resolveAppOrigin"];
 let withAbsoluteCallbacks: (typeof import("./index.js"))["withAbsoluteCallbacks"];
 
 beforeAll(async () => {
   const mod = await import("./index.js");
-  resolveAppOrigin = mod.resolveAppOrigin;
   withAbsoluteCallbacks = mod.withAbsoluteCallbacks;
-});
-
-describe("resolveAppOrigin", () => {
-  it("prefers APP_URL, the same variable invitation links use", () => {
-    expect(
-      resolveAppOrigin({
-        appUrl: "https://app.example",
-        serverUrl: API_ORIGIN,
-        isProduction: true,
-      }),
-    ).toBe("https://app.example");
-  });
-
-  it("strips trailing slashes and surrounding whitespace from APP_URL", () => {
-    expect(
-      resolveAppOrigin({
-        appUrl: "  https://app.example//  ",
-        serverUrl: API_ORIGIN,
-        isProduction: true,
-      }),
-    ).toBe("https://app.example");
-  });
-
-  it("falls back to the Vite dev server outside production", () => {
-    // This project's own dev setup: web on :8080, API on :3101.
-    expect(
-      resolveAppOrigin({
-        appUrl: undefined,
-        serverUrl: API_ORIGIN,
-        isProduction: false,
-      }),
-    ).toBe(APP_ORIGIN);
-  });
-
-  it("falls back to the server's own origin in production", () => {
-    // Express serves the built SPA from the API's origin there.
-    expect(
-      resolveAppOrigin({
-        appUrl: "   ",
-        serverUrl: "https://ictrl.example",
-        isProduction: true,
-      }),
-    ).toBe("https://ictrl.example");
-  });
 });
 
 describe("withAbsoluteCallbacks", () => {

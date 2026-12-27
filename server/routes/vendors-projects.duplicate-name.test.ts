@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import type { Server } from "node:http";
 
-/** The database error the mocked writes throw, matching the active constraint. */
 let activeConstraint = "";
 
 function uniqueViolation() {
@@ -19,7 +18,7 @@ const write = async () => {
   if (activeConstraint) throw uniqueViolation();
   return [{ id: "written" }];
 };
-const chain = { from: () => chain, where: () => chain, limit: async () => sameName };
+const chain = { from: () => chain, where: () => chain, limit: () => Object.assign(Promise.resolve(sameName), { for: async () => sameName }) };
 const dbMock = {
   select: () => chain,
   insert: () => ({ values: () => ({ returning: write }) }),
@@ -56,11 +55,10 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-vi.mock("../lib/org-write-guard.js", () => ({
-  requireOrgWrite: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "admin";
+    next();
+  },
 }));
 
 async function startServer() {

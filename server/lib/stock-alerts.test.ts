@@ -5,7 +5,7 @@ import type * as SmsModule from "./sms.js";
 const settings: Record<string, Record<string, unknown>> = {};
 const sendEmail = vi.fn<(message: { to: string; subject: string; text: string }) => Promise<void>>();
 const sendSms = vi.fn<(config: unknown, to: string, body: string) => Promise<void>>();
-let emailConfig: Record<string, unknown> | null = null;
+let emailConfig: Record<string, unknown> = {};
 const savedLanguages = new Map<string, "en" | "fr" | "es">();
 let adminLanguage: "en" | "fr" | "es" = "en";
 
@@ -41,7 +41,7 @@ vi.mock("./sms.js", async (importActual) => ({
   sendSms: (config: unknown, to: string, body: string) => sendSms(config, to, body),
 }));
 
-import { sealSecret, secretScope } from "./secret-box.js";
+import { sealSettingSecret } from "./setting-secrets.js";
 import { deliverStockAlerts } from "./stock-alerts.js";
 
 const SMS = {
@@ -145,7 +145,7 @@ describe("deliverStockAlerts", () => {
 
   it("opens a sealed Twilio token to send, and still sends email when it cannot", async () => {
     vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
-    settings.sms = { ...SMS, authToken: sealSecret("tw-sealed", secretScope("org-1", "sms")) };
+    settings.sms = { ...SMS, authToken: sealSettingSecret("org-1", "sms", "tw-sealed") };
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       await deliverStockAlerts("org-1", CHECKOUT);

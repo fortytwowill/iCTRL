@@ -1,67 +1,23 @@
+import { MIN_PASSWORD_LENGTH, passwordProblem } from "@shared/password";
 import i18n from "@/i18n";
-/**
- * The browser half of the password policy.
- *
- * It mirrors `server/lib/password-policy.ts`, which is the enforcing copy. The
- * two must agree: a form that validates more loosely than the API offers the
- * user a password the API then refuses, which is exactly what happened when
- * the reset form (six characters) met the server guard (ten, with mixed case
- * and a digit) and every reset failed with a generic error.
- *
- * There were three different client rules before this module: the sign-in and
- * sign-up forms at six characters, the reset form at six, and
- * ProfileSettings' own private copy at the real policy. Now sign-up, reset and
- * profile changes share the full rule; sign-in stays length-only.
- */
 
-/** Must equal MIN_PASSWORD_LENGTH in server/lib/password-policy.ts. */
-export const MIN_PASSWORD_LENGTH = 10;
-
-/**
- * The rule `value` breaks, or null when it satisfies all of them.
- *
- * Applies where the server applies the whole policy: signing up, changing a
- * password and resetting one.
- */
 export function passwordPolicyBreach(value: string): string | null {
-  if (value === "") {
-    return i18n.t("auth.newPasswordRequired");
+  switch (passwordProblem(value)) {
+    case "required":
+      return i18n.t("auth.newPasswordRequired");
+    case "too_short":
+      return i18n.t("auth.passwordTooShort", { count: MIN_PASSWORD_LENGTH });
+    case "too_simple":
+      return i18n.t("auth.passwordComplexity");
+    default:
+      return null;
   }
-  if (value.length < MIN_PASSWORD_LENGTH) {
-    return i18n.t("auth.passwordTooShort", { count: MIN_PASSWORD_LENGTH });
-  }
-  if (!/[a-z]/.test(value) || !/[A-Z]/.test(value) || !/\d/.test(value)) {
-    return i18n.t("auth.passwordComplexity");
-  }
-  return null;
 }
-
-/** Whether `value` satisfies the whole policy. */
-export function meetsPasswordPolicy(value: string): boolean {
-  return passwordPolicyBreach(value) === null;
-}
-
-/**
- * The same policy as separate checks, in display order, so a form can tick
- * them off while the user types. The labels avoid the wording of the error
- * messages above: both can be on screen at once.
- */
-export const PASSWORD_RULES = [
-  {
-    id: "length",
-    label: `${MIN_PASSWORD_LENGTH} or more characters`,
-    met: (value: string) => value.length >= MIN_PASSWORD_LENGTH,
-  },
-  { id: "lowercase", label: "A lowercase letter", met: (value: string) => /[a-z]/.test(value) },
-  { id: "uppercase", label: "An uppercase letter", met: (value: string) => /[A-Z]/.test(value) },
-  { id: "number", label: "A number", met: (value: string) => /\d/.test(value) },
-] as const;
 
 /**
  * Sign-in only rejects input too short to be a stored password. It must not
- * apply the registration policy: an account created under an older, looser
- * rule would then be unable to sign in. The server decides whether the
- * credentials are right.
+ * apply the policy for new passwords: an account created under an older, looser
+ * rule would then be unable to sign in.
  */
 const SIGN_IN_MIN_LENGTH = 6;
 

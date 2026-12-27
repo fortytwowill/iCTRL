@@ -34,7 +34,11 @@ function sweep(now: number): void {
   }
 }
 
-export type Slot = { release: () => void } | { refusal: string; retryAfter: number };
+export interface Refusal {
+  refusal: string;
+  retryAfter: number;
+}
+export type Slot = { release: () => void } | Refusal;
 
 const wait = (seconds: number) =>
   seconds < 120 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`;

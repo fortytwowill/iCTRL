@@ -1,33 +1,14 @@
+import { REPOSITORY_URL } from "@/components/common/repository";
 import React from "react";
-import { Anchor, Divider, List, Stack, Text, Title } from "@mantine/core";
+import { Anchor, List, Stack, Text, Title } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-
-interface SectionProps {
-  title?: string;
-  level?: 1 | 2 | 3;
-  children?: React.ReactNode;
-}
 
 const CELL_BORDER = "1px solid var(--mantine-color-default-border)";
 
-function Section({ title, level = 2, children }: SectionProps) {
-  if (!title) return <>{children}</>;
-
-  if (level === 1)
-    return (
-      <Title order={1} fz={24} fw={600} mt="xl" mb="md">
-        {title}
-      </Title>
-    );
-  if (level === 2)
-    return (
-      <Title order={2} fz={20} fw={600} mt={24} mb="sm">
-        {title}
-      </Title>
-    );
+function Heading({ children }: { children: React.ReactNode }) {
   return (
-    <Title order={3} fz="lg" fw={600} mt="md" mb="xs">
-      {title}
+    <Title order={2} fz={20} fw={600} mt={24} mb="sm">
+      {children}
     </Title>
   );
 }
@@ -65,16 +46,6 @@ function Link({ href, children }: { href: string; children: React.ReactNode }) {
 function UL({ items }: { items: React.ReactNode[] }) {
   return (
     <List spacing="xs" c="dimmed" withPadding>
-      {items.map((item, i) => (
-        <List.Item key={i}>{item}</List.Item>
-      ))}
-    </List>
-  );
-}
-
-function OL({ items }: { items: React.ReactNode[] }) {
-  return (
-    <List type="ordered" spacing="xs" c="dimmed" withPadding>
       {items.map((item, i) => (
         <List.Item key={i}>{item}</List.Item>
       ))}
@@ -134,10 +105,6 @@ function Table({ headers, rows }: { headers: string[]; rows: string[][] }) {
   );
 }
 
-function HR() {
-  return <Divider />;
-}
-
 export function PrivacyContent() {
   const { t } = useTranslation();
   return (
@@ -154,10 +121,10 @@ export function PrivacyContent() {
         {t("legal.privacyIntroAfter")}
       </P>
 
-      <Section title={t("legal.privacy1Title")} level={2} />
+      <Heading>{t("legal.privacy1Title")}</Heading>
       <P>{t("legal.privacy1Body")}</P>
 
-      <Section title={t("legal.privacy2Title")} level={2} />
+      <Heading>{t("legal.privacy2Title")}</Heading>
       <P>{t("legal.privacy2Body")}</P>
       <UL
         items={[
@@ -180,12 +147,12 @@ export function PrivacyContent() {
       />
       <P>{t("legal.privacy2Controller")}</P>
 
-      <Section title={t("legal.privacy3Title")} level={2} />
+      <Heading>{t("legal.privacy3Title")}</Heading>
       <P>
         {t("legal.privacy3Before")} <Bold>{t("legal.privacy3Bold")}</Bold> {t("legal.privacy3After")}
       </P>
 
-      <Section title={t("legal.privacy4Title")} level={2} />
+      <Heading>{t("legal.privacy4Title")}</Heading>
       <P>{t("legal.privacy4Body")}</P>
       <Table
         headers={[
@@ -223,12 +190,12 @@ export function PrivacyContent() {
       />
       <P>{t("legal.privacy4After")}</P>
 
-      <Section title={t("legal.privacy5Title")} level={2} />
+      <Heading>{t("legal.privacy5Title")}</Heading>
       <P>
         <Bold>{t("legal.privacy5Bold")}</Bold> {t("legal.privacy5Rest")}
       </P>
 
-      <Section title={t("legal.privacy6Title")} level={2} />
+      <Heading>{t("legal.privacy6Title")}</Heading>
       <P>{t("legal.privacy6Intro")}</P>
       <UL
         items={[
@@ -245,21 +212,21 @@ export function PrivacyContent() {
         ]}
       />
 
-      <Section title={t("legal.privacy7Title")} level={2} />
+      <Heading>{t("legal.privacy7Title")}</Heading>
       <P>
         {t("legal.privacy7Before")} <code>DATA_DIR</code> {t("legal.privacy7After")}
       </P>
 
-      <Section title={t("legal.privacy8Title")} level={2} />
+      <Heading>{t("legal.privacy8Title")}</Heading>
       <P>{t("legal.privacy8Body")}</P>
 
-      <Section title={t("legal.privacy9Title")} level={2} />
+      <Heading>{t("legal.privacy9Title")}</Heading>
       <P>{t("legal.privacy9Body")}</P>
 
-      <Section title={t("legal.privacy10Title")} level={2} />
+      <Heading>{t("legal.privacy10Title")}</Heading>
       <P>
         {t("legal.privacy10BeforeLink")}{" "}
-        <Link href="https://github.com/fortytwowill/iCTRL">{t("legal.privacy10LinkText")}</Link>
+        <Link href={REPOSITORY_URL}>{t("legal.privacy10LinkText")}</Link>
         {t("legal.privacy10AfterLink")}
       </P>
       <P>

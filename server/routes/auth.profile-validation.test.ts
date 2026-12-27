@@ -14,15 +14,9 @@ import type { Server } from "node:http";
  *    strings: a saved format arrived as
  *    `{"sheet":{"width":"10","height":11},"grid":{"columns":"14","rows":"15"}}`,
  *    and `{"sheet":{"width":"-5"},"grid":{"columns":"0"}}` was persisted as
- *    readily, although `LabelFormatConfig` declares numbers and a sheet of zero
- *    cannot be printed.
- *
- * The geometry rules asserted here are the ones the reader already applies —
- * `labelFormatSchema` in src/contexts/AuthContext.tsx — so the write path and
- * the read path agree.
+ *    readily, although a sheet of zero cannot be printed.
  */
 
-/** Every `set()` the handler reached the database with. */
 const writes: Record<string, unknown>[] = [];
 
 vi.mock("../db/index.js", () => ({
@@ -121,6 +115,14 @@ describe("PATCH /api/auth/profile", () => {
     expect(writes).toHaveLength(0);
   });
 
+  // Postgres cannot store it: without the check this is a 500.
+  it("refuses a NUL character", async () => {
+    const response = await patch({ name: "Ada\u0000" });
+
+    expect(response.status).toBe(400);
+    expect(writes).toHaveLength(0);
+  });
+
   it("stores a display name trimmed", async () => {
     const response = await patch({ name: "  Ada Lovelace  " });
 
@@ -141,8 +143,6 @@ describe("PATCH /api/auth/profile", () => {
     const stored = JSON.parse(String(writes[0].labelFormat));
     expect(stored.sheet).toEqual({ width: 10, height: 11 });
     expect(stored.grid).toEqual({ columns: 14, rows: 15 });
-    expect(typeof stored.sheet.width).toBe("number");
-    expect(typeof stored.grid.columns).toBe("number");
   });
 
   it.each([

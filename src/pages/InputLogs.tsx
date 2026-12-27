@@ -1,59 +1,35 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUpRight, Tag } from "lucide-react";
 import { Badge, Select } from "@mantine/core";
 import { useTransactionLogs, useTransactionLogDateBounds } from "@/hooks/useInventory";
 import { LogCard } from "@/components/transactions/LogCard";
 import { LogListPage } from "@/components/transactions/LogListPage";
-import i18n from "@/i18n";
+import { entryTypeLabelKey } from "@/lib/entryTypeLabel";
 import { type LogPeriod } from "@/lib/logPeriod";
-import { ENTRY_TYPES, EntryType, entryTypeInfo } from "@/types/inventory";
+import { ENTRY_TYPES, type EntryType } from "@shared/entry-types";
 
-// This screen lists the restock side of the ledger, so it filters by the kinds
-// on that side: additions, restocks, returns and upward corrections.
-function useEntryTypeOptions() {
-  const { t } = useTranslation();
-  return [
-    { value: "all", label: t("logs.allTypes") },
-    ...(Object.keys(ENTRY_TYPES) as EntryType[])
-      .filter((kind) => ENTRY_TYPES[kind].side === "restock")
-      .map((kind) => ({ value: kind, label: t(`logs.entryTypes.${kind}`) })),
-  ];
-}
+const INPUT_KINDS = (Object.keys(ENTRY_TYPES) as EntryType[]).filter(
+  (kind) => ENTRY_TYPES[kind].side === "restock",
+);
 
-/** A row from before entry_type existed has none, and reads as a plain input. */
-function formatEntryType(entryType: EntryType | null): string {
-  return entryType ? i18n.t(`logs.entryTypes.${entryType}`) : i18n.t("logs.inputFallback");
-}
-
-function entryTypeBadgeColor(entryType: EntryType | null): string {
-  switch (entryType) {
-    case "added_item":
-      return "blue";
-    case "restock":
-      return "teal";
-    case "return":
-      return "orange";
-    case "adjustment_in":
-      return "grape";
-    default:
-      return "gray";
-  }
-}
+const KIND_COLORS: Partial<Record<EntryType, string>> = {
+  added_item: "blue",
+  restock: "teal",
+  return: "orange",
+  adjustment_in: "grape",
+};
 
 export default function InputLogs() {
   const { t } = useTranslation();
-  const ENTRY_TYPE_OPTIONS = useEntryTypeOptions();
   const [period, setPeriod] = useState<LogPeriod | undefined>(undefined);
-  const [entryType, setEntryType] = useState<string>("all");
+  const [entryType, setEntryType] = useState<EntryType | "all">("all");
 
-  const nonDateFilters = useMemo(
-    () => ({
-      type: "restock" as const,
-      entryType: entryType !== "all" ? entryType : undefined,
-    }),
-    [entryType],
-  );
+  // "All" selects by side, so it also lists the rows from before entry_type existed.
+  const nonDateFilters = {
+    type: "restock" as const,
+    entryTypes: entryType === "all" ? undefined : [entryType],
+  };
 
   const logsQuery = useTransactionLogs({ ...nonDateFilters, period });
   const boundsQuery = useTransactionLogDateBounds(nonDateFilters);
@@ -67,10 +43,12 @@ export default function InputLogs() {
       filters={
         <Select
           value={entryType}
-          onChange={(v) => setEntryType(v || "all")}
-          data={ENTRY_TYPE_OPTIONS}
-          placeholder={t("logs.allTypes")}
-          allowDeselect={false}
+          onChange={(value) => setEntryType(value as EntryType | "all")}
+          data={[
+            { value: "all", label: t("logs.allTypes") },
+            ...INPUT_KINDS.map((kind) => ({ value: kind, label: t(`logs.entryTypes.${kind}`) })),
+          ]}
+          aria-label={t("logs.entryType")}
         />
       }
       hasFilters={Boolean(period) || entryType !== "all"}
@@ -94,15 +72,15 @@ export default function InputLogs() {
                 +{log.quantity}
               </Badge>
               <Badge
-                color={entryTypeBadgeColor(log.entry_type)}
+                color={(log.entry_type && KIND_COLORS[log.entry_type]) || "gray"}
                 variant="outline"
                 leftSection={<Tag size={12} />}
               >
-                {formatEntryType(log.entry_type)}
+                {t(entryTypeLabelKey(log))}
               </Badge>
             </>
           }
-          userFallback="System"
+          userFallback={t("logs.systemUser")}
           onEdit={onEdit}
         />
       )}

@@ -40,7 +40,6 @@ const tile = `<svg ${XMLNS} viewBox="0 0 512 512" role="img" aria-label="iCTRL">
 // font and would draw live text in a fallback face.
 const WORDMARK = readFileSync(new URL("./ictrl-wordmark-path.txt", import.meta.url), "utf8").trim();
 
-// Tile plus wordmark on the 1392 x 512 lockup grid.
 const lockupArt = (blue) =>
   `${art}<defs>` +
   `<linearGradient id="word" gradientUnits="userSpaceOnUse" x1="572" y1="236" x2="1384" y2="276">` +

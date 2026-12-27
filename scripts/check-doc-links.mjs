@@ -83,7 +83,6 @@ async function reachable(url) {
   return status;
 }
 
-/** Returns why a link is dead, or null when it is fine. */
 async function deadReason(link, directory, anchors) {
   if (link === "#" || ignored.some((pattern) => pattern.test(link))) return null;
   if (link.startsWith("#")) return anchors.has(decode(link.slice(1))) ? null : "no such heading";

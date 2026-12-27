@@ -205,16 +205,8 @@ export const invitationRelations = relations(invitation, ({ one }) => ({
     references: [user.id],
   }),
 }));
+
 // --- iCTRL Domain Tables ---
-//
-// These model what the client actually sends and reads (src/types/inventory.ts).
-// They replace a generic placeholder set (items.sku/name/quantity, a
-// `transactions` table) that no part of this application ever referenced:
-// the app keys stock by `item_code`, counts it in `amount`, classifies it by
-// `abc_curve`, and writes an append-only `transaction_logs` ledger.
-//
-// Column names stay snake_case because the client reads these fields verbatim
-// off the JSON (item.item_code, log.entry_type), with no mapping layer.
 
 export const vendors = pgTable(
   "vendors",
@@ -334,7 +326,7 @@ export const items = pgTable(
     initialQuantity: integer("initial_quantity").default(0).notNull(),
     restockLevel: integer("restock_level").default(0).notNull(),
     // 'A' | 'B' | 'C'. Drives the low-stock threshold together with the org's
-    // ABC settings; see isLowStock in src/types/inventory.ts.
+    // ABC settings; see stockStatus in shared/stock.ts.
     abcCurve: text("abc_curve").default("C").notNull(),
     optimalInventory: integer("optimal_inventory").default(0).notNull(),
     unitValue: integer("unit_value").default(0).notNull(),
@@ -363,7 +355,7 @@ export const items = pgTable(
     // the single-column one that clears the reference when the parent goes.
     vendorIdx: index("items_vendor_id_idx").on(table.vendorId),
     locationIdx: index("items_location_id_idx").on(table.locationId),
-    // GET /api/inventory/categories walks the distinct category values per org.
+    // Renaming or deleting a category finds its items by this pair.
     orgCategoryIdx: index("items_org_category_idx").on(table.organizationId, table.category),
     // Backstop for the application checks in server/routes/inventory.ts: no
     // route writes a negative amount, and a bug that tried would now fail its
@@ -398,7 +390,7 @@ export const transactionLogs = pgTable(
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     quantity: integer("quantity").notNull(),
     // The row's kind and its side ('checkout' | 'restock') are declared together
-    // in server/lib/entry-types.ts, which also says which kinds move a project's
+    // in shared/entry-types.ts, which also says which kinds move a project's
     // allocation. Routes write both columns through ledgerEntry(); never set them
     // by hand. entry_type is null only on rows that predate it.
     transactionType: text("transaction_type").notNull(),
@@ -508,30 +500,3 @@ export const bugReports = pgTable(
     userIdx: index("bug_reports_user_id_idx").on(table.userId),
   }),
 );
-
-// --- Domain relations ---
-
-export const itemsRelations = relations(items, ({ one }) => ({
-  organization: one(organization, { fields: [items.organizationId], references: [organization.id] }),
-  vendor: one(vendors, { fields: [items.vendorId], references: [vendors.id] }),
-  location: one(locations, { fields: [items.locationId], references: [locations.id] }),
-}));
-
-export const transactionLogsRelations = relations(transactionLogs, ({ one }) => ({
-  organization: one(organization, {
-    fields: [transactionLogs.organizationId],
-    references: [organization.id],
-  }),
-  project: one(projects, { fields: [transactionLogs.projectId], references: [projects.projectId] }),
-  user: one(user, { fields: [transactionLogs.userId], references: [user.id] }),
-}));
-
-export const projectsRelations = relations(projects, ({ one, many }) => ({
-  organization: one(organization, { fields: [projects.organizationId], references: [organization.id] }),
-  logs: many(transactionLogs),
-}));
-
-export const vendorsRelations = relations(vendors, ({ one, many }) => ({
-  organization: one(organization, { fields: [vendors.organizationId], references: [organization.id] }),
-  items: many(items),
-}));

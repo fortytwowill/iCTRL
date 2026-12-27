@@ -9,11 +9,6 @@ import type { Server } from "node:http";
  * bearer token. Anyone signed in could once POST a pending id and be joined to
  * that organisation at the invited role, so the route must compare the
  * invitation's address to the caller's own.
- *
- * The db is faked at the drizzle query-builder level. The route previously
- * used libsql's `db.execute({ sql, args })`, which this test used to mock; it
- * now builds queries through drizzle, so the fake mirrors the chains the
- * handler actually calls and records whether a write was attempted.
  */
 
 const selectInvitation = vi.fn();
@@ -240,7 +235,6 @@ describe("POST /api/auth/invitations/accept", () => {
   });
 });
 
-/** What an invited person is shown before they decide. It writes nothing. */
 describe("GET /api/auth/invitations/:id", () => {
   const MINE = { ...PENDING_INVITE, email: "attacker@example.com" };
   const INVITER = { organizationName: "Acme", inviterName: "Ada", inviterEmail: "ada@acme.test", inviterRole: "admin" };

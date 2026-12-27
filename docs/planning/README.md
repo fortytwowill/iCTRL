@@ -36,15 +36,9 @@ Only what is still unresolved. The planning documents describe what the code doe
 | The organization form says the slug is used in the organization's address | No route uses it | `src/i18n/locales/areas/public.ts`, `src/App.tsx` |
 | The API lets `admin` manage members | The screen allows only `master_admin` | `server/routes/users.ts`, `src/components/UserManagement.tsx` |
 | The API lets `user` correct a log's project and time | The screen shows Edit only to administrators | `server/routes/inventory.ts`, `src/components/transactions/LogListPage.tsx` |
-| The "Low Stock" total leaves out items at zero | The "Low" filter includes them | `src/pages/Dashboard.tsx` |
-| The dashboard compares stock with the exact low level | The Excel export rounds the level up first | `src/types/inventory.ts`, `src/lib/exportExcel.ts` |
-| The scanner has code for a custom project name in QR labels | Nothing calls it, and no project label is printed | `src/lib/qrParser.ts` |
-| The environment page says it lists every variable | It leaves out `OTEL_SERVICE_NAME`, `VITE_API_URL`, `VITE_PUBLIC_APP_URL` and `VISUAL_AUDIT` | `docs/reference/environment-variables.md`, `server/lib/tracing.ts`, `src/lib/api.ts`, `src/lib/authUrls.ts`, `server/src/auth/index.ts` |
 | The security policy accepts a risk in `elliptic` through a polyfill plugin | The plugin was removed | `SECURITY.md`, `vite.config.ts` |
 | The security policy gives the `minimatch` pin as `^11.0.1` | It is `11.0.12` | `SECURITY.md`, `package.json` |
-| The pre-deploy script checks `/health` | The route is `/api/health` | `scripts/ci/run.sh`, `server/index.ts` |
 | The pull request template asks about Edge Function secrets | There are no edge functions | `.github/pull_request_template.md`, `server/index.ts` |
-| Four components use Mantine colour variables | The library and `src/theme.ts` do not define them; [DESIGN-BRIEF.md](DESIGN-BRIEF.md) lists them | `src/pages/LandingPage.tsx`, `src/pages/Dashboard.tsx`, `src/pages/Scanner.tsx`, `src/components/scanner/ScannedItemsList.tsx` |
 | A migration comment points to `MIGRATION_PLAN.md` at the root | The file is now in `docs/archive/` | `server/drizzle/0005_petite_morph.sql` |
 | The landing page footer names Capybara Corporation | The licence names Will Gomes | `src/i18n/locales/areas/public.ts`, `LICENSE` |
 

@@ -1,12 +1,13 @@
 import "dotenv/config";
 import { fileURLToPath } from "node:url";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { SecretUnreadableError } from "../lib/secret-box.js";
 import {
   SECRET_SETTING_KEYS,
-  SecretUnreadableError,
   assertSettingReadable,
   sealedSettingValue,
-} from "../lib/secret-box.js";
+  type SecretSettingKey,
+} from "../lib/setting-secrets.js";
 import { openOwnerDb } from "./owner.js";
 import { settings } from "./schema.js";
 
@@ -24,7 +25,13 @@ export async function sealStoredSettings(db: ReturnType<typeof openOwnerDb>["db"
     return counts;
   }
   const rows = await db
-    .select({ id: settings.id, organizationId: settings.organizationId, key: settings.key, value: settings.value })
+    .select({
+      id: settings.id,
+      organizationId: settings.organizationId,
+      // Only these keys: the condition below asks for no others.
+      key: sql<SecretSettingKey>`${settings.key}`,
+      value: settings.value,
+    })
     .from(settings)
     .where(inArray(settings.key, SECRET_SETTING_KEYS));
 

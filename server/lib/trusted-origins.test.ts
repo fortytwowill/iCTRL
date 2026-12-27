@@ -1,92 +1,77 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
-import { DEFAULT_DEV_ORIGIN, parseTrustedOrigins, resolveCorsOrigins } from "./trusted-origins.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { deploymentAddresses, invitationLink } from "./trusted-origins.js";
 
-/**
- * `cors({ origin: true })` reflects whatever `Origin` the request carries and,
- * with `credentials: true`, tells the browser the response may be read. On a
- * cookie-authenticated API that lets another site drive it as the signed-in
- * user. The previous configuration fell back to exactly that whenever
- * BETTER_AUTH_TRUSTED_ORIGINS was unset, which is the shipped Compose
- * case, and the comment above it described the opposite intent.
- *
- * The resolver must therefore never be able to produce a reflect-anything
- * result: it returns a list of origins and nothing else.
- */
+describe("deployment addresses", () => {
+  afterEach(() => vi.unstubAllEnvs());
 
-describe("parseTrustedOrigins", () => {
-  it("splits a comma-separated list", () => {
-    expect(parseTrustedOrigins("https://a.example,https://b.example")).toEqual([
+  function deploy(env: Record<string, string>) {
+    for (const name of ["NODE_ENV", "APP_URL", "BETTER_AUTH_URL", "BETTER_AUTH_TRUSTED_ORIGINS"]) {
+      vi.stubEnv(name, env[name] ?? "");
+    }
+  }
+
+  // An Origin header has no trailing slash, so a configured one would never match.
+  it("drops trailing slashes from every configured address", () => {
+    deploy({
+      NODE_ENV: "production",
+      APP_URL: "https://app.example/",
+      BETTER_AUTH_URL: "https://api.example/",
+      BETTER_AUTH_TRUSTED_ORIGINS: "https://other.example/, https://app.example",
+    });
+    expect(deploymentAddresses().trustedOrigins).toEqual([
+      "https://api.example",
+      "https://app.example",
+      "https://other.example",
+    ]);
+  });
+
+  it("drops blanks and repeats from the configured list", () => {
+    deploy({
+      NODE_ENV: "production",
+      BETTER_AUTH_URL: "https://ictrl.example",
+      BETTER_AUTH_TRUSTED_ORIGINS: " https://a.example , ,, https://b.example,https://a.example ",
+    });
+    expect(deploymentAddresses().trustedOrigins).toEqual([
+      "https://ictrl.example",
       "https://a.example",
       "https://b.example",
     ]);
   });
 
-  it("trims whitespace and drops empty entries", () => {
-    expect(parseTrustedOrigins(" https://a.example , ,, https://b.example ")).toEqual([
-      "https://a.example",
-      "https://b.example",
-    ]);
+  // The API lets these origins act with a session cookie, so nothing is added by default.
+  it("trusts only its own origin in production with nothing else configured", () => {
+    deploy({ NODE_ENV: "production", BETTER_AUTH_URL: "https://ictrl.example" });
+    expect(deploymentAddresses()).toEqual({
+      serverUrl: "https://ictrl.example",
+      appOrigin: "https://ictrl.example",
+      trustedOrigins: ["https://ictrl.example"],
+    });
   });
 
-  it("returns an empty list for an absent or blank value", () => {
-    expect(parseTrustedOrigins(undefined)).toEqual([]);
-    expect(parseTrustedOrigins("")).toEqual([]);
-    expect(parseTrustedOrigins("   ")).toEqual([]);
-    expect(parseTrustedOrigins(",,,")).toEqual([]);
+  it("trusts the web application's own address, wherever it is served", () => {
+    deploy({ NODE_ENV: "production", BETTER_AUTH_URL: "https://api.example", APP_URL: "  https://app.example//  " });
+    expect(deploymentAddresses()).toMatchObject({
+      appOrigin: "https://app.example",
+      trustedOrigins: ["https://api.example", "https://app.example"],
+    });
   });
 
-  it("de-duplicates repeated origins", () => {
-    expect(parseTrustedOrigins("https://a.example,https://a.example")).toEqual(["https://a.example"]);
-  });
-});
-
-describe("resolveCorsOrigins", () => {
-  it("uses the configured origins when there are any", () => {
-    expect(
-      resolveCorsOrigins({
-        trustedOrigins: "https://app.example",
-        isProduction: true,
-      }),
-    ).toEqual(["https://app.example"]);
+  it("lands on and trusts the Vite dev server outside production", () => {
+    deploy({ NODE_ENV: "development", BETTER_AUTH_URL: "http://localhost:3101" });
+    expect(deploymentAddresses()).toMatchObject({
+      appOrigin: "http://localhost:8080",
+      trustedOrigins: ["http://localhost:3101", "http://localhost:8080"],
+    });
   });
 
-  it("honours configured origins in development too", () => {
-    expect(
-      resolveCorsOrigins({
-        trustedOrigins: "https://app.example",
-        isProduction: false,
-      }),
-    ).toEqual(["https://app.example"]);
+  it("links an invitation to the web application", () => {
+    deploy({ NODE_ENV: "production", BETTER_AUTH_URL: "https://ictrl.example" });
+    expect(invitationLink("a/b")).toBe("https://ictrl.example/accept-invitation?invitation=a%2Fb");
   });
 
-  it("allows no cross-origin request in production when unconfigured", () => {
-    // Fail closed. The SPA is served from this same origin in production, and
-    // same-origin requests need no CORS headers at all, so an empty list is
-    // not an outage: it refuses only genuine cross-origin callers.
-    for (const trustedOrigins of [undefined, "", "   "]) {
-      expect(resolveCorsOrigins({ trustedOrigins, isProduction: true })).toEqual([]);
-    }
-  });
-
-  it("falls back to the dev origin outside production", () => {
-    expect(resolveCorsOrigins({ trustedOrigins: undefined, isProduction: false })).toEqual([
-      DEFAULT_DEV_ORIGIN,
-    ]);
-  });
-
-  it("never returns a value that would reflect any origin", () => {
-    // The regression guard: an array is the only shape this may return, so no
-    // configuration can turn into `origin: true`.
-    for (const isProduction of [true, false]) {
-      for (const trustedOrigins of [undefined, "", "https://a.example"]) {
-        const result = resolveCorsOrigins({ trustedOrigins, isProduction });
-        expect(Array.isArray(result)).toBe(true);
-        expect(result).not.toContain("*");
-        for (const origin of result) {
-          expect(typeof origin).toBe("string");
-        }
-      }
-    }
+  it("refuses to build an invitation link in production without a configured address", () => {
+    deploy({ NODE_ENV: "production" });
+    expect(() => invitationLink("1")).toThrow(/APP_URL or BETTER_AUTH_URL/);
   });
 });

@@ -1,76 +1,57 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Card, Textarea, Button, Stack, Text } from "@mantine/core";
 import { Sparkles } from "lucide-react";
-import { streamAIAnswer } from "@/lib/aiAssistant";
-import { useAIAssistant } from "@/hooks/useAIAssistant";
-import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
+import { useAIAssistant, useAIConversation } from "@/hooks/useAIAssistant";
+import { AI_CHAT_MAX_MESSAGE_CHARS } from "@shared/limits";
 
 export function AskAICard() {
   const { t } = useTranslation();
-  const [prompt, setPrompt] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [response, setResponse] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
   const { enabled } = useAIAssistant();
+  const { messages, isAnswering, ask } = useAIConversation();
+  const [prompt, setPrompt] = useState("");
+  const answer = messages[messages.length - 1];
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!prompt.trim()) return;
-
-    setLoading(true);
-    setResponse(null);
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    try {
-      const result = await streamAIAnswer(
-        [{ role: "user", content: prompt }],
-        // Render each delta as it lands: the answer grows in place instead of
-        // appearing once the full completion has been buffered.
-        (delta) => setResponse((prev) => (prev ?? "") + delta),
-        controller.signal,
-      );
-      if (result.ok === false) {
-        notifications.show({ title: t("misc.error"), message: result.error, color: "red" });
-        setResponse(null);
-      }
-    } finally {
-      setLoading(false);
-      abortRef.current = null;
-    }
-  };
-
-  // Switched off is not a fault, so it renders nothing at all rather than an
-  // alert telling people about a feature their organisation has not set up.
   if (!enabled) return null;
 
   return (
     <Card withBorder p="md" radius="md">
       <Stack gap="md">
-        <form onSubmit={handleSubmit}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void ask(prompt, { fresh: true });
+          }}
+        >
           <Stack gap="xs">
             <Textarea
+              aria-label={t("misc.askAIPlaceholder")}
               placeholder={t("misc.askAIPlaceholder")}
               value={prompt}
               onChange={(e) => setPrompt(e.currentTarget.value)}
-              disabled={loading}
+              disabled={isAnswering}
+              maxLength={AI_CHAT_MAX_MESSAGE_CHARS}
               minRows={2}
             />
             <Button
               type="submit"
-              loading={loading}
+              loading={isAnswering}
               fullWidth
-              rightSection={!loading && <Sparkles size={14} />}
+              rightSection={!isAnswering && <Sparkles size={14} />}
             >
               {t("misc.askAI")}
             </Button>
           </Stack>
         </form>
 
-        {response && (
-          <Text size="sm" mt="md">
-            {response}
+        {answer?.content && (
+          <Text
+            size="sm"
+            mt="md"
+            c={answer.failed ? "red" : undefined}
+            role={answer.failed ? "alert" : undefined}
+          >
+            {answer.content}
           </Text>
         )}
       </Stack>

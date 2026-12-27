@@ -39,17 +39,19 @@ Account mail — password reset and magic-link sign-in — uses the deployment's
 | `TRUST_PROXY` | `false` | Required behind a reverse proxy, and only there: the number of proxy hops (usually `1`) or the proxy's IP/CIDR, so Express derives the client address from `X-Forwarded-For`. Better Auth keys its rate limit on that address; without the setting, everyone behind the proxy shares one limit. Avoid `true`: it trusts every hop and is safe only if the proxy overwrites the header. |
 | `PGSSLMODE` | empty (no TLS) | For a database on another host: `verify-full`. `require` does not check the certificate. See [DEPLOYMENT.md](../DEPLOYMENT.md#database-on-another-host). |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | — | Comma-separated extra origins allowed to call the auth API, e.g. the Vite dev server on `http://localhost:8080`. `BETTER_AUTH_URL` is trusted automatically. |
-| `APP_URL` | the Vite dev server outside production, `BETTER_AUTH_URL` in production | The web application's own public origin. Emailed links send the browser here once the API has done its part: invitation accept links, and the magic-link callback. Set it whenever the web app and the API are on different origins, as they are in development (web `http://localhost:8080`, API `http://localhost:3101`). In a single-origin production deployment Express serves the built app from the API's origin, so the default is already right. The value is trusted as an auth origin, because `magic-link/verify` runs an origin check on the callback it redirects to. |
+| `APP_URL` | the Vite dev server outside production, `BETTER_AUTH_URL` in production | The web application's own public origin. Emailed links send the browser here: invitation, sign-in and address-confirmation links. The default is right for `bun run dev` and for a production server that serves the built app itself, so set it only when the web app and the API are on other, different origins. The value is trusted as an auth origin. |
 | `PORT` | `3101` | Port the Express server listens on. |
 | `NODE_ENV` | `development` | Set to `production` in production; the server then serves the built `dist/`. |
 | `TWILIO_API_BASE_URL` | `https://api.twilio.com` | Operator-only override of the Twilio API base URL, for tests or an outbound proxy. Twilio credentials themselves are entered per organisation under Configurations, not here. |
 | `AI_ALLOW_PRIVATE_ENDPOINTS` | — | Set to `true` to let the AI assistant call private, loopback and link-local addresses, such as Ollama on the same machine or network, and to accept `http://` endpoints. Without it an endpoint must be public and use `https://`, because each request carries the API key. Off by default because any organisation's master admin chooses the endpoint; leave it off when you do not trust everyone who can sign up. |
 | `SENTRY_ALLOW_PRIVATE_HOSTS` | — | Set to `true` to accept a Sentry DSN on a private, loopback or link-local address and send server error reports there. Off by default for the same reason as `AI_ALLOW_PRIVATE_ENDPOINTS`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | — | OTLP endpoint for OpenTelemetry tracing (`server/lib/tracing.ts`); tracing stays off when unset. |
+| `OTEL_SERVICE_NAME` | `ictrl` in Compose | The name this server's traces carry. |
 | `VITE_HOST` | `localhost` | Development only: address the Vite dev server listens on. Set `0.0.0.0` to reach it from another device on a network you trust. |
 | `VITE_ALLOWED_HOSTS` | — | Development only: comma-separated host names, besides `localhost` and IP addresses, that the Vite dev server answers to. |
 | `VITE_WEB_PORT` | `8080` | Development only: Vite dev server port used by `bun run dev`. |
 | `VITE_API_PROXY_TARGET` | `http://localhost:3101` | Development only: Vite dev proxy target for `/api`. |
+| `VISUAL_AUDIT` | — | Browser tests only: `1` turns off sign-in rate limits. Ignored when `NODE_ENV` is `production`. |
 
 ## Compose file only
 

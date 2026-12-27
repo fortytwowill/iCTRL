@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Building2, Lock, Save, User as UserIcon } from "lucide-react";
 import { Card, Button, TextInput, Text, Title, Stack, Group, Skeleton } from "@mantine/core";
-import { notifications } from "@mantine/notifications";
 import { useAuth } from "@/contexts/AuthContext";
-import { meetsPasswordPolicy as meetsPasswordRequirements } from "@/lib/passwordPolicy";
+import { notifyError, notifySuccess } from "@/lib/notify";
+import { passwordProblem } from "@shared/password";
 import { PasswordRules } from "@/components/auth/PasswordRules";
 import LabelFormatSettings from "@/components/profile/LabelFormatSettings";
 
@@ -48,7 +48,7 @@ export default function ProfileSettings() {
     newPassword.length > 0 &&
     newPassword === confirmPassword &&
     currentPassword !== newPassword &&
-    meetsPasswordRequirements(newPassword);
+    passwordProblem(newPassword) === null;
 
   const handleSaveName = async () => {
     if (!canSaveName) return;
@@ -57,10 +57,10 @@ export default function ProfileSettings() {
     try {
       const { error } = await updateProfileName(trimmedName);
       if (error) {
-        notifications.show({ color: "red", title: t("nav.error"), message: error.message });
+        notifyError(error.message);
         return;
       }
-      notifications.show({ color: "green", title: t("nav.success"), message: t("profile.profileUpdated") });
+      notifySuccess(t("profile.profileUpdated"));
     } finally {
       setIsSavingName(false);
     }
@@ -73,14 +73,14 @@ export default function ProfileSettings() {
     try {
       const { error } = await changePassword(currentPassword, newPassword);
       if (error) {
-        notifications.show({ color: "red", title: t("nav.error"), message: error.message });
+        notifyError(error.message);
         return;
       }
 
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      notifications.show({ color: "green", title: t("nav.success"), message: t("profile.passwordUpdated") });
+      notifySuccess(t("profile.passwordUpdated"));
     } finally {
       setIsChangingPassword(false);
     }
@@ -89,16 +89,6 @@ export default function ProfileSettings() {
   return (
     <Stack gap="xl">
       <Title order={2}>{t("profile.title")}</Title>
-
-      {/* A "Notification Preferences" card used to sit here with two switches,
-          "Low Stock Alerts" and "Scheduled Reports". Both were
-          `<Switch defaultChecked />` with no handler, no state and no request:
-          they flipped, and the old value came back on reload. Nothing in the
-          product stores a notification preference — no column, no scheduler, no
-          consumer — so the card advertised two features that do not exist. It
-          was removed rather than disabled, because a disabled switch would still
-          promise them. Restore it with the preference and its sender, not
-          before. */}
 
       <Card withBorder>
         <Card.Section withBorder p="md">

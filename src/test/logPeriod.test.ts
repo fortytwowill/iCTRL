@@ -4,7 +4,6 @@ import {
   getLogPeriodBounds,
   getLogPeriodYearRange,
   isLogDayWithinYears,
-  LOG_PERIOD_YEAR_PADDING,
   parseLogDate,
 } from "../lib/logPeriod";
 
@@ -12,7 +11,6 @@ describe("parseLogDate", () => {
   it("parses a valid YYYY-MM-DD string into local midnight", () => {
     const date = parseLogDate("2026-03-15");
     expect(date).toBeDefined();
-    // Verify local midnight (00:00:00) regardless of timezone offset
     expect(date?.getHours()).toBe(0);
     expect(date?.getMinutes()).toBe(0);
     expect(date?.getSeconds()).toBe(0);
@@ -25,7 +23,6 @@ describe("parseLogDate", () => {
   });
 
   it("returns undefined for invalid calendar dates (overflow)", () => {
-    // Feb 30 normalises to Mar 2, which fails the round-trip check
     expect(parseLogDate("2026-02-30")).toBeUndefined();
     expect(parseLogDate("2026-04-31")).toBeUndefined();
   });
@@ -53,56 +50,29 @@ describe("getLogPeriodBounds", () => {
     );
   });
 
-  it("handles same-day ranges (inclusive end)", () => {
-    const bounds = getLogPeriodBounds({ startDate: "2026-06-15", endDate: "2026-06-15" });
-    // Start at midnight, end at next day midnight
-    expect(bounds.startInclusive).toMatch(/^2026-06-15T/);
-    expect(bounds.endExclusive).toMatch(/^2026-06-16T/);
-  });
-
-  it("covers cross-month and cross-year intervals", () => {
-    const bounds = getLogPeriodBounds({ startDate: "2025-12-28", endDate: "2026-01-03" });
-    expect(bounds.startInclusive).toMatch(/^2025-12-28T/);
-    expect(bounds.endExclusive).toMatch(/^2026-01-04T/);
-  });
-
-  it("anchors both ends at the viewer's local midnight", () => {
-    // `created_at` is timestamptz, so the bounds must be instants of local
-    // midnight: a UTC-midnight bound drops or adds rows for any viewer whose
-    // day starts at a different instant.
-    const bounds = getLogPeriodBounds({ startDate: "2026-06-15", endDate: "2026-06-15" });
-    expect(new Date(bounds.startInclusive).getHours()).toBe(0);
-    expect(new Date(bounds.endExclusive).getHours()).toBe(0);
-  });
-
-  it("ensures fractional-second records at end of day are included", () => {
-    // The plan requires that 23:59:59.999999 on the end date is < endExclusive
-    const bounds = getLogPeriodBounds({ startDate: "2026-01-01", endDate: "2026-01-01" });
-    const endOfDayMs = new Date("2026-01-01T23:59:59.999999Z").getTime();
-    const exclusiveBound = new Date(bounds.endExclusive).getTime();
-    expect(endOfDayMs).toBeLessThan(exclusiveBound);
+  // `created_at` is timestamptz, so the bounds must be instants of local midnight: a
+  // UTC-midnight bound drops or adds rows for any viewer whose day starts elsewhere.
+  it.each([
+    ["one day", "2026-06-15", "2026-06-15", new Date(2026, 5, 15), new Date(2026, 5, 16)],
+    ["a year boundary", "2025-12-28", "2026-01-03", new Date(2025, 11, 28), new Date(2026, 0, 4)],
+  ])("covers %s from local midnight to the midnight after the end day", (_name, startDate, endDate, from, to) => {
+    expect(getLogPeriodBounds({ startDate, endDate })).toEqual({
+      startInclusive: from.toISOString(),
+      endExclusive: to.toISOString(),
+    });
   });
 });
 describe("getLogPeriodYearRange", () => {
   it("pads a single known year on both sides", () => {
-    expect(getLogPeriodYearRange([2026], 2026)).toEqual({
-      minYear: 2026 - LOG_PERIOD_YEAR_PADDING,
-      maxYear: 2026 + LOG_PERIOD_YEAR_PADDING,
-    });
+    expect(getLogPeriodYearRange([2026], 2026)).toEqual({ minYear: 2021, maxYear: 2031 });
   });
 
   it("spans the extremes of several known years", () => {
-    expect(getLogPeriodYearRange([2024, 2026, 2025], 2026)).toEqual({
-      minYear: 2024 - LOG_PERIOD_YEAR_PADDING,
-      maxYear: 2026 + LOG_PERIOD_YEAR_PADDING,
-    });
+    expect(getLogPeriodYearRange([2024, 2026, 2025], 2026)).toEqual({ minYear: 2019, maxYear: 2031 });
   });
 
   it("falls back when no year is known", () => {
-    expect(getLogPeriodYearRange([], 2030)).toEqual({
-      minYear: 2030 - LOG_PERIOD_YEAR_PADDING,
-      maxYear: 2030 + LOG_PERIOD_YEAR_PADDING,
-    });
+    expect(getLogPeriodYearRange([], 2030)).toEqual({ minYear: 2025, maxYear: 2035 });
   });
 });
 

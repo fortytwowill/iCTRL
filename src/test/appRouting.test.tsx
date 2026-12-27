@@ -5,12 +5,8 @@ import App from "@/App";
 import { authClient } from "@/lib/authClient";
 
 /**
- * A guard against the whole application going dark.
- *
- * src/App.tsx was once reduced to two routes pointing at a placeholder page,
- * which left every real page unreachable and absent from the production
- * bundle. Nothing failed: typecheck, lint, tests and build all stayed green,
- * because unreachable code still compiles. These assertions fail instead.
+ * A page that no route reaches still compiles, so typecheck, lint and build all pass
+ * when src/App.tsx loses its routes. Only these tests fail.
  */
 
 // No API is reachable under jsdom. AuthContext swallows the resulting error
@@ -32,7 +28,7 @@ async function slowly(load: () => Promise<unknown>) {
   await new Promise((resolve) => setTimeout(resolve, 1500));
   return load();
 }
-vi.mock("@/pages/Home", (load) => slowly(load));
+vi.mock("@/pages/LandingPage", (load) => slowly(load));
 vi.mock("@/pages/Login", (load) => slowly(load));
 vi.mock("@/pages/NotFound", (load) => slowly(load));
 
@@ -47,17 +43,17 @@ function renderAt(path: string) {
 describe("App routing", () => {
   // Load every page these tests reach before the first one runs. Otherwise the
   // load counts against the 1s that waitFor and findBy allow, and a load that
-  // one test leaves running can freeze a later one: Home pulls in hundreds of
-  // date-fns files.
+  // one test leaves running can freeze a later one: the landing page and its
+  // icons are the slowest.
   beforeAll(async () => {
-    await Promise.all([import("@/pages/Home"), import("@/pages/Login"), import("@/pages/NotFound")]);
+    await Promise.all([import("@/pages/LandingPage"), import("@/pages/Login"), import("@/pages/NotFound")]);
   }, 30_000);
 
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("mounts the real Home tree at / rather than a placeholder", async () => {
+  it("mounts the real landing page at / rather than a placeholder", async () => {
     renderAt("/");
 
     // A signed-out visitor gets the landing page. Waiting for its text rather

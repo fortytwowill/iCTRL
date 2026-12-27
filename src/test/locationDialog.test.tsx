@@ -5,24 +5,19 @@ import { MantineProvider } from "@mantine/core";
 import Locations from "@/pages/Locations";
 import { theme } from "@/theme";
 
-/**
- * The location dialog closed as soon as it sent the save, so a save the server
- * refused threw away what had been typed. It now closes only on success.
- */
 
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ currentOrg: { id: "org-1" }, isReadOnly: false }),
+  useAuth: () => ({ currentOrg: { id: "org-1" }, canWrite: true }),
 }));
 
 const depot = { id: "loc-1", name: "Depot", address: "1 Main St", is_active: true };
 
-/** Answers each save only when the test says so. */
 let replies: Array<(status: number) => void>;
 
 beforeEach(() => {
   replies = [];
   vi.stubGlobal("fetch", (_url: string, init?: RequestInit) => {
-    if (!init?.method) return Promise.resolve(Response.json([depot]));
+    if ((init?.method ?? "GET") === "GET") return Promise.resolve(Response.json([depot]));
     return new Promise<Response>((resolve) => {
       replies.push((status) => resolve(Response.json({ error: "Name already used" }, { status })));
     });

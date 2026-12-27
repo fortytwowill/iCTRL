@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Copy, Save, ScanLine, Settings } from "lucide-react";
+import { Save, ScanLine, Settings } from "lucide-react";
 import { useForm } from "@mantine/form";
-import { notifications } from "@mantine/notifications";
 import {
   Card,
   Button,
@@ -19,89 +18,10 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import motionClasses from "@/components/ui/motion.module.css";
-import { useAuth, LabelFormatConfig } from "@/contexts/AuthContext";
-
-export const PREDEFINED_FORMATS: LabelFormatConfig[] = [
-  {
-    id: "5160",
-    name: "Avery 5160",
-    unit: "in",
-    sheet: { width: 8.5, height: 11 },
-    label: { width: 2.625, height: 1 },
-    grid: { columns: 3, rows: 10 },
-    margins: { top: 0.5, bottom: 0.5, left: 0.1875, right: 0.1875 },
-    gap: { horizontal: 0.125, vertical: 0 },
-  },
-  {
-    id: "5163",
-    name: "Avery 5163",
-    unit: "in",
-    sheet: { width: 8.5, height: 11 },
-    label: { width: 4, height: 2 },
-    grid: { columns: 2, rows: 5 },
-    margins: { top: 0.5, bottom: 0.5, left: 0.156, right: 0.156 },
-    gap: { horizontal: 0.188, vertical: 0 },
-  },
-  {
-    id: "5167",
-    name: "Avery 5167",
-    unit: "in",
-    sheet: { width: 8.5, height: 11 },
-    label: { width: 1.75, height: 0.5 },
-    grid: { columns: 4, rows: 20 },
-    margins: { top: 0.5, bottom: 0.5, left: 0.3, right: 0.3 },
-    gap: { horizontal: 0.3, vertical: 0 },
-  },
-  {
-    id: "5164",
-    name: "Avery 5164",
-    unit: "in",
-    sheet: { width: 8.5, height: 11 },
-    label: { width: 4, height: 3.33 },
-    grid: { columns: 2, rows: 3 },
-    margins: { top: 0.5, bottom: 0.5, left: 0.156, right: 0.156 },
-    gap: { horizontal: 0.188, vertical: 0 },
-  },
-  {
-    id: "L7160",
-    name: "Avery L7160",
-    unit: "mm",
-    sheet: { width: 210, height: 297 },
-    label: { width: 63.5, height: 38.1 },
-    grid: { columns: 3, rows: 7 },
-    margins: { top: 15.1, bottom: 15.1, left: 7.2, right: 7.2 },
-    gap: { horizontal: 2.5, vertical: 0 },
-  },
-];
-
-const DEFAULT_CUSTOM_FORMAT: LabelFormatConfig = {
-  id: "custom",
-  name: "Custom Format",
-  unit: "in",
-  sheet: { width: 8.5, height: 11 },
-  label: { width: 2, height: 1 },
-  grid: { columns: 4, rows: 10 },
-  margins: { top: 0.5, bottom: 0.5, left: 0.25, right: 0.25 },
-  gap: { horizontal: 0.1, vertical: 0.1 },
-};
-
-/**
- * Geometry validation for the custom format.
- *
- * The twelve inputs below are `TextInput`s, so every one of them holds a
- * string and the form passed them straight to the server: a saved format
- * arrived as
- * `{"sheet":{"width":"10","height":11},"grid":{"columns":"14","rows":"15"}}`,
- * mixing strings and numbers, while `-5` and `0` were accepted and persisted
- * as readily — `type="number"` only kept out non-numeric text. `useForm` had
- * neither `validate` nor `transformValues`, although `LabelFormatConfig`
- * declares numbers.
- *
- * The rules match `labelFormatSchema` in src/contexts/AuthContext.tsx and the
- * check on `PATCH /api/auth/profile`, so the form, the write path and the
- * reader agree: a sheet, a label and a grid must be positive, because none of
- * them can be printed at zero; a margin or a gap may be zero but not negative.
- */
+import { useAuth } from "@/contexts/AuthContext";
+import { DEFAULT_CUSTOM_FORMAT, PREDEFINED_FORMATS } from "@/lib/labels";
+import { notifyError, notifySuccess } from "@/lib/notify";
+import { labelFormatSchema, type LabelFormat } from "@shared/label-format";
 
 function toNumber(value: unknown): number {
   if (typeof value === "number") return value;
@@ -121,6 +41,71 @@ function validateNonNegative(value: unknown, message: string): string | null {
   return Number.isFinite(parsed) && parsed >= 0 ? null : message;
 }
 
+const DIMENSION_FIELDS: { path: string; labelKey: string; step?: string }[] = [
+  { path: "sheet.width", labelKey: "profile.sheetWidth", step: "0.01" },
+  { path: "sheet.height", labelKey: "profile.sheetHeight", step: "0.01" },
+  { path: "label.width", labelKey: "profile.labelWidth", step: "0.01" },
+  { path: "label.height", labelKey: "profile.labelHeight", step: "0.01" },
+  { path: "grid.columns", labelKey: "profile.columns" },
+  { path: "grid.rows", labelKey: "profile.rows" },
+  { path: "margins.top", labelKey: "profile.topMargin", step: "0.01" },
+  { path: "margins.bottom", labelKey: "profile.bottomMargin", step: "0.01" },
+  { path: "margins.left", labelKey: "profile.leftMargin", step: "0.01" },
+  { path: "margins.right", labelKey: "profile.rightMargin", step: "0.01" },
+  { path: "gap.horizontal", labelKey: "profile.horizontalGap", step: "0.01" },
+  { path: "gap.vertical", labelKey: "profile.verticalGap", step: "0.01" },
+];
+
+interface FormatTileProps {
+  name: string;
+  hint: string;
+  selected: boolean;
+  onSelect: () => void;
+  previewStyle: CSSProperties;
+  children: ReactNode;
+}
+
+function FormatTile({ name, hint, selected, onSelect, previewStyle, children }: FormatTileProps) {
+  return (
+    <UnstyledButton
+      onClick={onSelect}
+      aria-pressed={selected}
+      p="md"
+      className={motionClasses.hoverCard}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: "var(--mantine-spacing-sm)",
+        borderRadius: "var(--mantine-radius-md)",
+        border: `2px solid ${selected ? "var(--mantine-color-blue-filled)" : "var(--mantine-color-default-border)"}`,
+        backgroundColor: selected ? "var(--mantine-color-blue-light)" : undefined,
+      }}
+    >
+      <Box
+        style={{
+          width: 64,
+          height: 80,
+          backgroundColor: "var(--mantine-color-body)",
+          borderRadius: "var(--mantine-radius-sm)",
+          boxShadow: "var(--mantine-shadow-xs)",
+          ...previewStyle,
+        }}
+      >
+        {children}
+      </Box>
+      <Box ta="center">
+        <Text fw={500} size="sm">
+          {name}
+        </Text>
+        <Text size="xs" c="dimmed">
+          {hint}
+        </Text>
+      </Box>
+    </UnstyledButton>
+  );
+}
+
 export default function LabelFormatSettings() {
   const { t } = useTranslation();
   const { profile, updateLabelFormat, isLoading } = useAuth();
@@ -129,7 +114,7 @@ export default function LabelFormatSettings() {
   const [selectedFormatId, setSelectedFormatId] = useState<string>("5160");
   const [isSaving, setIsSaving] = useState(false);
 
-  const form = useForm<LabelFormatConfig>({
+  const form = useForm<LabelFormat>({
     initialValues: DEFAULT_CUSTOM_FORMAT,
     validate: {
       sheet: { width: validatePositiveT, height: validatePositiveT },
@@ -143,24 +128,7 @@ export default function LabelFormatSettings() {
       },
       gap: { horizontal: validateNonNegativeT, vertical: validateNonNegativeT },
     },
-    // Applied on submit, after validation has passed, so every field here is a
-    // finite number in a string's clothing.
-    transformValues: (values) => ({
-      ...values,
-      sheet: { width: toNumber(values.sheet.width), height: toNumber(values.sheet.height) },
-      label: { width: toNumber(values.label.width), height: toNumber(values.label.height) },
-      grid: { columns: toNumber(values.grid.columns), rows: toNumber(values.grid.rows) },
-      margins: {
-        top: toNumber(values.margins.top),
-        bottom: toNumber(values.margins.bottom),
-        left: toNumber(values.margins.left),
-        right: toNumber(values.margins.right),
-      },
-      gap: {
-        horizontal: toNumber(values.gap.horizontal),
-        vertical: toNumber(values.gap.vertical),
-      },
-    }),
+    transformValues: (values) => labelFormatSchema.parse(values),
   });
 
   // Through toNumber, so a half-typed geometry reads as 1 label per sheet rather
@@ -168,14 +136,16 @@ export default function LabelFormatSettings() {
   const watchCols = toNumber(form.getValues().grid.columns) || 1;
   const watchRows = toNumber(form.getValues().grid.rows) || 1;
 
+  // Compared by content: saving the name replaces the profile, and must not reset this form.
+  const saved = JSON.stringify(profile?.labelFormat ?? null);
   useEffect(() => {
-    if (profile && profile.labelFormat && profile.labelFormat.id) {
-      setSelectedFormatId(profile.labelFormat.id);
-      if (profile.labelFormat.id === "custom") {
-        form.setValues(profile.labelFormat);
-      }
-    }
-  }, [profile]);
+    const format = JSON.parse(saved) as LabelFormat | null;
+    if (!format?.id) return;
+    setSelectedFormatId(format.id);
+    if (format.id === "custom") form.setValues(format);
+    // `form` is a new object on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved]);
 
   const handleFormatSelect = (id: string | null) => {
     if (!id) return;
@@ -188,10 +158,10 @@ export default function LabelFormatSettings() {
     }
   };
 
-  const onSubmit = async (data: LabelFormatConfig) => {
+  const onSubmit = async (data: LabelFormat) => {
     setIsSaving(true);
     try {
-      let formatToSave: LabelFormatConfig;
+      let formatToSave: LabelFormat;
       if (selectedFormatId === "custom") {
         formatToSave = {
           ...data,
@@ -206,17 +176,9 @@ export default function LabelFormatSettings() {
 
       const { error } = await updateLabelFormat(formatToSave);
       if (error) throw error;
-      notifications.show({
-        title: t("nav.success"),
-        message: t("profile.labelFormatSaved"),
-        color: "green",
-      });
+      notifySuccess(t("profile.labelFormatSaved"));
     } catch (error) {
-      notifications.show({
-        title: t("nav.error"),
-        message: error instanceof Error && error.message ? error.message : t("profile.labelFormatSaveFailed"),
-        color: "red",
-      });
+      notifyError(error instanceof Error && error.message ? error.message : t("profile.labelFormatSaveFailed"));
     } finally {
       setIsSaving(false);
     }
@@ -237,109 +199,47 @@ export default function LabelFormatSettings() {
       <Stack gap="lg">
         <SimpleGrid cols={{ base: 2, md: 3 }} spacing="md">
           {PREDEFINED_FORMATS.map((format) => (
-            <UnstyledButton
+            <FormatTile
               key={format.id}
-              onClick={() => handleFormatSelect(format.id)}
-              aria-pressed={selectedFormatId === format.id}
-              p="md"
-              className={motionClasses.hoverCard}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: "var(--mantine-spacing-sm)",
-                borderRadius: "var(--mantine-radius-md)",
-                border: `2px solid ${
-                  selectedFormatId === format.id
-                    ? "var(--mantine-color-blue-filled)"
-                    : "var(--mantine-color-default-border)"
-                }`,
-                backgroundColor:
-                  selectedFormatId === format.id ? "var(--mantine-color-blue-light)" : undefined,
+              name={format.name}
+              hint={t("profile.labelsPerSheet", { count: format.grid.columns * format.grid.rows })}
+              selected={selectedFormatId === format.id}
+              onSelect={() => handleFormatSelect(format.id)}
+              previewStyle={{
+                border: "1px solid var(--mantine-color-default-border)",
+                padding: 4,
+                display: "grid",
+                gap: "1px",
+                gridTemplateColumns: `repeat(${format.grid.columns}, 1fr)`,
+                gridTemplateRows: `repeat(${format.grid.rows}, 1fr)`,
               }}
             >
-              <Box
-                style={{
-                  width: 64,
-                  height: 80,
-                  backgroundColor: "var(--mantine-color-body)",
-                  border: "1px solid var(--mantine-color-default-border)",
-                  borderRadius: "var(--mantine-radius-sm)",
-                  boxShadow: "var(--mantine-shadow-xs)",
-                  padding: 4,
-                  display: "grid",
-                  gap: "1px",
-                  gridTemplateColumns: `repeat(${format.grid.columns}, 1fr)`,
-                  gridTemplateRows: `repeat(${format.grid.rows}, 1fr)`,
-                }}
-              >
-                {Array.from({
-                  length: format.grid.columns * format.grid.rows,
-                }).map((_, i) => (
-                  <Box
-                    key={i}
-                    style={{
-                      backgroundColor: "var(--mantine-color-blue-light)",
-                      borderRadius: "var(--mantine-radius-xs)",
-                    }}
-                  />
-                ))}
-              </Box>
-              <Box ta="center">
-                <Text fw={500} size="sm">
-                  {format.name}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {t("profile.labelsPerSheet", { count: format.grid.columns * format.grid.rows })}
-                </Text>
-              </Box>
-            </UnstyledButton>
+              {Array.from({ length: format.grid.columns * format.grid.rows }).map((_, i) => (
+                <Box
+                  key={i}
+                  style={{
+                    backgroundColor: "var(--mantine-color-blue-light)",
+                    borderRadius: "var(--mantine-radius-xs)",
+                  }}
+                />
+              ))}
+            </FormatTile>
           ))}
-
-          <UnstyledButton
-            onClick={() => handleFormatSelect("custom")}
-            aria-pressed={selectedFormatId === "custom"}
-            p="md"
-            className={motionClasses.hoverCard}
-            style={{
+          <FormatTile
+            name={t("profile.custom")}
+            hint={t("profile.defineYourOwn")}
+            selected={selectedFormatId === "custom"}
+            onSelect={() => handleFormatSelect("custom")}
+            previewStyle={{
+              border: "1px dashed var(--mantine-color-blue-filled)",
               display: "flex",
-              flexDirection: "column",
               alignItems: "center",
-              gap: "var(--mantine-spacing-sm)",
-              borderRadius: "var(--mantine-radius-md)",
-              border: `2px solid ${
-                selectedFormatId === "custom"
-                  ? "var(--mantine-color-blue-filled)"
-                  : "var(--mantine-color-default-border)"
-              }`,
-              backgroundColor: selectedFormatId === "custom" ? "var(--mantine-color-blue-light)" : undefined,
+              justifyContent: "center",
+              color: "var(--mantine-color-blue-filled)",
             }}
           >
-            <Box
-              style={{
-                width: 64,
-                height: 80,
-                backgroundColor: "var(--mantine-color-body)",
-                border: "1px dashed var(--mantine-color-blue-filled)",
-                borderRadius: "var(--mantine-radius-sm)",
-                boxShadow: "var(--mantine-shadow-xs)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "var(--mantine-color-blue-filled)",
-              }}
-            >
-              <Settings size={24} />
-            </Box>
-            <Box ta="center">
-              <Text fw={500} size="sm">
-                {t("profile.custom")}
-              </Text>
-              <Text size="xs" c="dimmed">
-                {t("profile.defineYourOwn")}
-              </Text>
-            </Box>
-          </UnstyledButton>
+            <Settings size={24} />
+          </FormatTile>
         </SimpleGrid>
 
         {selectedFormatId === "custom" && (
@@ -371,68 +271,15 @@ export default function LabelFormatSettings() {
             </Group>
 
             <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
-              <TextInput
-                label={t("profile.sheetWidth")}
-                type="number"
-                step="0.01"
-                {...form.getInputProps("sheet.width")}
-              />
-              <TextInput
-                label={t("profile.sheetHeight")}
-                type="number"
-                step="0.01"
-                {...form.getInputProps("sheet.height")}
-              />
-              <TextInput
-                label={t("profile.labelWidth")}
-                type="number"
-                step="0.01"
-                {...form.getInputProps("label.width")}
-              />
-              <TextInput
-                label={t("profile.labelHeight")}
-                type="number"
-                step="0.01"
-                {...form.getInputProps("label.height")}
-              />
-              <TextInput label={t("profile.columns")} type="number" {...form.getInputProps("grid.columns")} />
-              <TextInput label={t("profile.rows")} type="number" {...form.getInputProps("grid.rows")} />
-              <TextInput
-                label={t("profile.topMargin")}
-                type="number"
-                step="0.01"
-                {...form.getInputProps("margins.top")}
-              />
-              <TextInput
-                label={t("profile.bottomMargin")}
-                type="number"
-                step="0.01"
-                {...form.getInputProps("margins.bottom")}
-              />
-              <TextInput
-                label={t("profile.leftMargin")}
-                type="number"
-                step="0.01"
-                {...form.getInputProps("margins.left")}
-              />
-              <TextInput
-                label={t("profile.rightMargin")}
-                type="number"
-                step="0.01"
-                {...form.getInputProps("margins.right")}
-              />
-              <TextInput
-                label={t("profile.horizontalGap")}
-                type="number"
-                step="0.01"
-                {...form.getInputProps("gap.horizontal")}
-              />
-              <TextInput
-                label={t("profile.verticalGap")}
-                type="number"
-                step="0.01"
-                {...form.getInputProps("gap.vertical")}
-              />
+              {DIMENSION_FIELDS.map(({ path, labelKey, step }) => (
+                <TextInput
+                  key={path}
+                  label={t(labelKey)}
+                  type="number"
+                  step={step}
+                  {...form.getInputProps(path)}
+                />
+              ))}
             </SimpleGrid>
 
             <Alert variant="light" color="blue" style={{ display: "inline-block" }}>
@@ -522,9 +369,6 @@ export default function LabelFormatSettings() {
 
         <Divider my="md" />
         <Group justify="end">
-          {/* form.onSubmit builds a <form> submit handler, not a click handler, so
-     invoke it instead of passing it through. Called with no event it still
-     validates before running onSubmit. */}
           <Button
             onClick={() => form.onSubmit(onSubmit)()}
             loading={isSaving}

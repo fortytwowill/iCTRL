@@ -1,8 +1,4 @@
 /*
- * Surface treatments applied through the theme, not by class name in JSX.
- * `glass` replaces the dead `glass-card` Tailwind class the shadcn era left
- * behind; see theme.ts, which maps Card variant="glass" onto .glass.
- *
  * Written with explicit [data-mantine-color-scheme] selectors because this
  * project has no postcss-preset-mantine, so the light-dark() helper and rem()
  * are unavailable.

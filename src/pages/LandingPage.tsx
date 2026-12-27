@@ -11,6 +11,7 @@ import {
   ScanLine,
   ShieldCheck,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import {
   Button,
@@ -29,11 +30,53 @@ import {
   SimpleGrid,
   Accordion,
 } from "@mantine/core";
+import { REPOSITORY_URL } from "@/components/common/repository";
 import { BrandMark } from "@/components/common/BrandMark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSwitcher } from "@/components/common/LanguageSwitcher";
 import { buildLoginHref } from "@/lib/authNavigation";
 import { useTranslation } from "react-i18next";
+
+interface Feature {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+}
+
+function FeatureGrid({ features }: { features: Feature[] }) {
+  return (
+    <SimpleGrid cols={{ base: 1, md: 2, xl: 4 }} spacing="lg">
+      {features.map(({ title, description, icon: Icon }) => (
+        <Card key={title} p="xl" radius="md" withBorder>
+          <Stack gap="md">
+            <Box
+              style={{
+                height: 48,
+                width: 48,
+                borderRadius: "var(--mantine-radius-xl)",
+                backgroundColor: "var(--mantine-primary-color-light)",
+                color: "var(--mantine-primary-color-filled)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Icon size={24} />
+            </Box>
+            <Stack gap="xs">
+              <Text size="lg" fw={600}>
+                {title}
+              </Text>
+              <Text size="sm" c="dimmed">
+                {description}
+              </Text>
+            </Stack>
+          </Stack>
+        </Card>
+      ))}
+    </SimpleGrid>
+  );
+}
 
 export default function LandingPage() {
   const { t } = useTranslation();
@@ -60,15 +103,13 @@ export default function LandingPage() {
 
   return (
     <Box style={{ minHeight: "100vh" }}>
-      {/* Sticky with no background let the hero text scroll through the logo and
-          the theme buttons; the page background is opaque behind it instead. */}
       <header
         style={{
           position: "sticky",
           top: 0,
           zIndex: 50,
           background: "var(--mantine-color-body)",
-          borderBottom: "1px solid var(--mantine-color-border)",
+          borderBottom: "1px solid var(--mantine-color-default-border)",
         }}
       >
         <Container size="xl" px="md">
@@ -92,7 +133,7 @@ export default function LandingPage() {
                 {t("landing.navFaq")}
               </Anchor>
               <Anchor
-                href="https://github.com/fortytwowill/iCTRL"
+                href={REPOSITORY_URL}
                 target="_blank"
                 rel="noreferrer"
                 underline="hover"
@@ -195,7 +236,7 @@ export default function LandingPage() {
               to={buildLoginHref({ mode: "signup" })}
               onClick={() => setMobileMenuOpen(false)}
               underline="hover"
-              c="var(--mantine-color-primary-filled)"
+              c="var(--mantine-primary-color-filled)"
               fw={500}
               py={8}
               px="sm"
@@ -208,7 +249,7 @@ export default function LandingPage() {
       </header>
 
       <main>
-        <section id="hero" style={{ borderBottom: "1px solid var(--mantine-color-border)" }}>
+        <section id="hero" style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}>
           <Container size="md" px="md" py={80}>
             <Stack gap="xl" align="center">
               <Stack gap="md" align="center">
@@ -235,7 +276,7 @@ export default function LandingPage() {
                 </Button>
                 <Button
                   component="a"
-                  href="https://github.com/fortytwowill/iCTRL"
+                  href={REPOSITORY_URL}
                   target="_blank"
                   rel="noreferrer"
                   size="lg"
@@ -252,53 +293,21 @@ export default function LandingPage() {
           </Container>
         </section>
 
-        <section id="features" style={{ borderBottom: "1px solid var(--mantine-color-border)" }}>
+        <section id="features" style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}>
           <Container size="xl" px="md" py={80}>
             <Stack gap="xl">
               <Title order={2} ta="center" maw={600} mx="auto">
                 {t("landing.showcaseTitle")}
               </Title>
 
-              <SimpleGrid cols={{ base: 1, md: 2, xl: 4 }} spacing="lg">
-                {showcaseFeatures.map((feature) => {
-                  const Icon = feature.icon;
-                  return (
-                    <Card key={feature.title} p="xl" radius="md" withBorder>
-                      <Stack gap="md">
-                        <Box
-                          style={{
-                            height: 48,
-                            width: 48,
-                            borderRadius: "var(--mantine-radius-xl)",
-                            backgroundColor: "var(--mantine-color-primary-light)",
-                            color: "var(--mantine-color-primary-filled)",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Icon size={24} />
-                        </Box>
-                        <Stack gap="xs">
-                          <Text size="lg" fw={600}>
-                            {feature.title}
-                          </Text>
-                          <Text size="sm" c="dimmed">
-                            {feature.description}
-                          </Text>
-                        </Stack>
-                      </Stack>
-                    </Card>
-                  );
-                })}
-              </SimpleGrid>
+              <FeatureGrid features={showcaseFeatures} />
             </Stack>
           </Container>
         </section>
 
         <section
           id="implementation-details"
-          style={{ borderBottom: "1px solid var(--mantine-color-border)" }}
+          style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
         >
           <Container size="xl" px="md" py={80}>
             <Stack gap="xl">
@@ -306,39 +315,7 @@ export default function LandingPage() {
                 {t("landing.implementedTitle")}
               </Title>
 
-              <SimpleGrid cols={{ base: 1, md: 2, xl: 4 }} spacing="lg">
-                {implementedFeatures.map((feature) => {
-                  const Icon = feature.icon;
-                  return (
-                    <Card key={feature.title} p="xl" radius="md" withBorder>
-                      <Stack gap="md">
-                        <Box
-                          style={{
-                            height: 48,
-                            width: 48,
-                            borderRadius: "var(--mantine-radius-xl)",
-                            backgroundColor: "var(--mantine-color-primary-light)",
-                            color: "var(--mantine-color-primary-filled)",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Icon size={24} />
-                        </Box>
-                        <Stack gap="xs">
-                          <Text size="lg" fw={600}>
-                            {feature.title}
-                          </Text>
-                          <Text size="sm" c="dimmed">
-                            {feature.description}
-                          </Text>
-                        </Stack>
-                      </Stack>
-                    </Card>
-                  );
-                })}
-              </SimpleGrid>
+              <FeatureGrid features={implementedFeatures} />
             </Stack>
           </Container>
         </section>
@@ -354,7 +331,7 @@ export default function LandingPage() {
                 {faqs.map((item) => (
                   <Accordion.Item key={item.question} value={item.question}>
                     <Accordion.Control
-                      icon={<ShieldCheck size={20} color="var(--mantine-color-primary-filled)" />}
+                      icon={<ShieldCheck size={20} color="var(--mantine-primary-color-filled)" />}
                     >
                       <Text fw={600}>{item.question}</Text>
                     </Accordion.Control>
@@ -369,7 +346,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer style={{ borderTop: "1px solid var(--mantine-color-border)" }}>
+      <footer style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}>
         <Container size="xl" px="md" py="md">
           <Flex direction={{ base: "column", md: "row" }} justify="space-between" align="center" gap="md">
             <Group gap="md">
@@ -411,7 +388,7 @@ export default function LandingPage() {
             <Group gap="xs">
               <ActionIcon
                 component="a"
-                href="https://github.com/fortytwowill/iCTRL"
+                href={REPOSITORY_URL}
                 target="_blank"
                 rel="noreferrer"
                 variant="subtle"

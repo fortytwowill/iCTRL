@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { BrandStateMark } from "@/components/common/BrandMark";
 import surfaces from "@/components/ui/surfaces.module.css";
 
-/** A list that failed to load: says so and retries. Never to be shown as "nothing here". */
 export function LoadError({ message, onRetry }: { message: string; onRetry: () => unknown }) {
   const { t } = useTranslation();
   const [retrying, setRetrying] = useState(false);

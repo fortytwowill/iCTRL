@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import { TEXT_LIMITS } from "../lib/request-values.js";
+import { TEXT_LIMITS } from "../../shared/limits.js";
 
 /** Names and descriptions are read back in lists, alerts and the assistant's snapshot, so each has a maximum. */
 
@@ -18,7 +18,7 @@ function query(rows: unknown[]) {
 }
 const row = { id: "row-1", name: "Old", amount: 0, optimalInventory: 0, restockLevel: 0, abcCurve: "C" };
 const dbMock = {
-  // `isNameTaken` asks for an id and a name; everything else needs the row to exist.
+  // `requireFreeName` asks for an id and a name; everything else needs the row to exist.
   select: (columns: object) => query(["id", "id,name"].includes(Object.keys(columns).join()) ? [] : [row]),
   insert: () => ({ values: (values: object) => (writes++, query([{ ...row, ...values }])) }),
   update: () => ({ set: (values: object) => (writes++, query([{ ...row, ...values }])) }),
@@ -33,12 +33,11 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "admin";
+    next();
+  },
 }));
-vi.mock("../lib/org-write-guard.js", () => ({
-  requireOrgWrite: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
 let server: Server;
 let base = "";
 

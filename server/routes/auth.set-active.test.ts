@@ -12,16 +12,13 @@ import type { Server } from "node:http";
  */
 
 const selectRows: unknown[][] = [];
-const whereArgs: unknown[] = [];
+const membershipLookups: string[][] = [];
 let reached = 0;
 
 function chain() {
   const c = {
     from: () => c,
-    where: (value: unknown) => {
-      whereArgs.push(value);
-      return c;
-    },
+    where: () => c,
     limit: async () => selectRows.shift() ?? [],
   };
   return c;
@@ -41,6 +38,10 @@ vi.mock("../db/schema.js", () => ({
 }));
 vi.mock("../src/auth/index.js", () => ({ auth: { api: {} } }));
 vi.mock("../lib/auth-middleware.js", () => ({
+  membershipOf: async (...args: string[]) => {
+    membershipLookups.push(args);
+    return selectRows.shift()?.[0];
+  },
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
     req.userId = "user-1";
     next();
@@ -68,7 +69,7 @@ describe("POST /api/auth/organization/set-active", () => {
   beforeEach(async () => {
     vi.resetModules();
     selectRows.length = 0;
-    whereArgs.length = 0;
+    membershipLookups.length = 0;
     reached = 0;
     ({ server, port } = await startServer());
   });
@@ -112,7 +113,7 @@ describe("POST /api/auth/organization/set-active", () => {
     const response = await post({ organizationSlug: "acme" });
 
     expect(response.status).toBe(200);
-    expect(whereArgs).toHaveLength(2);
+    expect(membershipLookups).toEqual([["user-1", "org-by-slug"]]);
   });
 
   it("answers an unknown slug exactly like an organisation the caller is not in", async () => {

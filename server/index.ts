@@ -6,13 +6,13 @@ import path from "node:path";
 import express from "express";
 import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
-import { auth, authTrustedOrigins } from "./src/auth/index.js";
+import { auth } from "./src/auth/index.js";
 import { blockReimplementedAuthRoutes } from "./lib/auth-surface-guard.js";
 import { limitAuthBody } from "./lib/auth-body-limit.js";
 import { clientIp, trustProxySetting } from "./lib/client-ip.js";
 import { createOriginGuard } from "./lib/origin-guard.js";
-import { rejectNulBytes } from "./lib/nul-byte-guard.js";
-import { resolveCorsOrigins } from "./lib/trusted-origins.js";
+import { jsonBody } from "./lib/nul-byte-guard.js";
+import { deploymentAddresses } from "./lib/trusted-origins.js";
 import authRouter from "./routes/auth.js";
 import inventoryRouter from "./routes/inventory.js";
 import categoriesRouter from "./routes/categories.js";
@@ -38,32 +38,19 @@ assertEncryptionKeyUsable();
 startTracing();
 startDurationLogging();
 
-/**
- * The browser talks to this API through the Vite dev proxy (and, in
- * production, the same origin that serves the SPA), so requests are
- * same-origin and no cross-origin credentials are involved. The allow-list is
- * therefore limited to the auth server's trusted origins rather than `*`:
- * `cors()` with no options reflects any origin, which combined with session
- * cookies would let any site drive this API as the signed-in user.
- *
- * This previously fell back to `origin: true` — the reflect-anything case the
- * paragraph above rejects — whenever BETTER_AUTH_TRUSTED_ORIGINS was unset,
- * which is the shipped Compose configuration. It now fails closed:
- * resolveCorsOrigins only ever returns a list. An empty list in production
- * refuses cross-origin callers and leaves the same-origin SPA unaffected,
- * because same-origin requests never consult CORS.
- */
 const isProduction = process.env.NODE_ENV === "production";
-const allowedOrigins = resolveCorsOrigins({
-  trustedOrigins: process.env.BETTER_AUTH_TRUSTED_ORIGINS,
-  isProduction,
-});
 
-if (isProduction && allowedOrigins.length === 0) {
+/**
+ * The origins whose pages may read this API with a session cookie, and write to it. Always a
+ * list: `cors()` without one reflects any origin, which would let any site act as the
+ * signed-in user. The SPA itself is served from this origin and never consults CORS.
+ */
+const { trustedOrigins } = deploymentAddresses();
+
+if (isProduction && trustedOrigins.length === 1) {
   console.warn(
-    "BETTER_AUTH_TRUSTED_ORIGINS is not set: cross-origin browser requests " +
-      "will be refused. Set it if the SPA is served from a different origin " +
-      "than this API.",
+    `Only ${trustedOrigins[0]} may call this API from a browser. If the web application is served ` +
+      "from another origin, set APP_URL or BETTER_AUTH_TRUSTED_ORIGINS.",
   );
 }
 
@@ -82,49 +69,28 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.use(
-  cors({
-    origin: allowedOrigins,
-    credentials: true,
-  }),
-);
+app.use(cors({ origin: trustedOrigins, credentials: true }));
 
 app.use(clientIp);
 
-// CORS governs reading; this governs writing. Better Auth checks Origin on
-// its own mount, this checks the application's routes (including the custom
-// /api/auth ones) with the same allow-list.
-app.use(createOriginGuard(authTrustedOrigins()));
+// CORS governs reading; this governs writing. Better Auth checks Origin on its own mount.
+app.use(createOriginGuard(trustedOrigins));
 
 /**
- * Order matters twice over on /api/auth.
- *
- * The custom routes go FIRST because Better Auth's handler answers 404 for any
- * path it does not recognise instead of calling next(), so mounting it first
- * made /api/auth/me unreachable — it never reached this router at all.
- *
- * Neither mount sits behind the global express.json() below, because Better
- * Auth reads the raw request stream; parsing first leaves it consumed and
- * sign-in fails. authRouter attaches a JSON parser to the individual routes
- * that need one.
- *
- * The guard sits between them: it must run before Better Auth's handler to
- * refuse the organization-plugin endpoints this app reimplements with stricter
- * rules, and after authRouter so it cannot shadow /api/auth/invitations/accept.
- * It reads no body, so it does not disturb the raw stream either.
- *
- * limitAuthBody goes ahead of all three because the express.json() below never
- * reaches this surface, which left the only anonymous-reachable endpoints in
- * the product with no body cap at all. It reads headers only, so it leaves the
- * raw stream intact as well. See lib/auth-body-limit.ts.
+ * The order matters:
+ * - limitAuthBody caps the body, which nothing else does on this path. It reads headers only.
+ * - authRouter comes before Better Auth, whose handler answers 404 to a path it does not know
+ *   instead of calling next().
+ * - blockReimplementedAuthRoutes comes after authRouter, so it refuses only Better Auth's
+ *   versions of the routes this application answers itself.
+ * - All of them come before jsonBody below, because Better Auth reads the raw request stream.
  */
 app.use("/api/auth", limitAuthBody);
 app.use("/api/auth", authRouter);
 app.use("/api/auth", blockReimplementedAuthRoutes);
 app.use("/api/auth", toNodeHandler(auth));
 
-app.use(express.json({ limit: "1mb" }));
-app.use(rejectNulBytes);
+app.use(jsonBody("1mb"));
 
 app.use("/api/inventory", inventoryRouter);
 app.use("/api/categories", categoriesRouter);
@@ -148,7 +114,7 @@ app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });
 });
 
-if (process.env.NODE_ENV === "production") {
+if (isProduction) {
   // Absolute, so the server does not depend on the directory it was started
   // from. Express 5 dropped the bare '*' route pattern — it throws at startup
   // — so the SPA fallback is a middleware rather than a wildcard GET.

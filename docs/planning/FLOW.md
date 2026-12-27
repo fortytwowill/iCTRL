@@ -8,8 +8,8 @@ Routes come from `src/App.tsx`. Button names are the English ones in `src/i18n/l
 
 | Way in | Lands on | Source |
 | --- | --- | --- |
-| Opens the address while signed out | `/`, the public landing page | `src/pages/Home.tsx` |
-| Opens the address while signed in | `/`, the dashboard | `src/pages/Home.tsx` |
+| Opens the address while signed out | `/`, the public landing page | `src/App.tsx` |
+| Opens the address while signed in | `/`, the dashboard | `src/App.tsx` |
 | Clicks "Self-host free" or "Sign In" on the landing page | `/login`, on the sign-up or sign-in tab | `src/pages/LandingPage.tsx` |
 | Opens an invitation email | `/accept-invitation?invitation=<id>`, the same whether or not the address has an account | `server/routes/invitations.ts` |
 | Opens the confirmation email after sign-up | `/`, signed in; an invited person returns to the invitation. In another browser than the one that signed up, `/login?token=<token>&confirmed=1` to choose a password first | `server/src/auth/index.ts`, `src/components/auth/AcceptInvitation.tsx` |
@@ -50,7 +50,7 @@ Notes:
 - No menu links to `/admin/accounts`.
 - No route in the table creates or edits items, projects, categories or vendors, or records a restock. See step 3 in [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 - On phones, a bottom bar shows Inventory, Scanner, Logs and Manage. Scanner is hidden there for `read_only`, but the desktop and side menus still show it.
-- "Report a Bug" is only in the desktop account menu.
+- "Report a Bug" is in the desktop account menu and, on phones, in the side menu.
 
 ## Main path
 
@@ -82,7 +82,7 @@ Check materials out to a project. This needs at least one item in stock and one 
 
 ## What each click does
 
-Errors from the server show the server's own message. A request that gets no answer stops after 15 seconds where the shared request helpers in `src/lib/api.ts` and `src/hooks/useInventory.ts` read data.
+Errors from the server show the server's own message. A read that gets no answer stops after 15 seconds (`src/lib/api.ts`). Checkout, return and other stock or settings writes have no such limit, because a second try could repeat a write the server had finished.
 
 | Action | Checked | While loading | Success | Error | Next screen |
 | --- | --- | --- | --- | --- | --- |
@@ -107,7 +107,7 @@ Errors from the server show the server's own message. A request that gets no ans
 | Remove a member | Confirmation; same rules as above | Row disappears at once | Message | Row returns with the reason | Stays |
 | Save Configurations cards | Fields for each service; complete before turning on | Button spinner | Green message | Problem under the field, or a red message | Stays |
 | Update Password | Current password; rules; both entries match | Button spinner | Green message, fields clear | Red message | Stays |
-| Ask AI | A question; assistant set up; rate limit | Spinner in the box, "Thinking…" in the dialog | Answer appears as it is written | Red message, or the error in the chat | Stays |
+| Ask AI | A question; assistant set up; rate limit | Spinner in the box, "Thinking…" in the dialog | Answer appears as it is written | The reason in red where the answer would be | Stays |
 | Submit a bug report | Description; image up to 5 MB | Button spinner | Green message, dialog closes | Red message | Stays |
 
 An invitation has two more outcomes. If the address is already invited, the dialog closes with a message. If the email could not be sent, the invitation is kept and the message says so.
@@ -162,6 +162,5 @@ The setup wizard in [PRD.md](PRD.md) would replace step 5 for items.
 - Should `/manage` refuse members who cannot save anything there?
 - Is `/admin/accounts` still needed, since Management shows the same list?
 - Should people in several organizations get a switcher?
-- Should phones get "Report a Bug"?
 - Should alert emails link to the item or the dashboard?
 - Should a scanned list survive a reload or a lost connection?

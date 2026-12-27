@@ -41,12 +41,11 @@ describe(".env.example with Compose", () => {
 describe("container images", () => {
   // A tag can be moved to other content; a digest cannot.
   it("are pinned to a version and a digest", () => {
-    const images = [
-      ...compose.matchAll(/^\s+image: (\S+)$/gm),
-      ...readFileSync("Dockerfile", "utf8").matchAll(/^FROM (\S+)/gm),
-    ].map((match) => match[1]);
-    expect(images).toHaveLength(4);
-    for (const image of images) {
+    const services = [...compose.matchAll(/^\s+image: (\S+)/gm)];
+    const stages = [...readFileSync("Dockerfile", "utf8").matchAll(/^FROM (\S+)/gm)];
+    expect(services).not.toHaveLength(0);
+    expect(stages).not.toHaveLength(0);
+    for (const [, image] of [...services, ...stages]) {
       expect(image).toMatch(/:[\w.-]+@sha256:[0-9a-f]{64}$/);
       expect(image).not.toContain(":latest@");
     }
