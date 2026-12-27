@@ -185,7 +185,7 @@ The operator controls the server, the database and the backups.
 | PostgreSQL | The app already ran on it end to end (`docs/archive/MIGRATION_PLAN.md`) | SQLite and libSQL drivers |
 | Better Auth | Not decided | Supabase Auth, used before the fork |
 | Drizzle ORM | Not decided | Not recorded |
-| Row-level security for organization isolation, role guards in the API | Not decided | Tenant checks in the API, with database constraints as a backstop |
+| Row-level security for organization isolation, on top of membership, role and query checks in the API | Not decided | Tenant checks in the API alone, with database constraints as a backstop |
 | Mantine | Not decided | Tailwind and shadcn/ui |
 | Bun | Not decided | Node.js and pnpm |
 | Kiri as the documented runtime | Not decided. The files stay standard, so other engines work | Docker as the documented runtime |
