@@ -19,15 +19,16 @@ function selectChain() {
   const chain = {
     from: () => chain,
     where: () => chain,
-    limit: async () => selectQueue.shift() ?? [],
+    limit: () => {
+      const rows = Promise.resolve(selectQueue.shift() ?? []);
+      return Object.assign(rows, { for: () => rows });
+    },
   };
   return chain;
 }
 
-// The transaction callback receives the same mocked handle as the route's db.
 const dbMock = {
   select: () => selectChain(),
-  // vi.resetModules() in beforeEach means the router is imported after mocks.
   transaction: async (run: (tx: unknown) => Promise<unknown>) => run(dbMock),
   update: (table: { __table?: string }) => ({
     set: (values: Record<string, unknown>) => ({
@@ -44,12 +45,9 @@ const dbMock = {
     }),
   }),
   delete: () => ({
-    where: () => ({
-      returning: async () => {
-        deletes.push("delete");
-        return [{ id: "cat-1" }];
-      },
-    }),
+    where: async () => {
+      deletes.push("delete");
+    },
   }),
 };
 
@@ -80,11 +78,10 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-vi.mock("../lib/org-write-guard.js", () => ({
-  requireOrgWrite: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "admin";
+    next();
+  },
 }));
 
 async function startServer() {

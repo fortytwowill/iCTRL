@@ -50,8 +50,8 @@ Versions are the ones resolved in `bun.lock`.
 
 - `src/App.tsx` holds the routes. Pages load on demand. `BrowserRouter` is in `src/main.tsx`.
 - `src/contexts/AuthContext.tsx` wraps the Better Auth client and supplies the user, session, organization and role.
-- Data hooks such as `src/hooks/useInventory.ts` call the API through TanStack Query. Data counts as fresh for 2 minutes, is kept for 10, and is not fetched again on window focus.
-- Cache keys live in `src/lib/queryKeys.ts`. Server error messages are read by `failWithServerReason` in `src/lib/api.ts`.
+- The data hooks in `src/hooks/` call the API through TanStack Query. Data counts as fresh for 2 minutes, is kept for 10, and is not fetched again on window focus.
+- Cache keys live in `src/lib/queryKeys.ts`. Every call goes through `request` in `src/lib/api.ts`, which reads the server's error message.
 - There is no Tailwind or shadcn/ui. `src/components/ui/` holds only CSS modules.
 
 ### API routes
@@ -104,8 +104,7 @@ Guards, in the order a request meets them:
 | `server/lib/auth-surface-guard.ts` | Hides the Better Auth organization routes that the app replaces |
 | `server/lib/nul-byte-guard.ts` | Refuses NUL characters |
 | `server/lib/auth-middleware.ts` | Requires a session and a current membership |
-| `server/lib/org-write-guard.ts` | Refuses writes from `read_only` |
-| `server/lib/org-role-guards.ts` | Requires an administrator or the master admin |
+| `server/lib/org-role-guards.ts` | Refuses writes from `read_only`; requires an administrator or the master admin where a route asks for one |
 
 `server/lib/org-router.ts` applies the session, membership and write guards to every inventory, category, location, vendor and project route. A new router for organization data must use it.
 
@@ -210,7 +209,7 @@ InventoryCtrl ran on Supabase (hosted Postgres, login, edge functions and storag
 
 ## Open questions
 
-- Is there an official test or demo address? `verify-live-admin.spec.ts` and `src/lib/authUrls.ts` name `ictrl.app`, but no current document says it runs this code.
+- Is there an official test or demo address?
 - Should Outfit and JetBrains Mono be served by the app instead of Google Fonts?
 - How should an operator read bug reports?
 - Which browsers and versions are supported? Automated tests use Chromium only.

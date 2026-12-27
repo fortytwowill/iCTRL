@@ -1,12 +1,9 @@
 import { readSettingObject } from "./org-settings.js";
 import { stringList } from "./recipients.js";
-import { openSecret, secretScope } from "./secret-box.js";
+import { asText } from "./request-values.js";
+import { openSettingSecret } from "./setting-secrets.js";
 
 export const SMS_SETTINGS_KEY = "sms";
-
-export const ACCOUNT_SID_PATTERN = /^AC[0-9a-fA-F]{32}$/;
-/** International format: a plus sign, then 7 to 15 digits, the first not 0. */
-export const PHONE_PATTERN = /^\+[1-9]\d{6,14}$/;
 
 export interface SmsConfig {
   enabled: boolean;
@@ -14,20 +11,15 @@ export interface SmsConfig {
   /** Sealed as stored; `openSmsConfig` makes it usable. */
   authToken: string;
   fromNumber: string;
-  /** Every number receives every alert text. */
   alertRecipients: string[];
 }
 
-function text(value: unknown): string {
-  return typeof value === "string" ? value : "";
-}
-
-export function smsConfigFrom(raw: Record<string, unknown>): SmsConfig {
+function smsConfigFrom(raw: Record<string, unknown>): SmsConfig {
   return {
     enabled: raw.enabled === true,
-    accountSid: text(raw.accountSid),
-    authToken: text(raw.authToken),
-    fromNumber: text(raw.fromNumber),
+    accountSid: asText(raw.accountSid),
+    authToken: asText(raw.authToken),
+    fromNumber: asText(raw.fromNumber),
     alertRecipients: stringList(raw.alertRecipients),
   };
 }
@@ -38,7 +30,7 @@ export async function readSmsConfig(organizationId: string): Promise<SmsConfig> 
 
 /** The config with its token readable, for the moment of sending only. */
 export function openSmsConfig(organizationId: string, c: SmsConfig): SmsConfig {
-  return { ...c, authToken: openSecret(c.authToken, secretScope(organizationId, SMS_SETTINGS_KEY)) };
+  return { ...c, authToken: openSettingSecret(organizationId, SMS_SETTINGS_KEY, c.authToken) };
 }
 
 export function smsReady(c: SmsConfig): boolean {

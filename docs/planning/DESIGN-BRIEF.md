@@ -133,4 +133,3 @@ Messages sit above the bottom bar on phones.
 - Which apps should iCTRL look like, and which should it avoid?
 - Is AA contrast a goal? If so, the light primary, secondary text and error colours need to change.
 - Should page titles have one size? Two are in use.
-- `src/pages/LandingPage.tsx`, `src/pages/Scanner.tsx`, `src/components/scanner/ScannedItemsList.tsx` and `src/pages/Dashboard.tsx` use colour variables that Mantine does not define, such as `--mantine-color-border` and `--mantine-color-primary-filled`. Which colours were meant?

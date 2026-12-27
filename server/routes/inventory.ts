@@ -7,7 +7,6 @@ import {
   eq,
   gte,
   inArray,
-  isNotNull,
   isNull,
   lt,
   ne,
@@ -19,14 +18,10 @@ import { db } from "../db/index.js";
 import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
-import { isUniqueViolation } from "../lib/unique-violation.js";
+import { ConflictError, RequestError } from "../lib/errors.js";
 import { OUTSTANDING_QUANTITY } from "../lib/ledger.js";
-import { PROJECT_ENTRY_TYPES, ledgerEntry, movesProjectAllocation } from "../lib/entry-types.js";
-import { dispatchStockAlerts } from "../lib/stock-alerts.js";
-import type { StockChange, StockLevels } from "../lib/stock-rules.js";
-import { ConflictError, RequestError, sendRouteError } from "../lib/route-errors.js";
+import { asRecord } from "../lib/org-settings.js";
 import {
-  INT4_MAX,
   requireTextWithin,
   toDate,
   toInt,
@@ -34,13 +29,20 @@ import {
   toStringList,
   toTrimmedString,
 } from "../lib/request-values.js";
-
-/** Postgres foreign_key_violation (23503), wrapped by drizzle like 23505. */
-function isForeignKeyViolation(error: unknown, constraint: string): boolean {
-  const cause = (error as { cause?: unknown } | null | undefined)?.cause ?? error;
-  const pg = cause as { code?: unknown; constraint_name?: unknown } | null | undefined;
-  return pg?.code === "23503" && pg?.constraint_name === constraint;
-}
+import { sendRouteError } from "../lib/route-errors.js";
+import { dispatchStockAlerts } from "../lib/stock-alerts.js";
+import {
+  ITEM_FIELDS,
+  LOG_FIELDS,
+  itemRow,
+  levelsOf,
+  lockItem,
+  moveStock,
+  outstandingFor,
+  recordInLedger,
+} from "../lib/stock-movement.js";
+import type { StockChange } from "../lib/stock-rules.js";
+import { OPENING_ENTRY_TYPE, PROJECT_ENTRY_TYPES, movesProjectAllocation } from "../../shared/entry-types.js";
 
 const router = orgRouter();
 
@@ -51,90 +53,42 @@ const ITEM_TEXT = {
   vendor_code: "code",
 } as const;
 
-const ABC_CURVES = ["A", "B", "C"] as const;
-const TRANSACTION_TYPES = ["checkout", "restock"] as const;
+const ABC_CURVES = ["A", "B", "C"];
+const TRANSACTION_TYPES = ["checkout", "restock"];
+/** What an operator can still review; each line is a stock movement and may send a notification. */
+const MAX_BATCH_LINES = 200;
+/** One page of a listing, and what a client that never pages gets. */
+const MAX_PAGE_ROWS = 1000;
 
 const RESTOCK_LEVEL_MESSAGE = "restock_level cannot exceed optimal_inventory";
-const DUPLICATE_ITEM_CODE_MESSAGE = "An item with that item_code already exists";
-const RESERVED_ITEM_CODE_MESSAGE = 'item_code cannot be "." or ".."';
-// A scanned batch should be bounded before it can fan out into stock movements
-// and notifications; beyond this no operator can review what they checked out.
-const MAX_BATCH_LINES = 200;
-const RESERVED_CODES: Record<string, true> = { ".": true, "..": true };
-const EXPECTED_AMOUNT_REQUIRED_MESSAGE =
-  "expected_amount is required with amount: send the amount you last loaded";
-const LOG_ITEM_CHANGED_MESSAGE =
-  "This movement's item changed while it was being edited. Reload and try again.";
-const UNBALANCED_MOVE_MESSAGE =
-  "This change would leave a project with more of this item returned than checked out. Record a new movement instead of moving this one.";
+
+const itemCodeTaken = new ConflictError("An item with that item_code already exists");
+const unknownVendor = new RequestError("Unknown vendor_id");
+const unknownLocation = new RequestError("Unknown location_id");
+const unknownProject = new RequestError("Unknown project_id");
 
 /**
- * Low stock is a percentage of optimal_inventory (isLowStock in
- * src/types/inventory.ts), so a restock level above the optimal level describes
- * a shelf that is low and over-stocked at the same time, and the dashboard
- * showed both badges at once with no way for the user to resolve it.
- *
- * optimal_inventory 0 is the column default and means "not configured", so it
- * is deliberately not read as a ceiling of zero.
+ * Ownership is read before each write; a reference deleted in between, or two identical
+ * codes arriving at once, is refused by the database and answered the same way.
  */
-function restockLevelExceedsOptimal(restockLevel: number, optimalInventory: number): boolean {
-  return optimalInventory > 0 && restockLevel > optimalInventory;
-}
-
-/**
- * Drizzle returns camelCase property names for snake_case columns, and the
- * client reads these fields verbatim off the JSON (src/types/inventory.ts).
- * Selecting through these maps is what keeps the wire format snake_case
- * without a translation layer that could silently drop a renamed field.
- */
-const ITEM_FIELDS = {
-  item_code: items.itemCode,
-  vendor_code: items.vendorCode,
-  vendor_id: items.vendorId,
-  category: items.category,
-  description: items.description,
-  amount: items.amount,
-  initial_quantity: items.initialQuantity,
-  restock_level: items.restockLevel,
-  abc_curve: items.abcCurve,
-  optimal_inventory: items.optimalInventory,
-  unit_value: items.unitValue,
-  reorder_point: items.reorderPoint,
-  location_id: items.locationId,
-  created_at: items.createdAt,
-  updated_at: items.updatedAt,
+const CONSTRAINTS = {
+  items_org_code_idx: itemCodeTaken,
+  items_org_code_lower_idx: itemCodeTaken,
+  items_org_vendor_fk: unknownVendor,
+  items_vendor_id_vendors_id_fk: unknownVendor,
+  items_org_location_fk: unknownLocation,
+  items_location_id_locations_id_fk: unknownLocation,
+  transaction_logs_org_project_fk: unknownProject,
+  transaction_logs_project_id_project_id_fk: unknownProject,
 };
 
-const VENDOR_FIELDS = {
-  id: vendors.id,
-  name: vendors.name,
-  contact_info: vendors.contactInfo,
-};
+const VENDOR_FIELDS = { id: vendors.id, name: vendors.name, contact_info: vendors.contactInfo };
 
-const LOCATION_FIELDS = {
-  id: locations.id,
-  name: locations.name,
-};
-
-const LOG_FIELDS = {
-  id: transactionLogs.id,
-  user_id: transactionLogs.userId,
-  project_id: transactionLogs.projectId,
-  item_code: transactionLogs.itemCode,
-  quantity: transactionLogs.quantity,
-  transaction_type: transactionLogs.transactionType,
-  entry_type: transactionLogs.entryType,
-  created_at: transactionLogs.createdAt,
-};
-
-// Drizzle only nests a selection one level deep, so the item's own vendor and
-// location come back as siblings and are folded into `items` on the way out.
+// Drizzle nests a selection one level deep only, so the item's vendor and location come back
+// as siblings and are folded into `items` on the way out.
 const LOG_FIELDS_WITH_RELATIONS = {
   ...LOG_FIELDS,
-  profile: {
-    id: user.id,
-    full_name: user.name,
-  },
+  profile: { id: user.id, full_name: user.name },
   projects: {
     project_id: projects.projectId,
     project_name: projects.projectName,
@@ -144,155 +98,154 @@ const LOG_FIELDS_WITH_RELATIONS = {
   },
   items: ITEM_FIELDS,
   item_vendor: VENDOR_FIELDS,
-  item_location: LOCATION_FIELDS,
+  item_location: { id: locations.id, name: locations.name },
 };
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-/** The three columns stock status depends on, from an ITEM_FIELDS row. */
-function levelsOf(row: { amount: number; optimal_inventory: number; abc_curve: string }): StockLevels {
-  return { amount: row.amount, optimalInventory: row.optimal_inventory, abcCurve: row.abc_curve };
+/** An optimal level of 0 is the column default and means "not configured", not a ceiling of 0. */
+function requireRestockLevelWithin(restockLevel: number, optimalInventory: number): void {
+  if (optimalInventory > 0 && restockLevel > optimalInventory) throw new RequestError(RESTOCK_LEVEL_MESSAGE);
 }
 
-/**
- * What is still checked out of `projectId` for `itemCode`: the balance
- * POST /return caps a return at. Call it with the item's row locked, so no
- * other movement of that item can change the answer before the caller commits.
- */
-async function outstandingFor(
-  tx: Tx,
+function requireUsableItemCode(itemCode: string): void {
+  // As a path segment, a client resolves either one away before it sends the request.
+  if (itemCode === "." || itemCode === "..") throw new RequestError('item_code cannot be "." or ".."');
+}
+
+function requireAbcCurve(value: string | null): string {
+  if (!value || !ABC_CURVES.includes(value)) throw new RequestError("abc_curve must be A, B or C");
+  return value;
+}
+
+function requireWholeNumber(field: string, value: unknown): number {
+  const parsed = toInt(value, { min: 0 });
+  if (parsed === null) throw new RequestError(`${field} must be a non-negative whole number`);
+  return parsed;
+}
+
+function requireQuantity(value: unknown): number {
+  const quantity = toInt(value, { min: 1 });
+  if (quantity === null) throw new RequestError("quantity must be a positive whole number");
+  return quantity;
+}
+
+async function requireOwnReferences(
   organizationId: string,
-  itemCode: string,
-  projectId: string,
-): Promise<number> {
-  const [balance] = await tx
-    .select({ outstanding: OUTSTANDING_QUANTITY })
-    .from(transactionLogs)
-    .where(
-      and(
-        eq(transactionLogs.organizationId, organizationId),
-        eq(transactionLogs.itemCode, itemCode),
-        eq(transactionLogs.projectId, projectId),
-        inArray(transactionLogs.entryType, PROJECT_ENTRY_TYPES),
-      ),
-    );
-  return balance?.outstanding ?? 0;
+  vendorId: string | null,
+  locationId: string | null,
+): Promise<void> {
+  const [vendorRows, locationRows] = await Promise.all([
+    vendorId
+      ? db
+          .select({ id: vendors.id })
+          .from(vendors)
+          .where(and(eq(vendors.organizationId, organizationId), eq(vendors.id, vendorId)))
+          .limit(1)
+      : [],
+    locationId
+      ? db
+          .select({ id: locations.id })
+          .from(locations)
+          .where(and(eq(locations.organizationId, organizationId), eq(locations.id, locationId)))
+          .limit(1)
+      : [],
+  ]);
+  if (vendorId && vendorRows.length === 0) throw unknownVendor;
+  if (locationId && locationRows.length === 0) throw unknownLocation;
 }
 
-/** A vendor id from the body is only usable if the caller's org owns it. */
-async function isOwnVendor(id: string, organizationId: string): Promise<boolean> {
-  const [row] = await db
-    .select({ id: vendors.id })
-    .from(vendors)
-    .where(and(eq(vendors.organizationId, organizationId), eq(vendors.id, id)))
-    .limit(1);
-  return Boolean(row);
-}
-
-async function isOwnLocation(id: string, organizationId: string): Promise<boolean> {
-  const [row] = await db
-    .select({ id: locations.id })
-    .from(locations)
-    .where(and(eq(locations.organizationId, organizationId), eq(locations.id, id)))
-    .limit(1);
-  return Boolean(row);
-}
-
-async function isOwnProject(projectId: string, organizationId: string): Promise<boolean> {
+/** One of the foreign keys is satisfied by any organisation's project, so ownership is read here. */
+async function requireOwnProject(organizationId: string, projectId: string): Promise<void> {
   const [row] = await db
     .select({ projectId: projects.projectId })
     .from(projects)
     .where(and(eq(projects.organizationId, organizationId), eq(projects.projectId, projectId)))
     .limit(1);
-  return Boolean(row);
+  if (!row) throw unknownProject;
 }
 
-type LogFilters = { ok: true; conditions: SQL[] } | { ok: false; message: string };
+function pageOf({ query }: AuthRequest): { limit: number; offset: number } {
+  return {
+    limit: Math.min(toInt(toTrimmedString(query.limit), { min: 1 }) ?? MAX_PAGE_ROWS, MAX_PAGE_ROWS),
+    offset: toInt(toTrimmedString(query.offset), { min: 0 }) ?? 0,
+  };
+}
 
-/**
- * Shared by GET /logs and GET /logs/date-bounds. The bounds endpoint honours
- * every filter except the date range, because its whole job is to report the
- * range the other filters can actually reach.
- */
-function buildLogConditions(req: AuthRequest, options: { includeDateRange: boolean }): LogFilters {
+/** An unmatched left join yields an object of nulls, which would read as a present relation. */
+function withVendor<V extends { id: string | null }, R extends { vendors: V | null }>(row: R) {
+  return { ...row, vendors: row.vendors?.id ? row.vendors : null };
+}
+
+/** Every filter of the log screens except the period. */
+function logFilters(req: AuthRequest): SQL[] {
+  const { query } = req;
   const conditions: SQL[] = [eq(transactionLogs.organizationId, req.organizationId!)];
 
-  if (options.includeDateRange) {
-    if (req.query.startDate !== undefined) {
-      const startDate = toDate(req.query.startDate);
-      if (!startDate) return { ok: false, message: "Invalid startDate" };
-      conditions.push(gte(transactionLogs.createdAt, startDate));
-    }
-    if (req.query.endDate !== undefined) {
-      const endDate = toDate(req.query.endDate);
-      if (!endDate) return { ok: false, message: "Invalid endDate" };
-      // Exclusive. The client sends local midnight AFTER its end day (see
-      // getLogPeriodBounds in src/lib/logPeriod.ts), which is the only way a
-      // server with no knowledge of the caller's timezone can honour an
-      // inclusive local calendar day. With lte and a bare YYYY-MM-DD the end
-      // landed on 00:00Z of the end day itself and excluded all of it.
-      conditions.push(lt(transactionLogs.createdAt, endDate));
-    }
-  }
-
-  const type = toTrimmedString(req.query.type);
+  const type = toTrimmedString(query.type);
   if (type) {
-    if (!TRANSACTION_TYPES.includes(type as (typeof TRANSACTION_TYPES)[number])) {
-      return { ok: false, message: "Invalid type" };
-    }
+    if (!TRANSACTION_TYPES.includes(type)) throw new RequestError("Invalid type");
     conditions.push(eq(transactionLogs.transactionType, type));
   }
+  const entryTypes = toStringList(query.entryType);
+  if (entryTypes.length > 0) conditions.push(inArray(transactionLogs.entryType, entryTypes));
 
-  const entryTypes = toStringList(req.query.entryType);
-  if (entryTypes.length > 0) {
-    conditions.push(inArray(transactionLogs.entryType, entryTypes));
-  }
-
-  // Category lives on the item, not the ledger row, so it filters through the
-  // joined items table that every log query already carries.
-  const category = toTrimmedString(req.query.category);
+  // On the joined item: the ledger row does not hold it.
+  const category = toTrimmedString(query.category);
   if (category) conditions.push(eq(items.category, category));
 
-  const projectId = toTrimmedString(req.query.projectId);
+  const projectId = toTrimmedString(query.projectId);
   if (projectId) conditions.push(eq(transactionLogs.projectId, projectId));
 
-  const itemCode = toTrimmedString(req.query.itemCode);
+  const itemCode = toTrimmedString(query.itemCode);
   if (itemCode) conditions.push(eq(transactionLogs.itemCode, itemCode));
 
-  const userId = toTrimmedString(req.query.userId);
+  const userId = toTrimmedString(query.userId);
   if (userId) conditions.push(eq(transactionLogs.userId, userId));
 
-  return { ok: true, conditions };
+  return conditions;
 }
+
+function logPeriod({ query }: AuthRequest): SQL[] {
+  const conditions: SQL[] = [];
+  if (query.startDate !== undefined) {
+    const startDate = toDate(query.startDate);
+    if (!startDate) throw new RequestError("Invalid startDate");
+    conditions.push(gte(transactionLogs.createdAt, startDate));
+  }
+  if (query.endDate !== undefined) {
+    const endDate = toDate(query.endDate);
+    if (!endDate) throw new RequestError("Invalid endDate");
+    // Exclusive: the client sends the local midnight after its last day
+    // (getLogPeriodBounds in src/lib/logPeriod.ts), because only it knows the time zone.
+    conditions.push(lt(transactionLogs.createdAt, endDate));
+  }
+  return conditions;
+}
+
+const itemOfLog = (organizationId: string) =>
+  and(eq(items.organizationId, organizationId), eq(items.itemCode, transactionLogs.itemCode));
+
+const vendorOfItem = (organizationId: string) =>
+  and(eq(vendors.id, items.vendorId), eq(vendors.organizationId, organizationId));
 
 router.get("/", async (req: AuthRequest, res: Response) => {
   try {
-    // Same contract as GET /logs: a cap by default, explicit limit/offset for
-    // clients that page, and the filtered total in a header. Stock screens
-    // re-read this constantly, so it must never silently become "every row
-    // the org has, forever".
-    const limit = Math.min(toInt(toTrimmedString(req.query.limit) ?? undefined, { min: 1 }) ?? 1000, 1000);
-    const offset = toInt(toTrimmedString(req.query.offset) ?? undefined, { min: 0 }) ?? 0;
+    const organizationId = req.organizationId!;
+    const { limit, offset } = pageOf(req);
 
     const [rows, totals] = await Promise.all([
       db
         .select({ ...ITEM_FIELDS, vendors: VENDOR_FIELDS })
         .from(items)
-        .leftJoin(
-          vendors,
-          and(eq(vendors.id, items.vendorId), eq(vendors.organizationId, req.organizationId!)),
-        )
-        .where(eq(items.organizationId, req.organizationId!))
+        .leftJoin(vendors, vendorOfItem(organizationId))
+        .where(eq(items.organizationId, organizationId))
         .orderBy(asc(items.itemCode))
         .limit(limit)
         .offset(offset),
-      db.select({ total: count() }).from(items).where(eq(items.organizationId, req.organizationId!)),
+      db.select({ total: count() }).from(items).where(eq(items.organizationId, organizationId)),
     ]);
-    res.setHeader("X-Total-Count", String(totals[0]?.total ?? 0));
 
-    // An unmatched left join yields an all-null nested object rather than
-    // null, which would read as a present vendor with no name on the client.
-    res.json(rows.map((row) => ({ ...row, vendors: row.vendors?.id ? row.vendors : null })));
+    res.setHeader("X-Total-Count", String(totals[0]?.total ?? 0));
+    res.json(rows.map(withVendor));
   } catch (error) {
     sendRouteError(res, error, "GET /api/inventory", "Failed to fetch items");
   }
@@ -300,13 +253,14 @@ router.get("/", async (req: AuthRequest, res: Response) => {
 
 router.get("/items/:itemCode", async (req: AuthRequest, res: Response) => {
   try {
+    const organizationId = req.organizationId!;
     const [row] = await db
       .select({ ...ITEM_FIELDS, vendors: VENDOR_FIELDS })
       .from(items)
-      .leftJoin(vendors, and(eq(vendors.id, items.vendorId), eq(vendors.organizationId, req.organizationId!)))
+      .leftJoin(vendors, vendorOfItem(organizationId))
       .where(
         and(
-          eq(items.organizationId, req.organizationId!),
+          eq(items.organizationId, organizationId),
           // Scanners uppercase codes; older labels carry a different case.
           sql`lower(${items.itemCode}) = lower(${toRouteParam(req.params.itemCode)})`,
         ),
@@ -317,8 +271,7 @@ router.get("/items/:itemCode", async (req: AuthRequest, res: Response) => {
       res.status(404).json({ error: "Item not found" });
       return;
     }
-
-    res.json({ ...row, vendors: row.vendors?.id ? row.vendors : null });
+    res.json(withVendor(row));
   } catch (error) {
     sendRouteError(res, error, "GET /api/inventory/items/:itemCode", "Failed to fetch item");
   }
@@ -326,18 +279,12 @@ router.get("/items/:itemCode", async (req: AuthRequest, res: Response) => {
 
 router.post("/items", async (req: AuthRequest, res: Response) => {
   try {
-    const body = (req.body ?? {}) as Record<string, unknown>;
+    const body = asRecord(req.body);
     requireTextWithin(body, ITEM_TEXT);
 
     const itemCode = toTrimmedString(body.item_code);
-    if (!itemCode) {
-      res.status(400).json({ error: "item_code is required" });
-      return;
-    }
-    if (Object.hasOwn(RESERVED_CODES, itemCode)) {
-      res.status(400).json({ error: RESERVED_ITEM_CODE_MESSAGE });
-      return;
-    }
+    if (!itemCode) throw new RequestError("item_code is required");
+    requireUsableItemCode(itemCode);
 
     const amount = toInt(body.amount ?? 0, { min: 0 });
     const initialQuantity = toInt(body.initial_quantity ?? amount ?? 0, { min: 0 });
@@ -351,55 +298,25 @@ router.post("/items", async (req: AuthRequest, res: Response) => {
       optimalInventory === null ||
       unitValue === null
     ) {
-      res.status(400).json({ error: "Numeric fields must be non-negative whole numbers" });
-      return;
+      throw new RequestError("Numeric fields must be non-negative whole numbers");
     }
-
-    if (restockLevelExceedsOptimal(restockLevel, optimalInventory)) {
-      res.status(400).json({ error: RESTOCK_LEVEL_MESSAGE });
-      return;
-    }
-
-    let reorderPoint: number | null = null;
-    if (body.reorder_point !== undefined && body.reorder_point !== null) {
-      reorderPoint = toInt(body.reorder_point, { min: 0 });
-      if (reorderPoint === null) {
-        res.status(400).json({ error: "reorder_point must be a non-negative whole number" });
-        return;
-      }
-    }
-
-    const abcCurve = toTrimmedString(body.abc_curve) ?? "C";
-    if (!ABC_CURVES.includes(abcCurve as (typeof ABC_CURVES)[number])) {
-      res.status(400).json({ error: "abc_curve must be A, B or C" });
-      return;
-    }
+    requireRestockLevelWithin(restockLevel, optimalInventory);
+    const reorderPoint =
+      body.reorder_point === undefined || body.reorder_point === null
+        ? null
+        : requireWholeNumber("reorder_point", body.reorder_point);
+    const abcCurve = requireAbcCurve(toTrimmedString(body.abc_curve) ?? "C");
 
     const organizationId = req.organizationId!;
-
     const vendorId = toTrimmedString(body.vendor_id);
     const locationId = toTrimmedString(body.location_id);
-    // Two independent ownership reads, so they go out together rather than
-    // stacking round-trips before the write even starts.
-    const [vendorOwned, locationOwned] = await Promise.all([
-      vendorId ? isOwnVendor(vendorId, organizationId) : Promise.resolve(true),
-      locationId ? isOwnLocation(locationId, organizationId) : Promise.resolve(true),
-    ]);
-    if (vendorId && !vendorOwned) {
-      res.status(400).json({ error: "Unknown vendor_id" });
-      return;
-    }
-    if (locationId && !locationOwned) {
-      res.status(400).json({ error: "Unknown location_id" });
-      return;
-    }
+    await requireOwnReferences(organizationId, vendorId, locationId);
 
     const created = await db.transaction(async (tx) => {
       const [row] = await tx
         .insert(items)
         .values({
           id: crypto.randomUUID(),
-          // The organisation always comes from the session, never from the body.
           organizationId,
           itemCode,
           description: toTrimmedString(body.description) ?? "",
@@ -416,295 +333,121 @@ router.post("/items", async (req: AuthRequest, res: Response) => {
           reorderPoint,
         })
         .returning(ITEM_FIELDS);
-
-      // Stock that arrives with the item is still stock movement; the ledger
-      // has to show where the opening quantity came from, and it has to land
-      // with the item or the two can never be reconciled.
       if (amount > 0) {
-        await tx.insert(transactionLogs).values({
-          id: crypto.randomUUID(),
+        await recordInLedger(tx, {
           organizationId,
+          userId: req.userId,
           itemCode,
-          userId: req.userId ?? null,
+          kind: OPENING_ENTRY_TYPE,
           quantity: amount,
-          ...ledgerEntry("added_item"),
         });
       }
-
       return row;
     });
 
     dispatchStockAlerts(organizationId, [
-      {
-        itemCode: created.item_code,
-        description: created.description,
-        before: null,
-        after: levelsOf(created),
-      },
+      { itemCode: created.item_code, description: created.description, before: null, after: levelsOf(created) },
     ]);
     res.status(201).json(created);
   } catch (error) {
-    if (
-      isUniqueViolation(error, "items_org_code_idx") ||
-      isUniqueViolation(error, "items_org_code_lower_idx")
-    ) {
-      res.status(409).json({ error: DUPLICATE_ITEM_CODE_MESSAGE });
-      return;
-    }
-    // The ownership reads run before the insert; a reference deleted in
-    // between would otherwise surface as a 500 from the FK.
-    if (
-      isForeignKeyViolation(error, "items_org_vendor_fk") ||
-      isForeignKeyViolation(error, "items_vendor_id_vendors_id_fk")
-    ) {
-      res.status(400).json({ error: "Unknown vendor_id" });
-      return;
-    }
-    if (
-      isForeignKeyViolation(error, "items_org_location_fk") ||
-      isForeignKeyViolation(error, "items_location_id_locations_id_fk")
-    ) {
-      res.status(400).json({ error: "Unknown location_id" });
-      return;
-    }
-    sendRouteError(res, error, "POST /api/inventory/items", "Failed to create item");
+    sendRouteError(res, error, "POST /api/inventory/items", "Failed to create item", CONSTRAINTS);
   }
 });
 
 router.patch("/items/:itemCode", async (req: AuthRequest, res: Response) => {
   try {
-    const body = (req.body ?? {}) as Record<string, unknown>;
+    const body = asRecord(req.body);
     const patch: Partial<typeof items.$inferInsert> = {};
     requireTextWithin(body, ITEM_TEXT);
 
     if (body.item_code !== undefined) {
       const nextCode = toTrimmedString(body.item_code);
-      if (!nextCode) {
-        res.status(400).json({ error: "item_code cannot be empty" });
-        return;
-      }
-      if (Object.hasOwn(RESERVED_CODES, nextCode)) {
-        res.status(400).json({ error: RESERVED_ITEM_CODE_MESSAGE });
-        return;
-      }
+      if (!nextCode) throw new RequestError("item_code cannot be empty");
+      requireUsableItemCode(nextCode);
       patch.itemCode = nextCode;
     }
     if (body.description !== undefined) patch.description = toTrimmedString(body.description) ?? "";
     if (body.category !== undefined) patch.category = toTrimmedString(body.category) ?? "";
     if (body.vendor_code !== undefined) patch.vendorCode = toTrimmedString(body.vendor_code);
-
-    if (body.vendor_id !== undefined || body.location_id !== undefined) {
-      const vendorId = body.vendor_id !== undefined ? toTrimmedString(body.vendor_id) : null;
-      const locationId = body.location_id !== undefined ? toTrimmedString(body.location_id) : null;
-      const [vendorOwned, locationOwned] = await Promise.all([
-        vendorId ? isOwnVendor(vendorId, req.organizationId!) : Promise.resolve(true),
-        locationId ? isOwnLocation(locationId, req.organizationId!) : Promise.resolve(true),
-      ]);
-      if (vendorId && !vendorOwned) {
-        res.status(400).json({ error: "Unknown vendor_id" });
-        return;
-      }
-      if (locationId && !locationOwned) {
-        res.status(400).json({ error: "Unknown location_id" });
-        return;
-      }
-      if (body.vendor_id !== undefined) patch.vendorId = vendorId;
-      if (body.location_id !== undefined) patch.locationId = locationId;
-    }
-
-    if (body.abc_curve !== undefined) {
-      const abcCurve = toTrimmedString(body.abc_curve);
-      if (!abcCurve || !ABC_CURVES.includes(abcCurve as (typeof ABC_CURVES)[number])) {
-        res.status(400).json({ error: "abc_curve must be A, B or C" });
-        return;
-      }
-      patch.abcCurve = abcCurve;
-    }
+    if (body.vendor_id !== undefined) patch.vendorId = toTrimmedString(body.vendor_id);
+    if (body.location_id !== undefined) patch.locationId = toTrimmedString(body.location_id);
+    await requireOwnReferences(req.organizationId!, patch.vendorId ?? null, patch.locationId ?? null);
+    if (body.abc_curve !== undefined) patch.abcCurve = requireAbcCurve(toTrimmedString(body.abc_curve));
 
     let expectedAmount: number | null = null;
     if (body.amount !== undefined) {
-      const amount = toInt(body.amount, { min: 0 });
-      if (amount === null) {
-        res.status(400).json({ error: "amount must be a non-negative whole number" });
-        return;
-      }
-      // An absolute count is only safe against the count it was taken from: a
-      // checkout landing between loading the item and saving would otherwise be
-      // silently undone by the save.
+      patch.amount = requireWholeNumber("amount", body.amount);
+      // A count is only safe against the count it was taken from: a checkout landing between
+      // loading the item and saving it would otherwise be undone without a word.
       expectedAmount = toInt(body.expected_amount, { min: 0 });
       if (expectedAmount === null) {
-        res.status(400).json({ error: EXPECTED_AMOUNT_REQUIRED_MESSAGE });
-        return;
+        throw new RequestError("expected_amount is required with amount: send the amount you last loaded");
       }
-      patch.amount = amount;
     }
     if (body.initial_quantity !== undefined) {
-      const initialQuantity = toInt(body.initial_quantity, { min: 0 });
-      if (initialQuantity === null) {
-        res.status(400).json({ error: "initial_quantity must be a non-negative whole number" });
-        return;
-      }
-      patch.initialQuantity = initialQuantity;
+      patch.initialQuantity = requireWholeNumber("initial_quantity", body.initial_quantity);
     }
     if (body.restock_level !== undefined) {
-      const restockLevel = toInt(body.restock_level, { min: 0 });
-      if (restockLevel === null) {
-        res.status(400).json({ error: "restock_level must be a non-negative whole number" });
-        return;
-      }
-      patch.restockLevel = restockLevel;
+      patch.restockLevel = requireWholeNumber("restock_level", body.restock_level);
     }
     if (body.optimal_inventory !== undefined) {
-      const optimalInventory = toInt(body.optimal_inventory, { min: 0 });
-      if (optimalInventory === null) {
-        res.status(400).json({ error: "optimal_inventory must be a non-negative whole number" });
-        return;
-      }
-      patch.optimalInventory = optimalInventory;
+      patch.optimalInventory = requireWholeNumber("optimal_inventory", body.optimal_inventory);
     }
-    if (body.unit_value !== undefined) {
-      const unitValue = toInt(body.unit_value, { min: 0 });
-      if (unitValue === null) {
-        res.status(400).json({ error: "unit_value must be a non-negative whole number" });
-        return;
-      }
-      patch.unitValue = unitValue;
-    }
+    if (body.unit_value !== undefined) patch.unitValue = requireWholeNumber("unit_value", body.unit_value);
     if (body.reorder_point !== undefined) {
-      if (body.reorder_point === null) {
-        patch.reorderPoint = null;
-      } else {
-        const reorderPoint = toInt(body.reorder_point, { min: 0 });
-        if (reorderPoint === null) {
-          res.status(400).json({ error: "reorder_point must be a non-negative whole number" });
-          return;
-        }
-        patch.reorderPoint = reorderPoint;
-      }
+      patch.reorderPoint =
+        body.reorder_point === null ? null : requireWholeNumber("reorder_point", body.reorder_point);
     }
-
-    if (Object.keys(patch).length === 0) {
-      res.status(400).json({ error: "No updatable fields provided" });
-      return;
-    }
+    if (Object.keys(patch).length === 0) throw new RequestError("No updatable fields provided");
 
     const organizationId = req.organizationId!;
     const currentCode = toRouteParam(req.params.itemCode);
 
     const updated = await db.transaction(async (tx) => {
-      // Locked, not merely read: the amount delta below is measured against
-      // this row, so a concurrent edit landing between the read and the write
-      // would make the ledger row describe a movement that never happened.
-      const [current] = await tx
-        .select({
-          amount: items.amount,
-          restockLevel: items.restockLevel,
-          optimalInventory: items.optimalInventory,
-          abcCurve: items.abcCurve,
-        })
-        .from(items)
-        .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, currentCode)))
-        .limit(1)
-        .for("update");
-
+      const current = await lockItem(tx, organizationId, currentCode);
       if (!current) return null;
-
       if (expectedAmount !== null && current.amount !== expectedAmount) {
         throw new ConflictError(
           `Stock for ${currentCode} changed since it was loaded: expected ${expectedAmount}, now ${current.amount}. Reload the item and enter the count again.`,
         );
       }
+      // The merged row: either level alone can break the rule against the one already stored.
+      requireRestockLevelWithin(
+        patch.restockLevel ?? current.restockLevel,
+        patch.optimalInventory ?? current.optimalInventory,
+      );
 
-      // Checked against the merged row rather than the body alone: a patch
-      // that raises restock_level by itself can still put it above the optimal
-      // level the item already carries.
-      if (
-        restockLevelExceedsOptimal(
-          patch.restockLevel ?? current.restockLevel,
-          patch.optimalInventory ?? current.optimalInventory,
-        )
-      ) {
-        throw new RequestError(RESTOCK_LEVEL_MESSAGE);
-      }
-
+      // A new code reaches the ledger by itself: transaction_logs_org_item_fk cascades.
       const [row] = await tx
         .update(items)
         .set(patch)
-        .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, currentCode)))
+        .where(itemRow(organizationId, currentCode))
         .returning(ITEM_FIELDS);
 
-      if (!row) return null;
-
-      // transaction_logs_org_item_fk is ON UPDATE CASCADE, so the rename carries
-      // the movement history with the item instead of leaving it dangling.
-      // An amount corrected from the item screen is stock movement like any
-      // other, and it used to be written straight to items.amount with nothing
-      // in the ledger. The input log and items.amount could then never be
-      // reconciled: the running total the ledger implies drifted from the
-      // stored amount, with no row saying why or who did it.
-      //
-      // The row carries the delta on the side the stock moved, under its own
-      // entry type, so a correction is never read back as a restock or a
-      // checkout.
-      if (patch.amount !== undefined && patch.amount !== current.amount) {
-        const delta = patch.amount - current.amount;
-        await tx.insert(transactionLogs).values({
-          id: crypto.randomUUID(),
+      const delta = (patch.amount ?? current.amount) - current.amount;
+      if (delta !== 0) {
+        await recordInLedger(tx, {
           organizationId,
+          userId: req.userId,
           itemCode: row.item_code,
-          userId: req.userId ?? null,
+          kind: delta > 0 ? "adjustment_in" : "adjustment_out",
           quantity: Math.abs(delta),
-          ...ledgerEntry(delta > 0 ? "adjustment_in" : "adjustment_out"),
         });
       }
-
-      return {
-        row,
-        before: {
-          amount: current.amount,
-          optimalInventory: current.optimalInventory,
-          abcCurve: current.abcCurve,
-        },
-      };
+      return { row, before: current };
     });
 
     if (!updated) {
       res.status(404).json({ error: "Item not found" });
       return;
     }
-
+    const { row, before } = updated;
     dispatchStockAlerts(organizationId, [
-      {
-        itemCode: updated.row.item_code,
-        description: updated.row.description,
-        before: updated.before,
-        after: levelsOf(updated.row),
-      },
+      { itemCode: row.item_code, description: row.description, before, after: levelsOf(row) },
     ]);
-    res.json(updated.row);
+    res.json(row);
   } catch (error) {
-    if (
-      isUniqueViolation(error, "items_org_code_idx") ||
-      isUniqueViolation(error, "items_org_code_lower_idx")
-    ) {
-      res.status(409).json({ error: DUPLICATE_ITEM_CODE_MESSAGE });
-      return;
-    }
-    if (
-      isForeignKeyViolation(error, "items_org_vendor_fk") ||
-      isForeignKeyViolation(error, "items_vendor_id_vendors_id_fk")
-    ) {
-      res.status(400).json({ error: "Unknown vendor_id" });
-      return;
-    }
-    if (
-      isForeignKeyViolation(error, "items_org_location_fk") ||
-      isForeignKeyViolation(error, "items_location_id_locations_id_fk")
-    ) {
-      res.status(400).json({ error: "Unknown location_id" });
-      return;
-    }
-    sendRouteError(res, error, "PATCH /api/inventory/items/:itemCode", "Failed to update item");
+    sendRouteError(res, error, "PATCH /api/inventory/items/:itemCode", "Failed to update item", CONSTRAINTS);
   }
 });
 
@@ -714,63 +457,29 @@ router.delete("/items/:itemCode", async (req: AuthRequest, res: Response) => {
     const itemCode = toRouteParam(req.params.itemCode);
 
     const deleted = await db.transaction(async (tx) => {
-      // Locked first, like every other stock writer: a checkout or restock that
-      // commits while this delete is deciding would otherwise be deleted with the
-      // item, ledger row and all, after it had already answered 201.
-      const [target] = await tx
-        .select({ id: items.id })
-        .from(items)
-        .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, itemCode)))
-        .limit(1)
-        .for("update");
-      if (!target) return null;
+      if (!(await lockItem(tx, organizationId, itemCode))) return null;
 
-      // The ledger keys on item_code, not on the item's id, so its rows survive
-      // the delete and a later item reusing the code would inherit another
-      // item's movements. An item with real history is retired, never removed.
-      //
-      // Its own opening row is the one exception. POST /items writes an
-      // 'added_item' row for the quantity the item was created with, so every
-      // item created with stock was born undeletable and a mistyped code could
-      // not be taken back. Those rows describe this item alone, and they are
-      // removed with it below. A null entry_type predates the finer reasons and
-      // counts as movement, because nothing records that it was not.
+      const ledgerRows = and(
+        eq(transactionLogs.organizationId, organizationId),
+        eq(transactionLogs.itemCode, itemCode),
+      );
+      // The opening row describes the item, not a movement: without this exception a mistyped
+      // code could never be taken back. A null entry_type predates the finer kinds and counts
+      // as movement, because nothing records that it was not.
       const [movement] = await tx
         .select({ id: transactionLogs.id })
         .from(transactionLogs)
         .where(
-          and(
-            eq(transactionLogs.organizationId, organizationId),
-            eq(transactionLogs.itemCode, itemCode),
-            or(isNull(transactionLogs.entryType), ne(transactionLogs.entryType, "added_item")),
-          ),
+          and(ledgerRows, or(isNull(transactionLogs.entryType), ne(transactionLogs.entryType, OPENING_ENTRY_TYPE))),
         )
         .limit(1);
       if (movement) {
         throw new ConflictError("This item has movement history and cannot be deleted. Retire it instead.");
       }
 
-      // Deleted before the item because transaction_logs_org_item_fk refuses an
-      // item delete while any ledger row still points at it. An 'added_item'
-      // row left behind would also be inherited by the next item to take that
-      // code.
-      await tx
-        .delete(transactionLogs)
-        .where(
-          and(eq(transactionLogs.organizationId, organizationId), eq(transactionLogs.itemCode, itemCode)),
-        );
-
-      const [row] = await tx
-        .delete(items)
-        .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, itemCode)))
-        .returning({
-          item_code: items.itemCode,
-          description: items.description,
-          amount: items.amount,
-          optimal_inventory: items.optimalInventory,
-          abc_curve: items.abcCurve,
-        });
-
+      // First, because transaction_logs_org_item_fk refuses to orphan them.
+      await tx.delete(transactionLogs).where(ledgerRows);
+      const [row] = await tx.delete(items).where(itemRow(organizationId, itemCode)).returning(ITEM_FIELDS);
       return row;
     });
 
@@ -778,14 +487,8 @@ router.delete("/items/:itemCode", async (req: AuthRequest, res: Response) => {
       res.status(404).json({ error: "Item not found" });
       return;
     }
-
     dispatchStockAlerts(organizationId, [
-      {
-        itemCode: deleted.item_code,
-        description: deleted.description,
-        before: levelsOf(deleted),
-        after: null,
-      },
+      { itemCode: deleted.item_code, description: deleted.description, before: levelsOf(deleted), after: null },
     ]);
     res.json({ message: "Deleted", item_code: deleted.item_code });
   } catch (error) {
@@ -795,93 +498,31 @@ router.delete("/items/:itemCode", async (req: AuthRequest, res: Response) => {
 
 router.post("/restock", async (req: AuthRequest, res: Response) => {
   try {
-    const body = (req.body ?? {}) as Record<string, unknown>;
+    const body = asRecord(req.body);
+    const organizationId = req.organizationId!;
 
-    // Every sibling route reads snake_case; this one read camelCase alone, so
-    // a caller that followed the rest of the API got "itemCode is required"
-    // for a body that named the field the documented way. Both spellings are
-    // accepted and the message names the snake_case one.
+    // This route takes camelCase as well, which is what the client sends.
     const itemCode = toTrimmedString(body.item_code ?? body.itemCode);
-    if (!itemCode) {
-      res.status(400).json({ error: "item_code is required" });
-      return;
-    }
+    if (!itemCode) throw new RequestError("item_code is required");
+    const quantity = requireQuantity(body.quantity);
+    const levelInput = body.restock_level ?? body.restockLevel;
+    const restockLevel =
+      levelInput === undefined || levelInput === null ? null : requireWholeNumber("restock_level", levelInput);
 
-    const quantity = toInt(body.quantity, { min: 1 });
-    if (quantity === null) {
-      res.status(400).json({ error: "quantity must be a positive whole number" });
-      return;
-    }
+    const { change, ...result } = await db.transaction(async (tx) => {
+      const moved = await moveStock(tx, { organizationId, userId: req.userId, itemCode, kind: "restock", quantity });
+      if (restockLevel === null) return moved;
 
-    // Same two spellings as item_code above.
-    const restockLevelInput = body.restock_level ?? body.restockLevel;
-    let restockLevel: number | null = null;
-    if (restockLevelInput !== undefined && restockLevelInput !== null) {
-      restockLevel = toInt(restockLevelInput, { min: 0 });
-      if (restockLevel === null) {
-        res.status(400).json({ error: "restock_level must be a non-negative whole number" });
-        return;
-      }
-    }
-
-    const result = await db.transaction(async (tx) => {
-      // Read under the same lock the update takes, so a concurrent restock or
-      // checkout cannot raise the amount between this ceiling check and the
-      // SQL increment below.
-      const [stock] = await tx
-        .select({ amount: items.amount })
-        .from(items)
-        .where(and(eq(items.organizationId, req.organizationId!), eq(items.itemCode, itemCode)))
-        .limit(1)
-        .for("update");
-      if (!stock) throw new RequestError(`Unknown item ${itemCode}`);
-      if (stock.amount + quantity > INT4_MAX) {
-        throw new ConflictError(`Restock would exceed the maximum item quantity (${INT4_MAX})`);
-      }
-
-      const [updated] = await tx
+      requireRestockLevelWithin(restockLevel, moved.item.optimal_inventory);
+      const [item] = await tx
         .update(items)
-        // Incremented in SQL rather than read-then-written so two concurrent
-        // restocks of the same code cannot overwrite each other's addition.
-        .set({
-          amount: sql`${items.amount} + ${quantity}`,
-          ...(restockLevel === null ? {} : { restockLevel }),
-        })
-        .where(and(eq(items.organizationId, req.organizationId!), eq(items.itemCode, itemCode)))
+        .set({ restockLevel })
+        .where(itemRow(organizationId, itemCode))
         .returning(ITEM_FIELDS);
-
-      if (!updated) throw new RequestError(`Unknown item ${itemCode}`);
-
-      // Checked after the update and inside the transaction: the ceiling is the
-      // item's own optimal level, and throwing here rolls the increment back.
-      if (restockLevel !== null && restockLevelExceedsOptimal(restockLevel, updated.optimal_inventory)) {
-        throw new RequestError(RESTOCK_LEVEL_MESSAGE);
-      }
-
-      const [log] = await tx
-        .insert(transactionLogs)
-        .values({
-          id: crypto.randomUUID(),
-          organizationId: req.organizationId!,
-          itemCode,
-          userId: req.userId ?? null,
-          quantity,
-          ...ledgerEntry("restock"),
-        })
-        .returning(LOG_FIELDS);
-
-      return { item: updated, log };
+      return { ...moved, item };
     });
 
-    dispatchStockAlerts(req.organizationId!, [
-      {
-        itemCode: result.item.item_code,
-        description: result.item.description,
-        before: { ...levelsOf(result.item), amount: result.item.amount - quantity },
-        after: levelsOf(result.item),
-        movement: { kind: "restock_received", quantity },
-      },
-    ]);
+    dispatchStockAlerts(organizationId, [change]);
     res.status(201).json(result);
   } catch (error) {
     sendRouteError(res, error, "POST /api/inventory/restock", "Failed to restock item");
@@ -890,65 +531,40 @@ router.post("/restock", async (req: AuthRequest, res: Response) => {
 
 router.get("/logs", async (req: AuthRequest, res: Response) => {
   try {
-    const filters = buildLogConditions(req, { includeDateRange: true });
-    if (!filters.ok) {
-      res.status(400).json({ error: filters.message });
-      return;
-    }
-
-    // Explicit pagination on the heaviest listing in the app: four joins over
-    // a table that only ever grows. `limit` defaults to the cap, so a client
-    // that never paginates still gets at most the 1000 newest rows rather than
-    // the whole table, and `offset` pages within the filtered set. The total
-    // rides along in a header, so a client can build page controls without a
-    // second response shape.
-    const limit = Math.min(toInt(toTrimmedString(req.query.limit) ?? undefined, { min: 1 }) ?? 1000, 1000);
-    const offset = toInt(toTrimmedString(req.query.offset) ?? undefined, { min: 0 }) ?? 0;
+    const organizationId = req.organizationId!;
+    const where = and(...logFilters(req), ...logPeriod(req));
+    const { limit, offset } = pageOf(req);
 
     const [rows, totals] = await Promise.all([
       db
         .select(LOG_FIELDS_WITH_RELATIONS)
         .from(transactionLogs)
-        .leftJoin(
-          items,
-          and(eq(items.organizationId, req.organizationId!), eq(items.itemCode, transactionLogs.itemCode)),
-        )
-        .leftJoin(
-          vendors,
-          and(eq(vendors.id, items.vendorId), eq(vendors.organizationId, req.organizationId!)),
-        )
+        .leftJoin(items, itemOfLog(organizationId))
+        .leftJoin(vendors, vendorOfItem(organizationId))
         .leftJoin(
           locations,
-          and(eq(locations.id, items.locationId), eq(locations.organizationId, req.organizationId!)),
+          and(eq(locations.id, items.locationId), eq(locations.organizationId, organizationId)),
         )
         .leftJoin(
           projects,
-          and(
-            eq(projects.organizationId, req.organizationId!),
-            eq(projects.projectId, transactionLogs.projectId),
-          ),
+          and(eq(projects.organizationId, organizationId), eq(projects.projectId, transactionLogs.projectId)),
         )
         .leftJoin(user, eq(user.id, transactionLogs.userId))
-        .where(and(...filters.conditions))
-        .orderBy(desc(transactionLogs.createdAt))
+        .where(where)
+        // One batch writes its rows at one instant, so the id keeps the pages from overlapping.
+        .orderBy(desc(transactionLogs.createdAt), desc(transactionLogs.id))
         .limit(limit)
         .offset(offset),
-      // Same predicate as the page query, so the header is the page's total —
-      // and the same items join, because the category filter lives there.
+      // The items join carries the category filter.
       db
         .select({ total: count() })
         .from(transactionLogs)
-        .leftJoin(
-          items,
-          and(eq(items.organizationId, req.organizationId!), eq(items.itemCode, transactionLogs.itemCode)),
-        )
-        .where(and(...filters.conditions)),
+        .leftJoin(items, itemOfLog(organizationId))
+        .where(where),
     ]);
-    res.setHeader("X-Total-Count", String(totals[0]?.total ?? 0));
 
-    // Collapse all-null nested objects from unmatched left joins to null, so
-    // the client's `log.projects && …` and `log.items?.category` checks read
-    // the absence of a relation as absence rather than as blank values.
+    res.setHeader("X-Total-Count", String(totals[0]?.total ?? 0));
+    // As in withVendor: a relation that is not there is null, not an object of nulls.
     res.json(
       rows.map(({ item_vendor, item_location, ...row }) => ({
         ...row,
@@ -968,39 +584,24 @@ router.get("/logs", async (req: AuthRequest, res: Response) => {
   }
 });
 
+/** The period the other filters can reach, so the period itself is not one of them. */
 router.get("/logs/date-bounds", async (req: AuthRequest, res: Response) => {
   try {
-    const filters = buildLogConditions(req, { includeDateRange: false });
-    if (!filters.ok) {
-      res.status(400).json({ error: filters.message });
-      return;
-    }
+    const where = and(...logFilters(req));
 
-    // Two ordered single-row reads rather than min()/max(): both walk the
-    // (organization_id, created_at) index and come back as real Date values.
-    const boundsQuery = (direction: "asc" | "desc") =>
+    // Two single-row reads rather than min() and max(): both walk the
+    // (organization_id, created_at) index and come back as Dates.
+    const boundary = (direction: typeof asc | typeof desc) =>
       db
         .select({ createdAt: transactionLogs.createdAt })
         .from(transactionLogs)
-        .leftJoin(
-          items,
-          and(eq(items.organizationId, req.organizationId!), eq(items.itemCode, transactionLogs.itemCode)),
-        )
-        .where(and(...filters.conditions))
-        .orderBy(direction === "asc" ? asc(transactionLogs.createdAt) : desc(transactionLogs.createdAt))
+        .leftJoin(items, itemOfLog(req.organizationId!))
+        .where(where)
+        .orderBy(direction(transactionLogs.createdAt))
         .limit(1);
+    const [[earliest], [latest]] = await Promise.all([boundary(asc), boundary(desc)]);
 
-    const [earliestRows, latestRows] = await Promise.all([boundsQuery("asc"), boundsQuery("desc")]);
-
-    if (!earliestRows[0] || !latestRows[0]) {
-      res.json(null);
-      return;
-    }
-
-    res.json({
-      earliest: earliestRows[0].createdAt.toISOString(),
-      latest: latestRows[0].createdAt.toISOString(),
-    });
+    res.json(earliest && latest ? { earliest: earliest.createdAt, latest: latest.createdAt } : null);
   } catch (error) {
     sendRouteError(res, error, "GET /api/inventory/logs/date-bounds", "Failed to fetch log date bounds");
   }
@@ -1008,52 +609,32 @@ router.get("/logs/date-bounds", async (req: AuthRequest, res: Response) => {
 
 router.patch("/logs/:id", async (req: AuthRequest, res: Response) => {
   try {
-    const body = (req.body ?? {}) as Record<string, unknown>;
+    const body = asRecord(req.body);
     const patch: Partial<typeof transactionLogs.$inferInsert> = {};
+    const organizationId = req.organizationId!;
 
-    // items.amount is derived from this ledger, so a rewritten quantity, code
-    // or entry type moves the history without moving the stock and there is no
-    // longer any record of which of the two is right. An append-only ledger
-    // that can be rewritten is not a ledger: a stock-affecting correction goes
-    // in as a new compensating movement instead. Only the fields that cannot
-    // touch stock — which project the movement was for, and when it happened —
-    // are editable here.
+    // items.amount follows from this ledger, so a row's stock side never changes: a correction
+    // is a new, compensating movement.
     if (body.quantity !== undefined || body.item_code !== undefined || body.entry_type !== undefined) {
-      res.status(400).json({
-        error:
-          "quantity, item_code and entry_type cannot be edited on a transaction log. Record a compensating movement (a return or a restock) instead.",
-      });
-      return;
+      throw new RequestError(
+        "quantity, item_code and entry_type cannot be edited on a transaction log. Record a compensating movement (a return or a restock) instead.",
+      );
     }
-
     if (body.project_id !== undefined) {
-      const projectId = toTrimmedString(body.project_id);
-      // The foreign key alone is satisfied by any organisation's project, which
-      // would park this org's movement under another tenant's job.
-      if (projectId && !(await isOwnProject(projectId, req.organizationId!))) {
-        res.status(400).json({ error: "Unknown project_id" });
-        return;
-      }
-      patch.projectId = projectId;
+      patch.projectId = toTrimmedString(body.project_id);
+      if (patch.projectId) await requireOwnProject(organizationId, patch.projectId);
     }
-
     if (body.created_at !== undefined) {
       const createdAt = toDate(body.created_at);
-      if (!createdAt) {
-        res.status(400).json({ error: "Invalid created_at" });
-        return;
-      }
+      if (!createdAt) throw new RequestError("Invalid created_at");
       patch.createdAt = createdAt;
     }
+    if (Object.keys(patch).length === 0) throw new RequestError("No updatable fields provided");
 
-    if (Object.keys(patch).length === 0) {
-      res.status(400).json({ error: "No updatable fields provided" });
-      return;
-    }
-
-    const organizationId = req.organizationId!;
-    const logId = toRouteParam(req.params.id);
-    const logRow = and(eq(transactionLogs.organizationId, organizationId), eq(transactionLogs.id, logId));
+    const logRow = and(
+      eq(transactionLogs.organizationId, organizationId),
+      eq(transactionLogs.id, toRouteParam(req.params.id)),
+    );
 
     const updated = await db.transaction(async (tx) => {
       const [log] = await tx
@@ -1063,33 +644,21 @@ router.patch("/logs/:id", async (req: AuthRequest, res: Response) => {
         .limit(1);
       if (!log) return null;
 
-      // A checkout or return is defined by its project. Clearing the project
-      // would leave an outstanding balance no return can ever be scoped to.
-      if (patch.projectId === null && movesProjectAllocation(log.entryType)) {
+      const movesBalance = patch.projectId !== undefined && movesProjectAllocation(log.entryType);
+      // Without its project, the units could never be returned.
+      if (movesBalance && patch.projectId === null) {
         throw new RequestError("A checkout or return must stay on a project");
       }
 
-      // A checkout or a return carries an outstanding balance, and POST /return
-      // trusts it. Moving one to another project after its units came back used
-      // to leave the old project negative and the new one holding units that
-      // could be returned a second time, inflating stock. The item row is the
-      // lock every movement of this item already takes, so no return can land
-      // between the check below and the commit. entry_type cannot change (it is
-      // refused above), so reading it before the lock is safe.
-      const movesBalance = patch.projectId !== undefined && movesProjectAllocation(log.entryType);
-
       let previousProjectId: string | null = null;
       if (movesBalance) {
-        const [locked] = await tx
-          .select({ id: items.id })
-          .from(items)
-          .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, log.itemCode)))
-          .limit(1)
-          .for("update");
-        // Only an item rename committing between the two reads gets here.
-        if (!locked) throw new ConflictError(LOG_ITEM_CHANGED_MESSAGE);
-
-        // Re-read under the lock: another edit of this row may have moved it.
+        // Under the lock every movement of the item takes, so no return lands between the
+        // balance check below and the commit.
+        if (!(await lockItem(tx, organizationId, log.itemCode))) {
+          // The item was renamed between the two reads.
+          throw new ConflictError("This movement's item changed while it was being edited. Reload and try again.");
+        }
+        // Read again: another edit of this row may have moved it.
         const [current] = await tx
           .select({ projectId: transactionLogs.projectId })
           .from(transactionLogs)
@@ -1104,12 +673,14 @@ router.patch("/logs/:id", async (req: AuthRequest, res: Response) => {
       if (movesBalance && patch.projectId !== previousProjectId) {
         for (const projectId of [previousProjectId, patch.projectId]) {
           if (!projectId) continue;
+          // Below zero, one project would hold units it can return a second time.
           if ((await outstandingFor(tx, organizationId, log.itemCode, projectId)) < 0) {
-            throw new ConflictError(UNBALANCED_MOVE_MESSAGE);
+            throw new ConflictError(
+              "This change would leave a project with more of this item returned than checked out. Record a new movement instead of moving this one.",
+            );
           }
         }
       }
-
       return row;
     });
 
@@ -1117,273 +688,88 @@ router.patch("/logs/:id", async (req: AuthRequest, res: Response) => {
       res.status(404).json({ error: "Transaction log not found" });
       return;
     }
-
     res.json(updated);
   } catch (error) {
-    if (
-      isForeignKeyViolation(error, "transaction_logs_org_project_fk") ||
-      isForeignKeyViolation(error, "transaction_logs_project_id_project_id_fk")
-    ) {
-      res.status(400).json({ error: "Unknown project_id" });
-      return;
-    }
-    sendRouteError(res, error, "PATCH /api/inventory/logs/:id", "Failed to update transaction log");
+    sendRouteError(res, error, "PATCH /api/inventory/logs/:id", "Failed to update transaction log", CONSTRAINTS);
   }
 });
 
 router.post("/checkout-batch", async (req: AuthRequest, res: Response) => {
   try {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-
+    const body = asRecord(req.body);
     if (!Array.isArray(body.items) || body.items.length === 0) {
-      res.status(400).json({ error: "items must be a non-empty array" });
-      return;
+      throw new RequestError("items must be a non-empty array");
     }
     if (body.items.length > MAX_BATCH_LINES) {
-      res.status(400).json({ error: `items cannot contain more than ${MAX_BATCH_LINES} lines` });
-      return;
+      throw new RequestError(`items cannot contain more than ${MAX_BATCH_LINES} lines`);
     }
 
-    // One line per code: duplicate lines used to lock and check only their own
-    // quantity, so a split batch could spend the same units twice.
+    // Lines for one code are added up, so stock is checked against all of them together.
     const quantities = new Map<string, number>();
-    for (const raw of body.items) {
-      const line = (raw ?? {}) as Record<string, unknown>;
+    for (const line of body.items.map(asRecord)) {
       const itemCode = toTrimmedString(line.item_code);
+      if (!itemCode) throw new RequestError("Each item needs an item_code");
       const quantity = toInt(line.quantity, { min: 1 });
-      if (!itemCode) {
-        res.status(400).json({ error: "Each item needs an item_code" });
-        return;
-      }
-      if (quantity === null) {
-        res.status(400).json({ error: `Quantity for ${itemCode} must be a positive whole number` });
-        return;
-      }
+      if (quantity === null) throw new RequestError(`Quantity for ${itemCode} must be a positive whole number`);
       quantities.set(itemCode, (quantities.get(itemCode) ?? 0) + quantity);
     }
 
     const projectId = toTrimmedString(body.project_id);
-    if (!projectId) {
-      res.status(400).json({ error: "project_id is required" });
-      return;
-    }
-
-    // The client also sends organizationId. It is ignored: the request body is
-    // caller-controlled, so honouring it would let anyone check stock out of
-    // another tenant's inventory. The session's org is the only authority.
+    if (!projectId) throw new RequestError("project_id is required");
     const organizationId = req.organizationId!;
+    await requireOwnProject(organizationId, projectId);
 
-    if (!(await isOwnProject(projectId, organizationId))) {
-      res.status(400).json({ error: "Unknown project_id" });
-      return;
-    }
+    // In a fixed order, so two batches sharing items cannot deadlock on each other's rows.
+    const lines = [...quantities].sort(([a], [b]) => a.localeCompare(b));
 
-    // Locked in a fixed order rather than the client's: two batches sharing two
-    // items would otherwise each hold the row the other is waiting for, and one
-    // of them dies as a deadlock victim.
-    const orderedLines = [...quantities]
-      .map(([itemCode, quantity]) => ({ itemCode, quantity }))
-      .sort((a, b) => a.itemCode.localeCompare(b.itemCode));
-
-    // One transaction for the whole batch: a scan that decrements three items
-    // and then finds the fourth short must leave stock exactly as it was,
-    // otherwise the counts and the ledger disagree with no way to tell which.
-    const result = await db.transaction(async (tx) => {
-      let totalQuantity = 0;
-      const changes: StockChange[] = [];
-
-      for (const line of orderedLines) {
-        const [stock] = await tx
-          .select({
-            amount: items.amount,
-            description: items.description,
-            optimalInventory: items.optimalInventory,
-            abcCurve: items.abcCurve,
-          })
-          .from(items)
-          .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, line.itemCode)))
-          .limit(1)
-          // Locks the row for the life of the transaction so a concurrent
-          // checkout cannot spend the same units between check and decrement.
-          .for("update");
-
-        if (!stock) throw new RequestError(`Unknown item ${line.itemCode}`);
-        if (stock.amount < line.quantity) {
-          throw new RequestError(
-            `Insufficient stock for ${line.itemCode}: ${stock.amount} available, ${line.quantity} requested`,
-          );
-        }
-
-        await tx
-          .update(items)
-          .set({ amount: sql`${items.amount} - ${line.quantity}` })
-          .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, line.itemCode)));
-
-        await tx.insert(transactionLogs).values({
-          id: crypto.randomUUID(),
+    // The whole batch or none of it: one short item must not leave the others taken.
+    const changes = await db.transaction(async (tx) => {
+      const moved: StockChange[] = [];
+      for (const [itemCode, quantity] of lines) {
+        const { change } = await moveStock(tx, {
           organizationId,
-          itemCode: line.itemCode,
+          userId: req.userId,
+          itemCode,
+          kind: "checkout",
+          quantity,
           projectId,
-          userId: req.userId ?? null,
-          quantity: line.quantity,
-          ...ledgerEntry("checkout"),
         });
-
-        // Exact, not re-read: the row is locked FOR UPDATE until commit.
-        changes.push({
-          itemCode: line.itemCode,
-          description: stock.description,
-          before: {
-            amount: stock.amount,
-            optimalInventory: stock.optimalInventory,
-            abcCurve: stock.abcCurve,
-          },
-          after: {
-            amount: stock.amount - line.quantity,
-            optimalInventory: stock.optimalInventory,
-            abcCurve: stock.abcCurve,
-          },
-          movement: { kind: "checkout_recorded", quantity: line.quantity },
-        });
-
-        totalQuantity += line.quantity;
+        moved.push(change);
       }
-
-      return {
-        summary: {
-          project_id: projectId,
-          total_unique_items: orderedLines.length,
-          total_quantity: totalQuantity,
-        },
-        changes,
-      };
+      return moved;
     });
 
-    dispatchStockAlerts(organizationId, result.changes);
-    res.status(201).json(result.summary);
+    dispatchStockAlerts(organizationId, changes);
+    res.status(201).json({
+      project_id: projectId,
+      total_unique_items: lines.length,
+      total_quantity: lines.reduce((total, [, quantity]) => total + quantity, 0),
+    });
   } catch (error) {
-    if (
-      isForeignKeyViolation(error, "transaction_logs_org_project_fk") ||
-      isForeignKeyViolation(error, "transaction_logs_project_id_project_id_fk")
-    ) {
-      res.status(400).json({ error: "Unknown project_id" });
-      return;
-    }
-    sendRouteError(res, error, "POST /api/inventory/checkout-batch", "Failed to check out items");
+    sendRouteError(res, error, "POST /api/inventory/checkout-batch", "Failed to check out items", CONSTRAINTS);
   }
 });
 
 router.post("/return", async (req: AuthRequest, res: Response) => {
   try {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-
+    const body = asRecord(req.body);
     const itemCode = toTrimmedString(body.item_code);
-    if (!itemCode) {
-      res.status(400).json({ error: "item_code is required" });
-      return;
-    }
-
-    const quantity = toInt(body.quantity, { min: 1 });
-    if (quantity === null) {
-      res.status(400).json({ error: "quantity must be a positive whole number" });
-      return;
-    }
-
-    // Required, like it is on checkout-batch, and for the same reason: a
-    // checkout always names a project, so the units a return reverses always
-    // belong to one.
-    //
-    // It used to be optional, and that made the outstanding balance mean two
-    // different things. Omitting it computed the balance across the whole
-    // organisation and wrote the ledger row with project_id NULL — a row the
-    // project-scoped balance then excluded. Returning once without a project
-    // and once with it therefore credited the same checkout twice, and the
-    // cycle repeated without bound. One scoping rule is the fix.
+    if (!itemCode) throw new RequestError("item_code is required");
+    const quantity = requireQuantity(body.quantity);
+    // Always named, like on a checkout: the balance a return is capped at is the project's.
     const projectId = toTrimmedString(body.project_id);
-    if (!projectId) {
-      res.status(400).json({ error: "project_id is required" });
-      return;
-    }
-
+    if (!projectId) throw new RequestError("project_id is required");
     const organizationId = req.organizationId!;
+    await requireOwnProject(organizationId, projectId);
 
-    // Scope the identifier to the caller's organisation before it reaches the
-    // balance filter or the ledger row. checkout-batch and PATCH /logs/:id both
-    // do this; this route did not, so another tenant's project id could be
-    // stamped onto this organisation's ledger.
-    if (!(await isOwnProject(projectId, organizationId))) {
-      res.status(400).json({ error: "Unknown project_id" });
-      return;
-    }
+    const { change, ...result } = await db.transaction((tx) =>
+      moveStock(tx, { organizationId, userId: req.userId, itemCode, kind: "return", quantity, projectId }),
+    );
 
-    const result = await db.transaction(async (tx) => {
-      const [stock] = await tx
-        .select({ itemCode: items.itemCode, amount: items.amount })
-        .from(items)
-        .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, itemCode)))
-        .limit(1)
-        // Locked before the outstanding balance is read so two concurrent
-        // returns cannot each see the same units as still returnable.
-        .for("update");
-
-      if (!stock) throw new RequestError(`Unknown item ${itemCode}`);
-      if (stock.amount + quantity > INT4_MAX) {
-        throw new ConflictError(`Return would exceed the maximum item quantity (${INT4_MAX})`);
-      }
-
-      // A return is a reversal, not a source of stock: without this cap any
-      // quantity at all is credited to the shelf. Only what is still checked
-      // out of this project can come back to it.
-      const outstanding = await outstandingFor(tx, organizationId, itemCode, projectId);
-      if (quantity > outstanding) {
-        throw new RequestError(`Cannot return ${quantity} of ${itemCode}: ${outstanding} outstanding`);
-      }
-
-      const [updated] = await tx
-        .update(items)
-        .set({ amount: sql`${items.amount} + ${quantity}` })
-        .where(and(eq(items.organizationId, organizationId), eq(items.itemCode, itemCode)))
-        .returning(ITEM_FIELDS);
-
-      if (!updated) throw new RequestError(`Unknown item ${itemCode}`);
-
-      // A return puts units back on the shelf, so it sits on the restock side
-      // of the ledger while keeping its own entry type for reporting.
-      const [log] = await tx
-        .insert(transactionLogs)
-        .values({
-          id: crypto.randomUUID(),
-          organizationId,
-          itemCode,
-          projectId,
-          userId: req.userId ?? null,
-          quantity,
-          ...ledgerEntry("return"),
-        })
-        .returning(LOG_FIELDS);
-
-      return { item: updated, log };
-    });
-
-    dispatchStockAlerts(organizationId, [
-      {
-        itemCode: result.item.item_code,
-        description: result.item.description,
-        before: { ...levelsOf(result.item), amount: result.item.amount - quantity },
-        after: levelsOf(result.item),
-        movement: { kind: "return_recorded", quantity },
-      },
-    ]);
+    dispatchStockAlerts(organizationId, [change]);
     res.status(201).json(result);
   } catch (error) {
-    if (
-      isForeignKeyViolation(error, "transaction_logs_org_project_fk") ||
-      isForeignKeyViolation(error, "transaction_logs_project_id_project_id_fk")
-    ) {
-      res.status(400).json({ error: "Unknown project_id" });
-      return;
-    }
-    sendRouteError(res, error, "POST /api/inventory/return", "Failed to process return");
+    sendRouteError(res, error, "POST /api/inventory/return", "Failed to process return", CONSTRAINTS);
   }
 });
 
@@ -1413,8 +799,7 @@ router.get("/returns/allocations", async (req: AuthRequest, res: Response) => {
         and(
           eq(transactionLogs.organizationId, req.organizationId!),
           eq(transactionLogs.itemCode, itemCode),
-          isNotNull(transactionLogs.projectId),
-          inArray(transactionLogs.entryType, ["checkout", "return"]),
+          inArray(transactionLogs.entryType, PROJECT_ENTRY_TYPES),
         ),
       )
       .groupBy(transactionLogs.projectId, projects.projectName)
@@ -1429,21 +814,6 @@ router.get("/returns/allocations", async (req: AuthRequest, res: Response) => {
       "GET /api/inventory/returns/allocations",
       "Failed to fetch return allocations",
     );
-  }
-});
-
-router.get("/categories", async (req: AuthRequest, res: Response) => {
-  try {
-    const rows = await db
-      .selectDistinct({ category: items.category })
-      .from(items)
-      .where(eq(items.organizationId, req.organizationId!))
-      .orderBy(asc(items.category))
-      .limit(1000);
-
-    res.json(rows.map((row) => row.category).filter((category) => category !== ""));
-  } catch (error) {
-    sendRouteError(res, error, "GET /api/inventory/categories", "Failed to fetch categories");
   }
 });
 

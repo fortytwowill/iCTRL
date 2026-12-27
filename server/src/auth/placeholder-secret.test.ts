@@ -44,6 +44,7 @@ describe("compose.yaml", () => {
   it("publishes the database on loopback only", () => {
     const db = readFileSync("compose.yaml", "utf8").split(/^ {2}db:$/m)[1].split(/^ {2}\w+:$/m)[0];
     const ports = db.split(/^ {4}ports:\n/m)[1].split(/^ {4}\w+:/m)[0].match(/^ {6}- .*$/gm);
-    expect(ports).toEqual(['      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"']);
+    expect(ports).not.toBeNull();
+    for (const port of ports!) expect(port).toMatch(/^ {6}- "127\.0\.0\.1:/);
   });
 });

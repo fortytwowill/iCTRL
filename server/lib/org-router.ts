@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth, requireOrg, type AuthRequest } from "./auth-middleware.js";
-import { requireOrgWrite } from "./org-write-guard.js";
+import { requireOrgWrite } from "./org-role-guards.js";
 
 /**
  * A router for data owned by an organisation. Every route needs a signed-in

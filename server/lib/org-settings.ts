@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { settings } from "../db/schema.js";
+import type { SettingKey } from "./setting-secrets.js";
 
 export function asRecord(value: unknown): Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
@@ -8,10 +10,9 @@ export function asRecord(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-/** The stored JSON object under `key`, or `{}` when the row is missing or unreadable. */
 export async function readSettingObject(
   organizationId: string,
-  key: string,
+  key: SettingKey,
 ): Promise<Record<string, unknown>> {
   const [row] = await db
     .select({ value: settings.value })
@@ -24,4 +25,15 @@ export async function readSettingObject(
   } catch {
     return {};
   }
+}
+
+export async function writeSetting(organizationId: string, key: SettingKey, value: unknown): Promise<void> {
+  const encoded = JSON.stringify(value ?? null);
+  await db
+    .insert(settings)
+    .values({ id: randomUUID(), organizationId, key, value: encoded })
+    .onConflictDoUpdate({
+      target: [settings.organizationId, settings.key],
+      set: { value: encoded, updatedAt: new Date() },
+    });
 }

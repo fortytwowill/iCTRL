@@ -22,7 +22,6 @@ export function recordRequestDuration(ms: number): void {
   if (durations.length > WINDOW_MAX) durations.shift();
 }
 
-/** p50/p95/p99 over the current window, in whole milliseconds. */
 export function requestDurationSummary(): { p50: number; p95: number; p99: number; samples: number } {
   const sorted = [...durations].sort((a, b) => a - b);
   return {
@@ -33,7 +32,6 @@ export function requestDurationSummary(): { p50: number; p95: number; p99: numbe
   };
 }
 
-/** Logs the summary once a minute while traffic exists. Never holds the process open. */
 export function startDurationLogging(intervalMs = 60_000): void {
   const timer = setInterval(() => {
     if (durations.length === 0) return;

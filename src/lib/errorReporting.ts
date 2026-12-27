@@ -1,23 +1,14 @@
-import type { ErrorEvent as SentryErrorEvent } from "@sentry/browser";
-import { scrubText } from "@/lib/errorReportingRules";
+import { scrubEvent } from "@shared/error-reporting-rules";
 
 /**
  * Sends this browser's uncaught errors to the active organisation's Sentry project.
  * Without a DSN nothing is loaded and nothing is sent. The client is built with no
  * integrations, so no page address, breadcrumb, cookie or user detail is attached to an
- * event: only the error's type, message and stack leave, after scrubText.
+ * event: only the error's type, message and stack leave, after scrubEvent.
  */
 let capture: ((error: Error) => void) | null = null;
 let activeDsn = "";
 let listening = false;
-
-function scrubEvent(event: SentryErrorEvent): SentryErrorEvent {
-  for (const exception of event.exception?.values ?? []) {
-    if (exception.value) exception.value = scrubText(exception.value);
-  }
-  if (event.message) event.message = scrubText(event.message);
-  return event;
-}
 
 /**
  * Registered by the first DSN that starts, by the module that owns `capture`: an error
@@ -44,7 +35,6 @@ export function reportCaughtError(error: unknown): void {
   if (error instanceof Error) capture?.(error);
 }
 
-/** `dsn` is the organisation's DSN, or "" when it has none or nobody is signed in. */
 export async function setErrorReportingDsn(dsn: string): Promise<void> {
   if (dsn === activeDsn) return;
   activeDsn = dsn;

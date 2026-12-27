@@ -167,7 +167,7 @@ Every `id` is text. Times are `timestamp with time zone`. "Required" means the c
 | `adjustment_in` | `restock` | No |
 | `adjustment_out` | `checkout` | No |
 
-Write both type columns with `ledgerEntry()` from `server/lib/entry-types.ts`.
+Write both type columns with `ledgerEntry()` from `shared/entry-types.ts`.
 
 **`transaction_log_history`**: what a ledger row said before each edit or delete, including changes cascaded from an item rename or a deleted project or account. Database triggers write it; the app can read it and cannot change it. It goes only when the organization is deleted. History starts when migration 0014 is applied, and no screen shows it.
 

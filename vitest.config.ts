@@ -16,9 +16,12 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     // Server tests opt into the node environment with a per-file
     // `// @vitest-environment node` pragma.
-    include: ["src/**/*.{test,spec}.{ts,tsx}", "server/**/*.{test,spec}.ts", "scripts/**/*.test.ts"],
+    include: ["src/**/*.{test,spec}.{ts,tsx}", "server/**/*.{test,spec}.ts", "shared/**/*.test.ts", "scripts/**/*.test.ts"],
   },
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") },
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+      "@shared": path.resolve(__dirname, "./shared"),
+    },
   },
 });

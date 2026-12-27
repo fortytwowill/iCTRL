@@ -23,6 +23,8 @@ export const db = scopedDb(client, schema, () => {
 /** The identity tables, across organisations: sign-in, membership, invitations, bug reports. */
 export const accountDb = scopedDb(client, schema, () => ({ role: "ictrl_account" }));
 
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export const assertRuntimeRole = () => assertRuntimeRoleOf(client);
 
 export const closeDb = () => client.end();

@@ -1,53 +1,27 @@
 import { useEffect, useState } from "react";
-import {
-  Alert,
-  Anchor,
-  Box,
-  Button,
-  Center,
-  Group,
-  Loader,
-  PasswordInput,
-  Stack,
-  Tabs,
-  Text,
-  TextInput,
-  Title,
-} from "@mantine/core";
-import { useForm } from "@mantine/form";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { BrandMark } from "@/components/common/BrandMark";
-import { LoadingScreen } from "@/components/common/LoadingScreen";
-import { PasswordRules } from "@/components/auth/PasswordRules";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { toUserRole, useAuth, type UserRole } from "@/contexts/AuthContext";
-import { api, errorMessage, type InvitationPreview } from "@/lib/api";
-import { getLoginMode } from "@/lib/authNavigation";
-import { passwordPolicyBreach, signInPasswordBreach } from "@/lib/passwordPolicy";
+import { Alert, Anchor, Button, Center, Loader, Stack, Tabs, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-
-const ROLE_LABELS: Record<UserRole, string> = {
-  master_admin: "users.roleMasterAdmin",
-  admin: "users.roleAdmin",
-  user: "users.roleUser",
-  read_only: "users.roleReadOnly",
-};
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { AuthPage } from "@/components/auth/AuthPage";
+import {
+  SignInForm,
+  SignUpForm,
+  useSignInForm,
+  useSignUpForm,
+  type SignInValues,
+  type SignUpValues,
+} from "@/components/auth/CredentialForms";
+import { LoadingScreen } from "@/components/common/LoadingScreen";
+import { ROLE_LABEL_KEYS } from "@/components/roleLabels";
+import { useAuth } from "@/contexts/AuthContext";
+import { api, errorMessage, type InvitationPreview } from "@/lib/api";
+import { getLoginMode, type LoginMode } from "@/lib/authNavigation";
+import { toOrgRole } from "@shared/org-roles";
 
 /**
- * Shows an emailed invitation and redeems it once the invited person agrees.
- *
- * /accept-invitation rendered the plain Login form, and nothing on the client
- * ever called POST /api/auth/invitations/accept: `api.auth.acceptInvitation`
- * and `AuthContext.acceptInvitation` both existed with no caller, and the id
- * `captureInvitationFromUrl` parked in sessionStorage was never spent. An
- * invited person could therefore sign in and still hold no membership, which
- * ProtectedRoute bounced straight back to this screen — a loop with no way
- * out. The server side was correct the whole time.
- *
- * Acceptance is bound to the signed-in account: the server refuses an
- * invitation whose address is not the caller's. So a signed-out visitor
- * authenticates here, on this page, rather than being sent to /login and
- * losing the invitation on the way.
+ * Shows an emailed invitation and redeems it once the invited person agrees. The server binds
+ * an invitation to its address, so a signed-out visitor authenticates here rather than on
+ * /login, where the invitation would be lost.
  */
 export default function AcceptInvitation() {
   const { t } = useTranslation();
@@ -56,23 +30,12 @@ export default function AcceptInvitation() {
   const { user, isLoading, signIn, signUp, signOut, acceptInvitation, dismissInvitation, pendingInvitationToken } =
     useAuth();
 
-  /**
-   * Three sources, most explicit first: `?invitation=` is what the invitation
-   * mail links to (server/routes/invitations.ts), `?token=` is what
-   * ProtectedRoute's bounce carries, and the session copy is what survives a
-   * magic-link round trip through the mail client.
-   */
-  const invitationToken =
-    searchParams.get("invitation") ?? searchParams.get("token") ?? pendingInvitationToken;
+  // The stored copy survives a round trip through the mail client.
+  const invitationToken = searchParams.get("invitation") ?? pendingInvitationToken;
 
-  /**
-   * Which form opens first.
-   *
-   * The invitation mail does not say whether the address has an account, so
-   * this opens on sign-in and the text above the forms points newcomers to the
-   * other tab. `?mode=` still works, for a link passed on by hand.
-   */
-  const [activeTab, setActiveTab] = useState<"signin" | "signup">(getLoginMode(searchParams.get("mode")));
+  // The mail does not say whether the address has an account, so this opens on sign-in and the
+  // text above the forms points newcomers to the other tab.
+  const [activeTab, setActiveTab] = useState<LoginMode>(getLoginMode(searchParams.get("mode")));
   const [formError, setFormError] = useState<string | null>(null);
   const [verificationSent, setVerificationSent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -108,26 +71,10 @@ export default function AcceptInvitation() {
     navigate("/", { replace: true });
   };
 
-  const signInForm = useForm({
-    initialValues: { email: "", password: "" },
-    validate: {
-      email: (value) => (/^\S+@\S+$/.test(value) ? null : t("auth.invalidEmail")),
-      password: (value) => signInPasswordBreach(value),
-    },
-  });
+  const signInForm = useSignInForm();
+  const signUpForm = useSignUpForm();
 
-  const signUpForm = useForm({
-    initialValues: { name: "", email: "", password: "" },
-    validate: {
-      name: (value) => (value.length > 0 ? null : t("auth.nameRequired")),
-      email: (value) => (/^\S+@\S+$/.test(value) ? null : t("auth.invalidEmail")),
-      // Same full policy as /sign-up/email on the server and as Login's sign-up
-      // form, so a password this form accepts never fails at registration.
-      password: (value) => passwordPolicyBreach(value),
-    },
-  });
-
-  const handleSignIn = async (values: typeof signInForm.values) => {
+  const handleSignIn = async (values: SignInValues) => {
     setIsSubmitting(true);
     setFormError(null);
     const { error } = await signIn(values.email, values.password);
@@ -135,7 +82,7 @@ export default function AcceptInvitation() {
     if (error) setFormError(error.message || t("auth.signInFailed"));
   };
 
-  const handleSignUp = async (values: typeof signUpForm.values) => {
+  const handleSignUp = async (values: SignUpValues) => {
     setIsSubmitting(true);
     setFormError(null);
     setVerificationSent(false);
@@ -151,35 +98,18 @@ export default function AcceptInvitation() {
     else setVerificationSent(Boolean(verificationSent));
   };
 
-  /** Lets someone who signed in with the wrong account try the invited one. */
   const handleUseAnotherAccount = async () => {
+    if (!(await signOut())) return;
     setRedemptionError(null);
     setPreview(null);
-    await signOut();
   };
 
   if (isLoading) {
     return <LoadingScreen />;
   }
 
-  // px and mt match pages/Login.tsx: maw is wider than a 375px viewport, so
-  // without a gutter the heading and inputs sit flush against both edges.
   return (
-    <Box maw={400} mx="auto" px="md" mt={{ base: 48, sm: 100 }}>
-      {/* Same header as pages/Login.tsx: the toggle on its own row, the mark
-          and the heading centred under it. Heading and toggle shared one
-          space-between row, which pinned a two-line heading to the left edge
-          against a centred form. */}
-      <Group justify="flex-end">
-        <ThemeToggle />
-      </Group>
-      <Stack align="center" gap="sm" mb="lg">
-        <BrandMark size={48} />
-        <Title order={2} ta="center">
-          {t("auth.inviteTitle")}
-        </Title>
-      </Stack>
-
+    <AuthPage title={t("auth.inviteTitle")}>
       {!invitationToken ? (
         <Stack>
           <Alert color="red">{t("auth.inviteNoCode")}</Alert>
@@ -204,7 +134,7 @@ export default function AcceptInvitation() {
               {t("auth.invitePreview", {
                 inviter: `${preview.inviterName} (${preview.inviterEmail})`,
                 organization: preview.organizationName,
-                role: t(ROLE_LABELS[toUserRole(preview.role)]),
+                role: t(ROLE_LABEL_KEYS[toOrgRole(preview.role)]),
               })}
             </Text>
             <Text size="sm" c="dimmed">
@@ -246,7 +176,7 @@ export default function AcceptInvitation() {
               password manager filled the wrong email/password pair. */}
           <Tabs
             value={activeTab}
-            onChange={(val) => setActiveTab(val as "signin" | "signup")}
+            onChange={(val) => setActiveTab(getLoginMode(val))}
             keepMounted={false}
           >
             <Tabs.List grow mb="md">
@@ -255,66 +185,25 @@ export default function AcceptInvitation() {
             </Tabs.List>
 
             <Tabs.Panel value="signin">
-              <form onSubmit={signInForm.onSubmit(handleSignIn)}>
-                <Stack>
-                  <TextInput
-                    label={t("auth.emailLabel")}
-                    placeholder={t("auth.emailPlaceholder")}
-                    {...signInForm.getInputProps("email")}
-                  />
-                  <PasswordInput
-                    label={t("auth.passwordLabel")}
-                    placeholder={t("auth.passwordPlaceholder")}
-                    {...signInForm.getInputProps("password")}
-                  />
-                  <Button type="submit" loading={isSubmitting}>
-                    {t("auth.signInAndJoin")}
-                  </Button>
-                </Stack>
-              </form>
+              <SignInForm
+                form={signInForm}
+                submitLabel={t("auth.signInAndJoin")}
+                loading={isSubmitting}
+                onSubmit={handleSignIn}
+              />
             </Tabs.Panel>
 
             <Tabs.Panel value="signup">
-              <form onSubmit={signUpForm.onSubmit(handleSignUp)}>
-                <Stack>
-                  <TextInput
-                    label={t("auth.nameLabel")}
-                    placeholder={t("auth.namePlaceholder")}
-                    {...signUpForm.getInputProps("name")}
-                  />
-                  <TextInput
-                    label={t("auth.emailLabel")}
-                    placeholder={t("auth.emailPlaceholder")}
-                    {...signUpForm.getInputProps("email")}
-                  />
-                  <PasswordInput
-                    label={t("auth.passwordLabel")}
-                    placeholder={t("auth.createPasswordPlaceholder")}
-                    {...signUpForm.getInputProps("password")}
-                    description={<PasswordRules value={signUpForm.values.password} />}
-                    inputWrapperOrder={["label", "input", "description", "error"]}
-                  />
-                  <Button type="submit" loading={isSubmitting}>
-                    {t("auth.createAccountAndJoin")}
-                  </Button>
-                </Stack>
-              </form>
+              <SignUpForm
+                form={signUpForm}
+                submitLabel={t("auth.createAccountAndJoin")}
+                loading={isSubmitting}
+                onSubmit={handleSignUp}
+              />
             </Tabs.Panel>
           </Tabs>
         </Stack>
       )}
-
-      <Group justify="center" gap={0} mt="lg">
-        <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" p="xs">
-          {t("common.terms")}
-        </Anchor>
-        <Text size="sm" c="dimmed" aria-hidden="true">
-          ·
-        </Text>
-        <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" p="xs">
-          {t("common.privacy")}
-        </Anchor>
-      </Group>
-    </Box>
+    </AuthPage>
   );
 }

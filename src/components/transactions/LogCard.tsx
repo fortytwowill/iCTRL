@@ -3,25 +3,19 @@ import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
 import { Package, Pencil, User, FolderKanban } from "lucide-react";
 import { Badge, Button, Card, Group, Stack, Text } from "@mantine/core";
+import { AbcBadge } from "@/components/common/AbcBadge";
 import type { TransactionLog } from "@/types/inventory";
 import motionClasses from "@/components/ui/motion.module.css";
 import surfaces from "@/components/ui/surfaces.module.css";
 import { dateLocales } from "@/lib/dateLocale";
 
-const ABC_BADGE_COLOR: Record<string, string> = { A: "red", B: "yellow", C: "gray" };
-
 interface LogCardProps {
   log: TransactionLog;
-  /** Tints the icon tile; the icon itself carries its own colour. */
   tone: "green" | "red";
   icon: ReactNode;
-  /** Badges that say what this movement was, shown between the item name and its ABC class. */
   badges: ReactNode;
-  /** Shown when the row has no user. */
   userFallback: string;
-  /** When set, the project line is always shown and falls back to this; otherwise it is hidden for rows without a project. */
   projectFallback?: string;
-  /** Present only when the viewer may edit. */
   onEdit?: () => void;
 }
 
@@ -56,11 +50,7 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
                   {log.items?.description || log.item_code}
                 </Text>
                 {badges}
-                {log.items?.abc_curve && (
-                  <Badge color={ABC_BADGE_COLOR[log.items.abc_curve] ?? "gray"} variant="outline">
-                    {log.items.abc_curve}
-                  </Badge>
-                )}
+                {log.items?.abc_curve && <AbcBadge curve={log.items.abc_curve} />}
               </Group>
               <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
                 <Text size="xs" c="dimmed">
@@ -98,10 +88,7 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
                   </Text>
                 </Group>
               )}
-              {/* `default`, not `light color="gray"`. Mantine v9 made the light
-                  variant solid, which renders a grey badge as near-black on a
-                  near-black card in dark mode. The default variant is the
-                  theme-aware neutral and reads in both schemes. */}
+              {/* Mantine v9 draws `light` grey near-black on a dark card; `default` reads in both schemes. */}
               {log.items?.category && (
                 <Badge variant="default" size="xs">
                   {log.items.category}

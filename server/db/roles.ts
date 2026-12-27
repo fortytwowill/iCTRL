@@ -27,7 +27,6 @@ export async function ensureGroupRoles(owner: postgres.Sql | postgres.Transactio
   for (const role of GROUP_ROLES) await owner.unsafe(createRole(role, "NOLOGIN"));
 }
 
-/** Creates or updates the login named in `loginUrl` and lets it switch to `groups`. */
 export async function provisionLogin(
   owner: postgres.Sql,
   loginUrl: string,

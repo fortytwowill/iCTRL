@@ -1,11 +1,14 @@
-import { Center, SegmentedControl } from "@mantine/core";
-import { useMantineColorScheme } from "@mantine/core";
+import { Center, SegmentedControl, VisuallyHidden, useMantineColorScheme } from "@mantine/core";
 import { flushSync } from "react-dom";
 import { useReducedMotion } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import { Moon, Sun, Monitor } from "lucide-react";
 
-// ponytail: three-mode toggle via Mantine built-in; no custom state or mount guard needed.
+const MODES = [
+  { value: "light", icon: Sun, labelKey: "nav.themeLight" },
+  { value: "auto", icon: Monitor, labelKey: "nav.themeAuto" },
+  { value: "dark", icon: Moon, labelKey: "nav.themeDark" },
+];
 
 export function ThemeToggle() {
   const { t } = useTranslation();
@@ -22,32 +25,15 @@ export function ThemeToggle() {
 
   return (
     <SegmentedControl
-      data={[
-        {
-          value: "light",
-          label: (
-            <Center>
-              <Sun size={16} />
-            </Center>
-          ),
-        },
-        {
-          value: "auto",
-          label: (
-            <Center>
-              <Monitor size={16} />
-            </Center>
-          ),
-        },
-        {
-          value: "dark",
-          label: (
-            <Center>
-              <Moon size={16} />
-            </Center>
-          ),
-        },
-      ]}
+      data={MODES.map(({ value, icon: Icon, labelKey }) => ({
+        value,
+        label: (
+          <Center>
+            <Icon size={16} aria-hidden />
+            <VisuallyHidden>{t(labelKey)}</VisuallyHidden>
+          </Center>
+        ),
+      }))}
       value={colorScheme}
       onChange={change}
       size="xs"

@@ -3,27 +3,10 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { fireEvent, render, screen, waitFor } from "./render";
 import Login from "@/pages/Login";
 
-/**
- * What the magic-link form says when the request was refused.
- *
- * `handleMagicLink` only caught thrown errors. Better Auth's client returns a
- * failure as `res.error` rather than throwing, so a refused request — rate
- * limited, an unconfigured mail transport, an untrusted origin — still showed
- * the green "Check your email for the magic link!" alert and then disabled the
- * form. The user waited for an email that was never sent and had no way to tell
- * that anything had gone wrong.
- *
- * `handleSignIn` in the same component already checked `res.error`; this is the
- * same check on the other path.
- */
+/** The better-auth client returns a refusal as `res.error` instead of throwing it. */
 
 const magicLink = vi.fn();
 
-/**
- * Login signs in through the context, which reloads the session; a direct
- * `authClient` call left the app anonymous until a reload. The mock drives the
- * same client underneath.
- */
 vi.mock("@/contexts/AuthContext", async () => {
   const { authClient } = await import("@/lib/authClient");
   const viaClient = async (run: Promise<{ error?: { message?: string } | null }>) => {

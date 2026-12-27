@@ -3,9 +3,10 @@ import { alertEmailRecipients } from "./alert-recipients.js";
 import { runBackground } from "./background.js";
 import { logError } from "./error-reporting.js";
 import { readAbcThresholds } from "./abc-thresholds.js";
-import { readEmailConfig, sendEmail } from "./email.js";
+import { isEmailConfigured, readEmailConfig, sendEmail } from "./email.js";
 import { readSettingObject } from "./org-settings.js";
-import type { Language } from "./messages.js";
+import type { Language } from "../../shared/languages.js";
+import type { AlertRules } from "../../shared/alerts.js";
 import { takeStockAlertSlot } from "./rate-limit.js";
 import { openSmsConfig, readSmsConfig, sendSms, smsReady } from "./sms.js";
 import {
@@ -15,12 +16,17 @@ import {
   emailSubject,
   emailText,
   smsBody,
-  type AlertRules,
   type StockChange,
 } from "./stock-rules.js";
 
 export async function readAlertRules(organizationId: string): Promise<AlertRules> {
   return alertRulesFrom(await readSettingObject(organizationId, ALERT_SETTINGS_KEY));
+}
+
+export async function alertChannelsReady(organizationId: string): Promise<{ emailReady: boolean; smsReady: boolean }> {
+  const [email, sms] = await Promise.all([readEmailConfig(organizationId), readSmsConfig(organizationId)]);
+  const hasRecipient = (await alertEmailRecipients(organizationId, email)).length > 0;
+  return { emailReady: hasRecipient && (await isEmailConfigured(organizationId)), smsReady: smsReady(sms) };
 }
 
 /**

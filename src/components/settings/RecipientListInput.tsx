@@ -3,9 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Plus, X } from "lucide-react";
 import { ActionIcon, Button, Group, Stack, Text, TextInput } from "@mantine/core";
 import surfaces from "@/components/ui/surfaces.module.css";
-
-/** Mirrors MAX_ALERT_RECIPIENTS in server/lib/recipients.ts. */
-export const MAX_ALERT_RECIPIENTS = 20;
+import { MAX_ALERT_RECIPIENTS } from "@shared/alerts";
 
 interface RecipientListInputProps {
   label: string;
@@ -13,19 +11,11 @@ interface RecipientListInputProps {
   placeholder?: string;
   values: string[];
   onChange: (values: string[]) => void;
-  /** Returns the reason an entry is unacceptable, or null when it is fine. */
   validate: (entry: string) => string | null;
-  /** True while something is typed but not yet added, so the parent can hold Save. */
   onPendingChange?: (pending: boolean) => void;
-  /** A problem with the list as a whole (for example, empty while a channel is on). */
   error?: string | null;
-  disabled?: boolean;
 }
 
-/**
- * An editable list of recipients: type one, press Add (or Enter), remove with
- * the X. Nothing is saved here; the parent's Save sends the whole list.
- */
 export function RecipientListInput({
   label,
   description,
@@ -35,7 +25,6 @@ export function RecipientListInput({
   validate,
   onPendingChange,
   error,
-  disabled,
 }: RecipientListInputProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
@@ -83,14 +72,13 @@ export function RecipientListInput({
           }
         }}
         error={draftError}
-        disabled={disabled}
         rightSectionWidth={110}
         rightSection={
           <Button
             size="compact-sm"
             variant="light"
             onClick={add}
-            disabled={disabled || draft.trim() === ""}
+            disabled={draft.trim() === ""}
             leftSection={<Plus size={14} />}
           >
             {t("configuration.recipients.add")}
@@ -119,7 +107,6 @@ export function RecipientListInput({
                 aria-label={t("configuration.recipients.removeEntry", { entry })}
                 onClick={() => remove(entry)}
                 className={surfaces.touchTarget}
-                disabled={disabled}
               >
                 <X size={14} />
               </ActionIcon>

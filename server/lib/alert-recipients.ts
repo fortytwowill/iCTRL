@@ -9,9 +9,9 @@ import { stringList } from "./recipients.js";
  * chooses them freely. Without one the mail leaves in the deployment's name, so only
  * the organisation's members get it; removing a member stops their alerts too.
  */
-export async function alertEmailRecipients(organizationId: string, email: EmailConfig | null): Promise<string[]> {
-  const saved = email?.enabled === true ? stringList(email.alertRecipients) : [];
-  if (saved.length === 0 || email?.resendApiKey?.trim()) return saved;
+export async function alertEmailRecipients(organizationId: string, email: EmailConfig): Promise<string[]> {
+  const saved = email.enabled === true ? stringList(email.alertRecipients) : [];
+  if (saved.length === 0 || email.resendApiKey?.trim()) return saved;
 
   const address = sql<string>`lower(${user.email})`;
   const rows = await db

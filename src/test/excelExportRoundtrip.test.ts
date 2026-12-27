@@ -41,7 +41,6 @@ async function loadSheet(bytes: Buffer, sheetName: string) {
   return sheet;
 }
 
-/** Cell values of one row, left to right, for the first `count` columns. */
 function rowValues(sheet: ExcelJS.Worksheet, rowNumber: number, count: number) {
   return Array.from({ length: count }, (_, i) => sheet.getRow(rowNumber).getCell(i + 1).value);
 }
@@ -184,7 +183,6 @@ describe("exportLogsToExcel round-trip", () => {
 
     expect(sheet.rowCount).toBe(logs.length + 1);
 
-    // Checkout: 3 × 12.5 = 37.5 total, labelled Output, named person and project.
     expect(rowValues(sheet, 2, 15)).toEqual([
       "log-checkout",
       "2026-01-05",
@@ -203,7 +201,6 @@ describe("exportLogsToExcel round-trip", () => {
       "Output",
     ]);
 
-    // Return: 2 × 4 = 8, labelled Return, no profile → Unknown, no vendor → blank.
     expect(rowValues(sheet, 3, 15)).toEqual([
       "log-return",
       "2026-01-05",
@@ -222,7 +219,6 @@ describe("exportLogsToExcel round-trip", () => {
       "Return",
     ]);
 
-    // Correction: 4 × 2.5 = 10, labelled Adjustment (not Input), no project → Unknown.
     expect(rowValues(sheet, 4, 15)).toEqual([
       "log-adjustment",
       "2026-01-05",
@@ -245,7 +241,7 @@ describe("exportLogsToExcel round-trip", () => {
 
 describe("exportDashboardInventoryToExcel round-trip", () => {
   const items: Item[] = [
-    // 3 ≤ ceil(50 × 10%) = 5 → Low Stock (≤5); TT 3 × 2 = 6.
+    // 3 ≤ 50 × 10% = 5 → Low Stock (≤5); TT 3 × 2 = 6.
     item({
       item_code: "HX-100",
       amount: 3,
@@ -276,7 +272,7 @@ describe("exportDashboardInventoryToExcel round-trip", () => {
       abc_curve: "B",
       initial_quantity: 0,
     }),
-    // 20 > ceil(40 × 15%) = 6 and ≤ 40 → In Stock; TT 20 × 1.5 = 30.
+    // 20 > 40 × 15% = 6 and ≤ 40 → In Stock; TT 20 × 1.5 = 30.
     item({
       item_code: "GR-400",
       amount: 20,
@@ -285,6 +281,8 @@ describe("exportDashboardInventoryToExcel round-trip", () => {
       abc_curve: "B",
       initial_quantity: 0,
     }),
+    // The level is 5 × 15% = 0.75, so 1 is above it: In Stock, as on the dashboard.
+    item({ item_code: "BR-500", amount: 1, optimal_inventory: 5, abc_curve: "B" }),
   ];
   const thresholds = { A: 10, B: 15, C: 20 };
 
@@ -354,5 +352,6 @@ describe("exportDashboardInventoryToExcel round-trip", () => {
       30,
       "In Stock",
     ]);
+    expect(sheet.getRow(6).getCell(11).value).toBe("In Stock");
   });
 });

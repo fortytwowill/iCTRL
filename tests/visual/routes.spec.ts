@@ -40,14 +40,12 @@ const MIN_ROOT_LENGTH_MINIMAL = 300;
 type Route = {
   name: string;
   path: string;
-  /** Text that proves this route's own component rendered, not a fallback. */
   expectText: string;
   /**
    * Set when the route redirects instead of painting: the pathname it must
    * land on. `expectText` is then the target's text, not this path's.
    */
   redirectsTo?: string;
-  /** Override for routes that render less than an app shell. */
   minRootLength?: number;
 };
 
@@ -64,14 +62,9 @@ const PUBLIC_ROUTES: Route[] = [
   { name: "login", path: "/login", expectText: "Welcome to iCTRL" },
   { name: "legal-terms", path: "/legal/terms", expectText: "Terms and Conditions" },
   { name: "legal-privacy", path: "/legal/privacy", expectText: "Privacy Policy" },
-  // /accept-invitation now renders <AcceptInvitation />, not <Login />: the
-  // emailed link used to open a login form that had no notion of an
-  // invitation, so it could be signed in through and still redeem nothing.
-  // Public on purpose — the invited person may not have an account yet — and
-  // its heading is the same with or without a token in the URL, so the seeded
-  // fixtures do not need to create one.
+  // Public on purpose: the invited person may not have an account yet. The heading is the
+  // same with or without a token in the URL, so the seeded fixtures do not create one.
   { name: "accept-invitation", path: "/accept-invitation", expectText: "Join your team on iCTRL" },
-  // The * catch-all (src/App.tsx:121). Any path with no route reaches it.
   {
     name: "not-found",
     path: "/this-route-does-not-exist",
@@ -92,10 +85,6 @@ const AUTHENTICATED_ROUTES: Route[] = [
   { name: "admin-accounts", path: "/admin/accounts", expectText: "User Management" },
 ];
 
-/**
- * Routes that redirect rather than paint. /admin is a <Navigate replace />
- * (src/App.tsx:117), so the thing worth asserting is where it lands.
- */
 const AUTHENTICATED_REDIRECTS: Route[] = [
   {
     name: "admin-redirect",
@@ -110,9 +99,6 @@ const AUTHENTICATED_REDIRECTS: Route[] = [
  * and specific: every entry is a failure the lane can no longer see.
  */
 const IGNORED_CONSOLE = [
-  // react-router v6 announcing its v7 defaults. Logged as a warning, but some
-  // builds route it through console.error.
-  /React Router Future Flag Warning/i,
   // /scanner asks for a camera. A headless runner has none, so getUserMedia
   // rejects with NotFoundError. The page is expected to keep rendering its
   // manual-entry fallback, which the text and #root assertions still check.

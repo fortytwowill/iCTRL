@@ -1,28 +1,27 @@
-import {
-  TextInput,
-  PasswordInput,
-  Stack,
-  Title,
-  Box,
-  Tabs,
-  Alert,
-  Anchor,
-  Group,
-  Button,
-  Text,
-} from "@mantine/core";
-import { BrandMark } from "@/components/common/BrandMark";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { useForm } from "@mantine/form";
+import { Alert, Anchor, Button, Group, Stack, Tabs, TextInput } from "@mantine/core";
+import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { AuthPage } from "@/components/auth/AuthPage";
+import {
+  SignInForm,
+  SignUpForm,
+  useSignInForm,
+  useSignUpForm,
+  type SignInValues,
+  type SignUpValues,
+} from "@/components/auth/CredentialForms";
+import { PasswordResetForm } from "@/components/auth/PasswordResetForm";
 import { useAuth } from "@/contexts/AuthContext";
 import { authClient } from "@/lib/authClient";
-import { buildLoginHref, getSafeInternalPath, getSafePathFromLocation } from "@/lib/authNavigation";
-import { passwordPolicyBreach, signInPasswordBreach } from "@/lib/passwordPolicy";
-import { PasswordResetForm } from "@/components/auth/PasswordResetForm";
-import { PasswordRules } from "@/components/auth/PasswordRules";
-import { useTranslation } from "react-i18next";
+import { unwrapAuth } from "@/lib/authResult";
+import {
+  buildLoginHref,
+  getLoginMode,
+  getSafeInternalPath,
+  getSafePathFromLocation,
+  type LoginMode,
+} from "@/lib/authNavigation";
 
 const LAST_METHOD_KEY = "ictrl:last-sign-in-method";
 type SignInMethod = "password" | "magic-link";
@@ -46,28 +45,12 @@ function rememberMethod(method: SignInMethod) {
 
 export default function Login() {
   const { t } = useTranslation();
-  // Sign in through the context, not `authClient` directly: the context's
-  // signIn reloads the session, and a direct call left the app holding an
-  // anonymous state, so a successful sign-in landed on the landing page until
-  // the next reload.
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const modeParam = searchParams.get("mode");
-  const initialMode = modeParam === "signup" ? "signup" : "signin";
 
-  /**
-   * The emailed password reset link lands here.
-   *
-   * better-auth redirects its /reset-password/:token callback to the
-   * `redirectTo` origin handleForgotPassword asks for — this page — carrying
-   * either `?token=<token>` or `?error=INVALID_TOKEN` when the link has
-   * expired or was already spent. Only `?mode=` was read here, so the
-   * recipient arrived at the ordinary sign-in form with no field to type a new
-   * password into and the token left dangling in the address bar: the reset
-   * mail led nowhere, although POST /api/auth/reset-password worked.
-   */
+  // A reset link lands here with `?token=`, or with `?error=` when it expired or was already used.
   const resetToken = searchParams.get("token");
   const resetLinkError = searchParams.get("error");
   // The address was confirmed in another browser than the one that registered it
@@ -75,23 +58,8 @@ export default function Login() {
   const choosesFirstPassword = resetToken !== null && searchParams.get("confirmed") === "1";
   const sessionExpired = searchParams.get("expired") === "1";
 
-  /**
-   * Where a successful sign-in or sign-up lands.
-   *
-   * Two sources, most explicit first: the `?next=` parameter that
-   * `buildLoginHref` writes, and the `location.state.from` that ProtectedRoute
-   * sets when it bounces an unauthenticated visitor. Both are validated by
-   * getSafeInternalPath, which refuses an absolute URL, a protocol-relative
-   * //host and /login itself — so a crafted `?next=` cannot turn this form
-   * into an open redirect.
-   *
-   * The fallback is the application root, which renders the dashboard for a
-   * signed-in user (src/pages/Home.tsx). This used to navigate to a hardcoded
-   * '/dashboard', a path with no route in src/App.tsx: the session was created
-   * and the user was then shown the 404 page, on every sign-in and every
-   * sign-up. `?next=` and `location.state` were both written by other modules
-   * and read by nobody.
-   */
+  // `next` comes from the address bar: both sources go through getSafeInternalPath, so neither can
+  // turn this form into an open redirect.
   const destination =
     getSafeInternalPath(searchParams.get("next")) ??
     getSafePathFromLocation(
@@ -99,7 +67,7 @@ export default function Login() {
     ) ??
     "/";
 
-  const [activeTab, setActiveTab] = useState<"signin" | "signup">(initialMode);
+  const [activeTab, setActiveTab] = useState<LoginMode>(getLoginMode(searchParams.get("mode")));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -107,91 +75,77 @@ export default function Login() {
   const [magicLinkSent, setMagicLinkSent] = useState(false);
   const [passwordWasReset, setPasswordWasReset] = useState(false);
 
-  const signInForm = useForm({
-    initialValues: { email: "", password: "" },
-    validate: {
-      email: (value) => (/^\S+@\S+$/.test(value) ? null : t("auth.invalidEmail")),
-      password: (value) => signInPasswordBreach(value),
-    },
-  });
+  const signInForm = useSignInForm();
+  const signUpForm = useSignUpForm();
 
-  const signUpForm = useForm({
-    initialValues: { name: "", email: "", password: "" },
-    validate: {
-      name: (value) => (value.length > 0 ? null : t("auth.nameRequired")),
-      email: (value) => (/^\S+@\S+$/.test(value) ? null : t("auth.invalidEmail")),
-      // The same full policy the server applies on /sign-up/email; the form
-      // must not offer a password the API refuses.
-      password: (value) => passwordPolicyBreach(value),
-    },
-  });
-
-  const handleSignIn = async (values: typeof signInForm.values) => {
+  const submit = async (request: () => Promise<string | null>, failure: string) => {
     setIsLoading(true);
     setError(null);
     setNotice(null);
     try {
-      const { error } = await signIn(values.email, values.password);
-      if (error) {
-        setError(error.message || t("auth.signInFailed"));
-      } else {
-        rememberMethod("password");
-        navigate(destination, { replace: true });
-      }
+      setError(await request());
     } catch (e) {
-      const message = e instanceof Error ? e.message : t("auth.unexpectedError");
-      setError(message);
+      setError(e instanceof Error ? e.message : failure);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleMagicLink = async (email: string) => {
-    setIsLoading(true);
-    setError(null);
-    setNotice(null);
-    try {
-      // Better Auth returns a refusal as res.error rather than throwing, so
-      // the catch below never saw one: a rate-limited or undeliverable request
-      // still showed the "check your email" confirmation. Same check as
-      // handleSignIn above. See src/test/loginMagicLink.test.tsx.
-      const res = await authClient.signIn.magicLink({ email });
-      if (res.error) {
-        setError(res.error.message || t("auth.magicLinkFailed"));
-      } else {
-        rememberMethod("magic-link");
-        setMagicLinkSent(true);
-      }
-    } catch (e) {
-      const message = e instanceof Error ? e.message : t("auth.magicLinkFailed");
-      setError(message);
-    } finally {
-      setIsLoading(false);
-    }
+  const enter = () => {
+    rememberMethod("password");
+    navigate(destination, { replace: true });
   };
 
-  const handleForgotPassword = async (email: string) => {
+  const handleSignIn = ({ email, password }: SignInValues) =>
+    submit(async () => {
+      const { error } = await signIn(email, password);
+      if (error) return error.message || t("auth.signInFailed");
+      enter();
+      return null;
+    }, t("auth.unexpectedError"));
+
+  const handleSignUp = ({ email, password, name }: SignUpValues) =>
+    submit(async () => {
+      const { error, verificationSent } = await signUp(email, password, name, destination);
+      if (error) return error.message || t("auth.signUpFailed");
+      if (verificationSent) {
+        signUpForm.reset();
+        setNotice(t("auth.checkEmailVerification"));
+      } else {
+        enter();
+      }
+      return null;
+    }, t("auth.unexpectedError"));
+
+  const handleMagicLink = () => {
     if (signInForm.validateField("email").hasError) return;
-    setIsLoading(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await authClient.requestPasswordReset({ email, redirectTo: `${window.location.origin}/login` });
-      setNotice(t("auth.resetLinkSent"));
-    } catch (e) {
-      const message = e instanceof Error ? e.message : t("auth.resetLinkFailed");
-      setError(message);
-    } finally {
-      setIsLoading(false);
-    }
+    void submit(async () => {
+      unwrapAuth(
+        await authClient.signIn.magicLink({ email: signInForm.values.email, callbackURL: destination }),
+        t("auth.magicLinkFailed"),
+      );
+      rememberMethod("magic-link");
+      setMagicLinkSent(true);
+      return null;
+    }, t("auth.magicLinkFailed"));
   };
 
-  /**
-   * A spent token must not stay in the address bar: reloading or sharing that
-   * URL would otherwise reopen a reset form the server can no longer honour.
-   * Dropping the query leaves this same page on its sign-in form, which is
-   * where the new password is now used.
-   */
+  const handleForgotPassword = () => {
+    if (signInForm.validateField("email").hasError) return;
+    void submit(async () => {
+      unwrapAuth(
+        await authClient.requestPasswordReset({
+          email: signInForm.values.email,
+          redirectTo: `${window.location.origin}/login`,
+        }),
+        t("auth.resetLinkFailed"),
+      );
+      setNotice(t("auth.resetLinkSent"));
+      return null;
+    }, t("auth.resetLinkFailed"));
+  };
+
+  // Drops the spent token from the address bar, so a reload does not reopen the reset form.
   const handlePasswordReset = () => {
     setPasswordWasReset(true);
     setError(null);
@@ -199,45 +153,8 @@ export default function Login() {
     navigate(buildLoginHref({ next: searchParams.get("next") }), { replace: true });
   };
 
-  const handleSignUp = async (values: typeof signUpForm.values) => {
-    setIsLoading(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const { error, verificationSent } = await signUp(values.email, values.password, values.name);
-      if (error) {
-        setError(error.message || t("auth.signUpFailed"));
-      } else if (verificationSent) {
-        signUpForm.reset();
-        setNotice(t("auth.checkEmailVerification"));
-      } else {
-        rememberMethod("password");
-        navigate(destination, { replace: true });
-      }
-    } catch (e) {
-      const message = e instanceof Error ? e.message : t("auth.unexpectedError");
-      setError(message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // px keeps a gutter at phone width: maw is wider than a 375px viewport, so
-  // without it the heading and inputs sit flush against both edges. mt is
-  // responsive for the same reason — 100px of dead space above a form is a
-  // third of a phone screen.
   return (
-    <Box maw={400} mx="auto" px="md" mt={{ base: 48, sm: 100 }}>
-      <Group justify="flex-end">
-        <ThemeToggle />
-      </Group>
-      <Stack align="center" gap="sm" mb="lg">
-        <BrandMark size={48} />
-        <Title order={2} ta="center">
-          {t("auth.welcomeTitle")}
-        </Title>
-      </Stack>
-
+    <AuthPage title={t("auth.welcomeTitle")}>
       {passwordWasReset && (
         <Alert color="green" mb="md">
           {t("auth.passwordChanged")}
@@ -276,7 +193,7 @@ export default function Login() {
          filled the wrong pair. */
         <Tabs
           value={activeTab}
-          onChange={(val) => setActiveTab(val as "signin" | "signup")}
+          onChange={(val) => setActiveTab(getLoginMode(val))}
           keepMounted={false}
         >
           <Tabs.List grow mb="md">
@@ -301,7 +218,7 @@ export default function Login() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  handleMagicLink(signInForm.values.email);
+                  handleMagicLink();
                 }}
               >
                 <Stack>
@@ -333,79 +250,34 @@ export default function Login() {
                 </Stack>
               </form>
             ) : (
-              <form onSubmit={signInForm.onSubmit(handleSignIn)}>
-                <Stack>
-                  <TextInput
-                    label={t("auth.emailLabel")}
-                    placeholder={t("auth.emailPlaceholder")}
-                    {...signInForm.getInputProps("email")}
-                  />
-                  <PasswordInput
-                    label={t("auth.passwordLabel")}
-                    placeholder={t("auth.passwordPlaceholder")}
-                    {...signInForm.getInputProps("password")}
-                  />
-                  <Button type="submit" loading={isLoading}>
-                    {t("common.signIn")}
-                  </Button>
-                  <Group justify="space-between" mt="xs">
-                    <Anchor size="sm" component="button" type="button" onClick={() => setShowMagicLink(true)}>
-                      {t("auth.signInWithMagicLink")}
-                    </Anchor>
-                    <Anchor
-                      size="sm"
-                      component="button"
-                      type="button"
-                      onClick={() => handleForgotPassword(signInForm.values.email)}
-                    >
-                      {t("auth.forgotPassword")}
-                    </Anchor>
-                  </Group>
-                </Stack>
-              </form>
+              <SignInForm
+                form={signInForm}
+                submitLabel={t("common.signIn")}
+                loading={isLoading}
+                onSubmit={handleSignIn}
+              >
+                <Group justify="space-between" mt="xs">
+                  <Anchor size="sm" component="button" type="button" onClick={() => setShowMagicLink(true)}>
+                    {t("auth.signInWithMagicLink")}
+                  </Anchor>
+                  <Anchor size="sm" component="button" type="button" onClick={handleForgotPassword}>
+                    {t("auth.forgotPassword")}
+                  </Anchor>
+                </Group>
+              </SignInForm>
             )}
           </Tabs.Panel>
 
           <Tabs.Panel value="signup">
-            <form onSubmit={signUpForm.onSubmit(handleSignUp)}>
-              <Stack>
-                <TextInput
-                  label={t("auth.nameLabel")}
-                  placeholder={t("auth.namePlaceholder")}
-                  {...signUpForm.getInputProps("name")}
-                />
-                <TextInput
-                  label={t("auth.emailLabel")}
-                  placeholder={t("auth.emailPlaceholder")}
-                  {...signUpForm.getInputProps("email")}
-                />
-                <PasswordInput
-                  label={t("auth.passwordLabel")}
-                  placeholder={t("auth.createPasswordPlaceholder")}
-                  {...signUpForm.getInputProps("password")}
-                  description={<PasswordRules value={signUpForm.values.password} />}
-                  inputWrapperOrder={["label", "input", "description", "error"]}
-                />
-                <Button type="submit" loading={isLoading}>
-                  {t("auth.createAccount")}
-                </Button>
-              </Stack>
-            </form>
+            <SignUpForm
+              form={signUpForm}
+              submitLabel={t("auth.createAccount")}
+              loading={isLoading}
+              onSubmit={handleSignUp}
+            />
           </Tabs.Panel>
         </Tabs>
       )}
-
-      <Group justify="center" gap={0} mt="lg">
-        <Anchor component={Link} to="/legal/terms" size="sm" c="dimmed" p="xs">
-          {t("common.terms")}
-        </Anchor>
-        <Text size="sm" c="dimmed" aria-hidden="true">
-          ·
-        </Text>
-        <Anchor component={Link} to="/legal/privacy" size="sm" c="dimmed" p="xs">
-          {t("common.privacy")}
-        </Anchor>
-      </Group>
-    </Box>
+    </AuthPage>
   );
 }

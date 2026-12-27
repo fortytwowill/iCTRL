@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
+import { ALERT_KINDS } from "../../shared/alerts.js";
 
 /**
  * Twilio SMS settings, the alert grid and the alert email recipient. As with
@@ -54,12 +55,10 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-vi.mock("../lib/org-role-guards.js", () => ({
-  requireOrgAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
-  requireOrgMasterAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "master_admin";
+    next();
+  },
 }));
 
 const SMS = {
@@ -211,7 +210,7 @@ describe("SMS, alerts and alert email settings", () => {
     expect(response.status).toBe(200);
     const [key, rules] = upserted[0] as [string, Record<string, unknown>];
     expect(key).toBe("alerts");
-    expect(Object.keys(rules)).toHaveLength(9);
+    expect(Object.keys(rules).sort()).toEqual([...ALERT_KINDS].sort());
     expect(rules.out_of_stock).toEqual({ email: true, sms: false });
     expect(rules.low_stock).toEqual({ email: false, sms: false });
   });

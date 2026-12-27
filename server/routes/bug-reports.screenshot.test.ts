@@ -26,12 +26,8 @@ vi.mock("../db/index.js", () => {
     },
   });
   const makeSelect = (columns: object) => ({
-    from: (table: object) => ({
-      // The membership lookup ends in limit(); the quota sum is awaited as it is.
-      where: () =>
-        "role" in table
-          ? { limit: async () => (isMember ? [{ role: "user" }] : []) }
-          : Promise.resolve(["reports" in columns ? { reports: reportCount } : { total: quotaUsed }]),
+    from: () => ({
+      where: async () => ["reports" in columns ? { reports: reportCount } : { total: quotaUsed }],
     }),
   });
   const tx = { execute: async () => [], select: makeSelect, insert: makeInsert };
@@ -54,7 +50,6 @@ vi.mock("../db/index.js", () => {
 });
 
 vi.mock("../db/schema.js", () => ({
-  member: { userId: "user_id", organizationId: "organization_id", role: "role" },
   bugReports: {
     id: "id",
     title: "title",
@@ -66,6 +61,7 @@ vi.mock("../db/schema.js", () => ({
 }));
 
 vi.mock("../lib/auth-middleware.js", () => ({
+  membershipOf: async () => (isMember ? { id: "member-1", role: "user" } : undefined),
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
     req.userId = "reporter-1";
     req.organizationId = "org-1";
@@ -122,6 +118,17 @@ describe("POST /api/bug-reports screenshot", () => {
     expect(inserted[0].screenshotMime).toBe("image/png");
     expect(inserted[0].screenshotData).toBe(pngBytes.toString("base64"));
     expect(inserted[0].screenshotSize).toBe(pngBytes.length);
+  });
+
+  // The form is parsed after the application-wide check has run.
+  it("refuses a NUL character in a form field", async () => {
+    const formData = new FormData();
+    formData.set("description", "Broken\u0000");
+
+    const response = await fetch(url(), { method: "POST", body: formData });
+
+    expect(response.status).toBe(400);
+    expect(inserted).toHaveLength(0);
   });
 
   it("keeps the legacy JSON contract with all screenshot columns null", async () => {

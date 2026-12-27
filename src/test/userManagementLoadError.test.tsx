@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "./render";
 import UserManagement from "@/components/UserManagement";
 import { AuthProvider } from "@/contexts/AuthContext";
-import { api } from "@/lib/api";
 import "@/i18n";
 
 vi.mock("@/lib/authClient", () => ({
@@ -23,10 +22,11 @@ vi.mock("@/lib/api", async (importOriginal) => ({
         membership: { id: "m1", organization_id: "org-1", user_id: "user-1", role: "master_admin" },
       }),
     },
-    users: { list: vi.fn().mockRejectedValue(new Error("db down")) },
-    invitations: { list: vi.fn().mockRejectedValue(new Error("db down")) },
   },
 }));
+
+const fetchMock = vi.fn(async () => Response.json({ error: "db down" }, { status: 500 }));
+vi.stubGlobal("fetch", fetchMock);
 
 const USERS_FAILED = "Couldn't load your organization's users. Please try again.";
 
@@ -44,16 +44,18 @@ describe("users and invitations that failed to load", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("No users found in your organization.")).not.toBeInTheDocument();
 
-    vi.mocked(api.users.list).mockResolvedValue([
-      {
-        id: "m2",
-        user_id: "user-2",
-        full_name: "Dana Second",
-        email: "dana@example.invalid",
-        role: "user",
-        created_at: "2026-01-01T00:00:00Z",
-      },
-    ]);
+    fetchMock.mockImplementation(async () =>
+      Response.json([
+        {
+          id: "m2",
+          user_id: "user-2",
+          full_name: "Dana Second",
+          email: "dana@example.invalid",
+          role: "user",
+          created_at: "2026-01-01T00:00:00Z",
+        },
+      ]),
+    );
     const card = usersMessage.closest<HTMLElement>('[role="alert"]')!;
     fireEvent.click(within(card).getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("dana@example.invalid")).toBeInTheDocument();

@@ -22,7 +22,6 @@ const ALLOWED_HOSTS = (process.env.VITE_ALLOWED_HOSTS ?? "")
   .map((host) => host.trim())
   .filter(Boolean);
 
-// https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   server: {
     host: WEB_HOST,
@@ -50,6 +49,7 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      "@shared": path.resolve(__dirname, "./shared"),
     },
     // Without this, dev-mode pre-bundling can hand some dependencies their own
     // copy of React while the app source gets another, and every hook call

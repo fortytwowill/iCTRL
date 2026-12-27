@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "./render";
 import Locations from "@/pages/Locations";
 
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ currentOrg: { id: "org-1" }, isReadOnly: false }),
+  useAuth: () => ({ currentOrg: { id: "org-1" }, canWrite: true }),
 }));
 
 const depot = { id: "loc-1", name: "Depot", address: "1 Main St", is_active: true };

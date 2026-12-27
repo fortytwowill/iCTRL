@@ -78,11 +78,10 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-vi.mock("../lib/org-write-guard.js", () => ({
-  requireOrgWrite: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "admin";
+    next();
+  },
 }));
 
 async function startServer() {
@@ -140,7 +139,8 @@ describe("DELETE /api/locations/:id", () => {
     const body = (await response.json()) as { error?: string };
 
     expect(response.status).toBe(409);
-    expect(body.error).toMatch(/more than|at least|\b6\b/i);
+    expect(body.error).toMatch(/more than 5 items/);
+    expect(body.error).not.toContain("ITEM-5");
     expect(deletes).toEqual([]);
   });
 

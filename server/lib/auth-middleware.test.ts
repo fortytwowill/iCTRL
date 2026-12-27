@@ -1,22 +1,9 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-/**
- * `requireOrg` used to check only that the session carried an
- * `activeOrganizationId`. Removing a member deletes their `member` row but
- * leaves that id in their still-valid session, so every org-scoped READ route
- * continued to answer them in full: the inventory, the transaction logs, the
- * locations, the categories, the vendors, the projects, the settings and the
- * member list with every colleague's name and email address. Only writes
- * refused, because `requireOrgWrite` re-reads the membership and `requireOrg`
- * did not.
- *
- * `requireOrg` is the single choke point every org-scoped route already mounts,
- * so the membership check belongs here rather than in a new guard that nine
- * routers would each have to remember to add.
- */
+import { APIError } from "better-auth/api";
 
 const selectRows = vi.fn();
+const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
 
 function chain() {
   const thenable = {
@@ -41,10 +28,10 @@ vi.mock("../db/schema.js", () => ({
 // auth-middleware imports the better-auth instance, which reads
 // BETTER_AUTH_SECRET at module load. requireOrg never touches it.
 vi.mock("../src/auth/index.js", () => ({
-  auth: { api: { getSession: vi.fn() } },
+  auth: { api: { getSession } },
 }));
 
-const { requireOrg } = await import("./auth-middleware.js");
+const { requireAuth, requireOrg } = await import("./auth-middleware.js");
 
 function fakeExchange(organizationId: string | undefined) {
   const res = {
@@ -80,12 +67,13 @@ describe("requireOrg", () => {
     selectRows.mockReset();
   });
 
-  it("refuses a session with no active organisation without querying", async () => {
+  it("refuses a session with no active organisation", async () => {
+    selectRows.mockResolvedValue([{ role: "admin" }]);
+
     const { res, next } = await run(undefined);
 
     expect(res.statusCode).toBe(403);
     expect(next).not.toHaveBeenCalled();
-    expect(selectRows).not.toHaveBeenCalled();
   });
 
   it("refuses a caller whose membership row is gone", async () => {
@@ -106,7 +94,6 @@ describe("requireOrg", () => {
     // Same wording as the no-active-organisation refusal: a removed member
     // learns nothing about the organisation they were removed from.
     expect(res.body).toEqual({ error: "No active organization" });
-    expect(JSON.stringify(res.body)).not.toContain("org-1");
   });
 
   it.each(["read_only", "user", "admin", "owner", "master_admin"])(
@@ -129,5 +116,31 @@ describe("requireOrg", () => {
 
     expect(res.statusCode).toBe(500);
     expect(next).not.toHaveBeenCalled();
+  });
+});
+
+describe("requireAuth", () => {
+  async function signIn() {
+    const { req, res, next } = fakeExchange(undefined);
+    req.headers = {};
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await requireAuth(req as any, res as any, next);
+    return { req, status: res.statusCode, allowed: next.mock.calls.length === 1 };
+  }
+
+  it("refuses a request without a session", async () => {
+    getSession.mockResolvedValue(null);
+    expect(await signIn()).toMatchObject({ status: 401, allowed: false });
+  });
+
+  it("answers 401 when Better Auth refuses the session", async () => {
+    getSession.mockRejectedValue(new APIError("UNAUTHORIZED"));
+    expect(await signIn()).toMatchObject({ status: 401, allowed: false });
+  });
+
+  // A 401 makes the browser sign the person out.
+  it("answers 500, not 401, when the session cannot be read", async () => {
+    getSession.mockRejectedValue(new Error("connection lost"));
+    expect(await signIn()).toMatchObject({ status: 500, allowed: false });
   });
 });

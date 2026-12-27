@@ -177,7 +177,5 @@ test("the ordinary signed-in app still works end to end", async ({ page }) => {
     await expect(page.getByText(text, { exact: false }).first(), path).toBeVisible();
   }
 
-  // The authorisation changes tighten every org-scoped route, so the check
-  // that matters most is that an ordinary member still reaches all of them.
   expect(drain(problems), "the signed-in app reported browser errors").toEqual([]);
 });

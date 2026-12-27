@@ -4,9 +4,9 @@ import { render, screen, fireEvent, waitFor } from "./render";
 import { LogPeriodPicker } from "../components/common/LogPeriodPicker";
 import { LogDateBounds, LogPeriod } from "../lib/logPeriod";
 
-// Mock useMediaQuery to control responsive layout
 const mockUseMediaQuery = vi.fn();
-vi.mock("../hooks/useMediaQuery", () => ({
+vi.mock("@mantine/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@mantine/hooks")>()),
   useMediaQuery: (query: string) => mockUseMediaQuery(query),
 }));
 
@@ -24,7 +24,7 @@ describe("LogPeriodPicker", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseMediaQuery.mockReturnValue(true); // Default to wide/desktop
+    mockUseMediaQuery.mockReturnValue(true);
   });
 
   it('renders trigger with "All dates" when no value', () => {
@@ -94,10 +94,8 @@ describe("LogPeriodPicker", () => {
     fireEvent.change(startInput, { target: { value: "2026-01-01" } });
     fireEvent.change(endInput, { target: { value: "2026-01-31" } });
 
-    // Click Cancel
     fireEvent.click(screen.getByText("Cancel"));
 
-    // Trigger should still say All dates
     expect(screen.getByText("Period: All dates")).toBeInTheDocument();
     expect(mockOnChange).not.toHaveBeenCalled();
   });
@@ -130,7 +128,6 @@ describe("LogPeriodPicker", () => {
     const calendarButton = screen.getByRole("button", { name: /Calendar/ });
     expect(calendarButton.textContent).toBe("Dec 13, 2026");
 
-    // A multi-day range uses the same short style.
     fireEvent.change(endInput, { target: { value: "2026-12-20" } });
     await waitFor(() => {
       expect(calendarButton.textContent).toBe("Dec 13, 2026 – Dec 20, 2026");
@@ -178,7 +175,6 @@ describe("LogPeriodPicker", () => {
     fireEvent.change(startInput, { target: { value: "2026-01-31" } });
     fireEvent.change(endInput, { target: { value: "2026-01-01" } });
 
-    // Wait for live validation effect to update applyError
     await waitFor(() => {
       expect(screen.getByText("End date must be on or after start date.")).toBeInTheDocument();
     });
@@ -203,23 +199,6 @@ describe("LogPeriodPicker", () => {
     fireEvent.click(await screen.findByText("All dates"));
 
     expect(mockOnChange).toHaveBeenCalledWith(undefined);
-  });
-
-  it("jump controls are present and enabled when draft month exists", async () => {
-    render(<LogPeriodPicker {...defaultProps} />);
-    fireEvent.click(screen.getByText("Period: All dates"));
-
-    // Set a date to initialize draftMonth
-    const startInput = await screen.findByLabelText("Start date");
-    fireEvent.change(startInput, { target: { value: "2026-01-01" } });
-
-    // Verify jump controls are present
-    expect(screen.getByText("Jump to month")).toBeInTheDocument();
-    expect(screen.getByText("Jump to year")).toBeInTheDocument();
-
-    // Dialog should still be open, no onChange called yet
-    expect(screen.getByText("Choose period")).toBeInTheDocument();
-    expect(mockOnChange).not.toHaveBeenCalled();
   });
 });
 describe("LogPeriodPicker jump controls and bounds", () => {
@@ -314,8 +293,6 @@ describe("LogPeriodPicker jump controls and bounds", () => {
     const startInput = await openPicker();
     fireEvent.change(startInput, { target: { value: "2026-06-15" } });
 
-    // With one day of logs the list used to be exactly ["2026"], so an earlier
-    // year could not be reached from the jump at all.
     const offered = jumpOptions("Jump to year").map((o) => o.textContent);
     expect(offered).toContain("2021");
     expect(offered).toContain("2031");

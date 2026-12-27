@@ -24,7 +24,6 @@ import type { NextFunction, Request, Response } from "express";
 /** 64 KiB. Every body on this surface is a handful of short fields. */
 export const AUTH_BODY_LIMIT_BYTES = 64 * 1024;
 
-/** Methods that carry no body, so there is nothing to cap. */
 const BODYLESS_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 export function limitAuthBody(req: Request, res: Response, next: NextFunction) {

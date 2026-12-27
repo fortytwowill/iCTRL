@@ -1,10 +1,12 @@
-import { expireSessionOn401 } from "@/lib/api";
+import i18n from "@/i18n";
+import { expireSessionOn401, serverReason } from "@/lib/api";
+
 export interface AIChatMessage {
   role: "user" | "assistant";
   content: string;
 }
 
-export type AIStreamResult = { ok: true } | { ok: false; error: string };
+type AIStreamResult = { ok: true } | { ok: false; error: string };
 
 type StreamEvent = { type: "delta"; text: string } | { type: "done" } | { type: "error"; message: string };
 
@@ -27,19 +29,7 @@ function parseEvent(line: string): StreamEvent | null {
   return null;
 }
 
-async function failureReason(res: Response): Promise<string> {
-  const body: unknown = await res.json().catch(() => null);
-  if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") {
-    return body.error;
-  }
-  return `The AI assistant failed (HTTP ${res.status})`;
-}
-
-/**
- * Asks the organisation's configured AI assistant and calls `onDelta` with each
- * piece of the answer as it arrives. Closing the caller (aborting `signal`) is
- * not a failure.
- */
+/** Closing the caller (aborting `signal`) is not a failure. */
 export async function streamAIAnswer(
   messages: AIChatMessage[],
   onDelta: (text: string) => void,
@@ -59,9 +49,12 @@ export async function streamAIAnswer(
     });
     if (!res.ok) {
       expireSessionOn401(res.status);
-      return { ok: false, error: await failureReason(res) };
+      return {
+        ok: false,
+        error: (await serverReason(res)) || i18n.t("misc.requestFailed", { status: res.status }),
+      };
     }
-    if (!res.body) return { ok: false, error: "The answer was cut off. Try again." };
+    if (!res.body) return { ok: false, error: i18n.t("misc.aiCutOff") };
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -80,12 +73,12 @@ export async function streamAIAnswer(
         else return { ok: true };
       }
     }
-    return { ok: false, error: "The answer was cut off. Try again." };
+    return { ok: false, error: i18n.t("misc.aiCutOff") };
   } catch (error) {
     if (signal.aborted) return { ok: true };
     if (error instanceof DOMException && error.name === "TimeoutError") {
-      return { ok: false, error: "The AI assistant took too long to answer." };
+      return { ok: false, error: i18n.t("misc.aiTimedOut") };
     }
-    return { ok: false, error: "Could not reach the AI assistant." };
+    return { ok: false, error: i18n.t("misc.aiUnreachable") };
   }
 }

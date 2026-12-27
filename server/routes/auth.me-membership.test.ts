@@ -57,6 +57,7 @@ vi.mock("../db/schema.js", () => ({
 vi.mock("../src/auth/index.js", () => ({ auth: { api: {} } }));
 
 vi.mock("../lib/auth-middleware.js", () => ({
+  membershipOf: async () => selectQueue.shift()?.[0],
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
     req.user = { id: "user-1", email: "user@example.com", name: "User" };
     req.userId = "user-1";
@@ -129,13 +130,16 @@ describe("GET /api/auth/me after a removal", () => {
   });
 
   it("reports the organisation while the membership stands", async () => {
-    selectQueue.push(PROFILE_ROW, ORG_ROW, [
-      { id: "member-1", organization_id: "org-1", user_id: "user-1", role: "admin" },
-    ]);
+    selectQueue.push(PROFILE_ROW, ORG_ROW, [{ id: "member-1", role: "admin" }]);
 
     const body = (await (await me()).json()) as MeResponse;
 
     expect(body.organization).toMatchObject({ id: "org-1", name: "Former Employer Ltd" });
-    expect(body.membership).toMatchObject({ role: "admin" });
+    expect(body.membership).toEqual({
+      id: "member-1",
+      organization_id: "org-1",
+      user_id: "user-1",
+      role: "admin",
+    });
   });
 });

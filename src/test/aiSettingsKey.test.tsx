@@ -8,7 +8,7 @@ import "@/i18n";
 const mutate = vi.fn();
 const config = { enabled: true, endpoint: "https://one.example.test/v1", model: "m", hasApiKey: true };
 
-vi.mock("@/hooks/useAIAssistant", () => ({
+vi.mock("@/hooks/useOrgSettings", () => ({
   useAIAssistantConfig: () => ({ data: config, isLoading: false }),
   useUpdateAIAssistantConfig: () => ({ mutate, isPending: false }),
 }));

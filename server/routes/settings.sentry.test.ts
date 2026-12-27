@@ -63,18 +63,9 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = organizationId;
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-vi.mock("../lib/org-role-guards.js", () => ({
-  requireOrgAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
-  requireOrgMasterAdmin: (
-    _req: unknown,
-    res: { status: (n: number) => { json: (b: unknown) => void } },
-    next: () => void,
-  ) => {
-    if (masterAdmin) next();
-    else res.status(403).json({ error: "Forbidden" });
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = masterAdmin ? "master_admin" : "admin";
+    next();
   },
 }));
 

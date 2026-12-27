@@ -1,16 +1,10 @@
+import type { Language } from "../../shared/languages.js";
+
+
 /**
  * The words of every email the server sends, per language. No database here, so
  * the alert rules that use it stay testable on their own.
  */
-export const LANGUAGES = ["en", "fr", "es"] as const;
-export type Language = (typeof LANGUAGES)[number];
-
-/** "fr", "fr-CA" or a whole Accept-Language header; null when it is none of ours. */
-export function asLanguage(value: unknown): Language | null {
-  if (typeof value !== "string") return null;
-  const primary = value.trim().slice(0, 2).toLowerCase();
-  return LANGUAGES.find((l) => l === primary) ?? null;
-}
 
 const en = {
   invitationSubject: "You have been invited to iCTRL",

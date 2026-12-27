@@ -12,7 +12,7 @@ It is a fork of InventoryCtrl, a hosted product. The fork removed billing, plan 
 
 ## Who uses it and what they need
 
-The people below come from the earlier version of this document. The roles come from `server/lib/org-roles.ts`.
+The people below come from the earlier version of this document. The roles come from `shared/org-roles.ts`.
 
 | Person | What they need | Usual role in iCTRL |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ Check the implementation plan before relying on any of these. Features 17 and 18
 ### Accounts and organizations
 
 - Sign in by email and password or by an emailed link. A new account must confirm its email address from a mailed link before anyone can use it. Sign-up is open to anyone who can reach the server; there is no setting that closes it (`server/src/auth/index.ts`).
-- A new password needs at least 10 characters, one uppercase letter, one lowercase letter and one number (`server/lib/password-policy.ts`).
+- A new password needs at least 10 characters, one uppercase letter, one lowercase letter and one number (`shared/password.ts`).
 - A person with no organization is sent to `/create-organization`. The creator becomes `master_admin`.
 - An organization name is at most 100 characters. Its slug is 1 to 64 lowercase letters, numbers and inner hyphens, and is unique on the server.
 - The API lets a person belong to several organizations. No screen lists them, switches between them, or creates a second one.
@@ -105,7 +105,7 @@ Check the implementation plan before relying on any of these. Features 17 and 18
 ### Ledger rules
 
 - Every stock change writes a row to `transaction_logs` in the same database transaction as the change.
-- Six entry types exist: `added_item`, `restock`, `return`, `checkout`, `adjustment_in` and `adjustment_out` (`server/lib/entry-types.ts`).
+- Six entry types exist: `added_item`, `restock`, `return`, `checkout`, `adjustment_in` and `adjustment_out` (`shared/entry-types.ts`).
 - Quantity, item code and entry type can never be edited. Only the project and the time can. A stock mistake is corrected with a new movement.
 - A checkout needs a project and enough stock. If one line fails, the whole batch fails.
 - A return needs a project and cannot exceed what is still checked out to it.
@@ -115,7 +115,7 @@ Check the implementation plan before relying on any of these. Features 17 and 18
 
 ### Stock status and alerts
 
-An item gets the first status that fits (`server/lib/stock-rules.ts`):
+An item gets the first status that fits (`shared/stock.ts`):
 
 1. Out of stock: the amount is 0.
 2. Low: the amount is at or below `optimal_inventory` multiplied by the class threshold. Defaults are A 10%, B 15% and C 20%.
@@ -145,7 +145,7 @@ An organization with its own Resend key chooses its alert email recipients freel
 | Limit | Value | Path |
 | --- | --- | --- |
 | Checkout batch | 200 lines | `server/routes/inventory.ts` |
-| Text | 100 characters for item and vendor codes, 200 for names and categories, 2,000 for descriptions, addresses and contact details | `server/lib/request-values.ts` |
+| Text | 100 characters for item and vendor codes, 200 for names and categories, 2,000 for descriptions, addresses and contact details | `shared/limits.ts` |
 | List responses | 1,000 rows for items, logs, members and each lookup list | `server/routes/inventory.ts`, `server/routes/users.ts` |
 | Organizations owned by one person | 20 in total, 10 creation requests a day | `server/routes/auth.ts`, `server/lib/rate-limit.ts` |
 | Invitations | 30 an hour for each member, 100 a day for each organization | `server/lib/rate-limit.ts` |
@@ -155,7 +155,7 @@ An organization with its own Resend key chooses its alert email recipients freel
 | Alert messages | 60 an hour and 200 a day, for each organization and channel | `server/lib/rate-limit.ts` |
 | Account mail | 5 reset, 5 confirmation and 5 sign-in links an hour for each address from one network address, 15 of each from all of them; more are dropped without telling the caller | `server/lib/rate-limit.ts` |
 | Mail for organizations on the deployment's account | 500 a day for all organizations together, set with `ORGANIZATION_MAIL_DAILY_LIMIT`; a fifth of that for the organizations of one owner, set with `ORGANIZATION_MAIL_OWNER_DAILY_LIMIT` | `server/lib/rate-limit.ts` |
-| Alert recipients | 20 for each channel | `server/lib/recipients.ts` |
+| Alert recipients | 20 for each channel | `shared/alerts.ts` |
 | Bug reports | 10 an hour for each person; 500 stored for each organization | `server/routes/bug-reports.ts` |
 | Bug report screenshots | 5 MB each, 50 MB in total for each person | `server/routes/bug-reports.ts` |
 
@@ -217,7 +217,7 @@ Working target, chosen on 2026-12-23 and not yet measured. Change it here once r
 - Should the screens for items, projects, restocking, categories and vendors come before the setup wizard?
 - Is the feature order above right?
 - Should `unit_value` hold cents? `docs/archive/MIGRATION_PLAN.md` lists this as known and not fixed.
-- What currency are values in? The dashboard always prints `$` (`src/pages/Dashboard.tsx`).
+- What currency are values in? The dashboard always prints `$` (`src/components/dashboard/formatMoney.ts`).
 - Is `reorder_point` meant to drive a rule, or should it go?
 - Should an item with no optimal level show as overstock?
 - Should `admin` manage users on screen, as the API allows, or only `master_admin`?

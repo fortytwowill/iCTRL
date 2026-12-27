@@ -20,4 +20,4 @@ printWidth = 110
 environment = "jsdom"
 globals = "vitest"
 preload = ["./src/test/bun-setup.ts", "./src/test/setup.ts"]
-pathIgnorePatterns = ["tests/visual/**", "verify-live-admin.spec.ts"]
+pathIgnorePatterns = ["tests/visual/**"]

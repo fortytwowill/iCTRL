@@ -1,15 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { bootstrapAccount, drain, gotoApp, seedInventory, watch } from "./helpers";
 
-/** Profile settings, the admin invitation form, and the scanner's return flow. */
-
 test("a saved label format survives a reload", async ({ page }) => {
   const problems = watch(page);
   await bootstrapAccount(page, "cf-label");
   await gotoApp(page, "/profile-settings");
 
-  // The chosen format reached the server but the context never read it back,
-  // so every reload showed the default again.
   await page.getByText("5163", { exact: false }).first().click();
   // Armed before the click: the reads below must not overtake the save.
   const saveResponse = page.waitForResponse(
@@ -41,16 +37,9 @@ test("inviting with the default role no longer 400s", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByPlaceholder("user@example.com").fill(email);
 
-  // Re-clicking the option already selected deselected the role and sent
-  // null, which the server answered with "Role must be one of: admin, user,
-  // read_only" — from a form the user had not changed.
-  await dialog
-    .getByRole("textbox", { name: /Initial Role/i })
-    .or(dialog.locator("input[readonly]"))
-    .first()
-    .click();
-  const option = page.getByRole("option", { name: /Read Only/i }).first();
-  if (await option.isVisible().catch(() => false)) await option.click();
+  // Re-clicking the selected option once deselected it and sent a null role.
+  await dialog.getByRole("combobox", { name: /Initial Role/i }).click();
+  await page.getByRole("option", { name: /Read Only/i }).click();
 
   await dialog.getByRole("button", { name: /Send Invitation/i }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
@@ -64,7 +53,7 @@ test("inviting with the default role no longer 400s", async ({ page }) => {
   );
   expect(created?.role).toBe("read_only");
 
-  expect(JSON.stringify(drain(problems)), "the invitation still answers 400").not.toContain("400");
+  expect(drain(problems).map(({ kind }) => kind)).not.toContain("http 400");
 });
 
 test("the return allocation no longer reports the pre-return balance", async ({ page }) => {
@@ -72,13 +61,6 @@ test("the return allocation no longer reports the pre-return balance", async ({ 
   await bootstrapAccount(page, "cf-ret");
   const { projectId } = await seedInventory(page);
   expect(projectId).toBeTruthy();
-
-  // 80 of FST-0041 are outstanding from the seed's checkout batch.
-  await gotoApp(page, "/scanner");
-  await page
-    .getByRole("button", { name: /Return/i })
-    .first()
-    .click();
 
   const returned = await page.evaluate(async (project) => {
     const response = await fetch("/api/inventory/return", {
@@ -91,16 +73,14 @@ test("the return allocation no longer reports the pre-return balance", async ({ 
   }, projectId);
   expect(returned.status, returned.body).toBe(201);
 
-  const after = await page.evaluate(async () =>
-    fetch("/api/inventory/returns/allocations?itemCode=FST-0041", { credentials: "include" })
-      .then((response) => response.json())
-      .catch(() => null),
+  const after = await page.evaluate(() =>
+    fetch("/api/inventory/returns/allocations?itemCode=FST-0041", { credentials: "include" }).then((response) =>
+      response.json(),
+    ),
   );
-  // The cap the server enforces has to match what the allocation reports, or
-  // the form offers a quantity the return will refuse.
-  expect(JSON.stringify(after), "the allocation still reports the pre-return 80").not.toContain(
-    '"quantity":80',
-  );
+  // The seed checked out 80. The cap the server enforces has to match what the
+  // allocation reports, or the form offers a quantity the return will refuse.
+  expect(after).toMatchObject([{ project_id: projectId, allocated_quantity: 50 }]);
 
   drain(problems);
 });

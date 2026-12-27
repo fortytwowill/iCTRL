@@ -3,7 +3,9 @@
  * Each returns null (or an empty list) for input it cannot use, so a handler
  * can answer 400 instead of passing garbage to the database.
  */
-import { RequestError } from "./route-errors.js";
+import type { z } from "zod";
+import { TEXT_LIMITS } from "../../shared/limits.js";
+import { RequestError } from "./errors.js";
 
 /** Every quantity column is int4, so anything larger is a caller mistake. */
 export const INT4_MAX = 2147483647;
@@ -32,6 +34,10 @@ export function toDate(value: unknown): Date | null {
   return year < 1000 || year > 9999 ? null : parsed;
 }
 
+export function asText(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
 export function toTrimmedString(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -39,9 +45,6 @@ export function toTrimmedString(value: unknown): string | null {
   if (trimmed.includes("\u0000")) throw new RequestError("Invalid characters");
   return trimmed;
 }
-
-/** The longest text a row may hold, in characters. Nothing on screen comes close. */
-export const TEXT_LIMITS = { code: 100, name: 200, description: 2000 } as const;
 
 /** Refuses a body whose `fields` hold more text than allowed; absent and non-text values are the handler's business. */
 export function requireTextWithin(body: unknown, fields: Record<string, keyof typeof TEXT_LIMITS>): void {
@@ -53,6 +56,15 @@ export function requireTextWithin(body: unknown, fields: Record<string, keyof ty
       throw new RequestError(`${field} must be at most ${max} characters`);
     }
   }
+}
+
+/** A refusal names the field first, so the client can say where to look. */
+export function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.output<T> {
+  const parsed = schema.safeParse(body ?? {});
+  if (parsed.success) return parsed.data;
+  const [issue] = parsed.error.issues;
+  const path = issue.path.join(".");
+  throw new RequestError(path ? `${path}: ${issue.message}` : issue.message);
 }
 
 /** Express 5 types every route param as string | string[]; ours are single. */

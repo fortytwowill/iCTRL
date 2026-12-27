@@ -87,11 +87,10 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-vi.mock("../lib/org-write-guard.js", () => ({
-  requireOrgWrite: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "admin";
+    next();
+  },
 }));
 
 async function startServer() {
@@ -168,9 +167,7 @@ describe("duplicate location names", () => {
   });
 
   it("lets a location keep its own name while another field changes", async () => {
-    // The query excludes the row being patched, so re-sending its own name
-    // finds nothing and the address still saves.
-    selectQueue.push([]);
+    selectQueue.push([{ id: "loc-1", name: "Warehouse" }]);
 
     const response = await patch({ name: "Warehouse", address: "12 Dock Road" });
 
@@ -178,9 +175,9 @@ describe("duplicate location names", () => {
     expect(updates).toHaveLength(1);
   });
 
-  it("does not run the name check when no name is supplied", async () => {
-    // Nothing queued: a select here would return [] and pass anyway, so the
-    // assertion is that the queue is untouched.
+  it("saves another field without a name, whatever names are taken", async () => {
+    selectQueue.push([{ id: "loc-other", name: "Warehouse" }]);
+
     const response = await patch({ address: "12 Dock Road" });
 
     expect(response.status).toBe(200);

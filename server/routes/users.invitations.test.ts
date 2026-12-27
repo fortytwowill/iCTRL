@@ -52,7 +52,11 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
+  // The role a test queues first, which the real requireOrg reads from the membership row.
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = (selectQueue.shift()?.[0] as { role?: string } | undefined)?.role;
+    next();
+  },
 }));
 
 describe("a member who loses standing", () => {
@@ -71,7 +75,7 @@ describe("a member who loses standing", () => {
       const s = app.listen(0, "127.0.0.1", () => resolve(s));
     });
     port = (server.address() as AddressInfo).port;
-    // requireOrgAdmin reads the caller, then findOrgMember reads the target.
+    // The caller's role, then the target.
     selectQueue.push([{ role: "master_admin" }], [{ id: "member-2", user_id: "other-user", role: "admin" }]);
   });
 

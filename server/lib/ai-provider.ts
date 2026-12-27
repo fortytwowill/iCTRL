@@ -1,5 +1,7 @@
 import { readSettingObject } from "./org-settings.js";
 import { isLocalUrl, post } from "./public-http.js";
+import { asText } from "./request-values.js";
+import { openSettingSecret } from "./setting-secrets.js";
 
 export const AI_SETTINGS_KEY = "ai_assistant";
 
@@ -7,6 +9,7 @@ export interface AiConfig {
   enabled: boolean;
   endpoint: string;
   model: string;
+  /** Sealed as stored; `openAiConfig` makes it usable. */
   apiKey: string;
 }
 
@@ -15,21 +18,22 @@ export interface AiMessage {
   content: string;
 }
 
-function text(value: unknown): string {
-  return typeof value === "string" ? value : "";
-}
-
 export function aiConfigFrom(raw: Record<string, unknown>): AiConfig {
   return {
     enabled: raw.enabled === true,
-    endpoint: text(raw.endpoint),
-    model: text(raw.model),
-    apiKey: text(raw.apiKey),
+    endpoint: asText(raw.endpoint),
+    model: asText(raw.model),
+    apiKey: asText(raw.apiKey),
   };
 }
 
 export async function readAiConfig(organizationId: string): Promise<AiConfig> {
   return aiConfigFrom(await readSettingObject(organizationId, AI_SETTINGS_KEY));
+}
+
+/** The config with its key readable, for the moment of calling the provider only. */
+export function openAiConfig(organizationId: string, c: AiConfig): AiConfig {
+  return { ...c, apiKey: openSettingSecret(organizationId, AI_SETTINGS_KEY, c.apiKey) };
 }
 
 export function aiConfigReady(c: AiConfig): boolean {
@@ -77,11 +81,6 @@ export class InsecureEndpointError extends Error {
   }
 }
 
-/** Whether both endpoints are on the same server, so a key given for one may be sent to the other. */
-export function sameEndpointOrigin(a: string, b: string): boolean {
-  return URL.canParse(a) && URL.canParse(b) && new URL(a).origin === new URL(b).origin;
-}
-
 export class AiProviderError extends Error {
   constructor(readonly status: number) {
     super(`AI provider HTTP ${status}`);
@@ -105,7 +104,6 @@ const MAX_LINE_LENGTH = 1_000_000;
  * so this is far more than the text a user ever sees. */
 const MAX_REPLY_BYTES = 10_000_000;
 
-/** Yields the text of each streamed delta from an OpenAI-compatible /chat/completions call. */
 export async function* streamChatCompletion(
   c: AiConfig,
   messages: AiMessage[],
