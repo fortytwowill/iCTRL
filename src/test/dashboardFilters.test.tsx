@@ -42,6 +42,7 @@ const items: Item[] = [
   makeItem(999, { item_code: LOW_STOCK_CODE, amount: 2, description: "Low item" }),
 ];
 
+let categories = [{ id: "cat-1", name: "Hardware" }];
 let itemsFailed = false;
 const refetchItems = vi.fn();
 
@@ -50,7 +51,7 @@ vi.mock("@/hooks/useInventory", () => ({
     itemsFailed
       ? { isError: true, isLoading: false, refetch: refetchItems }
       : { data: items, isLoading: false },
-  useCategories: () => ({ data: [{ id: "cat-1", name: "Hardware" }] }),
+  useCategories: () => ({ data: categories }),
 }));
 vi.mock("@/hooks/useLocations", () => ({
   useLocations: () => ({
@@ -121,6 +122,7 @@ describe("Dashboard filters", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     itemsFailed = false;
+    categories = [{ id: "cat-1", name: "Hardware" }];
   });
 
   it("applies the stock filter named in the URL", async () => {
@@ -199,6 +201,19 @@ describe("Dashboard filters", () => {
       expect(screen.getByText("ITEM-0001")).toBeInTheDocument();
     });
     expect(screen.queryByText("No items match your filters")).not.toBeInTheDocument();
+  });
+
+  // Any name is a valid category, so it must not collide with the "no filter" choice.
+  it("lists and filters by a category that is named all", async () => {
+    categories.push({ id: "cat-2", name: "all" });
+    renderDashboard("/");
+
+    await chooseOption("Category", "all");
+    await waitFor(() => expect(screen.getByText("No items match your filters")).toBeInTheDocument());
+
+    fireEvent.mouseDown(screen.getByPlaceholderText("Category"));
+    fireEvent.click(screen.getByRole("option", { name: "All Categories", hidden: true }));
+    await waitFor(() => expect(screen.getByText("ITEM-0001")).toBeInTheDocument());
   });
 
   it("keeps a retired location out of the Location filter", async () => {
