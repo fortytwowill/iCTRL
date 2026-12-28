@@ -14,14 +14,18 @@ export function isUsableSentryDsn(value: string): boolean {
 }
 
 const MAX_SCRUBBED_LENGTH = 2_000;
+/** The patterns below take time that grows with the square of a long run without spaces. */
+const MAX_SCANNED_LENGTH = 10_000;
 
 // ponytail: pattern-based, so it also hides IP addresses and timestamps (as "[number]") and
 // long mixed-case identifiers (as "[token]"). Narrow a pattern if a report ever needs them.
 export function scrubText(text: string): string {
+  // Drizzle appends the bound values of a failed query: personal data or stored secrets.
+  const whole = text.replace(/\nparams:[\s\S]*$/, "");
+  // Cut before a word, never through it: no pattern would match half an address.
+  const scanned = whole.length > MAX_SCANNED_LENGTH ? whole.slice(0, MAX_SCANNED_LENGTH).replace(/\S*$/, "") : whole;
   return (
-    text
-      // Drizzle appends the bound values of a failed query: personal data or stored secrets.
-      .replace(/\nparams:[\s\S]*$/, "")
+    scanned
       .replace(/[\w.+-]+@[\w.-]+/g, "[email]")
       // Link tokens, API keys and ids. All-lowercase snake_case names (tables, constraints) stay.
       .replace(/[\w-]{24,}/g, (run) => (/^[a-z_]+$/.test(run) ? run : "[token]"))

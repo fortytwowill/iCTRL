@@ -69,3 +69,16 @@ describe("what a server log line keeps of a failed query", () => {
     expect(describeError("to jane@example.com")).toBe("to [email]");
   });
 });
+
+describe("a very long error text", () => {
+  // The apostrophe is valid in an address, but ends what the address pattern can match.
+  it("is scrubbed in a moment, not in time that grows with its square", () => {
+    const started = performance.now();
+    scrubText(`No recipients: ${"a".repeat(200_000)}'b@example.com`);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
+  it("keeps no part of an address that the cut goes through", () => {
+    expect(scrubText(`${"A1".repeat(4_990)} jane.doe.of.the.long.name@example.com`)).toBe("[token] ");
+  });
+});

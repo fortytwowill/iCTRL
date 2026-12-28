@@ -1,8 +1,11 @@
 import { z } from "zod";
 
-/** The rule Better Auth applies at sign-up, so an address accepted here can also register. */
+/**
+ * The rule Better Auth applies at sign-up, so an address accepted here can also register, and
+ * the longest address that mail servers accept (RFC 5321).
+ */
 export function isEmailAddress(value: string): boolean {
-  return z.email().safeParse(value).success;
+  return value.length <= 254 && z.email().safeParse(value).success;
 }
 
 const DISPLAY_NAME_ADDRESS = /^[^<>]*<([^<>]+)>$/;
