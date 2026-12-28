@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Router, type Response } from "express";
 import { z } from "zod";
 import { requireAuth, requireOrg, type AuthRequest } from "../lib/auth-middleware.js";
+import { jsonBody } from "../lib/nul-byte-guard.js";
 import { takeChatSlot } from "../lib/rate-limit.js";
 import {
   AI_INSECURE_ENDPOINT,
@@ -88,7 +89,7 @@ function logProviderError(error: unknown) {
 }
 
 // Every member may ask, including read_only: the endpoint cannot change data.
-router.post("/chat", requireAuth, requireOrg, async (req: AuthRequest, res: Response) => {
+router.post("/chat", requireAuth, jsonBody("1mb"), requireOrg, async (req: AuthRequest, res: Response) => {
   try {
     const parsed = chatBody.safeParse(req.body);
     if (!parsed.success) {

@@ -28,6 +28,7 @@ beforeAll(async () => {
     handled++;
     res.json({ ok: true });
   });
+  router.post("/echo", (req, res) => res.json(req.body));
   server = express().use(router).listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
 });
@@ -63,4 +64,20 @@ it.each([
 
   expect(response.status).toBe(status);
   expect(handled).toBe(status === 200 ? 1 : 0);
+});
+
+// Parsing costs time and memory, so nobody gets it before they are known.
+it("reads a request body only once the caller is signed in", async () => {
+  const { port } = server.address() as AddressInfo;
+  const post = (headers: Record<string, string>, body: string) =>
+    fetch(`http://127.0.0.1:${port}/echo`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body,
+    });
+
+  expect((await post(NOBODY, "{ not json")).status).toBe(401);
+  expect((await post(WRITER, "{ not json")).status).toBe(400);
+  expect((await post(WRITER, '{"a":"\\u0000"}')).status).toBe(400);
+  expect(await (await post(WRITER, '{"a":1}')).json()).toEqual({ a: 1 });
 });

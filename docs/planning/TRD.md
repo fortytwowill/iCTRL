@@ -72,7 +72,7 @@ Versions are the ones resolved in `bun.lock`.
 
 A handler ends its `catch` with `sendRouteError` (`server/lib/route-errors.ts`): `RequestError` answers 400, `ConflictError` answers 409, and anything else is logged and answers 500. Duplicate names and item codes also answer 409. Rate limits answer 429. `server/lib/request-values.ts` parses untyped input.
 
-Request bodies are limited to 64 KiB on `/api/auth` and 1 MB elsewhere. Screenshots are the exception, at 5 MB.
+Request bodies are limited to 64 KiB on `/api/auth` and 1 MB elsewhere, where they are read only after the session is checked. Screenshots are the exception, at 5 MB.
 
 ## Database
 

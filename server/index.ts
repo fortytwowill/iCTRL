@@ -11,7 +11,6 @@ import { blockReimplementedAuthRoutes } from "./lib/auth-surface-guard.js";
 import { limitAuthBody } from "./lib/auth-body-limit.js";
 import { clientIp, trustProxySetting } from "./lib/client-ip.js";
 import { createOriginGuard } from "./lib/origin-guard.js";
-import { jsonBody } from "./lib/nul-byte-guard.js";
 import { deploymentAddresses } from "./lib/trusted-origins.js";
 import authRouter from "./routes/auth.js";
 import inventoryRouter from "./routes/inventory.js";
@@ -83,14 +82,13 @@ app.use(createOriginGuard(trustedOrigins));
  *   instead of calling next().
  * - blockReimplementedAuthRoutes comes after authRouter, so it refuses only Better Auth's
  *   versions of the routes this application answers itself.
- * - All of them come before jsonBody below, because Better Auth reads the raw request stream.
+ * - No body parser is mounted here: Better Auth reads the raw request stream, and every other
+ *   router parses the body itself, after requireAuth, so an anonymous caller costs no parsing.
  */
 app.use("/api/auth", limitAuthBody);
 app.use("/api/auth", authRouter);
 app.use("/api/auth", blockReimplementedAuthRoutes);
 app.use("/api/auth", toNodeHandler(auth));
-
-app.use(jsonBody("1mb"));
 
 app.use("/api/inventory", inventoryRouter);
 app.use("/api/categories", categoriesRouter);

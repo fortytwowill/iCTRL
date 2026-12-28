@@ -72,7 +72,6 @@ vi.mock("../lib/auth-middleware.js", () => ({
 async function startServer() {
   const { default: bugReportsRouter } = await import("./bug-reports.js");
   const app = express();
-  app.use(express.json());
   app.use("/api/bug-reports", bugReportsRouter);
   const server = await new Promise<Server>((resolve) => {
     const s = app.listen(0, "127.0.0.1", () => resolve(s));
