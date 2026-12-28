@@ -149,10 +149,11 @@ export function takeStockAlertSlot(organizationId: string, channel: "email" | "S
 }
 
 /**
- * Anyone can ask for account mail to any address, so there are two counts: what one
- * caller may have sent to a mailbox, and the higher total that mailbox receives from all
- * callers. Each kind apart, so that asking for resets does not use up somebody's sign-in
- * links. `callerAddress` is the network address; IPv6 counts by /64.
+ * Anyone can ask for account mail to any address, so there are three counts: what one
+ * caller may have sent to a mailbox, the higher total that mailbox receives from all
+ * callers, and what one caller may have sent to all mailboxes. The first two count each kind
+ * apart, so that asking for resets does not use up somebody's sign-in links. The third leaves
+ * room for an office behind one address. `callerAddress` is the network address; IPv6 counts by /64.
  */
 export function takeAccountMailSlot(
   kind: "reset" | "verification" | "magic-link",
@@ -161,14 +162,14 @@ export function takeAccountMailSlot(
   now = Date.now(),
 ): Slot {
   const mailbox = `${kind}:${email.trim().toLowerCase()}`;
+  const caller = normalizeIP(callerAddress);
   const who = "This address has received";
+  const callerWho = "This caller has sent";
   return countSlot(
     [
-      {
-        key: `account-mail:caller:${normalizeIP(callerAddress)}:${mailbox}`,
-        limit: { windowMs: HOUR, perWindow: 5 },
-        who: "This caller has sent",
-      },
+      { key: `account-mail:caller:${caller}:${mailbox}`, limit: { windowMs: HOUR, perWindow: 5 }, who: callerWho },
+      { key: `account-mail:caller-hour:${caller}`, limit: { windowMs: HOUR, perWindow: 60 }, who: callerWho },
+      { key: `account-mail:caller-day:${caller}`, limit: { windowMs: 24 * HOUR, perWindow: 200 }, who: callerWho },
       { key: `account-mail:${mailbox}`, limit: { windowMs: HOUR, perWindow: 15 }, who },
     ],
     "messages",
