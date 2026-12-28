@@ -18,6 +18,8 @@ const envelopes: { url: string; body: string }[] = [];
 let masterAdmin = true;
 let organizationId = "org-1";
 let failSelect: Error | null = null;
+/** Holds an answer back after the database has read it. */
+let readDelay: Promise<void> | undefined;
 let sentryServer: Server | undefined;
 let sentryPort = 0;
 
@@ -30,7 +32,9 @@ function selectChain() {
     where: () => chain,
     limit: async () => {
       if (failSelect) throw failSelect;
-      return rows;
+      const found = [...rows];
+      await readDelay;
+      return found;
     },
     then: (resolve: (v: unknown) => void) => resolve(rows),
   };
@@ -124,6 +128,7 @@ describe("the error reporting settings", () => {
     masterAdmin = true;
     organizationId = "org-1";
     failSelect = null;
+    readDelay = undefined;
     // The stand-in runs on this machine, which needs the operator's permission.
     vi.stubEnv("SENTRY_ALLOW_PRIVATE_HOSTS", "true");
     await startSentry();
@@ -302,6 +307,24 @@ describe("the error reporting settings", () => {
     const close = vi.spyOn(ServerRuntimeClient.prototype, "close");
     return () => (close.mock.contexts as InstanceType<typeof ServerRuntimeClient>[]).map((c) => c.getDsn()?.projectId);
   }
+
+  it("does not go back to a removed DSN when a slow read ends after the removal", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    storeSentryDsn(standIn());
+    let finishRead = () => {};
+    readDelay = new Promise((resolve) => (finishRead = resolve));
+    const slowRead = fetch(url("/sentry"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect((await send("/sentry", "PUT", { dsn: "" })).status).toBe(200);
+    finishRead();
+    expect((await slowRead).status).toBe(200);
+
+    const { reportError } = await import("../lib/error-reporting.js");
+    reportError(new Error("marker-india"), "test", "org-1");
+    // Real settle wait on purpose: asserts that no envelope arrives.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(envelopes).toEqual([]);
+  }, 15_000);
 
   it("closes a Sentry client once no organisation uses its DSN", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

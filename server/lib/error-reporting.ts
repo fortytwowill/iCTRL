@@ -40,7 +40,24 @@ function dropClient(dsn: string): void {
   pending.then((scope) => scope.getClient()?.close()).catch(() => {});
 }
 
+/** How many DSNs were saved so far, by any organisation. */
+let saves = 0;
+
+/** Call once a new DSN is stored. */
 export function rememberSentryDsn(organizationId: string, dsn: string): void {
+  saves++;
+  cacheDsn(organizationId, dsn);
+}
+
+/** Reads the stored DSN into the cache. After a save during the read, the result can be the old one. */
+export async function refreshSentryDsn(organizationId: string, read: () => Promise<string>): Promise<string> {
+  const before = saves;
+  const dsn = await read();
+  if (saves === before) cacheDsn(organizationId, dsn);
+  return dsn;
+}
+
+function cacheDsn(organizationId: string, dsn: string): void {
   const previous = dsnByOrganization.get(organizationId);
   if (dsn) dsnByOrganization.set(organizationId, dsn);
   else dsnByOrganization.delete(organizationId);
