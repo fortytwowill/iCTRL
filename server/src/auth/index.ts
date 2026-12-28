@@ -112,11 +112,13 @@ export const accountInputHook = createAuthMiddleware(async (ctx) => {
 });
 
 /**
- * Goes with registrant-proof.ts. Marks the browser after a sign-up, and after a sign-in
+ * Ends the reset links of an account whose password was changed.
+ *
+ * The rest goes with registrant-proof.ts. Marks the browser after a sign-up, and after a sign-in
  * whose password was right but whose address is unconfirmed. When confirming dropped the
  * password, sends the owner to choose one instead of straight into the application.
  */
-const registrantHook = createAuthMiddleware(async (ctx) => {
+const afterHook = createAuthMiddleware(async (ctx) => {
   const { internalAdapter, returned, newSession } = ctx.context;
 
   if (ctx.path === "/verify-email") {
@@ -141,6 +143,11 @@ const registrantHook = createAuthMiddleware(async (ctx) => {
     throw ctx.redirect(target.toString());
   }
 
+  if (ctx.path === "/change-password") {
+    if (newSession) await dropResetLinks(newSession.user.id);
+    return;
+  }
+
   let userId: string | undefined;
   if (ctx.path === "/sign-up/email") {
     userId = (returned as { user?: { id?: string } } | undefined)?.user?.id;
@@ -162,6 +169,13 @@ const registrantHook = createAuthMiddleware(async (ctx) => {
     maxAge: REGISTRANT_COOKIE_MAX_AGE,
   });
 });
+
+/** A link mailed before a password change would let its holder undo the change. */
+async function dropResetLinks(userId: string): Promise<void> {
+  const { adapter } = await auth.$context;
+  // By value: the identifier is stored hashed. Of all verification rows, only a reset holds a bare user id.
+  await adapter.deleteMany({ model: "verification", where: [{ field: "value", value: userId }] });
+}
 
 /** Deletes the password and sessions of an account whose address is about to be confirmed by somebody else. */
 async function dropUnprovenAccess(userId: string): Promise<void> {
@@ -205,7 +219,7 @@ export const auth = betterAuth({
   // In-process `auth.api.*` calls run these too.
   hooks: {
     before: accountInputHook,
-    after: registrantHook,
+    after: afterHook,
   },
   // Better Auth enables this only in production by default; password
   // guessing and password-reset mail flooding are not development-only
@@ -235,6 +249,7 @@ export const auth = betterAuth({
     // A reset is the recovery path for a compromised account: every session
     // issued before it (including a thief's) must die with the old password.
     revokeSessionsOnPasswordReset: true,
+    onPasswordReset: ({ user }) => dropResetLinks(user.id),
     // sendAccountEmail, not sendEmail: a reset link is about this account, so
     // it must not ride on any organisation's own stored mail credentials.
     sendResetPassword: async ({ user, url }, request) => {
