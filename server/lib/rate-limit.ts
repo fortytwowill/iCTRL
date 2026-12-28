@@ -190,6 +190,21 @@ export function takeKnownBrowserMailSlot(
   return countSlot([{ key, limit: { windowMs: HOUR, perWindow: 5 }, who: "This address has received" }], "messages", now);
 }
 
+/**
+ * Better Auth limits the guesses of one network address; this limits the guesses at one
+ * account, whether or not it exists. A browser that has signed in to it before counts apart,
+ * so that guessing cannot lock the owner out. Right passwords count too: that keeps the count
+ * ahead of attempts sent at the same moment.
+ */
+export function takePasswordAttemptSlot(email: string, isKnownBrowser: boolean, now = Date.now()): Slot {
+  const key = `password:${isKnownBrowser ? "known" : "anybody"}:${email.trim().toLowerCase()}`;
+  return countSlot(
+    [{ key, limit: { windowMs: HOUR, perWindow: 30 }, who: "This address has had" }],
+    "sign-in attempts",
+    now,
+  );
+}
+
 const DEFAULT_ORGANIZATION_MAIL_PER_DAY = 500;
 const NEW_OWNER_MS = 7 * 24 * HOUR;
 

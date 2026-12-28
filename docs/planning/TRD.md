@@ -91,7 +91,7 @@ Request bodies are limited to 64 KiB on `/api/auth` and 1 MB elsewhere. Screensh
 - Reset links last 1 hour and sign-in links 5 minutes, also library defaults.
 - A password change ends the person's other sessions. A password reset ends all of them.
 - Better Auth's rate limiter is on in development and production. Only the browser tests turn it off. This repository sets 10 sign-ups, 5 reset requests and 5 confirmation emails a minute for each client address. The server also limits account mail of each kind to 5 messages an hour for each mailbox and client address, and 15 for each mailbox. A browser that has signed in to the account in the last 180 days has 5 of its own, so strangers cannot keep the owner out. Behind a proxy, set `TRUST_PROXY`, or every client counts as one address.
-- There is no CAPTCHA and no account lockout.
+- An account takes 30 password attempts an hour from all browsers together, and 30 more from browsers that have signed in to it before, so guessing cannot lock the owner out. A sign-in link works meanwhile. There is no CAPTCHA.
 - Organization roles are `master_admin`, `admin`, `user` and `read_only`. The server reads the role from the database on every request.
 - A separate account role, `platform_admin`, opens Better Auth's admin endpoints (`server/src/auth/access-control.ts`). No screen or application route grants it.
 

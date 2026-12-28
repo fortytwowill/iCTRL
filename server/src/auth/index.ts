@@ -10,7 +10,7 @@ import { accountDb } from "../../db/index.js";
 import { accountLanguage } from "../../lib/account-language.js";
 import { sendAccountEmail } from "../../lib/email.js";
 import { messages, type Messages } from "../../lib/messages.js";
-import { takeAccountMailSlot, takeKnownBrowserMailSlot } from "../../lib/rate-limit.js";
+import { takeAccountMailSlot, takeKnownBrowserMailSlot, takePasswordAttemptSlot } from "../../lib/rate-limit.js";
 import { RequestError } from "../../lib/errors.js";
 import { requireTextWithin } from "../../lib/request-values.js";
 import { runBackground } from "../../lib/background.js";
@@ -97,6 +97,19 @@ export const accountInputHook = createAuthMiddleware(async (ctx) => {
   refuseLongProfileText(ctx.body);
   // `/admin/update-user` nests the fields it stores.
   refuseLongProfileText((ctx.body as { data?: unknown } | undefined)?.data);
+
+  if (ctx.path === "/sign-in/email" && !visualAudit) {
+    const email = String((ctx.body as { email?: unknown } | undefined)?.email);
+    const slot = takePasswordAttemptSlot(email, isKnownBrowser(email, ctx.headers));
+    if ("refusal" in slot) {
+      throw new APIError(
+        "TOO_MANY_REQUESTS",
+        { code: "TOO_MANY_ATTEMPTS", message: `${slot.refusal} You can also ask for a sign-in link.` },
+        { "Retry-After": String(slot.retryAfter) },
+      );
+    }
+    return;
+  }
 
   const field = NEW_PASSWORD_FIELD[ctx.path];
   if (!field) return;
