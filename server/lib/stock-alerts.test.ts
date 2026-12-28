@@ -3,17 +3,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as SmsModule from "./sms.js";
 
 const settings: Record<string, Record<string, unknown>> = {};
-const sendEmail = vi.fn<(message: { to: string; subject: string; text: string }) => Promise<void>>();
+const sendEmail =
+  vi.fn<(message: { to: string; subject: string; text: string }, organizationId: string, config?: unknown) => Promise<void>>();
 const sendSms = vi.fn<(config: unknown, to: string, body: string) => Promise<void>>();
 let emailConfig: Record<string, unknown> = {};
 const savedLanguages = new Map<string, "en" | "fr" | "es">();
+/** Runs between the choice of recipients and the send. */
+let duringLookup = () => {};
 let adminLanguage: "en" | "fr" | "es" = "en";
 
 /** The organisation's members, as the lower-cased addresses the recipient lookup returns. */
 let members: string[] = [];
 
 vi.mock("./account-language.js", () => ({
-  memberLanguages: async () => savedLanguages,
+  memberLanguages: async () => {
+    duringLookup();
+    return savedLanguages;
+  },
   organizationLanguage: async () => adminLanguage,
 }));
 vi.mock("../db/index.js", () => {
@@ -34,7 +40,7 @@ vi.mock("./org-settings.js", () => ({
 }));
 vi.mock("./email.js", () => ({
   readEmailConfig: async () => emailConfig,
-  sendEmail: (message: { to: string; subject: string; text: string }) => sendEmail(message),
+  sendEmail: (...args: Parameters<typeof sendEmail>) => sendEmail(...args),
 }));
 vi.mock("./sms.js", async (importActual) => ({
   ...(await importActual<typeof SmsModule>()),
@@ -116,6 +122,22 @@ describe("deliverStockAlerts", () => {
     await deliverStockAlerts("org-1", CHECKOUT);
 
     expect(sendEmail.mock.calls.map(([m]) => m.to)).toEqual(["a@example.test", "outside@example.test"]);
+  });
+
+  // Read again at the send, a removed key would move an outsider's mail to the deployment's account.
+  it("sends with the key that allowed the recipients, even when it is removed meanwhile", async () => {
+    emailConfig = { enabled: true, resendApiKey: "re_own", alertRecipients: ["outside@example.test"] };
+    duringLookup = () => {
+      emailConfig = { enabled: true, alertRecipients: ["outside@example.test"] };
+    };
+    try {
+      await deliverStockAlerts("org-1", CHECKOUT);
+    } finally {
+      duringLookup = () => {};
+    }
+    expect(sendEmail.mock.calls.map(([, , config]) => config)).toEqual([
+      expect.objectContaining({ resendApiKey: "re_own" }),
+    ]);
   });
 
   it("sends no SMS while Twilio is switched off", async () => {

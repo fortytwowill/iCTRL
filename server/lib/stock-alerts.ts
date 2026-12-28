@@ -75,7 +75,7 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
     ]);
     for (const to of admit("email", emailRecipients)) {
       const message = emailAlerts(languages.get(to.toLowerCase()) ?? fallback);
-      sends.push(sendEmail({ to, ...message }, organizationId));
+      sends.push(sendEmail({ to, ...message }, organizationId, email));
     }
   }
   if (smsLines.length > 0 && smsReady(sms)) {
