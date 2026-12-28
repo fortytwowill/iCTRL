@@ -101,10 +101,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
 describe("exportLogsToCsv", () => {
   const logs: TransactionLog[] = [
     log({
