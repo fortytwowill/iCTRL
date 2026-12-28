@@ -71,6 +71,13 @@ describe("getLogPeriodYearRange", () => {
     expect(getLogPeriodYearRange([2024, 2026, 2025], 2026)).toEqual({ minYear: 2019, maxYear: 2031 });
   });
 
+  it.each([
+    [9998, 9993, 9999],
+    [1002, 1000, 1007],
+  ])("stays within the four-digit years around %i", (year, minYear, maxYear) => {
+    expect(getLogPeriodYearRange([year], 2026)).toEqual({ minYear, maxYear });
+  });
+
   it("falls back when no year is known", () => {
     expect(getLogPeriodYearRange([], 2030)).toEqual({ minYear: 2025, maxYear: 2035 });
   });

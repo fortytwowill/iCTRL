@@ -142,11 +142,7 @@ export function LogPeriodPicker({
 
   const availabilityLabel = bounds
     ? t("logs.availableRecords", {
-        range: formatLogDayRange(
-          format(parseISO(bounds.earliest), "yyyy-MM-dd"),
-          format(parseISO(bounds.latest), "yyyy-MM-dd"),
-          dateLocale,
-        ),
+        range: formatLogDayRange(bounds.earliest, bounds.latest, dateLocale),
       })
     : null;
 

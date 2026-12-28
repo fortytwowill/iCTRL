@@ -24,9 +24,10 @@ interface LogYearRange {
 
 export function getLogPeriodYearRange(years: readonly number[], fallbackYear: number): LogYearRange {
   const known = years.length ? years : [fallbackYear];
+  // A YYYY-MM-DD day has a four-digit year.
   return {
-    minYear: Math.min(...known) - LOG_PERIOD_YEAR_PADDING,
-    maxYear: Math.max(...known) + LOG_PERIOD_YEAR_PADDING,
+    minYear: Math.max(1000, Math.min(...known) - LOG_PERIOD_YEAR_PADDING),
+    maxYear: Math.min(9999, Math.max(...known) + LOG_PERIOD_YEAR_PADDING),
   };
 }
 
@@ -49,9 +50,10 @@ export function parseLogDate(value: string): Date | undefined {
   return startOfDay(parsed);
 }
 
+/** Takes calendar days or instants; each is shown as its local day. */
 export function formatLogDayRange(startDate: string, endDate: string, locale?: Locale): string {
-  const day = (value: string) => format(parseISO(value), "PP", { locale });
-  return startDate === endDate ? day(startDate) : `${day(startDate)} – ${day(endDate)}`;
+  const [start, end] = [startDate, endDate].map((value) => format(parseISO(value), "PP", { locale }));
+  return start === end ? start : `${start} – ${end}`;
 }
 
 /**
