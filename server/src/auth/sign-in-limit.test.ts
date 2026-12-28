@@ -73,3 +73,8 @@ it.each(["victim@example.com", "nobody@example.com"])(
   },
   30_000,
 );
+
+it("does not count an address too long to exist, so nobody can fill the memory with them", async () => {
+  const long = `${"a".repeat(64)}@${`${"b".repeat(60)}.`.repeat(4)}com`;
+  for (let i = 0; i < 31; i++) expect((await signIn(long, PASSWORD)).status).toBe(400);
+});

@@ -100,6 +100,8 @@ export const accountInputHook = createAuthMiddleware(async (ctx) => {
 
   if (ctx.path === "/sign-in/email" && !visualAudit) {
     const email = String((ctx.body as { email?: unknown } | undefined)?.email);
+    // Counting keeps the address in memory. No mail server accepts a longer one (RFC 5321).
+    if (email.length > 254) throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_EMAIL);
     const slot = takePasswordAttemptSlot(email, isKnownBrowser(email, ctx.headers));
     if ("refusal" in slot) {
       throw new APIError(
