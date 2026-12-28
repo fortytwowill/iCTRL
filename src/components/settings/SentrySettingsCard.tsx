@@ -24,7 +24,7 @@ export function SentrySettingsCard() {
 
 function SentrySettingsForm({ config }: { config: SentrySettingsView }) {
   const { t } = useTranslation();
-  const { values, edit, save, saving } = useSettingsDraft({ dsn: config.dsn }, useUpdateSentrySettings());
+  const { values, edit, save, saving, saved } = useSettingsDraft({ dsn: config.dsn }, useUpdateSentrySettings());
   const dsn = values.dsn.trim();
   const problem = dsn === "" || isUsableSentryDsn(dsn) ? null : t("configuration.sentry.dsnRule");
 
@@ -39,7 +39,7 @@ function SentrySettingsForm({ config }: { config: SentrySettingsView }) {
         error={problem}
         autoComplete="off"
       />
-      <SaveRow onSave={save} saving={saving} disabled={problem !== null} />
+      <SaveRow onSave={save} saving={saving} saved={saved} disabled={problem !== null} />
     </>
   );
 }

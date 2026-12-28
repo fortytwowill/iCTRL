@@ -20,7 +20,10 @@ export function SmsSettingsCard() {
 
 function SmsSettingsForm({ config: { hasAuthToken, ...stored } }: { config: SmsSettingsView }) {
   const { t } = useTranslation();
-  const { values, edit, save, saving } = useSettingsDraft({ ...stored, authToken: "" }, useUpdateSmsSettings());
+  const { values, edit, save, saving, saved } = useSettingsDraft(
+    { ...stored, authToken: "" },
+    useUpdateSmsSettings(),
+  );
   const [recipientPending, setRecipientPending] = useState(false);
 
   // Blank is allowed: it clears the stored value.
@@ -77,6 +80,7 @@ function SmsSettingsForm({ config: { hasAuthToken, ...stored } }: { config: SmsS
       <SaveRow
         onSave={save}
         saving={saving}
+        saved={saved}
         disabled={
           sidProblem !== null || fromProblem !== null || recipientsProblem !== null || recipientPending
         }

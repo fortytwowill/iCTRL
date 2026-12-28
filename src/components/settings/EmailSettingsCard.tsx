@@ -25,7 +25,7 @@ export function EmailSettingsCard() {
 function EmailSettingsForm({ config }: { config: EmailSettingsView }) {
   const { t } = useTranslation();
   const { hasResendApiKey, from: storedFrom = "", enabled: storedEnabled, alertRecipients: storedRecipients } = config;
-  const { values, edit, save, saving } = useSettingsDraft(
+  const { values, edit, save, saving, saved } = useSettingsDraft(
     { resendApiKey: "", from: storedFrom, enabled: storedEnabled, alertRecipients: storedRecipients },
     useUpdateEmailSettings(),
   );
@@ -84,6 +84,7 @@ function EmailSettingsForm({ config }: { config: EmailSettingsView }) {
       />
       <SaveRow
         onSave={save}
+        saved={saved}
         saving={saving}
         disabled={fromProblem !== null || recipientsProblem !== null || recipientPending}
         note={

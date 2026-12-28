@@ -156,7 +156,7 @@ Shared by iCTRL, Waycheck, WrenchIO and SafeOps. A difference from a rule is lis
 
 ### Not yet met
 
-- 6, 13, 16
+- 6, 16
 
 ### Deliberate differences
 
