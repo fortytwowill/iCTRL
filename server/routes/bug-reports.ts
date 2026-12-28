@@ -22,6 +22,13 @@ const DERIVED_TITLE_LENGTH = 80;
 
 /** Raw file bytes one account may store. Per account, so it holds without an organisation. */
 const MAX_SCREENSHOT_BYTES_PER_USER = 50 * 1024 * 1024;
+/**
+ * For all accounts together: anyone can make more accounts, and a full disk stops everybody.
+ * shortcut: fixed, and only the operator can delete reports; make it a setting when a deployment needs another size.
+ */
+const MAX_SCREENSHOT_BYTES_TOTAL = 2 * 1024 ** 3;
+/** Counts rows from before the size was stored by the length of their base64 text. */
+const STORED_BYTES = sql<number>`coalesce(sum(coalesce(${bugReports.screenshotSize}, length(${bugReports.screenshotData}) * 3 / 4)), 0)`;
 const screenshotUpload = multer({
   storage: multer.memoryStorage(),
   // The text parts need a bound too: multer's defaults are 1 MiB per field and any number of
@@ -143,7 +150,7 @@ router.post("/", requireAuth, limitReports, jsonBody("1mb"), parseScreenshot, re
     };
 
     // Count, sum and insert run under advisory locks so concurrent requests cannot
-    // overshoot either cap. User lock first, always, so the two cannot deadlock.
+    // overshoot a cap. Always user, organisation, then everybody, so they cannot deadlock.
     const organizationId = reportValues.organizationId;
     const created = await accountDb.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${req.userId!}))`);
@@ -170,15 +177,18 @@ router.post("/", requireAuth, limitReports, jsonBody("1mb"), parseScreenshot, re
       }
 
       if (req.file) {
-        // The sum counts NULL-size legacy rows by their base64 data length instead of 0.
         const [{ total }] = await tx
-          .select({
-            total: sql<number>`coalesce(sum(coalesce(${bugReports.screenshotSize}, length(${bugReports.screenshotData}) * 3 / 4)), 0)`,
-          })
+          .select({ total: STORED_BYTES })
           .from(bugReports)
           .where(eq(bugReports.userId, req.userId!));
         if (Number(total) + screenshotSize! > MAX_SCREENSHOT_BYTES_PER_USER) {
           return { refusal: "Screenshot storage quota exceeded" };
+        }
+
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bug-report-screenshots'))`);
+        const [everybody] = await tx.select({ total: STORED_BYTES }).from(bugReports);
+        if (Number(everybody.total) + screenshotSize! > MAX_SCREENSHOT_BYTES_TOTAL) {
+          return { refusal: "No more screenshots can be stored. Send the report without a screenshot." };
         }
       }
 
