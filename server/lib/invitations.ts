@@ -163,7 +163,7 @@ export async function previewInvitation(callerEmail: string, invitationId: strin
 export async function acceptInvitation(caller: { id: string; email: string }, invitationId: string) {
   const found = await invitationFor(caller.email, invitationId);
   if ("error" in found) return found;
-  const { inviterId, organizationId } = found.invite;
+  const { inviterId, organizationId, role: offeredRole } = found.invite;
 
   return accountDb.transaction(async (tx) => {
     // An invitation is only as good as its issuer's standing now. The member row is locked
@@ -176,14 +176,22 @@ export async function acceptInvitation(caller: { id: string; email: string }, in
       .for("update")
       .limit(1);
 
-    // A concurrent accept waits here, then finds nothing pending.
+    // A concurrent accept waits here, then finds nothing pending. An expired invitation can
+    // have been renewed since it was checked above, for another role or by somebody else.
     const [locked] = await tx
-      .select({ id: invitation.id })
+      .select({ role: invitation.role, inviterId: invitation.inviterId, expiresAt: invitation.expiresAt })
       .from(invitation)
       .where(pendingById(invitationId))
       .for("update")
       .limit(1);
-    if (!locked) return GONE;
+    if (
+      !locked ||
+      locked.role !== offeredRole ||
+      locked.inviterId !== inviterId ||
+      locked.expiresAt < new Date()
+    ) {
+      return GONE;
+    }
 
     if (!inviter || !isOrgAdminRole(inviter.role)) {
       // Deleted, so the address can be invited again.
