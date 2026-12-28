@@ -4,7 +4,7 @@ import { db, type Tx } from "../db/index.js";
 import { member, user } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { RequestError } from "../lib/errors.js";
-import { cancelInvitationsFrom } from "../lib/invitations.js";
+import { cancelInvitationsFrom, cancelInvitationsTo } from "../lib/invitations.js";
 import { requireOrgAdmin } from "../lib/org-role-guards.js";
 import { storedOrgRole } from "../lib/org-roles.js";
 import { orgRouter } from "../lib/org-router.js";
@@ -47,8 +47,9 @@ async function changeableMember(req: AuthRequest, res: Response, refusal: { self
   // The client holds the membership id or the user id, depending on the list it came from.
   const id = toRouteParam(req.params.userId);
   const [target] = await db
-    .select({ id: member.id, user_id: member.userId, role: member.role })
+    .select({ id: member.id, user_id: member.userId, role: member.role, email: user.email })
     .from(member)
+    .innerJoin(user, eq(member.userId, user.id))
     .where(and(eq(member.organizationId, req.organizationId!), or(eq(member.id, id), eq(member.userId, id))))
     .limit(1);
 
@@ -140,6 +141,7 @@ router.delete("/:userId", requireOrgAdmin, async (req: AuthRequest, res) => {
       // Only the membership: the account may belong to other organisations.
       await tx.delete(member).where(memberRow(organizationId, target.id));
       await cancelInvitationsFrom(tx, organizationId, target.user_id);
+      await cancelInvitationsTo(tx, organizationId, target.email);
     });
     res.json({ success: true });
   } catch (error) {

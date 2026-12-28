@@ -92,6 +92,19 @@ export async function cancelInvitation(organizationId: string, id: string): Prom
   return deleted.length > 0;
 }
 
+/** A member's own invitation is spent, so one still addressed to them would let them back in after removal. */
+export async function cancelInvitationsTo(tx: Tx, organizationId: string, email: string): Promise<void> {
+  await tx
+    .delete(invitation)
+    .where(
+      and(
+        eq(invitation.organizationId, organizationId),
+        sql`lower(${invitation.email}) = ${email.toLowerCase()}`,
+        isPending(),
+      ),
+    );
+}
+
 /** What someone invited lapses with the standing they invited from. */
 export async function cancelInvitationsFrom(tx: Tx, organizationId: string, inviterId: string): Promise<void> {
   await tx
