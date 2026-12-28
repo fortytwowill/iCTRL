@@ -4,6 +4,7 @@ import { Building2, Lock, Save, User as UserIcon } from "lucide-react";
 import { Card, Button, TextInput, Text, Title, Stack, Group, Skeleton } from "@mantine/core";
 import { useAuth } from "@/contexts/AuthContext";
 import { notifyError, notifySuccess } from "@/lib/notify";
+import { TEXT_LIMITS } from "@shared/limits";
 import { passwordProblem } from "@shared/password";
 import { PasswordRules } from "@/components/auth/PasswordRules";
 import LabelFormatSettings from "@/components/profile/LabelFormatSettings";
@@ -126,6 +127,7 @@ export default function ProfileSettings() {
               <TextInput
                 label={t("profile.userName")}
                 value={nameValue}
+                maxLength={TEXT_LIMITS.name}
                 onChange={(event) => setNameValue(event.currentTarget.value)}
                 placeholder={t("profile.yourName")}
               />

@@ -22,6 +22,7 @@ import {
   ORGANIZATION_NAME_MAX,
   ORGANIZATION_SLUG_MAX,
   ORGANIZATION_SLUG_PATTERN,
+  TEXT_LIMITS,
 } from "../../shared/limits.js";
 import { ORG_CREATOR_ROLE } from "../../shared/org-roles.js";
 
@@ -152,8 +153,8 @@ router.get("/me", requireAuth, async (req: AuthRequest, res: Response) => {
 
 const profileUpdateSchema = z.object({
   language: z.enum(LANGUAGES).optional(),
-  name: z.string().trim().min(1, "Display name cannot be empty").optional(),
-  image: z.string().nullable().optional(),
+  name: z.string().trim().min(1, "Display name cannot be empty").max(TEXT_LIMITS.name).optional(),
+  image: z.string().max(TEXT_LIMITS.description).nullable().optional(),
   labelFormat: labelFormatSchema.nullable().optional(),
 });
 
