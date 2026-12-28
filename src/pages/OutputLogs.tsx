@@ -25,15 +25,16 @@ type OutputKind = (typeof OUTPUT_KINDS)[number]["kind"];
 
 export default function OutputLogs() {
   const { t } = useTranslation();
-  const [category, setCategory] = useState("all");
-  const [projectId, setProjectId] = useState("all");
+  // "" for "all": a category can have any name, "all" included, but never an empty one.
+  const [category, setCategory] = useState("");
+  const [projectId, setProjectId] = useState("");
   const [period, setPeriod] = useState<LogPeriod | undefined>(undefined);
   const [entryType, setEntryType] = useState<OutputKind | "all">("all");
 
   const nonDateFilters = {
     entryTypes: entryType === "all" ? OUTPUT_KINDS.map(({ kind }) => kind) : [entryType],
-    category: category === "all" ? undefined : category,
-    projectId: projectId === "all" ? undefined : projectId,
+    category: category || undefined,
+    projectId: projectId || undefined,
   };
 
   const logsQuery = useTransactionLogs({ ...nonDateFilters, period });
@@ -43,7 +44,7 @@ export default function OutputLogs() {
   const { data: projectLabel } = useProjectLabel();
 
   const hasFilters =
-    Boolean(period) || category !== "all" || projectId !== "all" || entryType !== "all";
+    Boolean(period) || category !== "" || projectId !== "" || entryType !== "all";
 
   return (
     <LogListPage
@@ -65,9 +66,9 @@ export default function OutputLogs() {
 
           <Select
             value={category}
-            onChange={(value) => setCategory(value ?? "all")}
+            onChange={(value) => setCategory(value ?? "")}
             data={[
-              { value: "all", label: t("logs.allCategories") },
+              { value: "", label: t("logs.allCategories") },
               ...(categories?.map((cat) => ({ value: cat.name, label: cat.name })) ?? []),
             ]}
             aria-label={t("logs.category")}
@@ -75,9 +76,9 @@ export default function OutputLogs() {
 
           <Select
             value={projectId}
-            onChange={(value) => setProjectId(value ?? "all")}
+            onChange={(value) => setProjectId(value ?? "")}
             data={[
-              { value: "all", label: t("logs.allProjects", { label: projectLabel }) },
+              { value: "", label: t("logs.allProjects", { label: projectLabel }) },
               ...(projects?.map((proj) => ({ value: proj.project_id, label: proj.project_name })) ?? []),
             ]}
             aria-label={projectLabel}
@@ -86,8 +87,8 @@ export default function OutputLogs() {
       }
       hasFilters={hasFilters}
       onClear={() => {
-        setCategory("all");
-        setProjectId("all");
+        setCategory("");
+        setProjectId("");
         setPeriod(undefined);
         setEntryType("all");
       }}
