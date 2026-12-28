@@ -64,6 +64,7 @@ export const RULES: Record<string, Policy[]> = {
   transaction_log_history: [orgHistoryRead],
   settings: [orgIsolation],
   member: [orgIsolation, accountAccess],
+  former_members: [orgIsolation],
   invitation: [orgIsolation, accountAccess],
   user: [orgPeople, accountAccess],
   session: [accountAccess],

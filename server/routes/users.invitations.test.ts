@@ -25,6 +25,7 @@ function selectChain() {
 
 const writer = {
   select: () => selectChain(),
+  insert: () => ({ values: () => ({ onConflictDoUpdate: async () => undefined }) }),
   update: () => ({ set: () => ({ where: async () => undefined }) }),
   delete: (table: { name: string }) => ({
     where: async () => {
@@ -41,6 +42,7 @@ vi.mock("../db/index.js", () => ({
 }));
 
 vi.mock("../db/schema.js", () => ({
+  formerMembers: {},
   invitation: { name: "invitation" },
   member: { name: "member" },
   user: { name: "user" },
