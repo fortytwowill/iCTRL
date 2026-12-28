@@ -7,12 +7,13 @@ import { membershipOf, requireAuth, type AuthRequest } from "../lib/auth-middlew
 import { rejectNulBytes } from "../lib/nul-byte-guard.js";
 import { sendRouteError, sendTooMany } from "../lib/route-errors.js";
 import { MAX_SCREENSHOT_BYTES } from "../../shared/limits.js";
-import { and, count, eq, isNull, sql } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 
 const router = Router();
 
-/** Per organisation; a reporter with no organisation gets the same number of their own. */
-const MAX_BUG_REPORTS = 500;
+const MAX_BUG_REPORTS_PER_ORGANIZATION = 500;
+/** Nothing deletes a report, so without this one member could use up the organisation's for good. */
+const MAX_BUG_REPORTS_PER_USER = 100;
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 5000;
@@ -148,18 +149,24 @@ router.post("/", requireAuth, limitReports, parseScreenshot, rejectNulBytes, asy
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${req.userId!}))`);
       if (organizationId) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${organizationId}))`);
 
-      const [{ reports }] = await tx
-        .select({ reports: count() })
+      const [{ own }] = await tx
+        .select({ own: count() })
         .from(bugReports)
-        .where(
-          organizationId
-            ? eq(bugReports.organizationId, organizationId)
-            : and(isNull(bugReports.organizationId), eq(bugReports.userId, req.userId!)),
-        );
-      if (reports >= MAX_BUG_REPORTS) {
-        return {
-          refusal: `${organizationId ? "Your organization has" : "You have"} reached the maximum of ${MAX_BUG_REPORTS} bug reports`,
-        };
+        .where(eq(bugReports.userId, req.userId!));
+      if (own >= MAX_BUG_REPORTS_PER_USER) {
+        return { refusal: `You have reached the maximum of ${MAX_BUG_REPORTS_PER_USER} bug reports` };
+      }
+
+      if (organizationId) {
+        const [{ reports }] = await tx
+          .select({ reports: count() })
+          .from(bugReports)
+          .where(eq(bugReports.organizationId, organizationId));
+        if (reports >= MAX_BUG_REPORTS_PER_ORGANIZATION) {
+          return {
+            refusal: `Your organization has reached the maximum of ${MAX_BUG_REPORTS_PER_ORGANIZATION} bug reports`,
+          };
+        }
       }
 
       if (req.file) {

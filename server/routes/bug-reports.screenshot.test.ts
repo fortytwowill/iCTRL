@@ -14,6 +14,8 @@ import type { Server } from "node:http";
 const inserted: Record<string, unknown>[] = [];
 let quotaUsed = 0;
 let reportCount = 0;
+/** The part of them that the reporter sent. */
+let ownCount = 0;
 let isMember = true;
 
 vi.mock("../db/index.js", () => {
@@ -27,7 +29,9 @@ vi.mock("../db/index.js", () => {
   });
   const makeSelect = (columns: object) => ({
     from: () => ({
-      where: async () => ["reports" in columns ? { reports: reportCount } : { total: quotaUsed }],
+      where: async () => [
+        "own" in columns ? { own: ownCount } : "reports" in columns ? { reports: reportCount } : { total: quotaUsed },
+      ],
     }),
   });
   const tx = { execute: async () => [], select: makeSelect, insert: makeInsert };
@@ -91,6 +95,7 @@ describe("POST /api/bug-reports screenshot", () => {
     inserted.length = 0;
     quotaUsed = 0;
     reportCount = 0;
+    ownCount = 0;
     isMember = true;
     ({ server, port } = await startServer());
   });
@@ -239,11 +244,14 @@ describe("POST /api/bug-reports screenshot", () => {
   });
 
   it.each([
-    { stored: 499, member: true, status: 201, error: undefined },
-    { stored: 500, member: true, status: 429, error: "Your organization has reached the maximum of 500 bug reports" },
-    { stored: 500, member: false, status: 429, error: "You have reached the maximum of 500 bug reports" },
-  ])("answers $status with $stored reports already stored (member: $member)", async (c) => {
+    { stored: 499, own: 99, member: true, status: 201, error: undefined },
+    { stored: 500, own: 0, member: true, status: 429, error: "Your organization has reached the maximum of 500 bug reports" },
+    // One member must leave room for the others.
+    { stored: 100, own: 100, member: true, status: 429, error: "You have reached the maximum of 100 bug reports" },
+    { stored: 0, own: 100, member: false, status: 429, error: "You have reached the maximum of 100 bug reports" },
+  ])("answers $status with $stored reports stored, $own of them their own (member: $member)", async (c) => {
     reportCount = c.stored;
+    ownCount = c.own;
     isMember = c.member;
 
     const response = await fetch(url(), {
