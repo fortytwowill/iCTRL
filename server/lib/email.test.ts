@@ -166,6 +166,18 @@ describe("sendEmail", () => {
     expect(JSON.parse(init.body as string).from).toBe("Depot <d@x.test>");
   });
 
+  it("sends with the settings it is given, whatever is stored by then", async () => {
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    const fetchMock = vi.fn(async () => new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { sendEmail } = await import("./email.js");
+
+    await sendEmail(MESSAGE, "org-1", { resendApiKey: "re_own" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
   it("opens a sealed Resend key to send, and fails instead of falling back when it cannot", async () => {
     process.env.SMTP_URL = "smtp://localhost:1025";
     vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));

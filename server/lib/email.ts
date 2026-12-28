@@ -153,9 +153,16 @@ async function mailAllowanceOwner(organizationId: string): Promise<MailOwner> {
  * The stored `from` is honoured only together with the organisation's own key,
  * where Resend checks it against domains that account has verified. On the
  * deployment's transport it would let any tenant send as any address.
+ *
+ * A caller that chose the recipient by the settings passes those settings, so that a key
+ * removed meanwhile cannot move the message to the deployment's transport.
  */
-export async function sendEmail(message: OutboundMessage, organizationId: string): Promise<void> {
-  const config = await readEmailConfig(organizationId);
+export async function sendEmail(
+  message: OutboundMessage,
+  organizationId: string,
+  settings?: EmailConfig,
+): Promise<void> {
+  const config = settings ?? (await readEmailConfig(organizationId));
   const apiKey = config.resendApiKey?.trim();
 
   if (apiKey) {
