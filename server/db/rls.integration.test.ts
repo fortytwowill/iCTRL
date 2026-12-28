@@ -445,6 +445,32 @@ describe.skipIf(!adminUrl)("on a real database", () => {
     expect(left).toEqual([{ id: "invitation-accepted" }]);
   });
 
+  // One can be left when an administrator invited the address again while the person was accepting.
+  it("cancels the invitations addressed to a member with their removal", async () => {
+    await owner.db.insert(schema.user).values({ id: "gone", name: "gone", email: "Gone@example.invalid" });
+    await owner.db.insert(schema.member).values([
+      { id: "gone-a", organizationId: "a", userId: "gone", role: "user", createdAt: new Date() },
+      { id: "admin-a", organizationId: "a", userId: "user-b", role: "admin", createdAt: new Date() },
+    ]);
+    const invitation = { role: "admin", status: "pending", expiresAt: new Date(Date.now() + 86_400_000) };
+    await owner.db.insert(schema.invitation).values([
+      { ...invitation, id: "to-gone", organizationId: "a", email: "gone@example.invalid", inviterId: "user-a" },
+      { ...invitation, id: "to-gone-b", organizationId: "b", email: "gone@example.invalid", inviterId: "user-b" },
+      { ...invitation, id: "to-other", organizationId: "a", email: "other@example.invalid", inviterId: "user-a" },
+    ]);
+    const { default: router } = await import("../routes/users.js");
+
+    const response = await withRouter(router, (call) => call("DELETE", "/gone"));
+
+    expect(response.status).toBe(200);
+    const left = await owner.db
+      .select({ id: schema.invitation.id })
+      .from(schema.invitation)
+      .where(eq(schema.invitation.status, "pending"));
+    expect(left.map((row) => row.id).sort()).toEqual(["to-gone-b", "to-other"]);
+    await owner.db.delete(schema.member).where(eq(schema.member.id, "admin-a"));
+  });
+
   it("starts a session in the organisation the person joined first", async () => {
     await owner.db.insert(schema.user).values({ id: "both", name: "both", email: "both@example.invalid" });
     await owner.db.insert(schema.member).values([
