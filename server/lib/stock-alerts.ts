@@ -35,7 +35,11 @@ export async function alertChannelsReady(organizationId: string): Promise<{ emai
  * message (so addresses are not disclosed to each other), and one failing
  * recipient does not stop the others.
  */
-export async function deliverStockAlerts(organizationId: string, changes: StockChange[]): Promise<void> {
+export async function deliverStockAlerts(
+  organizationId: string,
+  userId: string,
+  changes: StockChange[],
+): Promise<void> {
   const rules = await readAlertRules(organizationId);
   if (!Object.values(rules).some((r) => r.email || r.sms)) return;
 
@@ -61,7 +65,7 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
   let dropped = 0;
   const admit = (channel: "email" | "SMS", recipients: string[]) =>
     recipients.filter(() => {
-      const admitted = "release" in takeStockAlertSlot(organizationId, channel);
+      const admitted = "release" in takeStockAlertSlot(organizationId, userId, channel);
       if (!admitted) dropped++;
       return admitted;
     });
@@ -98,11 +102,11 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
 }
 
 /**
- * Off the request path: the response never waits on a mail or SMS provider, and
+ * `userId` is who made the changes. Off the request path: the response never waits on a mail or SMS provider, and
  * a provider failure is logged, never surfaced. Call only after the transaction
  * has committed, so a rolled-back write cannot alert.
  */
-export function dispatchStockAlerts(organizationId: string, changes: StockChange[]): void {
+export function dispatchStockAlerts(organizationId: string, userId: string, changes: StockChange[]): void {
   if (changes.length === 0) return;
-  runBackground("stock alerts", () => deliverStockAlerts(organizationId, changes), organizationId);
+  runBackground("stock alerts", () => deliverStockAlerts(organizationId, userId, changes), organizationId);
 }
