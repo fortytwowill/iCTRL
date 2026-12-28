@@ -6,12 +6,17 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Third-party action, so pinned to a commit rather than a tag that can move.
       - name: Setup Bun
@@ -84,6 +89,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Third-party action, so pinned to a commit rather than a tag that can move.
       - name: Setup Bun
@@ -140,6 +147,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           # gitleaks needs history to scan commits, not just the tip.
           fetch-depth: 0
 
