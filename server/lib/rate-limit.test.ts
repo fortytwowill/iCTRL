@@ -134,4 +134,21 @@ describe("takeAccountMailSlot", () => {
 
     expect(take(4)).toHaveProperty("refusal");
   });
+
+  it("caps one caller at sixty messages an hour and two hundred a day, whatever the addresses", () => {
+    const start = 1000 * HOUR;
+    const kinds = ["reset", "verification", "magic-link"] as const;
+    let sent = 0;
+    const take = (now: number, caller = "203.0.113.1") =>
+      takeAccountMailSlot(kinds[sent % 3]!, `person-${sent++}@example.test`, caller, now);
+
+    for (const [hour, allowed] of [[0, 60], [1, 60], [2, 60], [3, 20]] as const) {
+      for (let i = 0; i < allowed; i++) release(take(start + hour * HOUR));
+      expect(take(start + hour * HOUR)).toHaveProperty("refusal");
+    }
+
+    expect(take(start + 24 * HOUR - 1)).toHaveProperty("refusal");
+    release(take(start + 3 * HOUR, "203.0.113.2"));
+    release(take(start + 24 * HOUR));
+  });
 });
