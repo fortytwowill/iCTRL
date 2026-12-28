@@ -14,7 +14,8 @@
   .mantine-Burger-root,
   .mantine-Pagination-control,
   .mantine-Input-input,
-  .mantine-NumberInput-control {
+  .mantine-NumberInput-control,
+  .mantine-PasswordInput-innerInput {
     min-height: 44px;
     min-width: 44px;
   }
