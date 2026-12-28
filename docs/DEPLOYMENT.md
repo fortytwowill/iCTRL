@@ -88,6 +88,8 @@ Backups made before step 3 still hold the keys in readable form. Replace the key
 
 `bun run db:migrate` applies the migrations as `MIGRATION_DATABASE_URL`, then the row-level security policies, then creates or updates the login named in `DATABASE_URL`. With Compose, run `kiri compose run --rm --build migrate`. Run it on every deploy, before the new app starts. Take a database backup first; the command applies forward migrations and has no rollback.
 
+The same step lets only the `DATABASE_URL` login, the owner and superusers connect to the database. If another login needs it, such as one for backups or monitoring, run `GRANT CONNECT ON DATABASE <database> TO <login>` once; later runs keep that grant. When several deployments share one PostgreSQL server, give each its own login name and run the migrate step on each: the database roles behind the logins belong to the whole server.
+
 ## Upgrades
 
 For the release that hashes session tokens, stop the old app before migrating (`kiri compose stop app`, run the migrate step, then start). Then nobody is signed out. An old app left running against the hashed tokens finds no session and clears the visitor's cookie, and going back to an older release signs everyone out. The endpoints that list or revoke single sessions (`/list-sessions`, `/revoke-session`, `/revoke-other-sessions`, `/admin/list-user-sessions`, `/admin/revoke-user-session`) now answer 404. Revoking all of a user's sessions and banning still work.
