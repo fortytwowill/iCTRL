@@ -20,6 +20,13 @@
     min-width: 44px;
   }
 
+  /* Text buttons such as "Forgot password?" are Anchors; links stay inline. */
+  button.mantine-Anchor-root {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
   .mantine-Menu-item,
   .mantine-Select-option,
   .mantine-MultiSelect-option,
