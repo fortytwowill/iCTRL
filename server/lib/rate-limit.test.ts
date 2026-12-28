@@ -45,11 +45,11 @@ describe("takeStockAlertSlot", () => {
   it("caps an organisation's channel at two hundred messages a day", () => {
     const HOUR = 3_600_000;
     const start = 100 * HOUR;
-    for (let i = 0; i < 200; i++) release(takeStockAlertSlot("noisy", "SMS", start + Math.floor(i / 60) * HOUR));
+    for (let i = 0; i < 200; i++) release(takeStockAlertSlot("noisy", `member-${i % 2}`, "SMS", start + Math.floor(i / 60) * HOUR));
 
-    expect(takeStockAlertSlot("noisy", "SMS", start + 5 * HOUR)).toHaveProperty("refusal");
-    release(takeStockAlertSlot("noisy", "email", start + 5 * HOUR));
-    release(takeStockAlertSlot("noisy", "SMS", start + 24 * HOUR));
+    expect(takeStockAlertSlot("noisy", "newcomer", "SMS", start + 5 * HOUR)).toHaveProperty("refusal");
+    release(takeStockAlertSlot("noisy", "newcomer", "email", start + 5 * HOUR));
+    release(takeStockAlertSlot("noisy", "newcomer", "SMS", start + 24 * HOUR));
   });
 });
 

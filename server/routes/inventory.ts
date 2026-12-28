@@ -345,7 +345,7 @@ router.post("/items", async (req: AuthRequest, res: Response) => {
       return row;
     });
 
-    dispatchStockAlerts(organizationId, [
+    dispatchStockAlerts(organizationId, req.userId!, [
       { itemCode: created.item_code, description: created.description, before: null, after: levelsOf(created) },
     ]);
     res.status(201).json(created);
@@ -442,7 +442,7 @@ router.patch("/items/:itemCode", async (req: AuthRequest, res: Response) => {
       return;
     }
     const { row, before } = updated;
-    dispatchStockAlerts(organizationId, [
+    dispatchStockAlerts(organizationId, req.userId!, [
       { itemCode: row.item_code, description: row.description, before, after: levelsOf(row) },
     ]);
     res.json(row);
@@ -487,7 +487,7 @@ router.delete("/items/:itemCode", async (req: AuthRequest, res: Response) => {
       res.status(404).json({ error: "Item not found" });
       return;
     }
-    dispatchStockAlerts(organizationId, [
+    dispatchStockAlerts(organizationId, req.userId!, [
       { itemCode: deleted.item_code, description: deleted.description, before: levelsOf(deleted), after: null },
     ]);
     res.json({ message: "Deleted", item_code: deleted.item_code });
@@ -522,7 +522,7 @@ router.post("/restock", async (req: AuthRequest, res: Response) => {
       return { ...moved, item };
     });
 
-    dispatchStockAlerts(organizationId, [change]);
+    dispatchStockAlerts(organizationId, req.userId!, [change]);
     res.status(201).json(result);
   } catch (error) {
     sendRouteError(res, error, "POST /api/inventory/restock", "Failed to restock item");
@@ -739,7 +739,7 @@ router.post("/checkout-batch", async (req: AuthRequest, res: Response) => {
       return moved;
     });
 
-    dispatchStockAlerts(organizationId, changes);
+    dispatchStockAlerts(organizationId, req.userId!, changes);
     res.status(201).json({
       project_id: projectId,
       total_unique_items: lines.length,
@@ -766,7 +766,7 @@ router.post("/return", async (req: AuthRequest, res: Response) => {
       moveStock(tx, { organizationId, userId: req.userId, itemCode, kind: "return", quantity, projectId }),
     );
 
-    dispatchStockAlerts(organizationId, [change]);
+    dispatchStockAlerts(organizationId, req.userId!, [change]);
     res.status(201).json(result);
   } catch (error) {
     sendRouteError(res, error, "POST /api/inventory/return", "Failed to process return", CONSTRAINTS);

@@ -135,11 +135,20 @@ export function takeOrganizationSlot(userId: string, now = Date.now()): Slot {
 /**
  * Alerts follow any member's stock writes, and each message costs the organisation
  * money. Counted per message, each channel apart, so one cannot silence the other.
+ * One member gets three quarters, so that nobody can silence the alerts of everybody else.
  */
-export function takeStockAlertSlot(organizationId: string, channel: "email" | "SMS", now = Date.now()): Slot {
+export function takeStockAlertSlot(
+  organizationId: string,
+  userId: string,
+  channel: "email" | "SMS",
+  now = Date.now(),
+): Slot {
   const who = "Your organization has sent";
+  const member = `${organizationId}:${userId}`;
   return countSlot(
     [
+      { key: `alert:hour:${channel}:${member}`, limit: { windowMs: HOUR, perWindow: 45 }, who: "You have sent" },
+      { key: `alert:day:${channel}:${member}`, limit: { windowMs: 24 * HOUR, perWindow: 150 }, who: "You have sent" },
       { key: `alert:hour:${channel}:${organizationId}`, limit: { windowMs: HOUR, perWindow: 60 }, who },
       { key: `alert:day:${channel}:${organizationId}`, limit: { windowMs: 24 * HOUR, perWindow: 200 }, who },
     ],
