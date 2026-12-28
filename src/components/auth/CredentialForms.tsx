@@ -3,6 +3,7 @@ import { useForm } from "@mantine/form";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { PasswordRules } from "@/components/auth/PasswordRules";
+import { TEXT_LIMITS } from "@shared/limits";
 import { passwordPolicyBreach, signInPasswordBreach } from "@/lib/passwordPolicy";
 
 const EMAIL_SHAPE = /^\S+@\S+$/;
@@ -87,6 +88,7 @@ export function SignUpForm({ form, submitLabel, loading, onSubmit }: SignUpFormP
         <TextInput
           label={t("auth.nameLabel")}
           placeholder={t("auth.namePlaceholder")}
+          maxLength={TEXT_LIMITS.name}
           {...form.getInputProps("name")}
         />
         <TextInput

@@ -10,6 +10,8 @@ import { accountLanguage } from "../../lib/account-language.js";
 import { sendAccountEmail } from "../../lib/email.js";
 import { messages, type Messages } from "../../lib/messages.js";
 import { takeAccountMailSlot } from "../../lib/rate-limit.js";
+import { RequestError } from "../../lib/errors.js";
+import { requireTextWithin } from "../../lib/request-values.js";
 import { runBackground } from "../../lib/background.js";
 import { resolveInitialOrganizationId } from "../../lib/initial-organization.js";
 import { passwordPolicyBreach } from "../../lib/password-policy.js";
@@ -78,7 +80,21 @@ const NEW_PASSWORD_FIELD: Record<string, "password" | "newPassword"> = {
   "/reset-password": "newPassword",
 };
 
-export const passwordPolicyHook = createAuthMiddleware(async (ctx) => {
+/** Lists repeat a person's name in every row, so no endpoint may store an unbounded one. */
+function refuseLongProfileText(body: unknown): void {
+  try {
+    requireTextWithin(body, { name: "name", image: "description" });
+  } catch (error) {
+    if (error instanceof RequestError) throw new APIError("BAD_REQUEST", { message: error.message });
+    throw error;
+  }
+}
+
+export const accountInputHook = createAuthMiddleware(async (ctx) => {
+  refuseLongProfileText(ctx.body);
+  // `/admin/update-user` nests the fields it stores.
+  refuseLongProfileText((ctx.body as { data?: unknown } | undefined)?.data);
+
   const field = NEW_PASSWORD_FIELD[ctx.path];
   if (!field) return;
 
@@ -186,7 +202,7 @@ export const auth = betterAuth({
   },
   // In-process `auth.api.*` calls run these too.
   hooks: {
-    before: passwordPolicyHook,
+    before: accountInputHook,
     after: registrantHook,
   },
   // Better Auth enables this only in production by default; password
@@ -212,7 +228,7 @@ export const auth = betterAuth({
     // No session until the address is proven: invitations and magic links are
     // addressed by email, so an unproven one must not stand for its owner.
     requireEmailVerification: true,
-    // passwordPolicyHook applies the full rule; this covers an endpoint missing from its list.
+    // accountInputHook applies the full rule; this covers an endpoint missing from its list.
     minPasswordLength: MIN_PASSWORD_LENGTH,
     // A reset is the recovery path for a compromised account: every session
     // issued before it (including a thief's) must die with the old password.

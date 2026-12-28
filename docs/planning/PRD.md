@@ -145,7 +145,7 @@ An organization with its own Resend key chooses its alert email recipients freel
 | Limit | Value | Path |
 | --- | --- | --- |
 | Checkout batch | 200 lines | `server/routes/inventory.ts` |
-| Text | 100 characters for item and vendor codes, 200 for names and categories, 2,000 for descriptions, addresses and contact details | `shared/limits.ts` |
+| Text | 100 characters for item and vendor codes, 200 for names (display names included) and categories, 2,000 for descriptions, addresses, contact details and picture addresses | `shared/limits.ts` |
 | List responses | 1,000 rows for items, logs, members and each lookup list | `server/routes/inventory.ts`, `server/routes/users.ts` |
 | Organizations owned by one person | 20 in total, 10 creation requests a day | `server/routes/auth.ts`, `server/lib/rate-limit.ts` |
 | Invitations | 30 an hour for each member, 100 a day for each organization | `server/lib/rate-limit.ts` |
