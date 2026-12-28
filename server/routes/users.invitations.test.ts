@@ -25,6 +25,7 @@ function selectChain() {
 
 const writer = {
   select: () => selectChain(),
+  insert: () => ({ values: () => ({ onConflictDoUpdate: async () => undefined }) }),
   update: () => ({ set: () => ({ where: async () => undefined }) }),
   delete: (table: { name: string }) => ({
     where: async () => {
@@ -41,6 +42,7 @@ vi.mock("../db/index.js", () => ({
 }));
 
 vi.mock("../db/schema.js", () => ({
+  formerMembers: {},
   invitation: { name: "invitation" },
   member: { name: "member" },
   user: { name: "user" },
@@ -76,7 +78,7 @@ describe("a member who loses standing", () => {
     });
     port = (server.address() as AddressInfo).port;
     // The caller's role, then the target.
-    selectQueue.push([{ role: "master_admin" }], [{ id: "member-2", user_id: "other-user", role: "admin" }]);
+    selectQueue.push([{ role: "master_admin" }], [{ id: "member-2", user_id: "other-user", role: "admin", email: "Other@example.com" }]);
   });
 
   afterEach(async () => {
@@ -91,9 +93,9 @@ describe("a member who loses standing", () => {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
 
-  it("has their invitations cancelled on removal", async () => {
+  it("has the invitations from and to them cancelled on removal", async () => {
     expect((await call("DELETE", "")).status).toBe(200);
-    expect(deletedFrom).toEqual(["member", "invitation"]);
+    expect(deletedFrom).toEqual(["member", "invitation", "invitation"]);
   });
 
   it("has their invitations cancelled on demotion", async () => {

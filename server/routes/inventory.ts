@@ -15,11 +15,11 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
+import { formerMembers, items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
 import { ConflictError, RequestError } from "../lib/errors.js";
-import { OUTSTANDING_QUANTITY } from "../lib/ledger.js";
+import { AUTHOR_NAME, OUTSTANDING_QUANTITY, isFormerAuthor } from "../lib/ledger.js";
 import { asRecord } from "../lib/org-settings.js";
 import {
   requireTextWithin,
@@ -88,7 +88,7 @@ const VENDOR_FIELDS = { id: vendors.id, name: vendors.name, contact_info: vendor
 // as siblings and are folded into `items` on the way out.
 const LOG_FIELDS_WITH_RELATIONS = {
   ...LOG_FIELDS,
-  profile: { id: user.id, full_name: user.name },
+  profile: { id: user.id, full_name: AUTHOR_NAME },
   projects: {
     project_id: projects.projectId,
     project_name: projects.projectName,
@@ -345,7 +345,7 @@ router.post("/items", async (req: AuthRequest, res: Response) => {
       return row;
     });
 
-    dispatchStockAlerts(organizationId, [
+    dispatchStockAlerts(organizationId, req.userId!, [
       { itemCode: created.item_code, description: created.description, before: null, after: levelsOf(created) },
     ]);
     res.status(201).json(created);
@@ -442,7 +442,7 @@ router.patch("/items/:itemCode", async (req: AuthRequest, res: Response) => {
       return;
     }
     const { row, before } = updated;
-    dispatchStockAlerts(organizationId, [
+    dispatchStockAlerts(organizationId, req.userId!, [
       { itemCode: row.item_code, description: row.description, before, after: levelsOf(row) },
     ]);
     res.json(row);
@@ -487,7 +487,7 @@ router.delete("/items/:itemCode", async (req: AuthRequest, res: Response) => {
       res.status(404).json({ error: "Item not found" });
       return;
     }
-    dispatchStockAlerts(organizationId, [
+    dispatchStockAlerts(organizationId, req.userId!, [
       { itemCode: deleted.item_code, description: deleted.description, before: levelsOf(deleted), after: null },
     ]);
     res.json({ message: "Deleted", item_code: deleted.item_code });
@@ -522,7 +522,7 @@ router.post("/restock", async (req: AuthRequest, res: Response) => {
       return { ...moved, item };
     });
 
-    dispatchStockAlerts(organizationId, [change]);
+    dispatchStockAlerts(organizationId, req.userId!, [change]);
     res.status(201).json(result);
   } catch (error) {
     sendRouteError(res, error, "POST /api/inventory/restock", "Failed to restock item");
@@ -550,6 +550,7 @@ router.get("/logs", async (req: AuthRequest, res: Response) => {
           and(eq(projects.organizationId, organizationId), eq(projects.projectId, transactionLogs.projectId)),
         )
         .leftJoin(user, eq(user.id, transactionLogs.userId))
+        .leftJoin(formerMembers, isFormerAuthor())
         .where(where)
         // One batch writes its rows at one instant, so the id keeps the pages from overlapping.
         .orderBy(desc(transactionLogs.createdAt), desc(transactionLogs.id))
@@ -739,7 +740,7 @@ router.post("/checkout-batch", async (req: AuthRequest, res: Response) => {
       return moved;
     });
 
-    dispatchStockAlerts(organizationId, changes);
+    dispatchStockAlerts(organizationId, req.userId!, changes);
     res.status(201).json({
       project_id: projectId,
       total_unique_items: lines.length,
@@ -766,7 +767,7 @@ router.post("/return", async (req: AuthRequest, res: Response) => {
       moveStock(tx, { organizationId, userId: req.userId, itemCode, kind: "return", quantity, projectId }),
     );
 
-    dispatchStockAlerts(organizationId, [change]);
+    dispatchStockAlerts(organizationId, req.userId!, [change]);
     res.status(201).json(result);
   } catch (error) {
     sendRouteError(res, error, "POST /api/inventory/return", "Failed to process return", CONSTRAINTS);

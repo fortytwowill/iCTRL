@@ -1,11 +1,11 @@
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "../db/index.js";
-import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
+import { formerMembers, items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
 import { PROJECT_ENTRY_TYPES } from "../../shared/entry-types.js";
 import { stockStatus, type StockStatus } from "../../shared/stock.js";
 import { readAbcThresholds } from "./abc-thresholds.js";
-import { OUTSTANDING_QUANTITY } from "./ledger.js";
+import { AUTHOR_NAME, OUTSTANDING_QUANTITY, isFormerAuthor } from "./ledger.js";
 import { snapshotTimestamp } from "./snapshot-time.js";
 
 const SNAPSHOT_ITEM_LIMIT = 500;
@@ -34,7 +34,7 @@ function cell(value: unknown): string {
 }
 
 /** A text column cut in the database, so an oversized value is never loaded. One extra character lets `cell` mark the cut. */
-function shortened(column: AnyPgColumn) {
+function shortened(column: AnyPgColumn | SQL) {
   return sql<string | null>`left(${column}, ${SNAPSHOT_CELL_CHARS + 1})`;
 }
 
@@ -101,7 +101,7 @@ export async function buildInventorySnapshot(organizationId: string, timeZone: s
           entryType: transactionLogs.entryType,
           transactionType: transactionLogs.transactionType,
           project: shortened(projects.projectName),
-          by: shortened(user.name),
+          by: shortened(AUTHOR_NAME),
         })
         .from(transactionLogs)
         .leftJoin(
@@ -109,6 +109,7 @@ export async function buildInventorySnapshot(organizationId: string, timeZone: s
           and(eq(projects.organizationId, organizationId), eq(projects.projectId, transactionLogs.projectId)),
         )
         .leftJoin(user, eq(user.id, transactionLogs.userId))
+        .leftJoin(formerMembers, isFormerAuthor())
         .where(eq(transactionLogs.organizationId, organizationId))
         .orderBy(desc(transactionLogs.createdAt))
         .limit(SNAPSHOT_MOVEMENT_LIMIT);

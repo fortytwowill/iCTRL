@@ -1,10 +1,10 @@
-import { Router, type RequestHandler } from "express";
+import { Router, type RequestHandler, type Response } from "express";
 import multer from "multer";
 import { accountDb } from "../db/index.js";
 import { bugReports } from "../db/schema.js";
 import { takeBugReportSlot } from "../lib/rate-limit.js";
 import { membershipOf, requireAuth, type AuthRequest } from "../lib/auth-middleware.js";
-import { rejectNulBytes } from "../lib/nul-byte-guard.js";
+import { jsonBody, rejectNulBytes } from "../lib/nul-byte-guard.js";
 import { sendRouteError, sendTooMany } from "../lib/route-errors.js";
 import { MAX_SCREENSHOT_BYTES } from "../../shared/limits.js";
 import { and, count, eq, isNull, sql } from "drizzle-orm";
@@ -90,7 +90,7 @@ const limitReports: RequestHandler = (req: AuthRequest, res, next) => {
 // requireAuth only, with no requireOrg: the thing being reported may be the
 // reason the caller has no active organisation, and a broken org context must
 // not be the one bug that cannot be reported.
-router.post("/", requireAuth, limitReports, parseScreenshot, rejectNulBytes, async (req: AuthRequest, res) => {
+router.post("/", requireAuth, limitReports, jsonBody("1mb"), parseScreenshot, rejectNulBytes, async (req: AuthRequest, res: Response) => {
   try {
     const { title, description, pageUrl } = req.body ?? {};
 

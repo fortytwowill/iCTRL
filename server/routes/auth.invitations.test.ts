@@ -15,6 +15,8 @@ const selectInvitation = vi.fn();
 const insertedMembers: unknown[] = [];
 const invitationUpdates: unknown[] = [];
 let txLockFound = true;
+/** What changed in the invitation between the first read and the lock. */
+let txRenewal: Record<string, unknown> = {};
 /** The inviter's membership as the accept transaction finds it. */
 let txInviter: { role: string }[] = [];
 const invitationDeletes: unknown[] = [];
@@ -42,7 +44,9 @@ vi.mock("../db/index.js", () => ({
         // The inviter's role, the invitation lock, then the caller's existing membership.
         select: (columns: Record<string, unknown>) => ({
           from: (table: { name?: string }) => {
-            if (table.name === "invitation") return chain(txLockFound ? [{ id: "locked-invitation" }] : []);
+            if (table.name === "invitation") {
+              return chain(txLockFound ? [{ ...selectInvitation()[0], ...txRenewal }] : []);
+            }
             return chain("role" in columns ? txInviter : []);
           },
         }),
@@ -137,6 +141,7 @@ describe("POST /api/auth/invitations/accept", () => {
     insertedMembers.length = 0;
     invitationUpdates.length = 0;
     txLockFound = true;
+    txRenewal = {};
     txInviter = [{ role: "admin" }];
     invitationDeletes.length = 0;
     setActiveOrganization.mockClear();
@@ -217,6 +222,22 @@ describe("POST /api/auth/invitations/accept", () => {
     expect(insertedMembers).toHaveLength(0);
     expect(invitationUpdates).toHaveLength(0);
     expect(setActiveOrganization).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["was given another role", { role: "read_only" }],
+    ["came from another administrator", { inviterId: "admin-2" }],
+    ["expired", { expiresAt: new Date(Date.now() - 1000) }],
+  ])("refuses an invitation that meanwhile %s", async (_what, renewal) => {
+    selectInvitation.mockReturnValue([{ ...PENDING_INVITE, email: "attacker@example.com" }]);
+    txRenewal = renewal;
+
+    const response = await accept(port);
+
+    expect(response.status).toBe(404);
+    expect(insertedMembers).toHaveLength(0);
+    expect(invitationUpdates).toHaveLength(0);
+    expect(invitationDeletes).toHaveLength(0);
   });
 
   it("refuses an expired invitation even when the email matches", async () => {
@@ -325,6 +346,7 @@ describe("POST /api/auth/invitations/accept role validation", () => {
     insertedMembers.length = 0;
     invitationUpdates.length = 0;
     txLockFound = true;
+    txRenewal = {};
     txInviter = [{ role: "admin" }];
     invitationDeletes.length = 0;
     setActiveOrganization.mockClear();

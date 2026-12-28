@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
+import { parse } from "dotenv";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deploymentAddresses, invitationLink } from "./trusted-origins.js";
 
@@ -47,6 +49,13 @@ describe("deployment addresses", () => {
       appOrigin: "https://ictrl.example",
       trustedOrigins: ["https://ictrl.example"],
     });
+  });
+
+  // Deployments start from a copy of the template, and the guide does not have them edit this list.
+  it("trusts no localhost page in production when .env.example is copied", () => {
+    const template = parse(readFileSync(".env.example"));
+    deploy({ ...template, NODE_ENV: "production", BETTER_AUTH_URL: "https://ictrl.example" });
+    expect(deploymentAddresses().trustedOrigins).toEqual(["https://ictrl.example"]);
   });
 
   it("trusts the web application's own address, wherever it is served", () => {

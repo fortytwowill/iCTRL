@@ -14,6 +14,7 @@ import { openSettingSecret } from "../lib/setting-secrets.js";
 import type * as Index from "./index.js";
 import { runMigrate } from "./migrate.js";
 import { openOwnerDb } from "./owner.js";
+import { GROUP_ROLES, provisionLogin } from "./roles.js";
 import * as schema from "./schema.js";
 import { runInOrg } from "./scope.js";
 
@@ -444,6 +445,78 @@ describe.skipIf(!adminUrl)("on a real database", () => {
     expect(left).toEqual([{ id: "invitation-accepted" }]);
   });
 
+  // One can be left when an administrator invited the address again while the person was accepting.
+  it("cancels the invitations addressed to a member with their removal", async () => {
+    await owner.db.insert(schema.user).values({ id: "gone", name: "gone", email: "Gone@example.invalid" });
+    await owner.db.insert(schema.member).values([
+      { id: "gone-a", organizationId: "a", userId: "gone", role: "user", createdAt: new Date() },
+      { id: "admin-a", organizationId: "a", userId: "user-b", role: "admin", createdAt: new Date() },
+    ]);
+    const invitation = { role: "admin", status: "pending", expiresAt: new Date(Date.now() + 86_400_000) };
+    await owner.db.insert(schema.invitation).values([
+      { ...invitation, id: "to-gone", organizationId: "a", email: "gone@example.invalid", inviterId: "user-a" },
+      { ...invitation, id: "to-gone-b", organizationId: "b", email: "gone@example.invalid", inviterId: "user-b" },
+      { ...invitation, id: "to-other", organizationId: "a", email: "other@example.invalid", inviterId: "user-a" },
+    ]);
+    const { default: router } = await import("../routes/users.js");
+
+    const response = await withRouter(router, (call) => call("DELETE", "/gone"));
+
+    expect(response.status).toBe(200);
+    const left = await owner.db
+      .select({ id: schema.invitation.id })
+      .from(schema.invitation)
+      .where(eq(schema.invitation.status, "pending"));
+    expect(left.map((row) => row.id).sort()).toEqual(["to-gone-b", "to-other"]);
+    await owner.db.delete(schema.member).where(eq(schema.member.id, "admin-a"));
+  });
+
+  it("keeps showing the name a member had when they were removed, until they join again", async () => {
+    const leaver = { id: "leaver-a", organizationId: "a", userId: "leaver", role: "user", createdAt: new Date() };
+    await owner.db.insert(schema.user).values({ id: "leaver", name: "Lee", email: "leaver@example.invalid" });
+    await owner.db.insert(schema.member).values([
+      leaver,
+      { ...leaver, id: "admin-a", userId: "user-b", role: "admin" },
+    ]);
+    await owner.db.insert(schema.items).values({ id: "item-leaver", organizationId: "a", itemCode: "LEAVER" });
+    await owner.db.insert(schema.transactionLogs).values({
+      id: "log-leaver",
+      organizationId: "a",
+      itemCode: "LEAVER",
+      userId: "leaver",
+      quantity: 1,
+      transactionType: "restock",
+    });
+    const { default: users } = await import("../routes/users.js");
+    const { default: inventory } = await import("../routes/inventory.js");
+    const { buildInventorySnapshot } = await import("../lib/inventory-snapshot.js");
+    const rename = (name: string) =>
+      owner.db.update(schema.user).set({ name }).where(eq(schema.user.id, "leaver"));
+    const shownName = async () => {
+      const logs = (await (await withRouter(inventory, (call) => call("GET", "/logs"))).json()) as {
+        id: string;
+        profile: { full_name: string };
+      }[];
+      const name = logs.find((log) => log.id === "log-leaver")!.profile.full_name;
+      expect(await inOrg("a", () => buildInventorySnapshot("a", "UTC"))).toContain(`| ${name}`);
+      return name;
+    };
+    const remove = () => withRouter(users, (call) => call("DELETE", "/leaver"));
+
+    await rename("Lee Second");
+    expect(await shownName()).toBe("Lee Second");
+    expect((await remove()).status).toBe(200);
+    await rename("Somebody Else");
+    expect(await shownName()).toBe("Lee Second");
+
+    await owner.db.insert(schema.member).values(leaver);
+    expect(await shownName()).toBe("Somebody Else");
+    expect((await remove()).status).toBe(200);
+    await rename("Third");
+    expect(await shownName()).toBe("Somebody Else");
+    await owner.db.delete(schema.member).where(eq(schema.member.id, "admin-a"));
+  });
+
   it("starts a session in the organisation the person joined first", async () => {
     await owner.db.insert(schema.user).values({ id: "both", name: "both", email: "both@example.invalid" });
     await owner.db.insert(schema.member).values([
@@ -453,6 +526,30 @@ describe.skipIf(!adminUrl)("on a real database", () => {
     const { resolveInitialOrganizationId } = await import("../lib/initial-organization.js");
 
     expect(await resolveInitialOrganizationId("both")).toBe("b");
+  });
+
+  it("keeps the login of another deployment on the same server out of this database", async () => {
+    const other = `${database}_other`;
+    await admin.unsafe(`CREATE DATABASE ${other}`);
+    const ownerUrl = new URL(adminUrl!);
+    ownerUrl.pathname = `/${other}`;
+    const loginUrl = new URL(ownerUrl);
+    loginUrl.username = other;
+    loginUrl.password = randomBytes(16).toString("hex");
+    const otherOwner = openOwnerDb(ownerUrl.href);
+    try {
+      // Connects to its own database as the login, so that still works.
+      await provisionLogin(otherOwner.client, loginUrl.href, GROUP_ROLES);
+
+      loginUrl.pathname = `/${database}`;
+      const intruder = postgres(loginUrl.href, { max: 1 });
+      await expect(intruder`select 1`).rejects.toMatchObject({ code: "42501" });
+      await intruder.end();
+    } finally {
+      await otherOwner.close();
+      await admin.unsafe(`DROP DATABASE ${other} WITH (FORCE)`);
+      await admin.unsafe(`DROP ROLE IF EXISTS ${other}`);
+    }
   });
 
   it("enables row-level security on every table and runs as an ordinary login", async () => {

@@ -41,6 +41,7 @@ vi.mock("../db/index.js", () => ({
 }));
 
 vi.mock("../db/schema.js", () => ({
+  formerMembers: {},
   projects: { projectId: "project_id", organizationId: "organization_id" },
   transactionLogs: { id: "id", organizationId: "organization_id", projectId: "project_id" },
 }));

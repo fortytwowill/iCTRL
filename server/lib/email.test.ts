@@ -17,6 +17,7 @@ vi.mock("nodemailer", () => ({
 
 const storedConfig = vi.fn<() => string | null>();
 const ownerOfOrganization = vi.fn<() => string>();
+const ownerRegisteredAt = vi.fn<() => Date>();
 /** Counts organisation-settings lookups, so a path can assert it made none. */
 const dbSelect = vi.fn();
 
@@ -34,8 +35,14 @@ vi.mock("../db/index.js", () => ({
               const value = storedConfig();
               return value === null ? [] : [{ value }];
             },
-            // Only the owner lookup is ordered.
-            orderBy: () => ({ limit: async () => [{ userId: ownerOfOrganization() }] }),
+          }),
+          // Only the owner lookup joins.
+          innerJoin: () => ({
+            where: () => ({
+              orderBy: () => ({
+                limit: async () => [{ id: ownerOfOrganization(), registeredAt: ownerRegisteredAt() }],
+              }),
+            }),
           }),
         }),
       };
@@ -43,7 +50,7 @@ vi.mock("../db/index.js", () => ({
   },
 }));
 
-vi.mock("../db/schema.js", () => ({ settings: {}, member: {} }));
+vi.mock("../db/schema.js", () => ({ settings: {}, member: {}, user: {} }));
 
 const MESSAGE = { to: "operator@example.com", subject: "Your link", text: "https://example/x" };
 
@@ -55,6 +62,7 @@ describe("sendEmail", () => {
     dbSelect.mockClear();
     storedConfig.mockReturnValue(null);
     ownerOfOrganization.mockReturnValue("owner-1");
+    ownerRegisteredAt.mockReturnValue(new Date(0));
     delete process.env.SMTP_URL;
     delete process.env.RESEND_API_KEY;
     vi.unstubAllGlobals();
@@ -77,6 +85,34 @@ describe("sendEmail", () => {
     ownerOfOrganization.mockReturnValue("owner-2");
     await sendEmail(MESSAGE, "org-3");
     expect(sendMail).toHaveBeenCalledTimes(2);
+    vi.unstubAllEnvs();
+  });
+
+  it("leaves half of an owner's daily share to invitations, however many alerts are sent", async () => {
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    vi.stubEnv("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", "4");
+    const { sendEmail } = await import("./email.js");
+    const sendAlert = (organizationId: string) => sendEmail(MESSAGE, organizationId, {});
+
+    await sendAlert("org-1");
+    await sendAlert("org-2");
+    await expect(sendAlert("org-1")).rejects.toThrow(/too many recent messages/i);
+
+    await sendEmail(MESSAGE, "org-1");
+    await sendEmail(MESSAGE, "org-2");
+    await expect(sendEmail(MESSAGE, "org-1")).rejects.toThrow(/too many recent messages/i);
+    vi.unstubAllEnvs();
+  });
+
+  it("counts the organisations of new accounts against one share together", async () => {
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    vi.stubEnv("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", "1");
+    ownerRegisteredAt.mockReturnValue(new Date());
+    const { sendEmail } = await import("./email.js");
+
+    await sendEmail(MESSAGE, "org-1");
+    ownerOfOrganization.mockReturnValue("owner-2");
+    await expect(sendEmail(MESSAGE, "org-2")).rejects.toThrow(/too many recent messages/i);
     vi.unstubAllEnvs();
   });
 
@@ -144,6 +180,18 @@ describe("sendEmail", () => {
     expect(url).toBe("https://api.resend.com/emails");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer re_test");
     expect(JSON.parse(init.body as string).from).toBe("Depot <d@x.test>");
+  });
+
+  it("sends with the settings it is given, whatever is stored by then", async () => {
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    const fetchMock = vi.fn(async () => new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { sendEmail } = await import("./email.js");
+
+    await sendEmail(MESSAGE, "org-1", { resendApiKey: "re_own" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sendMail).not.toHaveBeenCalled();
   });
 
   it("opens a sealed Resend key to send, and fails instead of falling back when it cannot", async () => {

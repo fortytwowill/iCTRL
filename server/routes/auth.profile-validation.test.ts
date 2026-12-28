@@ -123,6 +123,17 @@ describe("PATCH /api/auth/profile", () => {
     expect(writes).toHaveLength(0);
   });
 
+  it.each([
+    ["name", 200],
+    ["image", 2000],
+  ])("caps %s at %i characters", async (field, max) => {
+    expect((await patch({ [field]: "x".repeat(max) })).status).toBe(200);
+    writes.length = 0;
+
+    expect((await patch({ [field]: "x".repeat(max + 1) })).status).toBe(400);
+    expect(writes).toHaveLength(0);
+  });
+
   it("stores a display name trimmed", async () => {
     const response = await patch({ name: "  Ada Lovelace  " });
 

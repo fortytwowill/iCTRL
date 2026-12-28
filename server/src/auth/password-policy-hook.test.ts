@@ -13,7 +13,7 @@ beforeAll(async () => {
   // The module reads BETTER_AUTH_SECRET at load time, so import it after the
   // environment above is set.
   const mod = await import("./index.js");
-  hook = mod.passwordPolicyHook as Hook;
+  hook = mod.accountInputHook as Hook;
 });
 
 describe("Better Auth password-policy hook", () => {
@@ -49,6 +49,27 @@ describe("Better Auth password-policy hook", () => {
     const body = { currentPassword: "Old-Password-1", newPassword: "Str0ngPassword" };
     await expect(hook({ path: "/change-password", body: { ...body, ...extra } })).resolves.toEqual({
       context: { body: { ...body, revokeOtherSessions: true } },
+    });
+  });
+
+  // The ledger listing repeats the name in every row, so every endpoint that stores one is capped.
+  it.each([
+    ["/sign-up/email", (name: string) => ({ name, password: "Str0ngPassword" })],
+    ["/update-user", (name: string) => ({ name })],
+    ["/sign-in/magic-link", (name: string) => ({ email: "a@example.com", name })],
+    ["/admin/create-user", (name: string) => ({ name, password: "Str0ngPassword" })],
+    ["/admin/update-user", (name: string) => ({ userId: "user-1", data: { name } })],
+  ])("caps the display name on %s at 200 characters", async (path, body) => {
+    await expect(hook({ path, body: body("x".repeat(200)) })).resolves.toBeUndefined();
+    await expect(hook({ path, body: body("x".repeat(201)) })).rejects.toMatchObject({
+      status: "BAD_REQUEST",
+      body: { message: "name must be at most 200 characters" },
+    });
+  });
+
+  it("caps the picture address on /update-user", async () => {
+    await expect(hook({ path: "/update-user", body: { image: "x".repeat(2001) } })).rejects.toMatchObject({
+      status: "BAD_REQUEST",
     });
   });
 
