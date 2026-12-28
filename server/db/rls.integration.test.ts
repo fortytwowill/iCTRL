@@ -471,6 +471,52 @@ describe.skipIf(!adminUrl)("on a real database", () => {
     await owner.db.delete(schema.member).where(eq(schema.member.id, "admin-a"));
   });
 
+  it("keeps showing the name a member had when they were removed, until they join again", async () => {
+    const leaver = { id: "leaver-a", organizationId: "a", userId: "leaver", role: "user", createdAt: new Date() };
+    await owner.db.insert(schema.user).values({ id: "leaver", name: "Lee", email: "leaver@example.invalid" });
+    await owner.db.insert(schema.member).values([
+      leaver,
+      { ...leaver, id: "admin-a", userId: "user-b", role: "admin" },
+    ]);
+    await owner.db.insert(schema.items).values({ id: "item-leaver", organizationId: "a", itemCode: "LEAVER" });
+    await owner.db.insert(schema.transactionLogs).values({
+      id: "log-leaver",
+      organizationId: "a",
+      itemCode: "LEAVER",
+      userId: "leaver",
+      quantity: 1,
+      transactionType: "restock",
+    });
+    const { default: users } = await import("../routes/users.js");
+    const { default: inventory } = await import("../routes/inventory.js");
+    const { buildInventorySnapshot } = await import("../lib/inventory-snapshot.js");
+    const rename = (name: string) =>
+      owner.db.update(schema.user).set({ name }).where(eq(schema.user.id, "leaver"));
+    const shownName = async () => {
+      const logs = (await (await withRouter(inventory, (call) => call("GET", "/logs"))).json()) as {
+        id: string;
+        profile: { full_name: string };
+      }[];
+      const name = logs.find((log) => log.id === "log-leaver")!.profile.full_name;
+      expect(await inOrg("a", () => buildInventorySnapshot("a", "UTC"))).toContain(`| ${name}`);
+      return name;
+    };
+    const remove = () => withRouter(users, (call) => call("DELETE", "/leaver"));
+
+    await rename("Lee Second");
+    expect(await shownName()).toBe("Lee Second");
+    expect((await remove()).status).toBe(200);
+    await rename("Somebody Else");
+    expect(await shownName()).toBe("Lee Second");
+
+    await owner.db.insert(schema.member).values(leaver);
+    expect(await shownName()).toBe("Somebody Else");
+    expect((await remove()).status).toBe(200);
+    await rename("Third");
+    expect(await shownName()).toBe("Somebody Else");
+    await owner.db.delete(schema.member).where(eq(schema.member.id, "admin-a"));
+  });
+
   it("starts a session in the organisation the person joined first", async () => {
     await owner.db.insert(schema.user).values({ id: "both", name: "both", email: "both@example.invalid" });
     await owner.db.insert(schema.member).values([

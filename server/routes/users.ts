@@ -1,7 +1,7 @@
 import type { Response } from "express";
 import { and, eq, inArray, ne, or } from "drizzle-orm";
 import { db, type Tx } from "../db/index.js";
-import { member, user } from "../db/schema.js";
+import { formerMembers, member, user } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { RequestError } from "../lib/errors.js";
 import { cancelInvitationsFrom, cancelInvitationsTo } from "../lib/invitations.js";
@@ -47,7 +47,7 @@ async function changeableMember(req: AuthRequest, res: Response, refusal: { self
   // The client holds the membership id or the user id, depending on the list it came from.
   const id = toRouteParam(req.params.userId);
   const [target] = await db
-    .select({ id: member.id, user_id: member.userId, role: member.role, email: user.email })
+    .select({ id: member.id, user_id: member.userId, role: member.role, name: user.name, email: user.email })
     .from(member)
     .innerJoin(user, eq(member.userId, user.id))
     .where(and(eq(member.organizationId, req.organizationId!), or(eq(member.id, id), eq(member.userId, id))))
@@ -140,6 +140,13 @@ router.delete("/:userId", requireOrgAdmin, async (req: AuthRequest, res) => {
 
       // Only the membership: the account may belong to other organisations.
       await tx.delete(member).where(memberRow(organizationId, target.id));
+      await tx
+        .insert(formerMembers)
+        .values({ organizationId, userId: target.user_id, name: target.name })
+        .onConflictDoUpdate({
+          target: [formerMembers.organizationId, formerMembers.userId],
+          set: { name: target.name },
+        });
       await cancelInvitationsFrom(tx, organizationId, target.user_id);
       await cancelInvitationsTo(tx, organizationId, target.email);
     });

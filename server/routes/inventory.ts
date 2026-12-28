@@ -15,11 +15,11 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
+import { formerMembers, items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { orgRouter } from "../lib/org-router.js";
 import { ConflictError, RequestError } from "../lib/errors.js";
-import { OUTSTANDING_QUANTITY } from "../lib/ledger.js";
+import { AUTHOR_NAME, OUTSTANDING_QUANTITY, isFormerAuthor } from "../lib/ledger.js";
 import { asRecord } from "../lib/org-settings.js";
 import {
   requireTextWithin,
@@ -88,7 +88,7 @@ const VENDOR_FIELDS = { id: vendors.id, name: vendors.name, contact_info: vendor
 // as siblings and are folded into `items` on the way out.
 const LOG_FIELDS_WITH_RELATIONS = {
   ...LOG_FIELDS,
-  profile: { id: user.id, full_name: user.name },
+  profile: { id: user.id, full_name: AUTHOR_NAME },
   projects: {
     project_id: projects.projectId,
     project_name: projects.projectName,
@@ -550,6 +550,7 @@ router.get("/logs", async (req: AuthRequest, res: Response) => {
           and(eq(projects.organizationId, organizationId), eq(projects.projectId, transactionLogs.projectId)),
         )
         .leftJoin(user, eq(user.id, transactionLogs.userId))
+        .leftJoin(formerMembers, isFormerAuthor())
         .where(where)
         // One batch writes its rows at one instant, so the id keeps the pages from overlapping.
         .orderBy(desc(transactionLogs.createdAt), desc(transactionLogs.id))

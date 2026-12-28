@@ -98,6 +98,7 @@ vi.mock("../db/index.js", () => ({
 }));
 
 vi.mock("../db/schema.js", () => ({
+  formerMembers: {},
   items: {},
   locations: {},
   projects: {},

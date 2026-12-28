@@ -118,6 +118,7 @@ vi.mock("../db/index.js", () => ({
 // The mocked tables are compared by identity in updateChain/delete above, so
 // `items` and `transactionLogs` have to be distinguishable values.
 vi.mock("../db/schema.js", () => ({
+  formerMembers: {},
   items: "items",
   locations: "locations",
   projects: "projects",

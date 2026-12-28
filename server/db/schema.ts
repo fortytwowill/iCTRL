@@ -10,6 +10,7 @@ import {
   check,
   foreignKey,
   jsonb,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
@@ -130,6 +131,27 @@ export const member = pgTable(
     // so removing the user deletes one row and leaves them in the org, and
     // their effective role becomes whichever duplicate Postgres returns.
     uniqueIndex("member_org_user_idx").on(table.organizationId, table.userId),
+  ],
+);
+
+/**
+ * The name a person had when they were removed. Their movements keep showing it: the account
+ * is still theirs to rename, but no longer speaks for the organisation.
+ */
+export const formerMembers = pgTable(
+  "former_members",
+  {
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.organizationId, table.userId] }),
+    index("former_members_user_id_idx").on(table.userId),
   ],
 );
 
