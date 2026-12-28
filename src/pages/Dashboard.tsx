@@ -1,3 +1,4 @@
+import { exportDashboardInventoryToCsv } from "@/lib/exportCsv";
 import { useRef, useState } from "react";
 import { Button, Card, Flex, Group, Stack, Text } from "@mantine/core";
 import { CheckSquare, Download, LayoutGrid, List, Printer } from "lucide-react";
@@ -62,7 +63,6 @@ export default function Dashboard() {
   };
 
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
-  const [isExporting, setIsExporting] = useState(false);
   const [qrItem, setQrItem] = useState<Item>();
   const [qrOpened, setQrOpened] = useState(false);
   const [selectedCodes, setSelectedCodes] = useState<ReadonlySet<string> | null>(null);
@@ -90,21 +90,11 @@ export default function Dashboard() {
     setQrOpened(true);
   };
 
-  const handleExport = async () => {
-    setIsExporting(true);
-    try {
-      // ExcelJS is ~277 kB gzipped; load it only when an export is asked for.
-      const { exportDashboardInventoryToExcel } = await import("@/lib/exportExcel");
-      await exportDashboardInventoryToExcel(
-        filteredRows.map(({ item }) => item),
-        thresholds,
-        "inventory_dashboard",
-      );
-    } catch {
-      notifyError(t("dashboard.exportFailedMessage"));
-    } finally {
-      setIsExporting(false);
-    }
+  const handleExport = () => {
+    exportDashboardInventoryToCsv(
+      filteredRows.map(({ item }) => item),
+      thresholds,
+    );
   };
 
   const handlePrintLabels = () => {
@@ -170,7 +160,6 @@ export default function Dashboard() {
           )}
           <Button
             onClick={handleExport}
-            loading={isExporting}
             variant="default"
             leftSection={<Download size={16} />}
           >

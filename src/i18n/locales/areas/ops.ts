@@ -186,9 +186,7 @@ export const opsEn = {
   },
   logs: {
     systemUser: "System",
-    exportFailedTitle: "Export failed",
-    exportFailedMessage: "Couldn't export logs. Please try again.",
-    exportExcel: "Export Excel",
+    exportCsv: "Export CSV",
     filters: "Filters",
     clear: "Clear",
     clearFilters: "Clear filters",
@@ -542,9 +540,7 @@ export const opsFr = {
   },
   logs: {
     systemUser: "Système",
-    exportFailedTitle: "Échec de l'exportation",
-    exportFailedMessage: "Impossible d'exporter les journaux. Veuillez réessayer.",
-    exportExcel: "Exporter en Excel",
+    exportCsv: "Exporter en CSV",
     filters: "Filtres",
     clear: "Effacer",
     clearFilters: "Effacer les filtres",
@@ -889,9 +885,7 @@ export const opsEs = {
   },
   logs: {
     systemUser: "Sistema",
-    exportFailedTitle: "No se pudo exportar",
-    exportFailedMessage: "No se pudieron exportar los registros. Inténtelo de nuevo.",
-    exportExcel: "Exportar a Excel",
+    exportCsv: "Exportar a CSV",
     filters: "Filtros",
     clear: "Borrar",
     clearFilters: "Borrar filtros",

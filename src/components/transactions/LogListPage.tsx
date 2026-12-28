@@ -10,6 +10,7 @@ import { usePagination } from "@/components/common/usePagination";
 import { TransactionLogEditDialog } from "@/components/transactions/TransactionLogEditDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProjectLabel } from "@/hooks/useOrgSettings";
+import { exportLogsToCsv } from "@/lib/exportCsv";
 import type { LogDateBounds, LogPeriod } from "@/lib/logPeriod";
 import { notifyError } from "@/lib/notify";
 import type { TransactionLog } from "@/types/inventory";
@@ -51,7 +52,6 @@ export function LogListPage({
 }: LogListPageProps) {
   const { t } = useTranslation();
   const [editingLog, setEditingLog] = useState<TransactionLog | null>(null);
-  const [isExporting, setIsExporting] = useState(false);
   const { isAdmin } = useAuth();
   const { data: projectLabel } = useProjectLabel();
 
@@ -62,23 +62,14 @@ export function LogListPage({
   );
 
   const exportDisabled =
-    logsQuery.isPending || logsQuery.isFetching || logsQuery.isError || isExporting || !logs?.length;
+    logsQuery.isPending || logsQuery.isFetching || logsQuery.isError || !logs?.length;
 
-  const handleExport = async () => {
-    if (!logs || logs.length === 0 || isExporting) return;
+  const handleExport = () => {
+    if (!logs || logs.length === 0) return;
     // Named by the calendar days the user picked, not by the instants sent to
     // the API.
     const filename = period ? `${kind}_logs_${period.startDate}_to_${period.endDate}` : `${kind}_logs`;
-    setIsExporting(true);
-    try {
-      // ExcelJS is ~277 kB gzipped; load it only when an export is asked for.
-      const { exportLogsToExcel } = await import("@/lib/exportExcel");
-      await exportLogsToExcel(logs, filename, projectLabel);
-    } catch {
-      notifyError(t("logs.exportFailedMessage"), t("logs.exportFailedTitle"));
-    } finally {
-      setIsExporting(false);
-    }
+    exportLogsToCsv(logs, filename, projectLabel);
   };
 
   const showList = !logsQuery.isError && !isLoading && logs;
@@ -93,12 +84,11 @@ export function LogListPage({
         </div>
         <Button
           onClick={handleExport}
-          loading={isExporting}
           disabled={exportDisabled}
           leftSection={<Download size={16} />}
           style={{ flexShrink: 0 }}
         >
-          {t("logs.exportExcel")}
+          {t("logs.exportCsv")}
         </Button>
       </Group>
 

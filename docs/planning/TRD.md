@@ -40,7 +40,6 @@ Versions are the ones resolved in `bun.lock`.
 | Login | Better Auth | 1.7.31 |
 | Database access | Drizzle ORM with the `postgres` driver | 0.45.4 and 4.3.0 |
 | Validation | Zod | 4.6.7 |
-| Spreadsheets | ExcelJS | 4.4.0 |
 | Scanning | html5-qrcode | 2.3.9 |
 | Tests | Vitest and Playwright | 5.1.2 and 1.66.1 |
 
@@ -191,7 +190,6 @@ The operator controls the server, the database and the backups.
 | Account email uses only the operator's transport | A reset link must not travel on a tenant's provider (`server/lib/email.ts`) | Using the organization's key |
 | AI through a server route with a saved provider | Not decided | Puter, called from the browser |
 | Rate limits in memory | One process is the supported setup (`server/lib/rate-limit.ts`) | Database counters, named as the upgrade path |
-| ExcelJS | Maintained, with no known vulnerabilities when chosen (`src/lib/exportExcel.ts`) | The `xlsx` package |
 | Vitest on Node.js | Its module mocking does not work on Bun (`.github/workflows/ci.yml`) | Vitest on Bun |
 | No pixel comparison in browser tests | Fonts differ between machines (`playwright.config.ts`) | Screenshot baselines |
 
@@ -203,7 +201,6 @@ InventoryCtrl ran on Supabase (hosted Postgres, login, edge functions and storag
 
 - `bun.lock` is the only lockfile. CI and `Dockerfile` install with `--frozen-lockfile`.
 - Fixes for transitive packages go in `overrides` in `package.json`. `SECURITY.md` records the reasons.
-- `glob` is pinned at 14.0.6, the first release that fixes GHSA-c6wh-w8c3-cv3g. ExcelJS 4.4.0 is its last release and brings in `archiver-utils`, which calls an older `glob` API. ExcelJS never reaches that call. Code that starts archiving directories would.
 - `@opentelemetry/core` is pinned at 3.2.0 so that one copy is installed. The 0.303 packages need that exact version while the instrumentations accept `^3.0.0`. Update them all together.
 - `scripts/check-doc-links.mjs` is the project's own link checker. It replaced `markdown-link-check`, whose dependencies had advisories with no fix.
 

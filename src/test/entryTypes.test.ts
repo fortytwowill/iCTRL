@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ledgerEntry, movesProjectAllocation, type EntryType, ENTRY_TYPES } from "@shared/entry-types";
 import i18n from "@/i18n";
 import { entryTypeLabelKey } from "@/lib/entryTypeLabel";
-import { logTypeLabel } from "@/lib/exportExcel";
+import { logTypeLabel } from "@/lib/exportCsv";
 
 describe("ledger entry kinds", () => {
   it("write each kind on its own side of the ledger", () => {

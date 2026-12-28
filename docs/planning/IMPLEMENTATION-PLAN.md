@@ -23,7 +23,7 @@ Statuses come from reading the code. The test commands below were not run while 
 | Accounts, organizations, roles and invitations | Done | `server/routes/auth.ts`, `server/routes/users.ts`, `server/routes/invitations.ts` |
 | Switching between organizations | API only | `server/routes/auth.ts` |
 | Locations | Done | `src/pages/Locations.tsx` |
-| Excel export | Done, for loaded rows | `src/lib/exportExcel.ts` |
+| CSV export | Done, for loaded rows | `src/lib/exportCsv.ts` |
 | Item QR labels | Done | `src/components/labels/labelSheet.ts` |
 | Project name and thresholds | Done | `src/pages/Settings.tsx` |
 | Email and SMS alerts | Done | `server/lib/stock-alerts.ts` |

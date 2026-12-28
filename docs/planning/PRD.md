@@ -45,7 +45,7 @@ The order is inferred from the problem statement above and the main navigation i
 | 7 | Accounts, organizations, invitations and roles |
 | 8 | Locations |
 | 9 | Categories and vendors |
-| 10 | Excel export of the dashboard and the logs |
+| 10 | CSV export of the dashboard and the logs |
 | 11 | QR labels for items, printed one at a time or in bulk |
 | 12 | Stock alerts by email and SMS |
 | 13 | Low-stock thresholds and a custom name for "Projects" |
@@ -135,7 +135,9 @@ An organization with its own Resend key chooses its alert email recipients freel
 - Item labels hold the text `Item code: <code>`. A plain barcode that holds only the code also works.
 - Five Avery sheets are built in (5160, 5163, 5167, 5164 and L7160), plus a custom size saved for each person.
 
-### Excel export
+### CSV export
+
+UTF-8 files with comma separators. Text that a spreadsheet would run as a formula gets a leading apostrophe.
 
 - **Logs:** transaction ID, date, time, item code, vendor name and code, description, category, quantity, unit value, total value, ABC class, person, project and type. The project column uses the organization's own name for projects.
 - **Dashboard:** code, vendor name and code, description, category, ABC class, quantity, initial and optimal quantity, total value and status.
@@ -205,7 +207,7 @@ Working target, chosen on 2026-12-23 and not yet measured. Change it here once r
 - As a manager, I want to see what is low or out of stock, so that I can reorder in time.
 - As a manager, I want an email or text when stock runs low, so that I do not have to keep checking.
 - As a manager, I want to know who took an item, for which project and when, so that I can resolve differences.
-- As a manager, I want to export logs to Excel, so that I can prepare a client's bill.
+- As a manager, I want to export logs to CSV, so that I can prepare a client's bill.
 - As a manager, I want to add an item or a project on screen, so that I do not need a developer.
 - As a manager, I want to record a delivery on screen, so that stock goes up when goods arrive.
 - As a manager, I want to import my spreadsheet, so that I can start without retyping it.
