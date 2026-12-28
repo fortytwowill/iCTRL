@@ -35,7 +35,6 @@ Only what is still unresolved. The planning documents describe what the code doe
 | The remove-user dialog says the person's account is permanently deleted | Only the membership is removed | `src/i18n/locales/areas/ops.ts`, `server/routes/users.ts` |
 | The organization form says the slug is used in the organization's address | No route uses it | `src/i18n/locales/areas/public.ts`, `src/App.tsx` |
 | The API lets `admin` manage members | The screen allows only `master_admin` | `server/routes/users.ts`, `src/components/UserManagement.tsx` |
-| The API lets `user` correct a log's project and time | The screen shows Edit only to administrators | `server/routes/inventory.ts`, `src/components/transactions/LogListPage.tsx` |
 | The security policy accepts a risk in `elliptic` through a polyfill plugin | The plugin was removed | `SECURITY.md`, `vite.config.ts` |
 | The security policy gives the `minimatch` pin as `^11.0.1` | It is `11.0.12` | `SECURITY.md`, `package.json` |
 | The pull request template asks about Edge Function secrets | There are no edge functions | `.github/pull_request_template.md`, `server/index.ts` |

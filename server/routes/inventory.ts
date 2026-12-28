@@ -17,6 +17,7 @@ import {
 import { db } from "../db/index.js";
 import { items, locations, projects, transactionLogs, user, vendors } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
+import { requireOrgAdmin } from "../lib/org-role-guards.js";
 import { orgRouter } from "../lib/org-router.js";
 import { ConflictError, RequestError } from "../lib/errors.js";
 import { OUTSTANDING_QUANTITY } from "../lib/ledger.js";
@@ -607,7 +608,7 @@ router.get("/logs/date-bounds", async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.patch("/logs/:id", async (req: AuthRequest, res: Response) => {
+router.patch("/logs/:id", requireOrgAdmin, async (req: AuthRequest, res: Response) => {
   try {
     const body = asRecord(req.body);
     const patch: Partial<typeof transactionLogs.$inferInsert> = {};
