@@ -178,6 +178,13 @@ export function takeAccountMailSlot(
 }
 
 const DEFAULT_ORGANIZATION_MAIL_PER_DAY = 500;
+const NEW_OWNER_MS = 7 * 24 * HOUR;
+
+/** `registeredAt` is null for an organisation without an owner, which counts as new. */
+export interface MailOwner {
+  id: string;
+  registeredAt: Date | null;
+}
 
 function dailyLimit(variable: string, fallback: number): number {
   const configured = process.env[variable]?.trim() ?? "";
@@ -187,19 +194,19 @@ function dailyLimit(variable: string, fallback: number): number {
 /**
  * Invitations and stock alerts of every organisation without its own mail key leave on
  * the deployment's account, so they share one daily allowance, and one owner gets only
- * part of it across all their organisations. Account mail is not counted: organisations
+ * part of it across all their organisations. Accounts are free to make, so everyone in
+ * their first week shares one owner's part. Account mail is not counted: organisations
  * must not be able to use up the sign-in links.
  */
-export function takeDeploymentMailSlot(ownerId: string, now = Date.now()): Slot {
+export function takeDeploymentMailSlot(owner: MailOwner, now = Date.now()): Slot {
   const total = dailyLimit("ORGANIZATION_MAIL_DAILY_LIMIT", DEFAULT_ORGANIZATION_MAIL_PER_DAY);
   const share = dailyLimit("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", Math.ceil(total / 5));
+  const isNew = owner.registeredAt === null || now - owner.registeredAt.getTime() < NEW_OWNER_MS;
+  const ownerPart = { windowMs: 24 * HOUR, perWindow: share };
   return countSlot(
     [
-      {
-        key: `organization-mail:owner:${ownerId}`,
-        limit: { windowMs: 24 * HOUR, perWindow: share },
-        who: "Your organizations have sent",
-      },
+      { key: `organization-mail:owner:${owner.id}`, limit: ownerPart, who: "Your organizations have sent" },
+      ...(isNew ? [{ key: "organization-mail:new-owners", limit: ownerPart, who: "New accounts have sent" }] : []),
       { key: "organization-mail", limit: { windowMs: 24 * HOUR, perWindow: total }, who: "This server has sent" },
     ],
     "messages for organizations",

@@ -1,10 +1,10 @@
 import { and, asc, eq } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { db } from "../db/index.js";
-import { member } from "../db/schema.js";
+import { member, user } from "../db/schema.js";
 import { isStoredCreatorRole } from "./org-roles.js";
 import { readSettingObject } from "./org-settings.js";
-import { takeDeploymentMailSlot } from "./rate-limit.js";
+import { takeDeploymentMailSlot, type MailOwner } from "./rate-limit.js";
 import { stringList } from "./recipients.js";
 import { openSettingSecret } from "./setting-secrets.js";
 
@@ -132,14 +132,15 @@ async function sendVia(transport: DeploymentTransport, from: string, message: Ou
  * Whose daily share an organisation's mail counts against: its earliest master admin, or
  * the organisation itself when it has none.
  */
-async function mailAllowanceOwner(organizationId: string): Promise<string> {
+async function mailAllowanceOwner(organizationId: string): Promise<MailOwner> {
   const [owner] = await db
-    .select({ userId: member.userId })
+    .select({ id: user.id, registeredAt: user.createdAt })
     .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
     .where(and(eq(member.organizationId, organizationId), isStoredCreatorRole(member.role)))
     .orderBy(asc(member.createdAt))
     .limit(1);
-  return owner?.userId ?? organizationId;
+  return owner ?? { id: organizationId, registeredAt: null };
 }
 
 /**
