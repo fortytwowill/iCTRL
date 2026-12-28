@@ -20,15 +20,16 @@ import { asLanguage } from "../../../shared/languages.js";
 import { ORG_CREATOR_ROLE } from "../../../shared/org-roles.js";
 import { MIN_PASSWORD_LENGTH } from "../../../shared/password.js";
 import {
-  REGISTRANT_COOKIE,
   REGISTRANT_COOKIE_MAX_AGE,
   provesRegistrant,
+  registrantCookie,
   registrantProof,
 } from "./registrant-proof.js";
 import { ADMIN_PLUGIN_ADMIN_ROLES, ADMIN_PLUGIN_ROLES } from "./access-control.js";
 import { withHashedSessionTokens } from "./session-storage.js";
 
 const { serverUrl, appOrigin, trustedOrigins } = deploymentAddresses();
+const isHttps = serverUrl.startsWith("https:");
 const isProduction = process.env.NODE_ENV === "production";
 
 const secret = process.env.BETTER_AUTH_SECRET;
@@ -151,12 +152,13 @@ const registrantHook = createAuthMiddleware(async (ctx) => {
     userId = (await internalAdapter.findUserByEmail(String(ctx.body?.email).toLowerCase()))?.user.id;
   }
   if (!userId) return;
-  ctx.setCookie(REGISTRANT_COOKIE, registrantProof(ctx.context.secret, userId), {
+  ctx.setCookie(registrantCookie(isHttps), registrantProof(ctx.context.secret, userId), {
     httpOnly: true,
     // Lax, because the link is opened from a mail client.
     sameSite: "lax",
-    secure: serverUrl.startsWith("https:"),
-    path: "/api/auth",
+    secure: isHttps,
+    // The __Host- prefix requires it.
+    path: "/",
     maxAge: REGISTRANT_COOKIE_MAX_AGE,
   });
 });
@@ -250,7 +252,7 @@ export const auth = betterAuth({
     autoSignInAfterVerification: true,
     // Runs after the link was checked and before the address counts as confirmed.
     beforeEmailVerification: async (user, request) => {
-      if (!provesRegistrant(secret, user.id, request?.headers.get("cookie"))) await dropUnprovenAccess(user.id);
+      if (!provesRegistrant(secret, user.id, request?.headers.get("cookie"), isHttps)) await dropUnprovenAccess(user.id);
     },
     sendVerificationEmail: async ({ user, url }, request) => {
       const verifyUrl = withAbsoluteCallbacks(url, appOrigin);

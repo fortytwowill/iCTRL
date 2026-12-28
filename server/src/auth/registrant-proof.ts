@@ -10,15 +10,22 @@ import { parseCookies } from "better-auth/cookies";
  * account's id: it cannot be made up, and for an address that was already registered,
  * where Better Auth answers with an invented id, it matches no account.
  */
-export const REGISTRANT_COOKIE = "ictrl_registrant";
+const REGISTRANT_COOKIE = "ictrl_registrant";
+/** The prefix makes a browser refuse the cookie from any other host, a sibling subdomain included. It needs HTTPS. */
+export const registrantCookie = (secure: boolean) => (secure ? `__Host-${REGISTRANT_COOKIE}` : REGISTRANT_COOKIE);
 export const REGISTRANT_COOKIE_MAX_AGE = 7 * 24 * 60 * 60;
 
 export function registrantProof(secret: string, userId: string): string {
   return createHmac("sha256", secret).update(`registrant:${userId}`).digest("base64url");
 }
 
-export function provesRegistrant(secret: string, userId: string, cookieHeader: string | null | undefined): boolean {
-  const given = Buffer.from(parseCookies(cookieHeader ?? "").get(REGISTRANT_COOKIE) ?? "");
+export function provesRegistrant(
+  secret: string,
+  userId: string,
+  cookieHeader: string | null | undefined,
+  secure: boolean,
+): boolean {
+  const given = Buffer.from(parseCookies(cookieHeader ?? "").get(registrantCookie(secure)) ?? "");
   const expected = Buffer.from(registrantProof(secret, userId));
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
