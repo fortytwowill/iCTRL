@@ -177,6 +177,19 @@ export function takeAccountMailSlot(
   );
 }
 
+/**
+ * For a browser that has signed in to the account before: its messages have a count of their
+ * own, so that strangers who use up the mailbox's total cannot keep the owner out.
+ */
+export function takeKnownBrowserMailSlot(
+  kind: Parameters<typeof takeAccountMailSlot>[0],
+  email: string,
+  now = Date.now(),
+): Slot {
+  const key = `account-mail:known:${kind}:${email.trim().toLowerCase()}`;
+  return countSlot([{ key, limit: { windowMs: HOUR, perWindow: 5 }, who: "This address has received" }], "messages", now);
+}
+
 const DEFAULT_ORGANIZATION_MAIL_PER_DAY = 500;
 const NEW_OWNER_MS = 7 * 24 * HOUR;
 
