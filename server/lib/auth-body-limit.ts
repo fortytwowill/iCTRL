@@ -3,9 +3,9 @@ import type { NextFunction, Request, Response } from "express";
 /**
  * A server-chosen body cap for the unauthenticated `/api/auth` surface.
  *
- * `server/index.ts` mounts `express.json({ limit: '1mb' })` *after* all three
- * `/api/auth` mounts, and it has to: better-auth reads the raw request stream,
- * so parsing first leaves it consumed and sign-in fails. The consequence was
+ * No JSON parser can run before the `/api/auth` mounts in `server/index.ts`:
+ * better-auth reads the raw request stream, so parsing first leaves it consumed
+ * and sign-in fails. The consequence was
  * that the one surface an anonymous client can reach — sign-in, sign-up,
  * forget-password, magic-link — had no cap at all, letting the caller size the
  * pre-authentication allocation in the single process that serves every tenant.
