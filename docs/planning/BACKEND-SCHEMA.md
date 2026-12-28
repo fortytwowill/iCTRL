@@ -235,7 +235,7 @@ The links from items to vendors and locations, and from movements to items and p
 
 ## Database roles and row-level security
 
-The server logs in as `ictrl_app`, which holds no table privileges and may only switch, for one transaction, to one of two group roles. The policies are in `server/db/rls.ts` and are applied by `bun run db:migrate`.
+The server logs in as `ictrl_app`, which holds no table privileges and may only switch, for one transaction, to one of two group roles. The policies are in `server/db/rls.ts` and are applied by `bun run db:migrate`, which also lets no other ordinary login connect to the database.
 
 | Handle | Role | Sees |
 | --- | --- | --- |

@@ -14,6 +14,7 @@ import { openSettingSecret } from "../lib/setting-secrets.js";
 import type * as Index from "./index.js";
 import { runMigrate } from "./migrate.js";
 import { openOwnerDb } from "./owner.js";
+import { GROUP_ROLES, provisionLogin } from "./roles.js";
 import * as schema from "./schema.js";
 import { runInOrg } from "./scope.js";
 
@@ -453,6 +454,30 @@ describe.skipIf(!adminUrl)("on a real database", () => {
     const { resolveInitialOrganizationId } = await import("../lib/initial-organization.js");
 
     expect(await resolveInitialOrganizationId("both")).toBe("b");
+  });
+
+  it("keeps the login of another deployment on the same server out of this database", async () => {
+    const other = `${database}_other`;
+    await admin.unsafe(`CREATE DATABASE ${other}`);
+    const ownerUrl = new URL(adminUrl!);
+    ownerUrl.pathname = `/${other}`;
+    const loginUrl = new URL(ownerUrl);
+    loginUrl.username = other;
+    loginUrl.password = randomBytes(16).toString("hex");
+    const otherOwner = openOwnerDb(ownerUrl.href);
+    try {
+      // Connects to its own database as the login, so that still works.
+      await provisionLogin(otherOwner.client, loginUrl.href, GROUP_ROLES);
+
+      loginUrl.pathname = `/${database}`;
+      const intruder = postgres(loginUrl.href, { max: 1 });
+      await expect(intruder`select 1`).rejects.toMatchObject({ code: "42501" });
+      await intruder.end();
+    } finally {
+      await otherOwner.close();
+      await admin.unsafe(`DROP DATABASE ${other} WITH (FORCE)`);
+      await admin.unsafe(`DROP ROLE IF EXISTS ${other}`);
+    }
   });
 
   it("enables row-level security on every table and runs as an ordinary login", async () => {
