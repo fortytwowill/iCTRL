@@ -40,10 +40,6 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [
-    // exceljs gets its Buffer global from src/lib/buffer-shim.ts, imported
-    // before ExcelJS in exportExcel.ts. The old vite-plugin-node-polyfills was
-    // dropped: its crypto polyfill chain (crypto-browserify) is the only path
-    // to elliptic, which carries the unfixed GHSA-848j-6mx2-7j84 advisory.
     react(),
   ].filter(Boolean),
   resolve: {
