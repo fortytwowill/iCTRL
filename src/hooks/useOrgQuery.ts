@@ -7,12 +7,13 @@ import type { OrgQueryKey } from "@/lib/queryKeys";
 export function useOrgQuery<T>(
   key: OrgQueryKey,
   path: string | (() => string),
-  { params = [], enabled = true }: { params?: unknown[]; enabled?: boolean } = {},
+  { params = [], enabled = true, refetchInterval }: { params?: unknown[]; enabled?: boolean; refetchInterval?: number } = {},
 ) {
   const { currentOrg } = useAuth();
   return useQuery({
     queryKey: key.for(currentOrg?.id, ...params),
     queryFn: ({ signal }) => request<T>(typeof path === "function" ? path() : path, { signal }),
     enabled: enabled && !!currentOrg,
+    refetchInterval,
   });
 }

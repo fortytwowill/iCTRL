@@ -153,13 +153,14 @@ An organization with its own Resend key chooses its alert email recipients freel
 | AI snapshot | 200 characters for each value, 120,000 for all items and 40,000 for each other section | `server/routes/ai.ts` |
 | AI answer | 60 seconds and 10 MB of provider stream | `server/routes/ai.ts`, `server/lib/ai-provider.ts` |
 | Alert messages | 60 an hour and 200 a day, for each organization and channel; the stock changes of one member can use 45 and 150 of them | `server/lib/rate-limit.ts` |
-| Account mail | 5 reset, 5 confirmation and 5 sign-in links an hour for each address from one network address, 15 of each from all of them; 60 an hour and 200 a day from one network address to all addresses; more are dropped without telling the caller | `server/lib/rate-limit.ts` |
+| Password sign-ins | 30 attempts an hour for each address; browsers that have signed in to the account before have 30 of their own | `server/lib/rate-limit.ts` |
+| Account mail | 5 reset, 5 confirmation and 5 sign-in links an hour for each address from one network address, 15 of each from all of them; a browser that has signed in to the account before has 5 of each of its own; 60 an hour and 200 a day from one network address to all addresses; more are dropped without telling the caller | `server/lib/rate-limit.ts` |
 | Mail for organizations on the deployment's account | 500 a day for all organizations together, set with `ORGANIZATION_MAIL_DAILY_LIMIT`; a fifth of that for the organizations of one owner, set with `ORGANIZATION_MAIL_OWNER_DAILY_LIMIT`, of which alerts can use half; owners who registered in the last 7 days share one such part | `server/lib/rate-limit.ts` |
 | Alert recipients | 20 for each channel | `shared/alerts.ts` |
-| Bug reports | 10 an hour for each person; 500 stored for each organization | `server/routes/bug-reports.ts` |
-| Bug report screenshots | 5 MB each, 50 MB in total for each person | `server/routes/bug-reports.ts` |
+| Bug reports | 10 an hour and 100 stored for each person; 500 stored for each organization | `server/routes/bug-reports.ts` |
+| Bug report screenshots | 5 MB each, 50 MB in total for each person, 2 GB in total for the server | `server/routes/bug-reports.ts` |
 
-The rate limits are counted in the memory of one server process, so a restart resets them. The totals (20 organizations, 500 reports, 50 MB) are checked in the database.
+The rate limits are counted in the memory of one server process, so a restart resets them. The totals (20 organizations, 100 and 500 reports, 50 MB, 2 GB) are checked in the database.
 
 ### Setup wizard
 

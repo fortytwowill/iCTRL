@@ -53,6 +53,22 @@ describe("LogPeriodPicker", () => {
     });
   });
 
+  // The API accepts dates up to the end of year 9999 in UTC, which is year 10000 further east.
+  it("still opens when a log is dated at the end of the last year", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    try {
+      const bounds = { earliest: "9998-06-15T12:00:00Z", latest: "9999-12-31T23:59:59Z" };
+      render(<LogPeriodPicker {...defaultProps} bounds={bounds} />);
+      fireEvent.click(screen.getByText("Period: All dates"));
+      expect(await screen.findByText(/Available records: Jun 15, 9998 – Jan 1, 10000/)).toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "0001-01-01" } });
+      expect(screen.getByRole("alert")).toHaveTextContent("Dec 31, 9999");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("shows loading state and disables date inputs", async () => {
     render(<LogPeriodPicker {...defaultProps} isLoading={true} />);
     fireEvent.click(screen.getByText("Period: All dates"));

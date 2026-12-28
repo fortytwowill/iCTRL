@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { BASE_ERROR_CODES } from "@better-auth/core/error";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -9,7 +10,7 @@ import { accountDb } from "../../db/index.js";
 import { accountLanguage } from "../../lib/account-language.js";
 import { sendAccountEmail } from "../../lib/email.js";
 import { messages, type Messages } from "../../lib/messages.js";
-import { takeAccountMailSlot } from "../../lib/rate-limit.js";
+import { takeAccountMailSlot, takeKnownBrowserMailSlot, takePasswordAttemptSlot } from "../../lib/rate-limit.js";
 import { RequestError } from "../../lib/errors.js";
 import { requireTextWithin } from "../../lib/request-values.js";
 import { runBackground } from "../../lib/background.js";
@@ -20,15 +21,17 @@ import { asLanguage } from "../../../shared/languages.js";
 import { ORG_CREATOR_ROLE } from "../../../shared/org-roles.js";
 import { MIN_PASSWORD_LENGTH } from "../../../shared/password.js";
 import {
-  REGISTRANT_COOKIE,
-  REGISTRANT_COOKIE_MAX_AGE,
-  provesRegistrant,
-  registrantProof,
-} from "./registrant-proof.js";
+  MARK_MAX_AGE,
+  hasMark,
+  markCookie,
+  markValue,
+  type BrowserMark,
+} from "./browser-marks.js";
 import { ADMIN_PLUGIN_ADMIN_ROLES, ADMIN_PLUGIN_ROLES } from "./access-control.js";
 import { withHashedSessionTokens } from "./session-storage.js";
 
 const { serverUrl, appOrigin, trustedOrigins } = deploymentAddresses();
+const isHttps = serverUrl.startsWith("https:");
 const isProduction = process.env.NODE_ENV === "production";
 
 const secret = process.env.BETTER_AUTH_SECRET;
@@ -95,6 +98,21 @@ export const accountInputHook = createAuthMiddleware(async (ctx) => {
   // `/admin/update-user` nests the fields it stores.
   refuseLongProfileText((ctx.body as { data?: unknown } | undefined)?.data);
 
+  if (ctx.path === "/sign-in/email" && !visualAudit) {
+    const email = String((ctx.body as { email?: unknown } | undefined)?.email);
+    // Counting keeps the address in memory. No mail server accepts a longer one (RFC 5321).
+    if (email.length > 254) throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_EMAIL);
+    const slot = takePasswordAttemptSlot(email, isKnownBrowser(email, ctx.headers));
+    if ("refusal" in slot) {
+      throw new APIError(
+        "TOO_MANY_REQUESTS",
+        { code: "TOO_MANY_ATTEMPTS", message: `${slot.refusal} You can also ask for a sign-in link.` },
+        { "Retry-After": String(slot.retryAfter) },
+      );
+    }
+    return;
+  }
+
   const field = NEW_PASSWORD_FIELD[ctx.path];
   if (!field) return;
 
@@ -111,15 +129,34 @@ export const accountInputHook = createAuthMiddleware(async (ctx) => {
 });
 
 /**
- * Goes with registrant-proof.ts. Marks the browser after a sign-up, and after a sign-in
+ * Ends what is left of the old access after a password change, and refuses a sign-in that the
+ * change overtook.
+ *
+ * The rest goes with browser-marks.ts. Marks a browser that signed in, and marks the browser after a sign-up, and after a sign-in
  * whose password was right but whose address is unconfirmed. When confirming dropped the
  * password, sends the owner to choose one instead of straight into the application.
  */
-const registrantHook = createAuthMiddleware(async (ctx) => {
+const afterHook = createAuthMiddleware(async (ctx) => {
   const { internalAdapter, returned, newSession } = ctx.context;
+  const setMark = (mark: BrowserMark, about: string) =>
+    ctx.setCookie(markCookie(mark, isHttps), markValue(secret, mark, about), {
+      httpOnly: true,
+      // Lax, because the links are opened from a mail client.
+      sameSite: "lax",
+      secure: isHttps,
+      // The __Host- prefix requires it.
+      path: "/",
+      maxAge: MARK_MAX_AGE[mark],
+    });
+
+  if (ctx.path === "/magic-link/verify") {
+    if (newSession) setMark("known", newSession.user.email);
+    return;
+  }
 
   if (ctx.path === "/verify-email") {
     if (!newSession) return;
+    setMark("known", newSession.user.email);
     const userId = newSession.user.id;
     const accounts = await internalAdapter.findAccounts(userId);
     if (accounts.some((account) => account.providerId === "credential")) return;
@@ -140,6 +177,24 @@ const registrantHook = createAuthMiddleware(async (ctx) => {
     throw ctx.redirect(target.toString());
   }
 
+  if (ctx.path === "/change-password") {
+    if (newSession) await endOldAccess(newSession.user.id, newSession.session.token);
+    return;
+  }
+
+  // The password can change between its check and the start of the session. Either this sees the
+  // new one, or the session was there in time for endOldAccess to end it.
+  if (ctx.path === "/sign-in/email" && newSession) {
+    const accounts = await internalAdapter.findAccounts(newSession.user.id);
+    const hash = accounts.find((account) => account.providerId === "credential")?.password;
+    if (!hash || !(await ctx.context.password.verify({ hash, password: String(ctx.body?.password) }))) {
+      await internalAdapter.deleteSession(newSession.session.token);
+      throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
+    }
+    setMark("known", newSession.user.email);
+    return;
+  }
+
   let userId: string | undefined;
   if (ctx.path === "/sign-up/email") {
     userId = (returned as { user?: { id?: string } } | undefined)?.user?.id;
@@ -150,16 +205,26 @@ const registrantHook = createAuthMiddleware(async (ctx) => {
   ) {
     userId = (await internalAdapter.findUserByEmail(String(ctx.body?.email).toLowerCase()))?.user.id;
   }
-  if (!userId) return;
-  ctx.setCookie(REGISTRANT_COOKIE, registrantProof(ctx.context.secret, userId), {
-    httpOnly: true,
-    // Lax, because the link is opened from a mail client.
-    sameSite: "lax",
-    secure: serverUrl.startsWith("https:"),
-    path: "/api/auth",
-    maxAge: REGISTRANT_COOKIE_MAX_AGE,
-  });
+  if (userId) setMark("registrant", userId);
 });
+
+/**
+ * Runs after a password was changed. A reset link mailed before would let its holder undo the
+ * change, and Better Auth ends the old sessions before it stores the password, so a sign-in
+ * with the old one can have started another since.
+ */
+async function endOldAccess(userId: string, keptSessionToken?: string): Promise<void> {
+  const { adapter } = await auth.$context;
+  await adapter.deleteMany({
+    model: "session",
+    where: [
+      { field: "userId", value: userId },
+      ...(keptSessionToken ? [{ field: "token", operator: "ne" as const, value: keptSessionToken }] : []),
+    ],
+  });
+  // By value: the identifier is stored hashed. Of all verification rows, only a reset holds a bare user id.
+  await adapter.deleteMany({ model: "verification", where: [{ field: "value", value: userId }] });
+}
 
 /** Deletes the password and sessions of an account whose address is about to be confirmed by somebody else. */
 async function dropUnprovenAccess(userId: string): Promise<void> {
@@ -203,7 +268,7 @@ export const auth = betterAuth({
   // In-process `auth.api.*` calls run these too.
   hooks: {
     before: accountInputHook,
-    after: registrantHook,
+    after: afterHook,
   },
   // Better Auth enables this only in production by default; password
   // guessing and password-reset mail flooding are not development-only
@@ -233,6 +298,7 @@ export const auth = betterAuth({
     // A reset is the recovery path for a compromised account: every session
     // issued before it (including a thief's) must die with the old password.
     revokeSessionsOnPasswordReset: true,
+    onPasswordReset: ({ user }) => endOldAccess(user.id),
     // sendAccountEmail, not sendEmail: a reset link is about this account, so
     // it must not ride on any organisation's own stored mail credentials.
     sendResetPassword: async ({ user, url }, request) => {
@@ -250,7 +316,8 @@ export const auth = betterAuth({
     autoSignInAfterVerification: true,
     // Runs after the link was checked and before the address counts as confirmed.
     beforeEmailVerification: async (user, request) => {
-      if (!provesRegistrant(secret, user.id, request?.headers.get("cookie"))) await dropUnprovenAccess(user.id);
+      const cookies = request?.headers.get("cookie");
+      if (!hasMark(secret, "registrant", user.id, cookies, isHttps)) await dropUnprovenAccess(user.id);
     },
     sendVerificationEmail: async ({ user, url }, request) => {
       const verifyUrl = withAbsoluteCallbacks(url, appOrigin);
@@ -292,6 +359,11 @@ export const auth = betterAuth({
   trustedOrigins,
 });
 
+/** Whether this browser has signed in to the account of `email` before. */
+function isKnownBrowser(email: string, headers: Headers | undefined): boolean {
+  return hasMark(secret!, "known", email.toLowerCase(), headers?.get("cookie"), isHttps);
+}
+
 /**
  * Sends one account message in the background. Over the address's limit it is dropped and
  * logged, never reported to the caller: the answer must not depend on the address.
@@ -303,8 +375,10 @@ function mailAccount(
   write: (text: Messages) => { subject: string; text: string },
 ): void {
   runBackground(`${kind} email`, async () => {
-    // server/lib/client-ip.ts has replaced this header with the address Express resolved.
-    const slot = takeAccountMailSlot(kind, to, request?.headers.get("x-forwarded-for") ?? "");
+    const slot = isKnownBrowser(to, request?.headers)
+      ? takeKnownBrowserMailSlot(kind, to)
+      : // server/lib/client-ip.ts has replaced this header with the address Express resolved.
+        takeAccountMailSlot(kind, to, request?.headers.get("x-forwarded-for") ?? "");
     if ("refusal" in slot) throw new Error(slot.refusal);
     await sendAccountEmail({ to, ...write(await accountMessages(to, request)) });
   });

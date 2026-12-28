@@ -13,7 +13,11 @@ import type { Server } from "node:http";
 
 const inserted: Record<string, unknown>[] = [];
 let quotaUsed = 0;
+/** What everybody together has stored. */
+let totalStored = 0;
 let reportCount = 0;
+/** The part of them that the reporter sent. */
+let ownCount = 0;
 let isMember = true;
 
 vi.mock("../db/index.js", () => {
@@ -27,7 +31,11 @@ vi.mock("../db/index.js", () => {
   });
   const makeSelect = (columns: object) => ({
     from: () => ({
-      where: async () => ["reports" in columns ? { reports: reportCount } : { total: quotaUsed }],
+      // Only the sum over all accounts has no condition.
+      then: (resolve: (rows: unknown) => void) => resolve([{ total: totalStored }]),
+      where: async () => [
+        "own" in columns ? { own: ownCount } : "reports" in columns ? { reports: reportCount } : { total: quotaUsed },
+      ],
     }),
   });
   const tx = { execute: async () => [], select: makeSelect, insert: makeInsert };
@@ -89,7 +97,9 @@ describe("POST /api/bug-reports screenshot", () => {
     vi.resetModules();
     inserted.length = 0;
     quotaUsed = 0;
+    totalStored = 0;
     reportCount = 0;
+    ownCount = 0;
     isMember = true;
     ({ server, port } = await startServer());
   });
@@ -207,6 +217,25 @@ describe("POST /api/bug-reports screenshot", () => {
     expect(inserted).toHaveLength(0);
   });
 
+  it("refuses a screenshot, but not the report, once all accounts together have stored 2 GB", async () => {
+    const png = Buffer.concat([PNG_SIGNATURE, Buffer.alloc(64, 0x61)]);
+    const report = (withScreenshot: boolean) => {
+      const formData = new FormData();
+      formData.set("description", "Full");
+      if (withScreenshot) formData.set("screenshot", new Blob([png], { type: "image/png" }), "a.png");
+      return fetch(url(), { method: "POST", body: formData });
+    };
+    totalStored = 2 * 1024 ** 3 - png.length;
+    expect((await report(true)).status).toBe(201);
+
+    totalStored++;
+    const refused = await report(true);
+    expect(refused.status).toBe(429);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/without a screenshot/);
+    expect((await report(false)).status).toBe(201);
+    expect(inserted).toHaveLength(2);
+  });
+
   it("accepts a screenshot that exactly fills the remaining quota", async () => {
     const pngBytes = Buffer.concat([PNG_SIGNATURE, Buffer.alloc(64, 0x61)]);
     quotaUsed = 50 * 1024 * 1024 - pngBytes.length;
@@ -238,11 +267,14 @@ describe("POST /api/bug-reports screenshot", () => {
   });
 
   it.each([
-    { stored: 499, member: true, status: 201, error: undefined },
-    { stored: 500, member: true, status: 429, error: "Your organization has reached the maximum of 500 bug reports" },
-    { stored: 500, member: false, status: 429, error: "You have reached the maximum of 500 bug reports" },
-  ])("answers $status with $stored reports already stored (member: $member)", async (c) => {
+    { stored: 499, own: 99, member: true, status: 201, error: undefined },
+    { stored: 500, own: 0, member: true, status: 429, error: "Your organization has reached the maximum of 500 bug reports" },
+    // One member must leave room for the others.
+    { stored: 100, own: 100, member: true, status: 429, error: "You have reached the maximum of 100 bug reports" },
+    { stored: 0, own: 100, member: false, status: 429, error: "You have reached the maximum of 100 bug reports" },
+  ])("answers $status with $stored reports stored, $own of them their own (member: $member)", async (c) => {
     reportCount = c.stored;
+    ownCount = c.own;
     isMember = c.member;
 
     const response = await fetch(url(), {

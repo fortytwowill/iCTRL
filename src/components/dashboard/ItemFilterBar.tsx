@@ -9,8 +9,6 @@ import type { StockStatus } from "@shared/stock";
 /** Below about 120 px the clear button covers the middle of the control, so a click clears it. */
 const SELECT_WIDTH = 140;
 
-const ALL = "all";
-
 interface ItemFilterBarProps {
   filters: ItemFilterState;
   onChange: (change: Partial<ItemFilterState>) => void;
@@ -30,8 +28,9 @@ export function ItemFilterBar({ filters, onChange, categories, locations, childr
   ) => (
     <Select
       value={filters[field] || null}
-      onChange={(value) => onChange({ [field]: value === ALL ? "" : (value ?? "") })}
-      data={[{ value: ALL, label: allLabel }, ...options]}
+      onChange={(value) => onChange({ [field]: value ?? "" })}
+      // "" for "all": a category can have any name, "all" included, but never an empty one.
+      data={[{ value: "", label: allLabel }, ...options]}
       placeholder={placeholder}
       clearable
       clearButtonProps={{ size: "md" }}

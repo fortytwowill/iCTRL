@@ -20,3 +20,10 @@ it.each(["a@example.com", "iCTRL <no-reply@example.com>"])("accepts the sender %
 it.each(["iCTRL", "iCTRL <nobody>", "A\r\nBcc: x@example.com <a@example.com>"])("refuses the sender %j", (value) => {
   expect(isUsableFromAddress(value)).toBe(false);
 });
+
+// Longer than any mail server accepts, RFC 5321.
+it("refuses an address of more than 254 characters", () => {
+  const address = (length: number) => `${"a".repeat(length - "@example.com".length)}@example.com`;
+  expect(isEmailAddress(address(254))).toBe(true);
+  expect(isEmailAddress(address(255))).toBe(false);
+});
