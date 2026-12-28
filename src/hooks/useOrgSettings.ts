@@ -152,7 +152,10 @@ export interface SentrySettingsView {
 }
 
 export function useSentrySettings() {
-  return useOrgQuery<SentrySettingsView>(queryKeys.sentrySettings, "/settings/sentry");
+  // Every open tab reports with it, so each has to notice when it is removed or replaced.
+  return useOrgQuery<SentrySettingsView>(queryKeys.sentrySettings, "/settings/sentry", {
+    refetchInterval: 5 * 60_000,
+  });
 }
 
 export function useUpdateSentrySettings() {
