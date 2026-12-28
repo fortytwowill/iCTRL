@@ -10,7 +10,7 @@ import { accountDb } from "../../db/index.js";
 import { accountLanguage } from "../../lib/account-language.js";
 import { sendAccountEmail } from "../../lib/email.js";
 import { messages, type Messages } from "../../lib/messages.js";
-import { takeAccountMailSlot } from "../../lib/rate-limit.js";
+import { takeAccountMailSlot, takeKnownBrowserMailSlot } from "../../lib/rate-limit.js";
 import { RequestError } from "../../lib/errors.js";
 import { requireTextWithin } from "../../lib/request-values.js";
 import { runBackground } from "../../lib/background.js";
@@ -21,11 +21,12 @@ import { asLanguage } from "../../../shared/languages.js";
 import { ORG_CREATOR_ROLE } from "../../../shared/org-roles.js";
 import { MIN_PASSWORD_LENGTH } from "../../../shared/password.js";
 import {
-  REGISTRANT_COOKIE_MAX_AGE,
-  provesRegistrant,
-  registrantCookie,
-  registrantProof,
-} from "./registrant-proof.js";
+  MARK_MAX_AGE,
+  hasMark,
+  markCookie,
+  markValue,
+  type BrowserMark,
+} from "./browser-marks.js";
 import { ADMIN_PLUGIN_ADMIN_ROLES, ADMIN_PLUGIN_ROLES } from "./access-control.js";
 import { withHashedSessionTokens } from "./session-storage.js";
 
@@ -116,15 +117,31 @@ export const accountInputHook = createAuthMiddleware(async (ctx) => {
  * Ends what is left of the old access after a password change, and refuses a sign-in that the
  * change overtook.
  *
- * The rest goes with registrant-proof.ts. Marks the browser after a sign-up, and after a sign-in
+ * The rest goes with browser-marks.ts. Marks a browser that signed in, and marks the browser after a sign-up, and after a sign-in
  * whose password was right but whose address is unconfirmed. When confirming dropped the
  * password, sends the owner to choose one instead of straight into the application.
  */
 const afterHook = createAuthMiddleware(async (ctx) => {
   const { internalAdapter, returned, newSession } = ctx.context;
+  const setMark = (mark: BrowserMark, about: string) =>
+    ctx.setCookie(markCookie(mark, isHttps), markValue(secret, mark, about), {
+      httpOnly: true,
+      // Lax, because the links are opened from a mail client.
+      sameSite: "lax",
+      secure: isHttps,
+      // The __Host- prefix requires it.
+      path: "/",
+      maxAge: MARK_MAX_AGE[mark],
+    });
+
+  if (ctx.path === "/magic-link/verify") {
+    if (newSession) setMark("known", newSession.user.email);
+    return;
+  }
 
   if (ctx.path === "/verify-email") {
     if (!newSession) return;
+    setMark("known", newSession.user.email);
     const userId = newSession.user.id;
     const accounts = await internalAdapter.findAccounts(userId);
     if (accounts.some((account) => account.providerId === "credential")) return;
@@ -159,6 +176,7 @@ const afterHook = createAuthMiddleware(async (ctx) => {
       await internalAdapter.deleteSession(newSession.session.token);
       throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
     }
+    setMark("known", newSession.user.email);
     return;
   }
 
@@ -172,16 +190,7 @@ const afterHook = createAuthMiddleware(async (ctx) => {
   ) {
     userId = (await internalAdapter.findUserByEmail(String(ctx.body?.email).toLowerCase()))?.user.id;
   }
-  if (!userId) return;
-  ctx.setCookie(registrantCookie(isHttps), registrantProof(ctx.context.secret, userId), {
-    httpOnly: true,
-    // Lax, because the link is opened from a mail client.
-    sameSite: "lax",
-    secure: isHttps,
-    // The __Host- prefix requires it.
-    path: "/",
-    maxAge: REGISTRANT_COOKIE_MAX_AGE,
-  });
+  if (userId) setMark("registrant", userId);
 });
 
 /**
@@ -292,7 +301,8 @@ export const auth = betterAuth({
     autoSignInAfterVerification: true,
     // Runs after the link was checked and before the address counts as confirmed.
     beforeEmailVerification: async (user, request) => {
-      if (!provesRegistrant(secret, user.id, request?.headers.get("cookie"), isHttps)) await dropUnprovenAccess(user.id);
+      const cookies = request?.headers.get("cookie");
+      if (!hasMark(secret, "registrant", user.id, cookies, isHttps)) await dropUnprovenAccess(user.id);
     },
     sendVerificationEmail: async ({ user, url }, request) => {
       const verifyUrl = withAbsoluteCallbacks(url, appOrigin);
@@ -334,6 +344,11 @@ export const auth = betterAuth({
   trustedOrigins,
 });
 
+/** Whether this browser has signed in to the account of `email` before. */
+function isKnownBrowser(email: string, headers: Headers | undefined): boolean {
+  return hasMark(secret!, "known", email.toLowerCase(), headers?.get("cookie"), isHttps);
+}
+
 /**
  * Sends one account message in the background. Over the address's limit it is dropped and
  * logged, never reported to the caller: the answer must not depend on the address.
@@ -345,8 +360,10 @@ function mailAccount(
   write: (text: Messages) => { subject: string; text: string },
 ): void {
   runBackground(`${kind} email`, async () => {
-    // server/lib/client-ip.ts has replaced this header with the address Express resolved.
-    const slot = takeAccountMailSlot(kind, to, request?.headers.get("x-forwarded-for") ?? "");
+    const slot = isKnownBrowser(to, request?.headers)
+      ? takeKnownBrowserMailSlot(kind, to)
+      : // server/lib/client-ip.ts has replaced this header with the address Express resolved.
+        takeAccountMailSlot(kind, to, request?.headers.get("x-forwarded-for") ?? "");
     if ("refusal" in slot) throw new Error(slot.refusal);
     await sendAccountEmail({ to, ...write(await accountMessages(to, request)) });
   });
