@@ -115,7 +115,7 @@ export function ItemTable({ rows, thresholds, isLoading, selection, onShowQr }: 
               <Table.Th w={85} ta="right" fw={700}>
                 {t("dashboard.totalValue")}
               </Table.Th>
-              <Table.Th w={190} ta="center" fw={700}>
+              <Table.Th w={190} fw={700}>
                 {t("dashboard.colStatus")}
               </Table.Th>
             </Table.Tr>
@@ -159,8 +159,8 @@ export function ItemTable({ rows, thresholds, isLoading, selection, onShowQr }: 
                     <Table.Td ta="right">
                       <Skeleton h={16} w={56} ml="auto" />
                     </Table.Td>
-                    <Table.Td ta="center">
-                      <Skeleton h={24} w={80} mx="auto" />
+                    <Table.Td>
+                      <Skeleton h={24} w={80} />
                     </Table.Td>
                   </Table.Tr>
                 ))
@@ -250,7 +250,7 @@ export function ItemTable({ rows, thresholds, isLoading, selection, onShowQr }: 
                         {item.optimal_inventory}
                       </Table.Td>
                       <Table.Td ta="right">{formatMoney(item.amount * item.unit_value)}</Table.Td>
-                      <Table.Td ta="center">
+                      <Table.Td>
                         <StockStatusBadge row={row} thresholds={thresholds} />
                       </Table.Td>
                     </Table.Tr>

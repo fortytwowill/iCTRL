@@ -23,7 +23,7 @@ export function StockStatusBadge({ row: { item, status }, thresholds, fullWidth 
     <Badge
       size="sm"
       color={QUANTITY_COLORS[status] ?? "green"}
-      variant={status === "low" || status === "over" ? "outline" : "filled"}
+      variant="light"
       fullWidth={fullWidth}
     >
       {status === "low"

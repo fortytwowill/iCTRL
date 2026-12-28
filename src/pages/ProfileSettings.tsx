@@ -89,13 +89,13 @@ export default function ProfileSettings() {
 
   return (
     <Stack gap="xl">
-      <Title order={2}>{t("profile.title")}</Title>
+      <Title order={1} size="h2">{t("profile.title")}</Title>
 
       <Card withBorder>
         <Card.Section withBorder p="md">
           <Group gap="xs">
             <Building2 size={20} />
-            <Text fw={600}>{t("profile.organization")}</Text>
+            <Title order={2} size="h4">{t("profile.organization")}</Title>
           </Group>
         </Card.Section>
         <Stack gap="md" p="md">
@@ -116,7 +116,7 @@ export default function ProfileSettings() {
         <Card.Section withBorder p="md">
           <Group gap="xs">
             <UserIcon size={20} />
-            <Text fw={600}>{t("profile.sectionProfile")}</Text>
+            <Title order={2} size="h4">{t("profile.sectionProfile")}</Title>
           </Group>
         </Card.Section>
         <Stack gap="md" p="md">
@@ -150,7 +150,7 @@ export default function ProfileSettings() {
         <Card.Section withBorder p="md">
           <Group gap="xs">
             <Lock size={20} />
-            <Text fw={600}>{t("profile.security")}</Text>
+            <Title order={2} size="h4">{t("profile.security")}</Title>
           </Group>
         </Card.Section>
         <Stack gap="md" p="md">

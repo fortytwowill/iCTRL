@@ -22,7 +22,7 @@ export function AuthPage({ title, description, topLeft, children }: AuthPageProp
       </Group>
       <Stack align="center" gap="sm" mb="lg">
         <BrandMark size={48} />
-        <Title order={2} ta="center">
+        <Title order={1} size="h2" ta="center">
           {title}
         </Title>
         {description && (

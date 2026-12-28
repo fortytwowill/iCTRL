@@ -79,15 +79,15 @@ describe("LogPeriodPicker", () => {
     });
   });
 
-  it("shows error state with Retry button", async () => {
+  it("shows error state with Try again button", async () => {
     const error = new Error("Failed to fetch");
     render(<LogPeriodPicker {...defaultProps} error={error} />);
     fireEvent.click(screen.getByText("Period: All dates"));
     await waitFor(() => {
       expect(screen.getByText("Couldn't load available dates.")).toBeInTheDocument();
-      expect(screen.getByText("Retry")).toBeInTheDocument();
+      expect(screen.getByText("Try again")).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByText("Retry"));
+    fireEvent.click(screen.getByText("Try again"));
     expect(mockOnRetry).toHaveBeenCalled();
   });
 

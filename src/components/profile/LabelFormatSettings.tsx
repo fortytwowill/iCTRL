@@ -6,7 +6,7 @@ import {
   Card,
   Button,
   TextInput,
-  Select,
+  SegmentedControl,
   Group,
   Stack,
   Flex,
@@ -258,14 +258,15 @@ export default function LabelFormatSettings() {
               </Text>
               <Group gap="xs">
                 <Text size="xs">{t("profile.unit")}</Text>
-                <Select
+                <SegmentedControl
+                  size="xs"
+                  aria-label={t("profile.unit")}
                   value={form.getValues().unit}
                   onChange={(val) => form.setFieldValue("unit", val as "mm" | "in")}
                   data={[
                     { value: "in", label: t("profile.inches") },
                     { value: "mm", label: t("profile.millimeters") },
                   ]}
-                  w={96}
                 />
               </Group>
             </Group>

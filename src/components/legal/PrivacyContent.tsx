@@ -110,7 +110,7 @@ export function PrivacyContent() {
   return (
     <Stack gap="lg" maw={680} fz="sm" lh="1.75rem">
       <Stack component="header" gap="xs">
-        <Title order={1} fz={24} fw={600}>
+        <Title order={2} fz={24} fw={600}>
           {t("legal.privacyTitle")}
         </Title>
         <P>{t("legal.privacyEffective")}</P>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MapPin, Plus, Pencil, Trash2, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Search } from "lucide-react";
 import {
   Button,
   Card,
@@ -11,6 +11,7 @@ import {
   Skeleton,
   Modal,
   Text,
+  Title,
   Group,
   Stack,
   ActionIcon,
@@ -123,10 +124,7 @@ export default function Locations() {
     <Stack gap="lg">
       <Group justify="space-between" align="center" wrap="wrap" gap="md">
         <div>
-          <Text size="xl" fw={700} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <MapPin size={24} color="var(--mantine-color-teal-6)" />
-            {t("locations.title")}
-          </Text>
+          <Title order={1} size="h2">{t("locations.title")}</Title>
         </div>
         {canWrite && (
           <Button onClick={handleCreate} leftSection={<Plus size={16} />}>

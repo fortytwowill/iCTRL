@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { AlertCircle, Mail, Users } from "lucide-react";
-import { Box, Button, Card, Divider, Flex, Group, Stack, Text } from "@mantine/core";
+import { Box, Button, Card, Divider, Flex, Group, Stack, Text, Title } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { InvitationList } from "@/components/members/InvitationList";
 import { InviteDialog } from "@/components/members/InviteDialog";
 import { MemberList } from "@/components/members/MemberList";
 import { useAuth } from "@/contexts/AuthContext";
 
-export default function UserManagement() {
+// Embedded in the Manage page, its title is a section; on /admin/accounts it is the page title.
+export default function UserManagement({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const { isMasterAdmin, canWrite } = useAuth();
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -42,9 +43,9 @@ export default function UserManagement() {
       >
         <Group gap="xs">
           <Users size={20} color="var(--mantine-primary-color-filled)" />
-          <Text fw={700} size="lg">
+          <Title order={embedded ? 2 : 1} size={embedded ? "h4" : "h2"}>
             {t("users.title")}
-          </Text>
+          </Title>
         </Group>
         <Button
           size="sm"

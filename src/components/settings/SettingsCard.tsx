@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button, Card, Group, Skeleton, Stack, Text } from "@mantine/core";
+import { Button, Card, Group, Skeleton, Stack, Text, Title } from "@mantine/core";
 import { Save, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { LoadError } from "@/components/common/LoadError";
@@ -19,7 +19,7 @@ export function SettingsCard<T>({ icon: Icon, title, description, query, childre
       <Card.Section withBorder p="md">
         <Group gap="xs">
           <Icon size={18} color="var(--mantine-primary-color-filled)" />
-          <Text fw={600}>{title}</Text>
+          <Title order={2} size="h4">{title}</Title>
         </Group>
         {description && (
           <Text size="sm" c="dimmed" mt={4}>

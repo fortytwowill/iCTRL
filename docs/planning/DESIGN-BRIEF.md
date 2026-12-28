@@ -48,7 +48,7 @@ The logo sets "iCTRL" in Outfit Bold, drawn as outlines. The banner puts drawn t
 Rules:
 
 - Use Mantine colour names or variables in components, not hex codes. The mark is the exception.
-- The gradient is for the wordmark, the 404 number and page titles on the dashboard and logs. Do not put it on buttons.
+- The gradient is for the wordmark and the 404 number only. Do not put it on buttons.
 - Class C and inactive things are grey. Teal marks active locations and quantities added.
 - Colour never carries meaning alone. Every status also has a word.
 
@@ -61,8 +61,8 @@ Rules:
 | Use | Size | Weight |
 | --- | --- | --- |
 | Landing title | 32 to 56 px, by screen width | 600 |
-| Page title with `Title order={2}` | 26 px | 600 |
-| Page title on the dashboard and logs | 20 px | 700 |
+| Page title (`Title order={1} size="h2"`, one per page) | 26 px | 600 |
+| Section title (`Title order={2} size="h4"`) | 18 px | 600 |
 | Error page title | 22 px | 600 |
 | Body | 16 px | 400 |
 | Labels, buttons, table text | 14 px | 400 to 600 |
@@ -119,7 +119,7 @@ Contrast, calculated from the codes above. WCAG AA asks for 4.5 to 1 for normal 
 | Success | Green message; a green flash on a scanned row |
 | Error in a field | Red text under the field |
 | Error on an action | Red message with the server's reason |
-| List failed | Card with a red border, the reason and Retry |
+| List failed | Card with a red border, the reason and Try again |
 | Empty | The mark with an empty cell, one sentence, and a button only when there is something to do |
 | Disabled | Mantine's disabled style; the control stays visible |
 | Hover | Rows and menu items change background |
@@ -156,7 +156,7 @@ Shared by iCTRL, Waycheck, WrenchIO and SafeOps. A difference from a rule is lis
 
 ### Not yet met
 
-- 6, 10, 11, 13, 14, 15, 16, 17, 22
+- 6, 13, 16, 17
 
 ### Deliberate differences
 
@@ -166,4 +166,3 @@ Shared by iCTRL, Waycheck, WrenchIO and SafeOps. A difference from a rule is lis
 
 - Do the three words fit?
 - Which apps should iCTRL look like, and which should it avoid?
-- Should page titles have one size? Two are in use.

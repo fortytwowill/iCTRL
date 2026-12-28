@@ -1,6 +1,6 @@
 export const publicEn = {
   common: {
-    retry: "Retry",
+    retry: "Try again",
     terms: "Terms",
     privacy: "Privacy",
     contact: "Contact",

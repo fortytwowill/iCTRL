@@ -243,7 +243,7 @@ describe("Dashboard filters", () => {
     expect(screen.queryByText("No items in inventory")).not.toBeInTheDocument();
     expect(screen.queryByText("Total Items")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetchItems).toHaveBeenCalledTimes(1);
   });
 });
