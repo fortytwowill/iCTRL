@@ -11,4 +11,13 @@ describe("GitHub workflows", () => {
       .filter((use) => !/^(actions\/|\.\/)/.test(use) && !/@[0-9a-f]{40}$/.test(use));
     expect(unpinned).toEqual([]);
   });
+
+  // Dependency code runs in these jobs, and the default token may be able to write.
+  it.each(readdirSync(".github/workflows"))("gives the jobs of %s a read-only token and keeps it off the disk", (file) => {
+    const workflow = readFileSync(`.github/workflows/${file}`, "utf8");
+
+    expect(workflow).toMatch(/^permissions:\n {2}contents: read\n\n/m);
+    expect(workflow).not.toMatch(/^ *[\w-]+: write$/m);
+    expect(workflow.match(/persist-credentials: false/g)).toHaveLength(workflow.match(/actions\/checkout@/g)!.length);
+  });
 });
