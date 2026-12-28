@@ -9,8 +9,18 @@
  */
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
+import { HttpInstrumentation, type HttpInstrumentationConfig } from "@opentelemetry/instrumentation-http";
 import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
+
+/**
+ * Emailed links carry a sign-in, confirmation or reset token, or an invitation id, in the
+ * query or as the last path segment. Whoever reads traces must not be able to use one, so
+ * spans keep the path without those segments and no query at all.
+ */
+const withoutLinkSecrets: HttpInstrumentationConfig["startIncomingSpanHook"] = ({ url = "" }) => ({
+  "url.path": url.replace(/\?.*/s, "").replace(/\/(reset-password|invitations)\/[^/]+/gi, "/$1/REDACTED"),
+  "url.query": undefined,
+});
 
 export function startTracing(): void {
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
@@ -18,7 +28,7 @@ export function startTracing(): void {
 
   const sdk = new NodeSDK({
     traceExporter: new OTLPTraceExporter({ url: `${endpoint.replace(/\/$/, "")}/v1/traces` }),
-    instrumentations: [new HttpInstrumentation(), new ExpressInstrumentation()],
+    instrumentations: [new HttpInstrumentation({ startIncomingSpanHook: withoutLinkSecrets }), new ExpressInstrumentation()],
   });
   sdk.start();
   console.log(`OpenTelemetry tracing exporting to ${endpoint}`);
