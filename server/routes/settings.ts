@@ -14,7 +14,13 @@ import {
   type AiConfig,
 } from "../lib/ai-provider.js";
 import { EMAIL_SETTINGS_KEY, readEmailConfig, type EmailConfig } from "../lib/email.js";
-import { SENTRY_SETTINGS_KEY, rememberSentryDsn, sentryDsnFrom, sentryHostProblem } from "../lib/error-reporting.js";
+import {
+  SENTRY_SETTINGS_KEY,
+  refreshSentryDsn,
+  rememberSentryDsn,
+  sentryDsnFrom,
+  sentryHostProblem,
+} from "../lib/error-reporting.js";
 import { RequestError } from "../lib/errors.js";
 import { requireOrgAdmin, requireOrgMasterAdmin } from "../lib/org-role-guards.js";
 import { orgRouter } from "../lib/org-router.js";
@@ -371,9 +377,10 @@ router.put("/ai-assistant", requireOrgMasterAdmin, async (req: AuthRequest, res:
 router.get("/sentry", async (req: AuthRequest, res: Response) => {
   try {
     const org = req.organizationId!;
-    const dsn = sentryDsnFrom(await readSettingObject(org, SENTRY_SETTINGS_KEY));
-    // Keeps the server-side reporter's copy current; see rememberSentryDsn.
-    rememberSentryDsn(org, dsn);
+    // Keeps the server-side reporter's copy current.
+    const dsn = await refreshSentryDsn(org, async () =>
+      sentryDsnFrom(await readSettingObject(org, SENTRY_SETTINGS_KEY)),
+    );
     res.json({ dsn });
   } catch (error) {
     sendRouteError(res, error, "GET /api/settings/sentry", "Failed to fetch error reporting settings");
