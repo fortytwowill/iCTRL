@@ -195,7 +195,7 @@ export function LogPeriodPicker({
               <Text size="sm" c="red">
                 {t("logs.loadDatesFailed")}
               </Text>
-              <Button variant="default" size="xs" onClick={onRetry} className={surfaces.touchTarget}>
+              <Button variant="default" size="xs" onClick={onRetry}>
                 {t("common.retry")}
               </Button>
             </Stack>

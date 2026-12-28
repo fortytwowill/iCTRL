@@ -106,7 +106,6 @@ export function RecipientListInput({
                 size="sm"
                 aria-label={t("configuration.recipients.removeEntry", { entry })}
                 onClick={() => remove(entry)}
-                className={surfaces.touchTarget}
               >
                 <X size={14} />
               </ActionIcon>

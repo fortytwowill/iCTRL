@@ -73,7 +73,6 @@ export function PageNavigation({
           onClick={() => onPageChange(Math.max(1, page - 1))}
           disabled={page <= 1}
           aria-label={t("misc.previousPage")}
-          className={surfaces.touchTarget}
         >
           <ChevronLeft size={16} />
         </Button>
@@ -86,7 +85,6 @@ export function PageNavigation({
           onClick={() => onPageChange(Math.min(totalPages, page + 1))}
           disabled={page >= totalPages}
           aria-label={t("misc.nextPage")}
-          className={surfaces.touchTarget}
         >
           <ChevronRight size={16} />
         </Button>

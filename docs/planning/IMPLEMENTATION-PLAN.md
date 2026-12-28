@@ -81,7 +81,7 @@ Statuses come from reading the code. The test commands below were not run while 
 - **What is left:**
   - The dashboard, logs, totals and exports stop at 1,000 rows without saying so. The server sends the full count in `X-Total-Count`, but the browser ignores it.
   - Cents in `unit_value`.
-  - Contrast below AA in places, with no test for it. The coloured quantity badges in the logs were never checked in dark mode.
+  - The coloured quantity badges in the logs were never checked in dark mode. Theme text colours are tested at 4.5 to 1 (`src/test/themeContrast.test.ts`).
   - A speed target. None is recorded.
 
 ### Step 6: launch and roll back

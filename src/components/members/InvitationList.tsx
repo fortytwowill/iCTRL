@@ -75,7 +75,6 @@ export function InvitationList() {
                 onClick={() => askCancel(invitation)}
                 title={t("users.cancelInvitationTitle")}
                 aria-label={t("users.cancelInvitationFor", { email: invitation.email })}
-                className={surfaces.touchTarget}
                 disabled={!canWrite}
               >
                 <X size={16} />

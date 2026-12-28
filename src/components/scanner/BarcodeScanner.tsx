@@ -272,7 +272,6 @@ export function BarcodeScanner({ onScan, isBusy, placeholder }: BarcodeScannerPr
                 size="compact-sm"
                 onClick={activateManual}
                 mt="md"
-                className={surfaces.touchTarget}
               >
                 {t("scanner.useManualEntry")}
               </Button>
@@ -360,7 +359,6 @@ export function BarcodeScanner({ onScan, isBusy, placeholder }: BarcodeScannerPr
           variant={useCamera ? "filled" : "default"}
           size="compact-sm"
           onClick={activateCamera}
-          className={surfaces.touchTarget}
           style={{ flex: 1 }}
         >
           <Camera size={16} style={{ marginRight: 8 }} />
@@ -370,7 +368,6 @@ export function BarcodeScanner({ onScan, isBusy, placeholder }: BarcodeScannerPr
           variant={!useCamera ? "filled" : "default"}
           size="compact-sm"
           onClick={activateManual}
-          className={surfaces.touchTarget}
           style={{ flex: 1 }}
         >
           <Keyboard size={16} style={{ marginRight: 8 }} />

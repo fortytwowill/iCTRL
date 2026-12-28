@@ -105,7 +105,6 @@ export function LogListPage({
                 size="compact-sm"
                 onClick={onClear}
                 leftSection={<X size={12} />}
-                className={surfaces.touchTarget}
               >
                 {t("logs.clear")}
               </Button>
