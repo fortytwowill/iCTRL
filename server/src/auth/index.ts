@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { BASE_ERROR_CODES } from "@better-auth/core/error";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -112,7 +113,8 @@ export const accountInputHook = createAuthMiddleware(async (ctx) => {
 });
 
 /**
- * Ends the reset links of an account whose password was changed.
+ * Ends what is left of the old access after a password change, and refuses a sign-in that the
+ * change overtook.
  *
  * The rest goes with registrant-proof.ts. Marks the browser after a sign-up, and after a sign-in
  * whose password was right but whose address is unconfirmed. When confirming dropped the
@@ -144,7 +146,19 @@ const afterHook = createAuthMiddleware(async (ctx) => {
   }
 
   if (ctx.path === "/change-password") {
-    if (newSession) await dropResetLinks(newSession.user.id);
+    if (newSession) await endOldAccess(newSession.user.id, newSession.session.token);
+    return;
+  }
+
+  // The password can change between its check and the start of the session. Either this sees the
+  // new one, or the session was there in time for endOldAccess to end it.
+  if (ctx.path === "/sign-in/email" && newSession) {
+    const accounts = await internalAdapter.findAccounts(newSession.user.id);
+    const hash = accounts.find((account) => account.providerId === "credential")?.password;
+    if (!hash || !(await ctx.context.password.verify({ hash, password: String(ctx.body?.password) }))) {
+      await internalAdapter.deleteSession(newSession.session.token);
+      throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
+    }
     return;
   }
 
@@ -170,9 +184,20 @@ const afterHook = createAuthMiddleware(async (ctx) => {
   });
 });
 
-/** A link mailed before a password change would let its holder undo the change. */
-async function dropResetLinks(userId: string): Promise<void> {
+/**
+ * Runs after a password was changed. A reset link mailed before would let its holder undo the
+ * change, and Better Auth ends the old sessions before it stores the password, so a sign-in
+ * with the old one can have started another since.
+ */
+async function endOldAccess(userId: string, keptSessionToken?: string): Promise<void> {
   const { adapter } = await auth.$context;
+  await adapter.deleteMany({
+    model: "session",
+    where: [
+      { field: "userId", value: userId },
+      ...(keptSessionToken ? [{ field: "token", operator: "ne" as const, value: keptSessionToken }] : []),
+    ],
+  });
   // By value: the identifier is stored hashed. Of all verification rows, only a reset holds a bare user id.
   await adapter.deleteMany({ model: "verification", where: [{ field: "value", value: userId }] });
 }
@@ -249,7 +274,7 @@ export const auth = betterAuth({
     // A reset is the recovery path for a compromised account: every session
     // issued before it (including a thief's) must die with the old password.
     revokeSessionsOnPasswordReset: true,
-    onPasswordReset: ({ user }) => dropResetLinks(user.id),
+    onPasswordReset: ({ user }) => endOldAccess(user.id),
     // sendAccountEmail, not sendEmail: a reset link is about this account, so
     // it must not ride on any organisation's own stored mail credentials.
     sendResetPassword: async ({ user, url }, request) => {

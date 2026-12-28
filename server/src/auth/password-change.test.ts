@@ -79,3 +79,46 @@ describe("reset links mailed earlier", () => {
     await expect(reset(others, NEW)).resolves.toEqual({ status: true });
   });
 });
+
+describe("a sign-in with the old password that overlaps", () => {
+  const sessionsOf = async (email: string) => {
+    const { user } = (await (await auth.$context).internalAdapter.findUserByEmail(email))!;
+    return store.session.filter((session) => (session as { userId?: string }).userId === user.id);
+  };
+
+  it("a reset opens no session", async () => {
+    const email = await account("overlap-reset");
+    const token = await resetToken(email);
+    const { password } = await auth.$context;
+    const verify = password.verify;
+    // The reset runs whole between the check of the old password and the new session.
+    vi.spyOn(password, "verify").mockImplementationOnce(async (input) => {
+      const matches = await verify(input);
+      await reset(token, NEW);
+      return matches;
+    });
+
+    await expect(signIn(email, OLD)).rejects.toMatchObject({ status: "UNAUTHORIZED" });
+    expect(await sessionsOf(email)).toEqual([]);
+  });
+
+  it.each<{ how: string; write: "updatePassword" | "updateAccount"; left: number }>([
+    { how: "reset", write: "updatePassword", left: 0 },
+    { how: "change", write: "updateAccount", left: 1 },
+  ])("a $how keeps no session either", async ({ how, write, left }) => {
+    const email = await account(`overlap-late-${how}`);
+    const { internalAdapter } = await auth.$context;
+    const original = internalAdapter[write] as (...args: unknown[]) => Promise<unknown>;
+    // The sign-in runs whole after the old sessions were ended and before the password is stored.
+    vi.spyOn(internalAdapter, write).mockImplementationOnce((async (...args: unknown[]) => {
+      await signIn(email, OLD);
+      return original(...args);
+    }) as never);
+
+    if (how === "reset") await reset(await resetToken(email), NEW);
+    else await changePassword(email);
+
+    // Whoever changed the password stays signed in.
+    expect(await sessionsOf(email)).toHaveLength(left);
+  });
+});
