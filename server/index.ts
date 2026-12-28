@@ -25,6 +25,7 @@ import invitationsRouter from "./routes/invitations.js";
 import bugReportsRouter from "./routes/bug-reports.js";
 import aiRouter from "./routes/ai.js";
 import { handleUncaughtError } from "./lib/error-handler.js";
+import { noFraming } from "./lib/no-framing.js";
 import { assertEncryptionKeyUsable } from "./lib/secret-box.js";
 import { assertRuntimeRole } from "./db/index.js";
 
@@ -68,6 +69,8 @@ app.use((_req, res, next) => {
   res.on("finish", () => recordRequestDuration(Date.now() - startedAt));
   next();
 });
+
+app.use(noFraming);
 
 app.use(cors({ origin: trustedOrigins, credentials: true }));
 
