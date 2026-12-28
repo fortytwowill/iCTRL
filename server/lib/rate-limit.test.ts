@@ -65,7 +65,7 @@ describe("takeDeploymentMailSlot", () => {
   function taken(now: number): number {
     let sent = 0;
     for (let owner = 0; owner < 20; owner++) {
-      while (sent < 5000 && "release" in takeDeploymentMailSlot(established(`owner-${owner}`), now)) sent++;
+      while (sent < 5000 && "release" in takeDeploymentMailSlot(established(`owner-${owner}`), false, now)) sent++;
     }
     return sent;
   }
@@ -82,10 +82,10 @@ describe("takeDeploymentMailSlot", () => {
     vi.stubEnv("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", share);
 
     let sent = 0;
-    while (sent < 5000 && "release" in takeDeploymentMailSlot(established("one"), start)) sent++;
+    while (sent < 5000 && "release" in takeDeploymentMailSlot(established("one"), false, start)) sent++;
 
     expect(sent).toBe(allowed);
-    release(takeDeploymentMailSlot(established("one"), start + DAY));
+    release(takeDeploymentMailSlot(established("one"), false, start + DAY));
   });
 
   it.each([
@@ -109,21 +109,21 @@ describe("takeDeploymentMailSlot", () => {
     const newcomer = (i: number, registeredAt = start) => ({ id: `new-${i}`, registeredAt: new Date(registeredAt) });
     let sent = 0;
     for (let i = 0; i < 10; i++) {
-      while (sent < 5000 && "release" in takeDeploymentMailSlot(newcomer(i), start)) sent++;
+      while (sent < 5000 && "release" in takeDeploymentMailSlot(newcomer(i), false, start)) sent++;
     }
 
     expect(sent).toBe(100);
-    expect(takeDeploymentMailSlot({ id: "ownerless", registeredAt: null }, start)).toHaveProperty("refusal");
-    expect(takeDeploymentMailSlot(newcomer(11, start - 7 * DAY + 1), start)).toHaveProperty("refusal");
-    release(takeDeploymentMailSlot(newcomer(12, start - 7 * DAY), start));
-    release(takeDeploymentMailSlot(established("tenant"), start));
+    expect(takeDeploymentMailSlot({ id: "ownerless", registeredAt: null }, false, start)).toHaveProperty("refusal");
+    expect(takeDeploymentMailSlot(newcomer(11, start - 7 * DAY + 1), false, start)).toHaveProperty("refusal");
+    release(takeDeploymentMailSlot(newcomer(12, start - 7 * DAY), false, start));
+    release(takeDeploymentMailSlot(established("tenant"), false, start));
   });
 
   it("does not hold a new owner below a share the operator raised", () => {
     const start = (days += 10) * DAY;
     vi.stubEnv("ORGANIZATION_MAIL_DAILY_LIMIT", "30");
     vi.stubEnv("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", "30");
-    for (let i = 0; i < 30; i++) release(takeDeploymentMailSlot({ id: "team", registeredAt: new Date(start) }, start));
+    for (let i = 0; i < 30; i++) release(takeDeploymentMailSlot({ id: "team", registeredAt: new Date(start) }, false, start));
   });
 });
 

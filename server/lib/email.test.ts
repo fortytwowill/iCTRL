@@ -88,6 +88,22 @@ describe("sendEmail", () => {
     vi.unstubAllEnvs();
   });
 
+  it("leaves half of an owner's daily share to invitations, however many alerts are sent", async () => {
+    process.env.SMTP_URL = "smtp://localhost:1025";
+    vi.stubEnv("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", "4");
+    const { sendEmail } = await import("./email.js");
+    const sendAlert = (organizationId: string) => sendEmail(MESSAGE, organizationId, {});
+
+    await sendAlert("org-1");
+    await sendAlert("org-2");
+    await expect(sendAlert("org-1")).rejects.toThrow(/too many recent messages/i);
+
+    await sendEmail(MESSAGE, "org-1");
+    await sendEmail(MESSAGE, "org-2");
+    await expect(sendEmail(MESSAGE, "org-1")).rejects.toThrow(/too many recent messages/i);
+    vi.unstubAllEnvs();
+  });
+
   it("counts the organisations of new accounts against one share together", async () => {
     process.env.SMTP_URL = "smtp://localhost:1025";
     vi.stubEnv("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", "1");

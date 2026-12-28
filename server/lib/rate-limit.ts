@@ -196,9 +196,10 @@ function dailyLimit(variable: string, fallback: number): number {
  * the deployment's account, so they share one daily allowance, and one owner gets only
  * part of it across all their organisations. Accounts are free to make, so everyone in
  * their first week shares one owner's part. Account mail is not counted: organisations
- * must not be able to use up the sign-in links.
+ * must not be able to use up the sign-in links. Any member's stock writes send alerts, so
+ * those get only half of an owner's part, and invitations can still go out.
  */
-export function takeDeploymentMailSlot(owner: MailOwner, now = Date.now()): Slot {
+export function takeDeploymentMailSlot(owner: MailOwner, isAlert: boolean, now = Date.now()): Slot {
   const total = dailyLimit("ORGANIZATION_MAIL_DAILY_LIMIT", DEFAULT_ORGANIZATION_MAIL_PER_DAY);
   const share = dailyLimit("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", Math.ceil(total / 5));
   const isNew = owner.registeredAt === null || now - owner.registeredAt.getTime() < NEW_OWNER_MS;
@@ -206,6 +207,15 @@ export function takeDeploymentMailSlot(owner: MailOwner, now = Date.now()): Slot
   return countSlot(
     [
       { key: `organization-mail:owner:${owner.id}`, limit: ownerPart, who: "Your organizations have sent" },
+      ...(isAlert
+        ? [
+            {
+              key: `organization-mail:owner-alerts:${owner.id}`,
+              limit: { windowMs: 24 * HOUR, perWindow: Math.ceil(share / 2) },
+              who: "Your organizations have sent",
+            },
+          ]
+        : []),
       ...(isNew ? [{ key: "organization-mail:new-owners", limit: ownerPart, who: "New accounts have sent" }] : []),
       { key: "organization-mail", limit: { windowMs: 24 * HOUR, perWindow: total }, who: "This server has sent" },
     ],

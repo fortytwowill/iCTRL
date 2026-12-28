@@ -154,15 +154,15 @@ async function mailAllowanceOwner(organizationId: string): Promise<MailOwner> {
  * where Resend checks it against domains that account has verified. On the
  * deployment's transport it would let any tenant send as any address.
  *
- * A caller that chose the recipient by the settings passes those settings, so that a key
- * removed meanwhile cannot move the message to the deployment's transport.
+ * A stock alert passes the settings its recipients were chosen by, so that a key removed
+ * meanwhile cannot move the message to the deployment's transport.
  */
 export async function sendEmail(
   message: OutboundMessage,
   organizationId: string,
-  settings?: EmailConfig,
+  alertSettings?: EmailConfig,
 ): Promise<void> {
-  const config = settings ?? (await readEmailConfig(organizationId));
+  const config = alertSettings ?? (await readEmailConfig(organizationId));
   const apiKey = config.resendApiKey?.trim();
 
   if (apiKey) {
@@ -174,7 +174,7 @@ export async function sendEmail(
 
   const transport = deploymentTransport();
   if (transport) {
-    const slot = takeDeploymentMailSlot(await mailAllowanceOwner(organizationId));
+    const slot = takeDeploymentMailSlot(await mailAllowanceOwner(organizationId), alertSettings !== undefined);
     if ("refusal" in slot) throw new Error(slot.refusal);
     await sendVia(transport, DEFAULT_FROM, message);
     return;
