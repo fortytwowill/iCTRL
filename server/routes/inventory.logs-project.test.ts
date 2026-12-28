@@ -7,6 +7,7 @@ import type { Server } from "node:http";
 /** Clearing project_id on a checkout left an outstanding balance no return could use. */
 const logRows: unknown[][] = [];
 const updates: Record<string, unknown>[] = [];
+let role = "admin";
 
 function selectChain() {
   const chain: Record<string, unknown> = {
@@ -65,7 +66,7 @@ vi.mock("../lib/auth-middleware.js", () => ({
     next();
   },
   requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
-    req.orgRole = "admin";
+    req.orgRole = role;
     next();
   },
 }));
@@ -93,6 +94,7 @@ describe("PATCH /api/inventory/logs/:id project", () => {
     vi.resetModules();
     logRows.length = 0;
     updates.length = 0;
+    role = "admin";
     ({ server, port } = await startServer());
   });
 
@@ -117,6 +119,15 @@ describe("PATCH /api/inventory/logs/:id project", () => {
 
     expect(response.status).toBe(400);
     expect(body.error).toMatch(/must stay on a project/i);
+    expect(updates).toEqual([]);
+  });
+
+  // The screen offers the correction to administrators only.
+  it("refuses a member who is not an administrator", async () => {
+    role = "user";
+    logRows.push([{ itemCode: "AAA", entryType: "restock" }]);
+
+    expect((await patchLog({ created_at: "2020-01-01T00:00:00Z" })).status).toBe(403);
     expect(updates).toEqual([]);
   });
 

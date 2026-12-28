@@ -271,7 +271,7 @@ This is what the API allows. "All" means all four roles; "writers" means `master
 | Record | View | Create | Edit | Delete |
 | --- | --- | --- | --- | --- |
 | Items | All | Writers | Writers | Writers, if there is no movement beyond the opening entry |
-| Movements | All | Writers, only through a stock action | Writers, project and time only | Nobody; an opening entry goes with its item |
+| Movements | All | Writers, only through a stock action | Admins, project and time only | Nobody; an opening entry goes with its item |
 | Projects | All | Writers | Writers | Writers, if there is no ledger history |
 | Categories, vendors, locations | All | Writers | Writers | Writers, if no item uses it |
 | Project name and thresholds | All | Admins | Admins | Nobody |
@@ -284,7 +284,7 @@ This is what the API allows. "All" means all four roles; "writers" means `master
 | Bug reports | Nobody | Any signed-in person | Nobody | Nobody |
 | Asking the AI assistant | All | Not applicable | Not applicable | Not applicable |
 
-The screens are stricter in two places. Only administrators see the Edit button on logs, and only the master admin sees member management.
+The screens are stricter in one place: only the master admin sees member management.
 
 Nobody can change or remove the master admin, themselves, or the last administrator.
 
