@@ -100,13 +100,13 @@ Errors from the server show the server's own message. A read that gets no answer
 | Delete a location | Confirmation; server refuses if items use it | Row disappears at once | Green message | Row returns; message names up to 5 items | `/locations` |
 | Save a log edit | Valid time; project on checkouts and returns | Button spinner | Green message, dialog closes | Red message, stays until closed; dialog stays open | Same log |
 | Export | Something to export | Button spinner | File downloads | Red message, stays until closed | Stays |
-| Save the project name | Administrator; text changed | Button spinner | Green message | Red message, stays until closed | Stays |
-| Save thresholds | 1 to 100, A at most B, B at most C | Button spinner | Green message | Reason under the fields, or a red message | Stays |
+| Save the project name | Administrator; text changed | Button spinner | Saved on the button for 2 s | Red message, stays until closed | Stays |
+| Save thresholds | 1 to 100, A at most B, B at most C | Button spinner | Saved on the button for 2 s | Reason under the fields, or a red message | Stays |
 | Send Invitation | Address, role, not already a member | Button spinner | Message, dialog closes, list refreshes | Red message, stays until closed; dialog stays open | Stays |
 | Change a role | Not yourself, not the master admin, one administrator left | Row controls disabled | Message | Old role returns with the reason | Stays |
 | Remove a member | Confirmation; same rules as above | Row disappears at once | Message | Row returns with the reason | Stays |
-| Save Configurations cards | Fields for each service; complete before turning on | Button spinner | Green message | Problem under the field, or a red message | Stays |
-| Update Password | Current password; rules; both entries match | Button spinner | Green message, fields clear | Red message, stays until closed | Stays |
+| Save Configurations cards | Fields for each service; complete before turning on | Button spinner | Saved on the button for 2 s | Problem under the field, or a red message | Stays |
+| Update Password | Current password; rules; both entries match | Button spinner | Saved on the button for 2 s, fields clear | Red message, stays until closed | Stays |
 | Ask AI | A question; assistant set up; rate limit | Spinner in the box, "Thinking…" in the dialog | Answer appears as it is written | The reason in red where the answer would be | Stays |
 | Submit a bug report | Description; image up to 5 MB | Button spinner | Green message, dialog closes | Red message, stays until closed | Stays |
 

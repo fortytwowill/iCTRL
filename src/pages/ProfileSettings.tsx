@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Building2, Lock, Save, User as UserIcon } from "lucide-react";
-import { Card, Button, TextInput, Text, Title, Stack, Group, Skeleton } from "@mantine/core";
+import { Building2, Lock, User as UserIcon } from "lucide-react";
+import { Card, TextInput, Text, Title, Stack, Group, Skeleton } from "@mantine/core";
+import { SaveButton } from "@/components/settings/SettingsCard";
+import { useSavedFlash } from "@/hooks/useSavedFlash";
 import { useAuth } from "@/contexts/AuthContext";
-import { notifyError, notifySuccess } from "@/lib/notify";
+import { notifyError } from "@/lib/notify";
 import { TEXT_LIMITS } from "@shared/limits";
 import { passwordProblem } from "@shared/password";
 import { PasswordRules } from "@/components/auth/PasswordRules";
@@ -51,6 +53,9 @@ export default function ProfileSettings() {
     currentPassword !== newPassword &&
     passwordProblem(newPassword) === null;
 
+  const [nameSaved, flashName] = useSavedFlash();
+  const [passwordSaved, flashPassword] = useSavedFlash();
+
   const handleSaveName = async () => {
     if (!canSaveName) return;
 
@@ -61,7 +66,7 @@ export default function ProfileSettings() {
         notifyError(error.message);
         return;
       }
-      notifySuccess(t("profile.profileUpdated"));
+      flashName();
     } finally {
       setIsSavingName(false);
     }
@@ -81,7 +86,7 @@ export default function ProfileSettings() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      notifySuccess(t("profile.passwordUpdated"));
+      flashPassword();
     } finally {
       setIsChangingPassword(false);
     }
@@ -132,14 +137,9 @@ export default function ProfileSettings() {
                 placeholder={t("profile.yourName")}
               />
               <Group justify="flex-end">
-                <Button
-                  onClick={handleSaveName}
-                  loading={isSavingName}
-                  disabled={!canSaveName}
-                  leftSection={<Save size={16} />}
-                >
+                <SaveButton saved={nameSaved} onClick={handleSaveName} loading={isSavingName} disabled={!canSaveName}>
                   {t("profile.saveChanges")}
-                </Button>
+                </SaveButton>
               </Group>
             </>
           )}
@@ -185,14 +185,15 @@ export default function ProfileSettings() {
           )}
 
           <Group justify="flex-end">
-            <Button
+            <SaveButton
+              saved={passwordSaved}
               onClick={handleChangePassword}
               loading={isChangingPassword}
               disabled={!canChangePassword}
-              leftSection={<Lock size={16} />}
+              icon={<Lock size={16} />}
             >
               {t("profile.updatePassword")}
-            </Button>
+            </SaveButton>
           </Group>
         </Stack>
       </Card>

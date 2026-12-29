@@ -27,7 +27,7 @@ export function AIAssistantSettingsCard() {
 
 function AIAssistantSettingsForm({ config: { hasApiKey, ...stored } }: { config: AIAssistantConfigView }) {
   const { t } = useTranslation();
-  const { values, edit, save, saving } = useSettingsDraft(
+  const { values, edit, save, saving, saved } = useSettingsDraft(
     { ...stored, apiKey: "" },
     useUpdateAIAssistantConfig(),
   );
@@ -77,7 +77,12 @@ function AIAssistantSettingsForm({ config: { hasApiKey, ...stored } }: { config:
         error={keyProblem}
         autoComplete="off"
       />
-      <SaveRow onSave={save} saving={saving} disabled={endpointProblem !== null || keyProblem !== null} />
+      <SaveRow
+        onSave={save}
+        saving={saving}
+        saved={saved}
+        disabled={endpointProblem !== null || keyProblem !== null}
+      />
     </>
   );
 }
