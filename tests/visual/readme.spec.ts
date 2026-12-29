@@ -22,7 +22,7 @@ async function useScheme(page: Page, scheme: "light" | "dark") {
 }
 
 async function capture(page: Page, name: string) {
-  // The UI face comes from Google Fonts; a capture taken before it arrives
+  // The UI face is a web font; a capture taken before it arrives
   // shows the fallback face instead.
   await page.evaluate(() => document.fonts.ready);
   await page.waitForLoadState("networkidle");

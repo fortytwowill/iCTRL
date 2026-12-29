@@ -54,9 +54,9 @@ Rules:
 
 ## Fonts and sizes
 
-- **Interface:** Outfit, then the system sans-serif. Weights 400 to 700.
+- **Interface:** Allo, then the system sans-serif. Weights 400 to 700.
 - **Codes:** JetBrains Mono, weights 400 and 500. Use it for item codes, vendor codes and transaction IDs, which people compare by eye.
-- Both faces are bundled with the app through `@fontsource-variable`; no request leaves the server.
+- Both faces are bundled with the app (`allo-font` and `@fontsource-variable/jetbrains-mono`); no request leaves the server.
 
 | Use | Size | Weight |
 | --- | --- | --- |
@@ -136,7 +136,7 @@ Shared by iCTRL, Waycheck, WrenchIO and SafeOps. A difference from a rule is lis
 3. **Spacing.** 8, 12, 16, 24, 32 px.
 4. **Corners.** 8 px.
 5. **Icons.** lucide only. No emoji.
-6. **Fonts.** Outfit for text, JetBrains Mono for codes. The app serves them itself.
+6. **Fonts.** Allo for text, JetBrains Mono for codes. The app serves them itself.
 7. **Buttons.** One filled blue action per view. Other actions are outlined (`default`). A delete trigger is quiet red (light or subtle); its confirm button is filled red. Cancel sits left of confirm.
 8. **Confirmations.** A confirmation with no text field sits on the bottom edge on phones. A form never does.
 9. **Target size.** On a touch screen every control is at least 44 px and field text is 16 px. With a mouse nothing is under 24 px.
