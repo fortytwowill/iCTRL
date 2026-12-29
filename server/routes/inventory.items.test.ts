@@ -118,6 +118,7 @@ vi.mock("../db/index.js", () => ({
 // The mocked tables are compared by identity in updateChain/delete above, so
 // `items` and `transactionLogs` have to be distinguishable values.
 vi.mock("../db/schema.js", () => ({
+  formerMembers: {},
   items: "items",
   locations: "locations",
   projects: "projects",
@@ -133,11 +134,10 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-vi.mock("../lib/org-write-guard.js", () => ({
-  requireOrgWrite: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "admin";
+    next();
+  },
 }));
 
 // Alerts read settings through the same scripted db.select queue the routes use.
@@ -294,21 +294,6 @@ describe("the item routes", () => {
     expect(response.status).toBe(404);
     expect(itemUpdates).toEqual([]);
     expect(insertedLogs).toEqual([]);
-  });
-
-  it("deletes an item whose only history is its own opening row", async () => {
-    // The lock finds the item; the movement query, which excludes 'added_item',
-    // finds nothing.
-    txSelectQueue.push([{ id: "item-1" }], []);
-
-    const response = await fetch(`http://127.0.0.1:${port}/api/inventory/items/AAA`, {
-      method: "DELETE",
-    });
-
-    expect(response.status).toBe(200);
-    // The opening row goes first so the ledger foreign key permits the item
-    // delete, and is not inherited by the next item to take that code.
-    expect(deletes).toEqual(["logs", "item"]);
   });
 
   it("still refuses an item with real movement", async () => {

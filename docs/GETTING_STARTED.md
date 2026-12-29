@@ -70,7 +70,7 @@ bun run dev
 
 This starts both halves concurrently: Vite on port 8080 and the API on `PORT` (3101 by default). Open `http://localhost:8080`.
 
-Note that `BETTER_AUTH_TRUSTED_ORIGINS` must include the origin you browse from, or auth calls will be rejected. `http://localhost:8080` is already in `.env.example`.
+The server accepts auth calls from `http://localhost:8080` by default. To browse from another address, such as a phone on your network, set `BETTER_AUTH_TRUSTED_ORIGINS` to every origin you use, `http://localhost:8080` included. Outside development, do not list a localhost address.
 
 ## Checks
 

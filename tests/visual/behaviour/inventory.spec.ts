@@ -56,7 +56,6 @@ test("duplicate category and location names answer 409, never 500", async ({ pag
     return { categories, locations };
   });
 
-  // Categories had no duplicate check at all, so even one at a time was a 500.
   expect(result.categories).toEqual([201, 409]);
   expect(result.locations.filter((status) => status === 201)).toHaveLength(1);
   expect(result.locations.filter((status) => status === 409)).toHaveLength(5);

@@ -2,12 +2,12 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, Flex, Group, Stack, Text } from "@mantine/core";
 import { EmptyState } from "@/components/common/EmptyState";
-import { ScannedCheckoutItem } from "@/types/inventory";
+import type { CheckoutLine } from "@/components/scanner/checkoutCart";
 import motionClasses from "@/components/ui/motion.module.css";
 import surfaces from "@/components/ui/surfaces.module.css";
 
 interface ScannedItemsListProps {
-  items: ScannedCheckoutItem[];
+  items: readonly CheckoutLine[];
   onUpdateQuantity: (itemCode: string, delta: number) => void;
   onRemove: (itemCode: string) => void;
 }
@@ -32,7 +32,7 @@ export function ScannedItemsList({ items, onUpdateQuantity, onRemove }: ScannedI
           style={{
             borderRadius: "var(--mantine-radius-lg)",
             border: "1px solid var(--mantine-color-default-border)",
-            backgroundColor: "var(--mantine-color-card)",
+            backgroundColor: "var(--mantine-color-body)",
           }}
         >
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -54,7 +54,6 @@ export function ScannedItemsList({ items, onUpdateQuantity, onRemove }: ScannedI
               onClick={() => onUpdateQuantity(item.item_code, -1)}
               disabled={quantity <= 1}
               aria-label={t("scanner.decreaseFor", { code: item.item_code })}
-              className={surfaces.touchTarget}
               p={4}
             >
               <Minus size={12} />
@@ -68,7 +67,6 @@ export function ScannedItemsList({ items, onUpdateQuantity, onRemove }: ScannedI
               onClick={() => onUpdateQuantity(item.item_code, 1)}
               disabled={quantity >= item.amount}
               aria-label={t("scanner.increaseFor", { code: item.item_code })}
-              className={surfaces.touchTarget}
               p={4}
             >
               <Plus size={12} />
@@ -79,7 +77,6 @@ export function ScannedItemsList({ items, onUpdateQuantity, onRemove }: ScannedI
               size="compact-sm"
               onClick={() => onRemove(item.item_code)}
               aria-label={t("scanner.removeFromCheckout", { code: item.item_code })}
-              className={surfaces.touchTarget}
               p={4}
             >
               <Trash2 size={14} />

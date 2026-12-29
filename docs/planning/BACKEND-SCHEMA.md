@@ -2,7 +2,7 @@
 
 Checked against `02c4b84` on 2026-12-23.
 
-The source is `server/db/schema.ts`. It defines 15 tables, counted by its `pgTable` calls and matched by 15 `CREATE TABLE` statements in `server/drizzle/`.
+The source is `server/db/schema.ts`. It defines 17 tables, counted by its `pgTable` calls and matched by 17 `CREATE TABLE` statements in `server/drizzle/`.
 
 ## What the app stores
 
@@ -15,6 +15,7 @@ The source is `server/db/schema.ts`. It defines 15 tables, counted by its `pgTab
 | A company using iCTRL | `organization` |
 | A person's role in a company | `member` |
 | A pending or accepted invitation | `invitation` |
+| The name of a person who was removed | `former_members` |
 | A supplier | `vendors` |
 | An item category | `categories` |
 | A warehouse or store | `locations` |
@@ -167,7 +168,9 @@ Every `id` is text. Times are `timestamp with time zone`. "Required" means the c
 | `adjustment_in` | `restock` | No |
 | `adjustment_out` | `checkout` | No |
 
-Write both type columns with `ledgerEntry()` from `server/lib/entry-types.ts`.
+Write both type columns with `ledgerEntry()` from `shared/entry-types.ts`.
+
+**`former_members`**: the organization, the person and the name they had when they were removed. The logs and the assistant show that name for their movements, so a later rename of the account does not change them. It is ignored while the person is a member again. For people removed before migration 0015, it holds the name from the day of the migration.
 
 **`transaction_log_history`**: what a ledger row said before each edit or delete, including changes cascaded from an item rename or a deleted project or account. Database triggers write it; the app can read it and cannot change it. It goes only when the organization is deleted. History starts when migration 0014 is applied, and no screen shows it.
 
@@ -235,7 +238,7 @@ The links from items to vendors and locations, and from movements to items and p
 
 ## Database roles and row-level security
 
-The server logs in as `ictrl_app`, which holds no table privileges and may only switch, for one transaction, to one of two group roles. The policies are in `server/db/rls.ts` and are applied by `bun run db:migrate`.
+The server logs in as `ictrl_app`, which holds no table privileges and may only switch, for one transaction, to one of two group roles. The policies are in `server/db/rls.ts` and are applied by `bun run db:migrate`, which also lets no other ordinary login connect to the database.
 
 | Handle | Role | Sees |
 | --- | --- | --- |
@@ -244,7 +247,7 @@ The server logs in as `ictrl_app`, which holds no table privileges and may only 
 
 | Tables | `ictrl_org` | `ictrl_account` |
 | --- | --- | --- |
-| `items`, `transaction_logs`, `projects`, `categories`, `vendors`, `locations`, `settings` | Own organization | Nothing |
+| `items`, `transaction_logs`, `projects`, `categories`, `vendors`, `locations`, `settings`, `former_members` | Own organization | Nothing |
 | `member`, `invitation` | Own organization | All |
 | `transaction_log_history` | Read: own organization | Nothing |
 | `user` | Read: own members and authors in own log | All |
@@ -268,7 +271,7 @@ This is what the API allows. "All" means all four roles; "writers" means `master
 | Record | View | Create | Edit | Delete |
 | --- | --- | --- | --- | --- |
 | Items | All | Writers | Writers | Writers, if there is no movement beyond the opening entry |
-| Movements | All | Writers, only through a stock action | Writers, project and time only | Nobody; an opening entry goes with its item |
+| Movements | All | Writers, only through a stock action | Admins, project and time only | Nobody; an opening entry goes with its item |
 | Projects | All | Writers | Writers | Writers, if there is no ledger history |
 | Categories, vendors, locations | All | Writers | Writers | Writers, if no item uses it |
 | Project name and thresholds | All | Admins | Admins | Nobody |
@@ -281,7 +284,7 @@ This is what the API allows. "All" means all four roles; "writers" means `master
 | Bug reports | Nobody | Any signed-in person | Nobody | Nobody |
 | Asking the AI assistant | All | Not applicable | Not applicable | Not applicable |
 
-The screens are stricter in two places. Only administrators see the Edit button on logs, and only the master admin sees member management.
+The screens are stricter in one place: only the master admin sees member management.
 
 Nobody can change or remove the master admin, themselves, or the last administrator.
 
@@ -294,7 +297,7 @@ An account with the `platform_admin` role can also use Better Auth's admin endpo
 | Item | Its opening entry goes too. Refused when it has other movements |
 | Project | Refused with ledger history. Mark it inactive |
 | Category, vendor or location | Refused while an item uses it |
-| Member | Only the membership goes, with their pending invitations. The account and the history stay |
+| Member | Only the membership goes, with their pending invitations. The account and the history stay, and their movements keep the name they had |
 | Member made non-administrator | Their pending invitations are cancelled |
 | Invitation | Cancelling removes the row. An accepted one stays |
 | User, by a platform administrator | Sessions, sign-in methods, memberships and invitations they sent go. Movements and bug reports stay without a name |

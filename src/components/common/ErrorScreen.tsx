@@ -6,13 +6,11 @@ import motionClasses from "@/components/ui/motion.module.css";
 type ErrorScreenProps = {
   title: string;
   message: string;
-  /** The way out: one or two buttons. */
   children: ReactNode;
   /** False where the screen sits inside the app shell, which already fills the viewport. */
   fullPage?: boolean;
 };
 
-/** A whole-page failure: the brand's empty mark, what happened in plain words, and the way out. */
 export function ErrorScreen({ title, message, children, fullPage = true }: ErrorScreenProps) {
   return (
     <Center mih={fullPage ? "100dvh" : "60dvh"} px="md" py="xl">

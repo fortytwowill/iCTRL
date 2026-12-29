@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MapPin, Plus, Pencil, Trash2, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Search } from "lucide-react";
 import {
   Button,
   Card,
@@ -11,16 +11,19 @@ import {
   Skeleton,
   Modal,
   Text,
+  Title,
   Group,
   Stack,
   ActionIcon,
 } from "@mantine/core";
-import { useLocations, useCreateLocation, useUpdateLocation, useDeleteLocation } from "@/hooks/useInventory";
+import { useLocations, useCreateLocation, useUpdateLocation, useDeleteLocation } from "@/hooks/useLocations";
 import type { Location } from "@/types/inventory";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { LoadError } from "@/components/common/LoadError";
 import surfaces from "@/components/ui/surfaces.module.css";
-import { useCanWrite } from "@/hooks/useCanWrite";
+import { useAuth } from "@/contexts/AuthContext";
+import { TEXT_LIMITS } from "@shared/limits";
 
 function LocationForm({ location, onClose }: { location?: Location; onClose: () => void }) {
   const { t } = useTranslation();
@@ -36,12 +39,11 @@ function LocationForm({ location, onClose }: { location?: Location; onClose: () 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || isSaving) return;
-    const data = { name: name.trim(), address: address.trim(), is_active: isActive };
-    // Close only once the server accepts, so a refused save keeps what was typed.
+    const data = { name: name.trim(), address: address.trim() || null, is_active: isActive };
     if (location) {
       updateLocation.mutate({ id: location.id, ...data }, { onSuccess: onClose });
     } else {
-      createLocation.mutate({ ...data, address: data.address || null }, { onSuccess: onClose });
+      createLocation.mutate(data, { onSuccess: onClose });
     }
   };
 
@@ -53,7 +55,7 @@ function LocationForm({ location, onClose }: { location?: Location; onClose: () 
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={t("locations.namePlaceholder")}
-          maxLength={200}
+          maxLength={TEXT_LIMITS.name}
           required
         />
         <TextInput
@@ -61,7 +63,7 @@ function LocationForm({ location, onClose }: { location?: Location; onClose: () 
           value={address}
           onChange={(e) => setAddress(e.target.value)}
           placeholder={t("locations.addressPlaceholder")}
-          maxLength={2000}
+          maxLength={TEXT_LIMITS.description}
         />
         <Switch
           label={t("locations.active")}
@@ -86,11 +88,11 @@ export default function Locations() {
   const locationsQuery = useLocations();
   const { data: locations, isLoading } = locationsQuery;
   const deleteLocation = useDeleteLocation();
-  const { canWrite } = useCanWrite();
+  const { canWrite } = useAuth();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState<Location | undefined>();
-  const [deleteTarget, setDeleteTarget] = useState<Location | null>(null);
+  const confirm = useConfirmDialog();
   const [search, setSearch] = useState("");
 
   const filtered = (locations ?? []).filter(
@@ -109,21 +111,20 @@ export default function Locations() {
     setDialogOpen(true);
   };
 
-  const confirmDelete = () => {
-    if (deleteTarget) {
-      deleteLocation.mutate(deleteTarget.id);
-      setDeleteTarget(null);
-    }
-  };
+  const askDelete = (loc: Location) =>
+    confirm.ask({
+      title: t("locations.deleteLocation"),
+      message: t("locations.deleteConfirm", { name: loc.name }),
+      confirmLabel: t("locations.deleteBtn"),
+      cancelLabel: t("common.cancel"),
+      onConfirm: () => deleteLocation.mutate(loc.id),
+    });
 
   return (
     <Stack gap="lg">
       <Group justify="space-between" align="center" wrap="wrap" gap="md">
         <div>
-          <Text size="xl" fw={700} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <MapPin size={24} color="var(--mantine-color-teal-6)" />
-            {t("locations.title")}
-          </Text>
+          <Title order={1} size="h2">{t("locations.title")}</Title>
         </div>
         {canWrite && (
           <Button onClick={handleCreate} leftSection={<Plus size={16} />}>
@@ -181,7 +182,6 @@ export default function Locations() {
                             variant="subtle"
                             aria-label={t("locations.editFor", { name: loc.name })}
                             onClick={() => handleEdit(loc)}
-                            className={surfaces.touchTarget}
                           >
                             <Pencil size={16} />
                           </ActionIcon>
@@ -189,8 +189,7 @@ export default function Locations() {
                             variant="subtle"
                             color="red"
                             aria-label={t("locations.deleteFor", { name: loc.name })}
-                            onClick={() => setDeleteTarget(loc)}
-                            className={surfaces.touchTarget}
+                            onClick={() => askDelete(loc)}
                           >
                             <Trash2 size={16} />
                           </ActionIcon>
@@ -213,24 +212,7 @@ export default function Locations() {
         <LocationForm location={editingLocation} onClose={() => setDialogOpen(false)} />
       </Modal>
 
-      <Modal
-        opened={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        title={t("locations.deleteLocation")}
-        variant="sheet"
-      >
-        <Stack gap="md">
-          <Text>{t("locations.deleteConfirm", { name: deleteTarget?.name ?? "" })}</Text>
-          <Group justify="flex-end" gap="sm">
-            <Button variant="default" onClick={() => setDeleteTarget(null)}>
-              {t("common.cancel")}
-            </Button>
-            <Button color="red" onClick={confirmDelete}>
-              {t("locations.deleteBtn")}
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+      {confirm.dialog}
     </Stack>
   );
 }

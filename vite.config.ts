@@ -22,7 +22,6 @@ const ALLOWED_HOSTS = (process.env.VITE_ALLOWED_HOSTS ?? "")
   .map((host) => host.trim())
   .filter(Boolean);
 
-// https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   server: {
     host: WEB_HOST,
@@ -41,15 +40,12 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [
-    // exceljs gets its Buffer global from src/lib/buffer-shim.ts, imported
-    // before ExcelJS in exportExcel.ts. The old vite-plugin-node-polyfills was
-    // dropped: its crypto polyfill chain (crypto-browserify) is the only path
-    // to elliptic, which carries the unfixed GHSA-848j-6mx2-7j84 advisory.
     react(),
   ].filter(Boolean),
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      "@shared": path.resolve(__dirname, "./shared"),
     },
     // Without this, dev-mode pre-bundling can hand some dependencies their own
     // copy of React while the app source gets another, and every hook call

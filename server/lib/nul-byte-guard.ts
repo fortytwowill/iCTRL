@@ -1,11 +1,5 @@
-import type { NextFunction, Request, Response } from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 
-/**
- * Postgres cannot encode U+0000 in a text parameter. Without this guard a
- * `%00` in a route/query value or a NUL in a JSON field reached the driver and
- * came back as a generic 500 with a full stack trace in the logs. Refuse it at
- * the boundary instead, as caller error.
- */
 function hasNul(value: unknown): boolean {
   if (typeof value === "string") return value.includes("\u0000");
   if (Array.isArray(value)) return value.some(hasNul);
@@ -15,6 +9,10 @@ function hasNul(value: unknown): boolean {
   return false;
 }
 
+/**
+ * Postgres cannot encode U+0000 in a text parameter, so it is refused as a caller mistake. It
+ * sees only a body that is already parsed: mount it after the parser, multer included.
+ */
 export function rejectNulBytes(req: Request, res: Response, next: NextFunction) {
   // The raw URL keeps the percent-encoding, so both forms need checking.
   if (req.originalUrl.includes("%00") || (req.body && hasNul(req.body))) {
@@ -23,3 +21,5 @@ export function rejectNulBytes(req: Request, res: Response, next: NextFunction) 
   }
   next();
 }
+
+export const jsonBody = (limit = "100kb") => [express.json({ limit }), rejectNulBytes];

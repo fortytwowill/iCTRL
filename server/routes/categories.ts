@@ -4,10 +4,11 @@ import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
 import { categories, items } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
+import { ConflictError } from "../lib/errors.js";
+import { refuseWhileInUse } from "../lib/items-in-use.js";
+import { requireFreeName } from "../lib/name-taken.js";
 import { orgRouter } from "../lib/org-router.js";
-import { isNameTaken } from "../lib/name-taken.js";
-import { isUniqueViolation } from "../lib/unique-violation.js";
-import { requireTextWithin } from "../lib/request-values.js";
+import { requireTextWithin, toRouteParam, toTrimmedString } from "../lib/request-values.js";
 import { sendRouteError } from "../lib/route-errors.js";
 
 const router = orgRouter();
@@ -19,12 +20,16 @@ const NAMES = {
   id: categories.id,
   organizationId: categories.organizationId,
   name: categories.name,
+  taken: new ConflictError("A category with that name already exists"),
 };
 
-const DUPLICATE_NAME_MESSAGE = "A category with that name already exists";
+/** The same refusal, for two identical names arriving at once. */
+const CONSTRAINTS = { categories_org_name_idx: NAMES.taken };
 
-// The client reads these fields verbatim off the JSON (src/types/inventory.ts),
-// so every select aliases drizzle's camelCase columns back to snake_case.
+const categoryRow = (req: AuthRequest) =>
+  and(eq(categories.id, toRouteParam(req.params.id)), eq(categories.organizationId, req.organizationId!));
+
+// The client reads these names verbatim off the JSON (src/types/inventory.ts).
 const categoryColumns = {
   id: categories.id,
   organization_id: categories.organizationId,
@@ -40,8 +45,6 @@ router.get("/", async (req: AuthRequest, res: Response) => {
       .select(categoryColumns)
       .from(categories)
       .where(eq(categories.organizationId, req.organizationId!))
-      // A catalogue of names an org creates one at a time: bounded in
-      // practice, but capped so no client can pull an unbounded table.
       .orderBy(asc(categories.name))
       .limit(1000);
     res.json(rows);
@@ -53,16 +56,12 @@ router.get("/", async (req: AuthRequest, res: Response) => {
 router.post("/", async (req: AuthRequest, res: Response) => {
   try {
     requireTextWithin(req.body, CATEGORY_TEXT);
-    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    const name = toTrimmedString(req.body?.name);
     if (!name) {
       res.status(400).json({ error: "name is required" });
       return;
     }
-
-    if (await isNameTaken(NAMES, req.organizationId!, name)) {
-      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
-      return;
-    }
+    await requireFreeName(NAMES, req.organizationId!, name);
 
     const [created] = await db
       .insert(categories)
@@ -75,33 +74,20 @@ router.post("/", async (req: AuthRequest, res: Response) => {
       .returning(categoryColumns);
     res.status(201).json(created);
   } catch (error) {
-    if (isUniqueViolation(error, "categories_org_name_idx")) {
-      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
-      return;
-    }
-    sendRouteError(res, error, "POST /api/categories", "Failed to create category");
+    sendRouteError(res, error, "POST /api/categories", "Failed to create category", CONSTRAINTS);
   }
 });
 
 /**
- * How many blocking item codes the refusal names before it summarises. Enough
- * for the user to recognise what is in the way, short enough to read.
- */
-const REPORTED_BLOCKING_ITEMS = 5;
-
-/**
- * `items.category` is free text, not a foreign key: unlike a vendor or a
- * location, the database cannot keep it in step with this table. A rename has
- * to carry the items with it, and a delete has to refuse while any item still
- * holds the old name — otherwise the item's category becomes a dead label.
+ * `items.category` is free text, not a foreign key, so the database cannot keep it in step:
+ * a rename carries the items with it, and a delete refuses while an item holds the name.
  */
 router.patch("/:id", async (req: AuthRequest, res: Response) => {
   try {
     requireTextWithin(req.body, CATEGORY_TEXT);
     const updates: { name?: string; description?: string | null } = {};
-    if (typeof req.body?.name === "string" && req.body.name.trim()) {
-      updates.name = req.body.name.trim();
-    }
+    const name = toTrimmedString(req.body?.name);
+    if (name) updates.name = name;
     if (req.body && "description" in req.body) {
       updates.description = typeof req.body.description === "string" ? req.body.description : null;
     }
@@ -110,33 +96,24 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
       res.status(400).json({ error: "No updatable fields supplied" });
       return;
     }
+    if (name) await requireFreeName(NAMES, req.organizationId!, name, toRouteParam(req.params.id));
 
-    if (updates.name && (await isNameTaken(NAMES, req.organizationId!, updates.name, String(req.params.id)))) {
-      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
-      return;
-    }
-
-    const categoryId = String(req.params.id);
-    const orgId = req.organizationId!;
     const updated = await db.transaction(async (tx) => {
+      // Locked, so a second rename waits and then reads the name this one leaves on the items.
       const [current] = await tx
         .select({ name: categories.name })
         .from(categories)
-        .where(and(eq(categories.id, categoryId), eq(categories.organizationId, orgId)))
-        .limit(1);
-      if (!current) return null;
+        .where(categoryRow(req))
+        .limit(1)
+        .for("update");
+      if (!current) return undefined;
 
-      const [row] = await tx
-        .update(categories)
-        .set(updates)
-        .where(and(eq(categories.id, categoryId), eq(categories.organizationId, orgId)))
-        .returning(categoryColumns);
-
-      if (updates.name && updates.name !== current.name) {
+      const [row] = await tx.update(categories).set(updates).where(categoryRow(req)).returning(categoryColumns);
+      if (name && name !== current.name) {
         await tx
           .update(items)
-          .set({ category: updates.name })
-          .where(and(eq(items.organizationId, orgId), eq(items.category, current.name)));
+          .set({ category: name })
+          .where(and(eq(items.organizationId, req.organizationId!), eq(items.category, current.name)));
       }
       return row;
     });
@@ -147,61 +124,32 @@ router.patch("/:id", async (req: AuthRequest, res: Response) => {
     }
     res.json(updated);
   } catch (error) {
-    if (isUniqueViolation(error, "categories_org_name_idx")) {
-      res.status(409).json({ error: DUPLICATE_NAME_MESSAGE });
-      return;
-    }
-    sendRouteError(res, error, "PATCH /api/categories/:id", "Failed to update category");
+    sendRouteError(res, error, "PATCH /api/categories/:id", "Failed to update category", CONSTRAINTS);
   }
 });
 
 router.delete("/:id", async (req: AuthRequest, res: Response) => {
   try {
-    const categoryId = String(req.params.id);
-    const orgId = req.organizationId!;
-    const [current] = await db
-      .select({ name: categories.name })
-      .from(categories)
-      .where(and(eq(categories.id, categoryId), eq(categories.organizationId, orgId)))
-      .limit(1);
-    if (!current) {
-      res.status(404).json({ error: "Category not found" });
-      return;
-    }
+    const found = await db.transaction(async (tx) => {
+      // Locked, so a rename cannot move the items to another name after the check.
+      const [category] = await tx.select({ name: categories.name }).from(categories).where(categoryRow(req)).limit(1).for("update");
+      if (!category) return false;
 
-    // One more than reported, so the message can tell "exactly five" from
-    // "more than five" without a second COUNT query.
-    const blocking = await db
-      .select({ itemCode: items.itemCode })
-      .from(items)
-      .where(and(eq(items.organizationId, orgId), eq(items.category, current.name)))
-      .limit(REPORTED_BLOCKING_ITEMS + 1);
-
-    if (blocking.length > 0) {
-      const named = blocking.slice(0, REPORTED_BLOCKING_ITEMS).map((row) => row.itemCode);
-      const scale =
-        blocking.length > REPORTED_BLOCKING_ITEMS
-          ? `more than ${REPORTED_BLOCKING_ITEMS} items`
-          : `${blocking.length} item${blocking.length === 1 ? "" : "s"}`;
-      res.status(409).json({
-        error:
-          `This category is still assigned to ${scale} (${named.join(", ")}` +
-          `${blocking.length > REPORTED_BLOCKING_ITEMS ? ", …" : ""}). ` +
-          "Reassign those items before deleting.",
+      await refuseWhileInUse(tx, req.organizationId!, {
+        uses: eq(items.category, category.name),
+        what: "category",
+        advice: "Reassign those items before deleting.",
       });
-      return;
-    }
 
-    const [deleted] = await db
-      .delete(categories)
-      .where(and(eq(categories.id, categoryId), eq(categories.organizationId, orgId)))
-      .returning({ id: categories.id });
+      await tx.delete(categories).where(categoryRow(req));
+      return true;
+    });
 
-    if (!deleted) {
+    if (!found) {
       res.status(404).json({ error: "Category not found" });
       return;
     }
-    res.json({ id: deleted.id });
+    res.json({ id: toRouteParam(req.params.id) });
   } catch (error) {
     sendRouteError(res, error, "DELETE /api/categories/:id", "Failed to delete category");
   }

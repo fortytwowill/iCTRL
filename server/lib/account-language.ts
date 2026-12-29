@@ -1,8 +1,9 @@
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { accountDb, db } from "../db/index.js";
 import { member, user } from "../db/schema.js";
-import { describeError } from "./error-reporting-rules.js";
-import { asLanguage, type Language } from "./messages.js";
+import { describeError } from "../../shared/error-reporting-rules.js";
+import { asLanguage, type Language } from "../../shared/languages.js";
+import { isStoredCreatorRole } from "./org-roles.js";
 
 /** A failed lookup costs the translation, never the email or alert being sent. */
 function unreadable(error: unknown): [] {
@@ -55,7 +56,7 @@ export async function organizationLanguage(organizationId: string): Promise<Lang
     .select({ language: user.language })
     .from(member)
     .innerJoin(user, eq(user.id, member.userId))
-    .where(and(eq(member.organizationId, organizationId), eq(member.role, "master_admin"), isNotNull(user.language)))
+    .where(and(eq(member.organizationId, organizationId), isStoredCreatorRole(member.role), isNotNull(user.language)))
     .orderBy(asc(member.createdAt))
     .limit(1)
     .catch(unreadable);

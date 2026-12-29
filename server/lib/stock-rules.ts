@@ -1,51 +1,19 @@
 /**
- * Stock status and alert wording, shared by the alert dispatcher and the AI
- * snapshot. Pure on purpose (its one import is the import-free message list):
- * src/test/stockStatusParity.test.ts imports it into the client project (lib
- * ES2020), so no `.at()`, `replaceAll` or `Object.hasOwn` here.
+ * Which alerts a stock change earns, and their wording.
  *
  * Every composed English line is plain ASCII, and SMS is always English. One
  * non-GSM character makes a whole SMS UCS-2 (70 characters per segment instead
  * of 160), so `x` and `...` replace the multiplication sign and the ellipsis.
  */
 
-import { messages, type Language } from "./messages.js";
-
-export type StockStatus = "out" | "low" | "over" | "ok";
-
-export interface AbcThresholds {
-  A: number;
-  B: number;
-  C: number;
-}
-
-/** Mirrors DEFAULT_ABC_THRESHOLDS in src/types/inventory.ts; src/test/stockStatusParity.test.ts fails if they diverge. */
-export const DEFAULT_ABC_THRESHOLDS: AbcThresholds = { A: 10, B: 15, C: 20 };
-
-export interface StockLevels {
-  amount: number;
-  optimalInventory: number;
-  abcCurve: string;
-}
-
-export const ALERT_KINDS = [
-  "out_of_stock",
-  "low_stock",
-  "overstock",
-  "back_in_stock",
-  "item_added",
-  "item_removed",
-  "checkout_recorded",
-  "return_recorded",
-  "restock_received",
-] as const;
-export type AlertKind = (typeof ALERT_KINDS)[number];
+import { ALERT_KINDS, type AlertKind, type AlertRules } from "../../shared/alerts.js";
+import type { Language } from "../../shared/languages.js";
+import { stockStatus, type AbcThresholds, type StockLevels } from "../../shared/stock.js";
+import { messages } from "./messages.js";
 
 export type MovementKind = "checkout_recorded" | "return_recorded" | "restock_received";
 
 export const ALERT_SETTINGS_KEY = "alerts";
-
-export type AlertRules = Record<AlertKind, { email: boolean; sms: boolean }>;
 
 export interface StockChange {
   itemCode: string;
@@ -62,24 +30,6 @@ export interface AlertLine {
   line: string;
 }
 
-/** Same precedence as getStockStatus in src/pages/Dashboard.tsx. */
-export function stockStatus(levels: StockLevels, thresholds: AbcThresholds): StockStatus {
-  if (levels.amount === 0) return "out";
-  const curve = levels.abcCurve;
-  let percent = DEFAULT_ABC_THRESHOLDS.C;
-  if (curve === "A" || curve === "B" || curve === "C") {
-    const configured = thresholds[curve];
-    percent =
-      typeof configured === "number" && Number.isFinite(configured)
-        ? configured
-        : DEFAULT_ABC_THRESHOLDS[curve];
-  }
-  if (levels.amount <= (levels.optimalInventory * percent) / 100) return "low";
-  if (levels.amount > levels.optimalInventory) return "over";
-  return "ok";
-}
-
-/** Every kind, each channel true only when stored as literally `true`. */
 export function alertRulesFrom(raw: Record<string, unknown>): AlertRules {
   const rules = {} as AlertRules;
   for (const kind of ALERT_KINDS) {

@@ -5,13 +5,10 @@ import type { TransactionLog } from "@/types/inventory";
 
 /**
  * `PATCH /api/inventory/logs/:id` refuses any request carrying `quantity`,
- * `item_code` or `entry_type`, because stock on hand is derived from the
- * ledger. The dialog sent all three on every save, so every edit was refused
- * with 400 and the user saw only "Failed to update transaction log" — the
- * project and timestamp changes the endpoint does accept included.
+ * `item_code` or `entry_type`, because stock on hand is derived from the ledger.
  */
 
-const mutateAsync = vi.fn();
+const mutate = vi.fn();
 
 vi.mock("@/hooks/useInventory", () => ({
   useProjects: () => ({
@@ -20,7 +17,7 @@ vi.mock("@/hooks/useInventory", () => ({
       { project_id: "proj-2", project_name: "Depot Expansion" },
     ],
   }),
-  useUpdateTransactionLog: () => ({ mutateAsync, isPending: false }),
+  useUpdateTransactionLog: () => ({ mutate, isPending: false }),
 }));
 
 const LOG = {
@@ -34,27 +31,22 @@ const LOG = {
 } as unknown as TransactionLog;
 
 function renderDialog(log: TransactionLog = LOG) {
-  return render(<TransactionLogEditDialog open log={log} onOpenChange={() => {}} projectLabel="Project" />);
+  return render(<TransactionLogEditDialog log={log} onClose={() => {}} projectLabel="Project" />);
 }
 
 describe("the transaction log edit dialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mutateAsync.mockResolvedValue({});
   });
 
   it("submits only the fields the endpoint accepts", async () => {
     renderDialog();
 
-    fireEvent.submit(screen.getByRole("button", { name: /Save Changes/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /Save changes/i }).closest("form")!);
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
 
-    const payload = mutateAsync.mock.calls[0][0];
-    expect(Object.keys(payload).sort()).toEqual(["id", "project_id"]);
-    expect(payload).not.toHaveProperty("quantity");
-    expect(payload).not.toHaveProperty("item_code");
-    expect(payload).not.toHaveProperty("entry_type");
+    expect(Object.keys(mutate.mock.calls[0][0]).sort()).toEqual(["id", "project_id"]);
   });
 
   it("leaves the stored instant alone when the timestamp was not edited", async () => {
@@ -62,21 +54,19 @@ describe("the transaction log edit dialog", () => {
     // field back rewrote created_at to :00 on every project-only edit.
     renderDialog();
 
-    fireEvent.submit(screen.getByRole("button", { name: /Save Changes/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /Save changes/i }).closest("form")!);
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
-    expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty("created_at");
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(mutate.mock.calls[0][0]).not.toHaveProperty("created_at");
   });
 
   it("shows the immutable fields as context rather than inputs", () => {
     renderDialog();
 
-    // The values are still on screen...
     expect(screen.getByText("80")).toBeInTheDocument();
     expect(screen.getByText(/FST-0041/)).toBeInTheDocument();
     expect(screen.getByText("Fasteners")).toBeInTheDocument();
 
-    // ...but there is no control that would let a user send them.
     expect(screen.queryByLabelText(/Quantity/i)).toBeNull();
     expect(screen.queryByLabelText(/Entry Type/i)).toBeNull();
     expect(screen.queryByLabelText(/^Item$/i)).toBeNull();
@@ -88,10 +78,10 @@ describe("the transaction log edit dialog", () => {
 
     const createdAt = screen.getByLabelText(/Created At/i);
     fireEvent.change(createdAt, { target: { value: "2026-11-01T09:30" } });
-    fireEvent.submit(screen.getByRole("button", { name: /Save Changes/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /Save changes/i }).closest("form")!);
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
-    expect(new Date(mutateAsync.mock.calls[0][0].created_at).getTime()).toBe(
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(new Date(mutate.mock.calls[0][0].created_at).getTime()).toBe(
       new Date("2026-11-01T09:30").getTime(),
     );
   });
@@ -100,8 +90,8 @@ describe("the transaction log edit dialog", () => {
     renderDialog();
 
     fireEvent.change(screen.getByLabelText(/Created At/i), { target: { value: "" } });
-    fireEvent.submit(screen.getByRole("button", { name: /Save Changes/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /Save changes/i }).closest("form")!);
 
-    await waitFor(() => expect(mutateAsync).not.toHaveBeenCalled());
+    expect(mutate).not.toHaveBeenCalled();
   });
 });

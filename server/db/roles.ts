@@ -27,7 +27,6 @@ export async function ensureGroupRoles(owner: postgres.Sql | postgres.Transactio
   for (const role of GROUP_ROLES) await owner.unsafe(createRole(role, "NOLOGIN"));
 }
 
-/** Creates or updates the login named in `loginUrl` and lets it switch to `groups`. */
 export async function provisionLogin(
   owner: postgres.Sql,
   loginUrl: string,
@@ -53,6 +52,10 @@ export async function provisionLogin(
     `ALTER ROLE "${name}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD '${scramVerifier(password)}'`,
   );
   await owner.unsafe(`GRANT ${groups.join(", ")} TO "${name}" WITH INHERIT FALSE, SET TRUE`);
+  // Any deployment's login can use the cluster-wide group roles, and PostgreSQL lets every
+  // login connect to every database by default, so only this one may connect to this database.
+  await owner`revoke connect on database ${owner(current!.database)} from public`;
+  await owner`grant connect on database ${owner(current!.database)} to ${owner(name)}`;
 
   const login = postgres(loginUrl, { max: 1 });
   try {

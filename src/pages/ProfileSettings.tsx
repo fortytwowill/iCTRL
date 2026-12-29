@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Building2, Lock, Save, User as UserIcon } from "lucide-react";
-import { Card, Button, TextInput, Text, Title, Stack, Group, Skeleton } from "@mantine/core";
-import { notifications } from "@mantine/notifications";
+import { Building2, Lock, User as UserIcon } from "lucide-react";
+import { Card, TextInput, Text, Title, Stack, Group, Skeleton } from "@mantine/core";
+import { SaveButton } from "@/components/settings/SettingsCard";
+import { useSavedFlash } from "@/hooks/useSavedFlash";
 import { useAuth } from "@/contexts/AuthContext";
-import { meetsPasswordPolicy as meetsPasswordRequirements } from "@/lib/passwordPolicy";
+import { notifyError } from "@/lib/notify";
+import { TEXT_LIMITS } from "@shared/limits";
+import { passwordProblem } from "@shared/password";
 import { PasswordRules } from "@/components/auth/PasswordRules";
 import LabelFormatSettings from "@/components/profile/LabelFormatSettings";
 
@@ -48,7 +51,10 @@ export default function ProfileSettings() {
     newPassword.length > 0 &&
     newPassword === confirmPassword &&
     currentPassword !== newPassword &&
-    meetsPasswordRequirements(newPassword);
+    passwordProblem(newPassword) === null;
+
+  const [nameSaved, flashName] = useSavedFlash();
+  const [passwordSaved, flashPassword] = useSavedFlash();
 
   const handleSaveName = async () => {
     if (!canSaveName) return;
@@ -57,10 +63,10 @@ export default function ProfileSettings() {
     try {
       const { error } = await updateProfileName(trimmedName);
       if (error) {
-        notifications.show({ color: "red", title: t("nav.error"), message: error.message });
+        notifyError(error.message);
         return;
       }
-      notifications.show({ color: "green", title: t("nav.success"), message: t("profile.profileUpdated") });
+      flashName();
     } finally {
       setIsSavingName(false);
     }
@@ -73,14 +79,14 @@ export default function ProfileSettings() {
     try {
       const { error } = await changePassword(currentPassword, newPassword);
       if (error) {
-        notifications.show({ color: "red", title: t("nav.error"), message: error.message });
+        notifyError(error.message);
         return;
       }
 
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      notifications.show({ color: "green", title: t("nav.success"), message: t("profile.passwordUpdated") });
+      flashPassword();
     } finally {
       setIsChangingPassword(false);
     }
@@ -88,23 +94,13 @@ export default function ProfileSettings() {
 
   return (
     <Stack gap="xl">
-      <Title order={2}>{t("profile.title")}</Title>
-
-      {/* A "Notification Preferences" card used to sit here with two switches,
-          "Low Stock Alerts" and "Scheduled Reports". Both were
-          `<Switch defaultChecked />` with no handler, no state and no request:
-          they flipped, and the old value came back on reload. Nothing in the
-          product stores a notification preference — no column, no scheduler, no
-          consumer — so the card advertised two features that do not exist. It
-          was removed rather than disabled, because a disabled switch would still
-          promise them. Restore it with the preference and its sender, not
-          before. */}
+      <Title order={1} size="h2">{t("profile.title")}</Title>
 
       <Card withBorder>
         <Card.Section withBorder p="md">
           <Group gap="xs">
             <Building2 size={20} />
-            <Text fw={600}>{t("profile.organization")}</Text>
+            <Title order={2} size="h4">{t("profile.organization")}</Title>
           </Group>
         </Card.Section>
         <Stack gap="md" p="md">
@@ -125,7 +121,7 @@ export default function ProfileSettings() {
         <Card.Section withBorder p="md">
           <Group gap="xs">
             <UserIcon size={20} />
-            <Text fw={600}>{t("profile.sectionProfile")}</Text>
+            <Title order={2} size="h4">{t("profile.sectionProfile")}</Title>
           </Group>
         </Card.Section>
         <Stack gap="md" p="md">
@@ -136,18 +132,14 @@ export default function ProfileSettings() {
               <TextInput
                 label={t("profile.userName")}
                 value={nameValue}
+                maxLength={TEXT_LIMITS.name}
                 onChange={(event) => setNameValue(event.currentTarget.value)}
                 placeholder={t("profile.yourName")}
               />
               <Group justify="flex-end">
-                <Button
-                  onClick={handleSaveName}
-                  loading={isSavingName}
-                  disabled={!canSaveName}
-                  leftSection={<Save size={16} />}
-                >
+                <SaveButton saved={nameSaved} onClick={handleSaveName} loading={isSavingName} disabled={!canSaveName}>
                   {t("profile.saveChanges")}
-                </Button>
+                </SaveButton>
               </Group>
             </>
           )}
@@ -158,7 +150,7 @@ export default function ProfileSettings() {
         <Card.Section withBorder p="md">
           <Group gap="xs">
             <Lock size={20} />
-            <Text fw={600}>{t("profile.security")}</Text>
+            <Title order={2} size="h4">{t("profile.security")}</Title>
           </Group>
         </Card.Section>
         <Stack gap="md" p="md">
@@ -193,14 +185,15 @@ export default function ProfileSettings() {
           )}
 
           <Group justify="flex-end">
-            <Button
+            <SaveButton
+              saved={passwordSaved}
               onClick={handleChangePassword}
               loading={isChangingPassword}
               disabled={!canChangePassword}
-              leftSection={<Lock size={16} />}
+              icon={<Lock size={16} />}
             >
               {t("profile.updatePassword")}
-            </Button>
+            </SaveButton>
           </Group>
         </Stack>
       </Card>

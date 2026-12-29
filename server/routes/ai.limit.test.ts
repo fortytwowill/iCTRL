@@ -57,7 +57,6 @@ describe("POST /api/ai/chat limits", () => {
     providerCalls.mockClear();
     const { default: aiRouter } = await import("./ai.js");
     const app = express();
-    app.use(express.json());
     app.use("/api/ai", aiRouter);
     server = await new Promise<Server>((resolve) => {
       const s = app.listen(0, "127.0.0.1", () => resolve(s));

@@ -34,7 +34,11 @@ function sweep(now: number): void {
   }
 }
 
-export type Slot = { release: () => void } | { refusal: string; retryAfter: number };
+export interface Refusal {
+  refusal: string;
+  retryAfter: number;
+}
+export type Slot = { release: () => void } | Refusal;
 
 const wait = (seconds: number) =>
   seconds < 120 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`;
@@ -131,11 +135,20 @@ export function takeOrganizationSlot(userId: string, now = Date.now()): Slot {
 /**
  * Alerts follow any member's stock writes, and each message costs the organisation
  * money. Counted per message, each channel apart, so one cannot silence the other.
+ * One member gets three quarters, so that nobody can silence the alerts of everybody else.
  */
-export function takeStockAlertSlot(organizationId: string, channel: "email" | "SMS", now = Date.now()): Slot {
+export function takeStockAlertSlot(
+  organizationId: string,
+  userId: string,
+  channel: "email" | "SMS",
+  now = Date.now(),
+): Slot {
   const who = "Your organization has sent";
+  const member = `${organizationId}:${userId}`;
   return countSlot(
     [
+      { key: `alert:hour:${channel}:${member}`, limit: { windowMs: HOUR, perWindow: 45 }, who: "You have sent" },
+      { key: `alert:day:${channel}:${member}`, limit: { windowMs: 24 * HOUR, perWindow: 150 }, who: "You have sent" },
       { key: `alert:hour:${channel}:${organizationId}`, limit: { windowMs: HOUR, perWindow: 60 }, who },
       { key: `alert:day:${channel}:${organizationId}`, limit: { windowMs: 24 * HOUR, perWindow: 200 }, who },
     ],
@@ -145,10 +158,11 @@ export function takeStockAlertSlot(organizationId: string, channel: "email" | "S
 }
 
 /**
- * Anyone can ask for account mail to any address, so there are two counts: what one
- * caller may have sent to a mailbox, and the higher total that mailbox receives from all
- * callers. Each kind apart, so that asking for resets does not use up somebody's sign-in
- * links. `callerAddress` is the network address; IPv6 counts by /64.
+ * Anyone can ask for account mail to any address, so there are three counts: what one
+ * caller may have sent to a mailbox, the higher total that mailbox receives from all
+ * callers, and what one caller may have sent to all mailboxes. The first two count each kind
+ * apart, so that asking for resets does not use up somebody's sign-in links. The third leaves
+ * room for an office behind one address. `callerAddress` is the network address; IPv6 counts by /64.
  */
 export function takeAccountMailSlot(
   kind: "reset" | "verification" | "magic-link",
@@ -157,14 +171,14 @@ export function takeAccountMailSlot(
   now = Date.now(),
 ): Slot {
   const mailbox = `${kind}:${email.trim().toLowerCase()}`;
+  const caller = normalizeIP(callerAddress);
   const who = "This address has received";
+  const callerWho = "This caller has sent";
   return countSlot(
     [
-      {
-        key: `account-mail:caller:${normalizeIP(callerAddress)}:${mailbox}`,
-        limit: { windowMs: HOUR, perWindow: 5 },
-        who: "This caller has sent",
-      },
+      { key: `account-mail:caller:${caller}:${mailbox}`, limit: { windowMs: HOUR, perWindow: 5 }, who: callerWho },
+      { key: `account-mail:caller-hour:${caller}`, limit: { windowMs: HOUR, perWindow: 60 }, who: callerWho },
+      { key: `account-mail:caller-day:${caller}`, limit: { windowMs: 24 * HOUR, perWindow: 200 }, who: callerWho },
       { key: `account-mail:${mailbox}`, limit: { windowMs: HOUR, perWindow: 15 }, who },
     ],
     "messages",
@@ -172,7 +186,42 @@ export function takeAccountMailSlot(
   );
 }
 
+/**
+ * For a browser that has signed in to the account before: its messages have a count of their
+ * own, so that strangers who use up the mailbox's total cannot keep the owner out.
+ */
+export function takeKnownBrowserMailSlot(
+  kind: Parameters<typeof takeAccountMailSlot>[0],
+  email: string,
+  now = Date.now(),
+): Slot {
+  const key = `account-mail:known:${kind}:${email.trim().toLowerCase()}`;
+  return countSlot([{ key, limit: { windowMs: HOUR, perWindow: 5 }, who: "This address has received" }], "messages", now);
+}
+
+/**
+ * Better Auth limits the guesses of one network address; this limits the guesses at one
+ * account, whether or not it exists. A browser that has signed in to it before counts apart,
+ * so that guessing cannot lock the owner out. Right passwords count too: that keeps the count
+ * ahead of attempts sent at the same moment.
+ */
+export function takePasswordAttemptSlot(email: string, isKnownBrowser: boolean, now = Date.now()): Slot {
+  const key = `password:${isKnownBrowser ? "known" : "anybody"}:${email.trim().toLowerCase()}`;
+  return countSlot(
+    [{ key, limit: { windowMs: HOUR, perWindow: 30 }, who: "This address has had" }],
+    "sign-in attempts",
+    now,
+  );
+}
+
 const DEFAULT_ORGANIZATION_MAIL_PER_DAY = 500;
+const NEW_OWNER_MS = 7 * 24 * HOUR;
+
+/** `registeredAt` is null for an organisation without an owner, which counts as new. */
+export interface MailOwner {
+  id: string;
+  registeredAt: Date | null;
+}
 
 function dailyLimit(variable: string, fallback: number): number {
   const configured = process.env[variable]?.trim() ?? "";
@@ -182,19 +231,29 @@ function dailyLimit(variable: string, fallback: number): number {
 /**
  * Invitations and stock alerts of every organisation without its own mail key leave on
  * the deployment's account, so they share one daily allowance, and one owner gets only
- * part of it across all their organisations. Account mail is not counted: organisations
- * must not be able to use up the sign-in links.
+ * part of it across all their organisations. Accounts are free to make, so everyone in
+ * their first week shares one owner's part. Account mail is not counted: organisations
+ * must not be able to use up the sign-in links. Any member's stock writes send alerts, so
+ * those get only half of an owner's part, and invitations can still go out.
  */
-export function takeDeploymentMailSlot(ownerId: string, now = Date.now()): Slot {
+export function takeDeploymentMailSlot(owner: MailOwner, isAlert: boolean, now = Date.now()): Slot {
   const total = dailyLimit("ORGANIZATION_MAIL_DAILY_LIMIT", DEFAULT_ORGANIZATION_MAIL_PER_DAY);
   const share = dailyLimit("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", Math.ceil(total / 5));
+  const isNew = owner.registeredAt === null || now - owner.registeredAt.getTime() < NEW_OWNER_MS;
+  const ownerPart = { windowMs: 24 * HOUR, perWindow: share };
   return countSlot(
     [
-      {
-        key: `organization-mail:owner:${ownerId}`,
-        limit: { windowMs: 24 * HOUR, perWindow: share },
-        who: "Your organizations have sent",
-      },
+      { key: `organization-mail:owner:${owner.id}`, limit: ownerPart, who: "Your organizations have sent" },
+      ...(isAlert
+        ? [
+            {
+              key: `organization-mail:owner-alerts:${owner.id}`,
+              limit: { windowMs: 24 * HOUR, perWindow: Math.ceil(share / 2) },
+              who: "Your organizations have sent",
+            },
+          ]
+        : []),
+      ...(isNew ? [{ key: "organization-mail:new-owners", limit: ownerPart, who: "New accounts have sent" }] : []),
       { key: "organization-mail", limit: { windowMs: 24 * HOUR, perWindow: total }, who: "This server has sent" },
     ],
     "messages for organizations",

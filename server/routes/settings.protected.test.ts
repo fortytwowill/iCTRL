@@ -18,6 +18,7 @@ import type { Server } from "node:http";
 
 const rows: { key: string; value: string }[] = [];
 const upserted: [string, unknown][] = [];
+let callerRole = "user";
 
 function selectChain() {
   const chain = {
@@ -35,8 +36,10 @@ vi.mock("../db/index.js", () => ({
   db: {
     select: () => selectChain(),
     insert: () => ({
-      values: () => ({
-        onConflictDoUpdate: async (..._args: unknown[]) => undefined,
+      values: (v: { key: string; value: string }) => ({
+        onConflictDoUpdate: async () => {
+          upserted.push([v.key, JSON.parse(v.value)]);
+        },
       }),
     }),
   },
@@ -52,16 +55,9 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-// An ordinary member, not an administrator.
-vi.mock("../lib/org-role-guards.js", () => ({
-  requireOrgAdmin: (_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) => {
-    res.status(403).json({ error: "Forbidden" });
-  },
-  requireOrgMasterAdmin: (_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) => {
-    res.status(403).json({ error: "Forbidden" });
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = callerRole;
+    next();
   },
 }));
 
@@ -84,6 +80,7 @@ describe("settings endpoints and the protected email key", () => {
     vi.resetModules();
     rows.length = 0;
     upserted.length = 0;
+    callerRole = "user";
     rows.push(
       { key: "projectLabel", value: JSON.stringify("Jobs") },
       { key: "email", value: JSON.stringify({ resendApiKey: "re_secret_value", from: "a@b.test" }) },
@@ -152,7 +149,8 @@ describe("settings endpoints and the protected email key", () => {
     expect(upserted).toHaveLength(0);
   });
 
-  it("requires an administrator to write ordinary settings", async () => {
+  it.each(["user", "read_only"])("refuses a %s member's write to ordinary settings", async (role) => {
+    callerRole = role;
     const res = await fetch(`http://127.0.0.1:${port}/api/settings`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -160,5 +158,6 @@ describe("settings endpoints and the protected email key", () => {
     });
 
     expect(res.status).toBe(403);
+    expect(upserted).toHaveLength(0);
   });
 });

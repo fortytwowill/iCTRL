@@ -1,91 +1,41 @@
 /**
- * Origin allow-list parsing, shared by the CORS middleware in
- * `server/index.ts` and the Better Auth trusted-origin list in
- * `server/src/auth/index.ts`.
- *
- * Both read the same BETTER_AUTH_TRUSTED_ORIGINS variable and used to parse it
- * with their own copy of the same three lines. One copy is easier to reason
- * about than two that can drift, which is the problem the comment in
- * `server/src/auth/index.ts` already records about an earlier hardcoded list.
- */
-
-/**
  * The Vite dev server's origin. Only ever used outside production, and only
  * when nothing is configured.
  */
-export const DEFAULT_DEV_ORIGIN = "http://localhost:8080";
+const DEFAULT_DEV_ORIGIN = "http://localhost:8080";
 
-/**
- * Parses a comma-separated origin list, dropping blanks and duplicates.
- *
- * Returns an empty list for an absent, blank or comma-only value, so a caller
- * can tell "nothing configured" from "something configured" and decide what to
- * do about it.
- */
-/**
- * The origin the browser must land on once an emailed link has been verified.
- *
- * APP_URL is the web application's public origin. Outside production the web
- * application is a different origin from the API — this project develops on
- * :8080 against :3101 — so the Vite dev server is the fallback there. In
- * production Express serves the built SPA from the API's own origin, which is
- * what `serverUrl` is.
- *
- * Invitation links use this too, so the two kinds of emailed link cannot
- * disagree about where the browser belongs.
- */
-export function resolveAppOrigin({
-  appUrl,
-  serverUrl,
-  isProduction,
-}: {
-  appUrl: string | undefined;
-  serverUrl: string;
-  isProduction: boolean;
-}): string {
-  const configured = appUrl?.trim().replace(/\/+$/, "");
-  if (configured) {
-    return configured;
-  }
+const withoutTrailingSlash = (url: string) => url.trim().replace(/\/+$/, "");
 
-  return isProduction ? serverUrl : DEFAULT_DEV_ORIGIN;
-}
-
-export function parseTrustedOrigins(raw: string | undefined): string[] {
-  const origins = (raw ?? "")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
-  return [...new Set(origins)];
+/** A comma-separated list. A browser's Origin header never ends in a slash, so none is kept. */
+function originList(raw: string | undefined): string[] {
+  return (raw ?? "").split(",").map(withoutTrailingSlash).filter(Boolean);
 }
 
 /**
- * The origin allow-list for the CORS middleware.
+ * Where this deployment is reached, and which origins may act as it in a browser.
  *
- * Returns a list, never a boolean: `cors({ origin: true })` reflects the
- * request's own `Origin` header, and together with `credentials: true` that
- * tells the browser another site may read this API's responses while sending
- * the session cookie. An empty list is the fail-closed answer, and in
- * production it is also the correct one — Express serves the SPA from this same
- * origin, and same-origin requests do not consult CORS at all.
- *
- * Outside production the Vite dev server is a genuinely different origin when
- * the API is called directly rather than through its proxy, so the dev origin
- * is allowed when nothing is configured. This mirrors the Better Auth fallback
- * so that the two lists agree.
+ * `appOrigin` is where an emailed link lands. In production Express serves the web application
+ * from the API's own origin; in development it is Vite's.
  */
-export function resolveCorsOrigins({
-  trustedOrigins,
-  isProduction,
-}: {
-  trustedOrigins: string | undefined;
-  isProduction: boolean;
-}): string[] {
-  const configured = parseTrustedOrigins(trustedOrigins);
-  if (configured.length > 0) {
-    return configured;
-  }
+export function deploymentAddresses() {
+  const isProduction = process.env.NODE_ENV === "production";
+  const serverUrl =
+    withoutTrailingSlash(process.env.BETTER_AUTH_URL ?? "") || `http://localhost:${process.env.PORT || 3101}`;
+  const appOrigin =
+    withoutTrailingSlash(process.env.APP_URL ?? "") || (isProduction ? serverUrl : DEFAULT_DEV_ORIGIN);
+  const configured = originList(process.env.BETTER_AUTH_TRUSTED_ORIGINS);
+  const extra = configured.length === 0 && !isProduction ? [DEFAULT_DEV_ORIGIN] : configured;
+  return { serverUrl, appOrigin, trustedOrigins: [...new Set([serverUrl, appOrigin, ...extra])] };
+}
 
-  return isProduction ? [] : [DEFAULT_DEV_ORIGIN];
+/**
+ * Production must have a configured address: the localhost default would mail a dead link, and
+ * the request's Host header belongs to the caller, who could point the link at their own site.
+ */
+export function invitationLink(invitationId: string): string {
+  const configured = process.env.APP_URL?.trim() || process.env.BETTER_AUTH_URL?.trim();
+  if (process.env.NODE_ENV === "production" && !configured) {
+    throw new Error("Set APP_URL or BETTER_AUTH_URL to build invitation links");
+  }
+  return `${deploymentAddresses().appOrigin}/accept-invitation?invitation=${encodeURIComponent(invitationId)}`;
 }

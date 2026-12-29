@@ -9,7 +9,6 @@ const RELOAD_WINDOW_MS = 60_000;
 
 let reloading = false;
 
-/** True once a reload is on its way, so the error boundary keeps the wait on screen. */
 export function isReloadingForNewRelease(): boolean {
   return reloading;
 }

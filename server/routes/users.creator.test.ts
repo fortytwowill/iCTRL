@@ -60,6 +60,8 @@ vi.mock("../db/index.js", () => ({
 }));
 
 vi.mock("../db/schema.js", () => ({
+  formerMembers: {},
+  invitation: {},
   member: {
     id: "id",
     userId: "user_id",
@@ -76,7 +78,11 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
+  // The role a test queues first, which the real requireOrg reads from the membership row.
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = (selectQueue.shift()?.[0] as { role?: string } | undefined)?.role;
+    next();
+  },
 }));
 
 async function startServer() {
@@ -110,9 +116,7 @@ describe("the organisation creator's membership", () => {
 
   /** The caller is an ordinary `admin`; the target is the creator. */
   function queueAdminCallerAndCreatorTarget() {
-    // 1. requireOrgAdmin reads the caller's own membership.
     selectQueue.push([{ role: "admin" }]);
-    // 2. findOrgMember reads the target's.
     selectQueue.push([{ id: "member-creator", user_id: "creator-user", role: "master_admin" }]);
   }
 
@@ -184,6 +188,22 @@ describe("the organisation creator's membership", () => {
     },
   );
 
+  it.each(["read_only", "user"])("lets no %s member change or remove anyone", async (role) => {
+    const url = `http://127.0.0.1:${port}/api/users/other-user`;
+
+    selectQueue.push([{ role }]);
+    const change = await fetch(`${url}/role`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "admin" }),
+    });
+    selectQueue.push([{ role }]);
+    const remove = await fetch(url, { method: "DELETE" });
+
+    expect([change.status, remove.status]).toEqual([403, 403]);
+    expect(writes).toEqual([]);
+  });
+
   it("is refused even when the caller is themselves a master_admin", async () => {
     // Two master_admin memberships are reachable through better-auth's own
     // organisation creation, so the guard must not be a caller-role comparison.
@@ -212,20 +232,5 @@ describe("the organisation creator's membership", () => {
 
     expect(response.status).toBe(200);
     expect(writes).toContain("transaction");
-  });
-});
-
-describe("ORG_CREATOR_ROLE", () => {
-  it("matches the configured creatorRole and is not assignable", async () => {
-    const { ORG_CREATOR_ROLE, ASSIGNABLE_ORG_ROLES, ORG_ADMIN_ROLES } = await import("../lib/org-roles.js");
-
-    // `server/src/auth/index.ts` passes `creatorRole: "master_admin"`. If that
-    // changes, this constant has to change with it or the guard protects
-    // nothing.
-    expect(ORG_CREATOR_ROLE).toBe("master_admin");
-    expect(ORG_ADMIN_ROLES).toContain(ORG_CREATOR_ROLE);
-    // This is what makes the demotion irreversible, and so what makes the
-    // guard a refusal rather than a confirmation prompt.
-    expect(ASSIGNABLE_ORG_ROLES).not.toContain(ORG_CREATOR_ROLE);
   });
 });

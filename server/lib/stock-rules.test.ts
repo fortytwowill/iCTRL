@@ -1,14 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_ABC_THRESHOLDS,
   alertLines,
   emailSubject,
   emailText,
   smsBody,
   type StockChange,
-  type StockLevels,
 } from "./stock-rules.js";
+import { DEFAULT_ABC_THRESHOLDS, type StockLevels } from "../../shared/stock.js";
 
 const lv = (amount: number, optimalInventory = 100, abcCurve = "C"): StockLevels => ({
   amount,

@@ -15,22 +15,14 @@ import postgres from "postgres";
  * API is organisation-scoped throughout, which makes that a server-side
  * sandbox: no spec can see or corrupt another spec's rows, and a failure is
  * always about the behaviour under test.
- *
- * These were written as throwaway audit scripts in a session scratchpad and
- * are committed here because the defects they pin are exactly the ones no
- * unit test could reach: authorisation across two live sessions, a Mantine
- * dropdown that jsdom renders `display: none`, and a date filter whose bug
- * only exists once a real Postgres has written a real timestamp.
  */
 
 export type Problem = { kind: string; detail: string };
 
 /** Console noise that is not this application's doing. */
 const IGNORED = [
-  /React Router Future Flag Warning/i,
   /Scanner error: Error getting userMedia/i,
   /404 Error: User attempted to access non-existent route/i,
-  /Download the React DevTools/i,
 ];
 
 /**
@@ -58,7 +50,6 @@ export function watch(page: Page): Problem[] {
   return problems;
 }
 
-/** Drain and clear, so each assertion sees only the problems since the last one. */
 export function drain(problems: Problem[]): Problem[] {
   return problems.splice(0, problems.length);
 }
@@ -306,7 +297,6 @@ export async function seedInventory(page: Page): Promise<{ projectId?: string }>
   return { projectId: result.projectId };
 }
 
-/** Navigates and lets the query client settle. */
 export async function gotoApp(page: Page, path: string): Promise<void> {
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle").catch(() => {});

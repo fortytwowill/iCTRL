@@ -49,13 +49,10 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-// Master admin, so the rules under test are the AI ones and not the role check.
-vi.mock("../lib/org-role-guards.js", () => ({
-  requireOrgAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
-  requireOrgMasterAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "master_admin";
+    next();
+  },
 }));
 
 const COMPLETE = {

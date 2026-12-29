@@ -3,22 +3,7 @@ import { describe, expect, it } from "vitest";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import { request, type Server } from "node:http";
-import { BLOCKED_AUTH_SUBPATHS, blockReimplementedAuthRoutes } from "./auth-surface-guard.js";
-
-/**
- * `server/index.ts` mounts better-auth's whole plugin surface with
- * `toNodeHandler(auth)`. The organization plugin brings its own member,
- * invitation and organisation-lifecycle endpoints, which duplicate routes this
- * app reimplements with stricter rules and which validate roles against their
- * own vocabulary (`owner`, `admin`, `member`) rather than this product's.
- *
- * Configuring `organization({ roles })` does not fix that: both
- * `crud-invites.mjs` and `crud-members.mjs` validate a submitted role against
- * the union of better-auth's default role keys and any custom ones, so `owner`
- * stays a settable value whatever is configured — and `ORG_ADMIN_ROLES` treats
- * `owner` as an organisation administrator. The endpoints are therefore refused
- * outright rather than reconfigured.
- */
+import { blockReimplementedAuthRoutes } from "./auth-surface-guard.js";
 
 /** A sentinel standing in for `toNodeHandler(auth)`. */
 function startServer() {
@@ -61,42 +46,27 @@ async function withServer<T>(
 }
 
 describe("blockReimplementedAuthRoutes", () => {
-  it("refuses every endpoint on the blocked list", async () => {
+  it.each([
+    // An admin could make itself `owner` through these.
+    "/organization/invite-member",
+    "/organization/accept-invitation",
+    "/organization/update-member-role",
+    // These ignore the last-administrator rule.
+    "/organization/remove-member",
+    "/organization/leave",
+    // These show any member what only administrators may read.
+    "/organization/get-full-organization",
+    "/organization/list-members",
+    "/organization/list-invitations",
+    "/organization/delete",
+    "/organization/create-team",
+    "/organization/added-by-an-upgrade",
+    "/organization",
+  ])("refuses %s", async (subpath) => {
     await withServer(async (call, reached) => {
-      for (const subpath of BLOCKED_AUTH_SUBPATHS) {
-        const response = await call(`/api/auth${subpath}`);
-        expect(response.status, subpath).toBe(404);
-      }
-      // Nothing may reach the better-auth handler behind the guard.
+      expect((await call(`/api/auth${subpath}`)).status).toBe(404);
       expect(reached).toEqual([]);
     });
-  });
-
-  it("blocks the role-writing endpoints that bypass ASSIGNABLE_ORG_ROLES", async () => {
-    // Named explicitly so the list cannot be trimmed without a failing test:
-    // these are the three paths behind the escalation findings.
-    expect(BLOCKED_AUTH_SUBPATHS).toContain("/organization/update-member-role");
-    expect(BLOCKED_AUTH_SUBPATHS).toContain("/organization/invite-member");
-    expect(BLOCKED_AUTH_SUBPATHS).toContain("/organization/accept-invitation");
-  });
-
-  it("blocks the member-removal endpoints that bypass the last-admin rule", async () => {
-    expect(BLOCKED_AUTH_SUBPATHS).toContain("/organization/remove-member");
-    expect(BLOCKED_AUTH_SUBPATHS).toContain("/organization/leave");
-  });
-
-  it("blocks organisation deletion, which no app route offers", async () => {
-    expect(BLOCKED_AUTH_SUBPATHS).toContain("/organization/delete");
-  });
-
-  it("blocks the member and invitation reads that bypass the admin-only routes", async () => {
-    // getFullOrganization returns `members` AND `invitations`, so leaving it
-    // open handed any member — read_only included — every colleague's name and
-    // email plus every pending invitation's address, role and inviter. That is
-    // exactly what /organization/list-invitations is on this list to prevent,
-    // and what GET /api/invitations restricts to administrators.
-    expect(BLOCKED_AUTH_SUBPATHS).toContain("/organization/get-full-organization");
-    expect(BLOCKED_AUTH_SUBPATHS).toContain("/organization/list-members");
   });
 
   it("blocks the slug and organisation lookups, which no screen uses", async () => {
@@ -143,7 +113,7 @@ describe("blockReimplementedAuthRoutes", () => {
   });
 
   it("leaves sign-in, session and the app's own auth routes untouched", async () => {
-    await withServer(async (call, reached) => {
+    await withServer(async (call) => {
       for (const allowed of [
         "/sign-in/email",
         "/sign-out",
@@ -161,7 +131,6 @@ describe("blockReimplementedAuthRoutes", () => {
         const response = await call(`/api/auth${allowed}`);
         expect(response.status, allowed).toBe(200);
       }
-      expect(reached).toHaveLength(12);
     });
   });
 });

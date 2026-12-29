@@ -1,69 +1,77 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import i18n from "@/i18n";
-import { notifications } from "@mantine/notifications";
-import { useAuth } from "@/contexts/AuthContext";
-import { errorMessage, failWithServerReason } from "@/lib/api";
-import { queryKeys } from "@/lib/queryKeys";
-import { useSettings } from "@/hooks/useInventory";
+import { AI_CHAT_MAX_MESSAGES, AI_CHAT_MAX_MESSAGE_CHARS } from "@shared/limits";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSettings } from "@/hooks/useOrgSettings";
+import { streamAIAnswer, type AIChatMessage } from "@/lib/aiAssistant";
+
+/** The server sets this flag only when the assistant is switched on and fully configured. */
+export function useAIAssistant(): { enabled: boolean } {
+  const { data } = useSettings();
+  return { enabled: data?.ai_assistant_enabled === true };
+}
+
+export interface ConversationMessage extends AIChatMessage {
+  failed?: boolean;
+}
 
 /**
- * The AI assistant is configured per organisation (endpoint, model, API key,
- * on/off) by the master admin under Configurations. GET /api/settings carries a
- * derived `ai_assistant_enabled`: true only when the assistant is switched on
- * AND fully configured, so the panels know whether to render.
+ * The answered questions, as the server accepts them: it refuses the whole request when one
+ * message is empty or too long.
  */
-export const AI_ASSISTANT_KEY = "ai_assistant_enabled";
-
-export function useAIAssistant(): { enabled: boolean; loading: boolean } {
-  const { data, isLoading } = useSettings();
-  return { enabled: data?.[AI_ASSISTANT_KEY] === true, loading: isLoading };
-}
-
-export interface AIAssistantConfigView {
-  enabled: boolean;
-  endpoint: string;
-  model: string;
-  /** The stored key is never returned; only whether one exists. */
-  hasApiKey: boolean;
-}
-
-export function useAIAssistantConfig() {
-  const { currentOrg } = useAuth();
-  return useQuery({
-    queryKey: queryKeys.aiAssistantConfig.for(currentOrg?.id),
-    queryFn: async (): Promise<AIAssistantConfigView> => {
-      const res = await fetch("/api/settings/ai-assistant", { credentials: "include" });
-      if (!res.ok) await failWithServerReason(res, "Failed to fetch AI assistant settings");
-      return res.json();
-    },
-    enabled: !!currentOrg,
+export function answeredHistory(messages: ConversationMessage[]): AIChatMessage[] {
+  const history: AIChatMessage[] = [];
+  messages.forEach((question, index) => {
+    const answer = messages[index + 1];
+    if (question.role !== "user" || answer?.role !== "assistant" || answer.failed || !answer.content.trim())
+      return;
+    history.push(
+      { role: "user", content: question.content },
+      { role: "assistant", content: answer.content.slice(0, AI_CHAT_MAX_MESSAGE_CHARS) },
+    );
   });
+  // Whole pairs, with room for the new question.
+  return history.slice(-(AI_CHAT_MAX_MESSAGES - 2));
 }
 
-export function useUpdateAIAssistantConfig() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (values: { enabled?: boolean; endpoint?: string; model?: string; apiKey?: string }) => {
-      const res = await fetch("/api/settings/ai-assistant", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(values),
-      });
-      if (!res.ok) await failWithServerReason(res, "Failed to save AI assistant settings");
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.aiAssistantConfig.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.settings.all });
-      notifications.show({
-        title: i18n.t("misc.saved"),
-        message: i18n.t("misc.aiSettingsUpdated"),
-        color: "green",
-      });
-    },
-    onError: (e: unknown) => {
-      notifications.show({ title: i18n.t("misc.error"), message: errorMessage(e), color: "red" });
-    },
-  });
+export function useAIConversation() {
+  const [messages, setMessages] = useState<ConversationMessage[]>([]);
+  const [isAnswering, setIsAnswering] = useState(false);
+  const active = useRef<AbortController | null>(null);
+
+  const stop = useCallback(() => {
+    if (!active.current) return;
+    active.current.abort();
+    active.current = null;
+    setIsAnswering(false);
+    // Stopped before the first word: no empty bubble.
+    setMessages((prev) => (prev[prev.length - 1]?.content === "" ? prev.slice(0, -1) : prev));
+  }, []);
+
+  useEffect(() => () => active.current?.abort(), []);
+
+  const ask = async (text: string, { fresh = false }: { fresh?: boolean } = {}): Promise<void> => {
+    const question = text.trim();
+    if (!question || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setIsAnswering(true);
+    const asked: AIChatMessage = { role: "user", content: question };
+    const history = [...(fresh ? [] : answeredHistory(messages)), asked];
+    setMessages((prev) => [...(fresh ? [] : prev), asked, { role: "assistant", content: "" }]);
+    const updateAnswer = (change: (answer: ConversationMessage) => ConversationMessage) =>
+      setMessages((prev) => [...prev.slice(0, -1), change(prev[prev.length - 1])]);
+
+    const result = await streamAIAnswer(
+      history,
+      (delta) => {
+        if (!controller.signal.aborted) updateAnswer((a) => ({ ...a, content: a.content + delta }));
+      },
+      controller.signal,
+    );
+    if (controller.signal.aborted) return;
+    if (result.ok === false) updateAnswer((a) => ({ ...a, content: result.error, failed: true }));
+    active.current = null;
+    setIsAnswering(false);
+  };
+
+  return { messages, isAnswering, ask, stop };
 }

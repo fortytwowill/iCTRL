@@ -1,10 +1,12 @@
-import { eq, and, asc } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { db } from "../db/index.js";
-import { member, settings } from "../db/schema.js";
-import { ORG_CREATOR_ROLE } from "./org-roles.js";
-import { takeDeploymentMailSlot } from "./rate-limit.js";
-import { openSecret, secretScope } from "./secret-box.js";
+import { member, user } from "../db/schema.js";
+import { isStoredCreatorRole } from "./org-roles.js";
+import { readSettingObject } from "./org-settings.js";
+import { takeDeploymentMailSlot, type MailOwner } from "./rate-limit.js";
+import { stringList } from "./recipients.js";
+import { openSettingSecret } from "./setting-secrets.js";
 
 /**
  * Outbound email.
@@ -27,13 +29,11 @@ import { openSecret, secretScope } from "./secret-box.js";
 export const EMAIL_SETTINGS_KEY = "email";
 
 export interface EmailConfig {
-  provider?: "resend" | "smtp";
   /** Sealed (secret-box.ts), or readable text in a row from before keys were sealed. */
   resendApiKey?: string;
   from?: string;
   /** Switches stock alert emails only; account mail is unaffected. */
   enabled?: boolean;
-  /** Where stock alert emails go, one message per address. */
   alertRecipients?: string[];
 }
 
@@ -41,7 +41,6 @@ export interface OutboundMessage {
   to: string;
   subject: string;
   text: string;
-  html?: string;
 }
 
 const DEFAULT_FROM = process.env.EMAIL_FROM ?? "iCTRL <no-reply@ictrl.local>";
@@ -53,26 +52,18 @@ const DEFAULT_FROM = process.env.EMAIL_FROM ?? "iCTRL <no-reply@ictrl.local>";
  */
 const SEND_TIMEOUT_MS = 10_000;
 
-/**
- * Reads the stored config for an organisation. Returns null rather than
- * throwing when there is no organisation (password resets are addressed to a
- * user, who may belong to none yet).
- */
-export async function readEmailConfig(organizationId?: string | null): Promise<EmailConfig | null> {
-  if (!organizationId) return null;
-  try {
-    const [row] = await db
-      .select({ value: settings.value })
-      .from(settings)
-      .where(and(eq(settings.organizationId, organizationId), eq(settings.key, EMAIL_SETTINGS_KEY)))
-      .limit(1);
-    if (!row?.value) return null;
-    const parsed = JSON.parse(row.value) as unknown;
-    return parsed && typeof parsed === "object" ? (parsed as EmailConfig) : null;
-  } catch {
-    // A malformed settings row must not take down sign-in; fall through to SMTP.
-    return null;
-  }
+function emailConfigFrom(raw: Record<string, unknown>): EmailConfig {
+  const config: EmailConfig = {};
+  if (typeof raw.resendApiKey === "string") config.resendApiKey = raw.resendApiKey;
+  if (typeof raw.from === "string") config.from = raw.from;
+  if (raw.enabled === true) config.enabled = true;
+  if (Array.isArray(raw.alertRecipients)) config.alertRecipients = stringList(raw.alertRecipients);
+  return config;
+}
+
+/** A failed read throws: an organisation with its own key must not be sent for as if it had none. */
+export async function readEmailConfig(organizationId: string): Promise<EmailConfig> {
+  return emailConfigFrom(await readSettingObject(organizationId, EMAIL_SETTINGS_KEY));
 }
 
 async function sendViaResend(apiKey: string, from: string, message: OutboundMessage) {
@@ -88,7 +79,6 @@ async function sendViaResend(apiKey: string, from: string, message: OutboundMess
       to: [message.to],
       subject: message.subject,
       text: message.text,
-      ...(message.html ? { html: message.html } : {}),
     }),
   });
 
@@ -111,7 +101,6 @@ async function sendViaSmtp(url: string, from: string, message: OutboundMessage) 
     to: message.to,
     subject: message.subject,
     text: message.text,
-    ...(message.html ? { html: message.html } : {}),
   });
 }
 
@@ -143,42 +132,49 @@ async function sendVia(transport: DeploymentTransport, from: string, message: Ou
  * Whose daily share an organisation's mail counts against: its earliest master admin, or
  * the organisation itself when it has none.
  */
-async function mailAllowanceOwner(organizationId: string): Promise<string> {
+async function mailAllowanceOwner(organizationId: string): Promise<MailOwner> {
   const [owner] = await db
-    .select({ userId: member.userId })
+    .select({ id: user.id, registeredAt: user.createdAt })
     .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.role, ORG_CREATOR_ROLE)))
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(and(eq(member.organizationId, organizationId), isStoredCreatorRole(member.role)))
     .orderBy(asc(member.createdAt))
     .limit(1);
-  return owner?.userId ?? organizationId;
+  return owner ?? { id: organizationId, registeredAt: null };
 }
 
 /**
- * Sends mail *on behalf of an organisation* — currently invitations.
+ * Sends mail *on behalf of an organisation* — invitations and stock alerts.
  *
  * The organisation's own stored Resend key and `from` take precedence, which is
  * the point: an invitation to join Acme should arrive from Acme. That is only
- * safe because the message concerns that organisation and is addressed to
- * someone it is inviting. Account-level mail must use sendAccountEmail instead.
+ * safe because the message concerns that organisation. Account-level mail must use sendAccountEmail instead.
  *
  * The stored `from` is honoured only together with the organisation's own key,
  * where Resend checks it against domains that account has verified. On the
  * deployment's transport it would let any tenant send as any address.
+ *
+ * A stock alert passes the settings its recipients were chosen by, so that a key removed
+ * meanwhile cannot move the message to the deployment's transport.
  */
-export async function sendEmail(message: OutboundMessage, organizationId: string): Promise<void> {
-  const config = await readEmailConfig(organizationId);
-  const apiKey = config?.resendApiKey?.trim();
+export async function sendEmail(
+  message: OutboundMessage,
+  organizationId: string,
+  alertSettings?: EmailConfig,
+): Promise<void> {
+  const config = alertSettings ?? (await readEmailConfig(organizationId));
+  const apiKey = config.resendApiKey?.trim();
 
   if (apiKey) {
     // A key that cannot be opened fails the send; it must not fall back to the deployment's account.
-    const opened = openSecret(apiKey, secretScope(organizationId, EMAIL_SETTINGS_KEY));
-    await sendViaResend(opened, config?.from?.trim() || DEFAULT_FROM, message);
+    const opened = openSettingSecret(organizationId, EMAIL_SETTINGS_KEY, apiKey);
+    await sendViaResend(opened, config.from?.trim() || DEFAULT_FROM, message);
     return;
   }
 
   const transport = deploymentTransport();
   if (transport) {
-    const slot = takeDeploymentMailSlot(await mailAllowanceOwner(organizationId));
+    const slot = takeDeploymentMailSlot(await mailAllowanceOwner(organizationId), alertSettings !== undefined);
     if ("refusal" in slot) throw new Error(slot.refusal);
     await sendVia(transport, DEFAULT_FROM, message);
     return;
@@ -196,12 +192,6 @@ export async function sendEmail(message: OutboundMessage, organizationId: string
  * settings, no tenant-supplied `from`. These messages carry credentials for one
  * person's account and are addressed to that person, so the only transport
  * entitled to carry them is the deployment's own.
- *
- * This used to resolve an organisation from the recipient's membership rows and
- * use that organisation's stored Resend key, which let an administrator of any
- * organisation the recipient belonged to receive their reset and sign-in links.
- * The membership lookup it relied on took an unordered `LIMIT 1`, so for a user
- * in several organisations the choice was not even deterministic.
  *
  * The trade-off is explicit: a deployment that configured mail only through a
  * per-organisation Resend key now has to set RESEND_API_KEY or SMTP_URL for
@@ -228,8 +218,8 @@ export async function sendAccountEmail(message: OutboundMessage): Promise<void> 
  * Note this answers the question for *organisation* mail, which may ride on a
  * stored key. Account mail needs a deployment transport specifically.
  */
-export async function isEmailConfigured(organizationId?: string | null): Promise<boolean> {
+export async function isEmailConfigured(organizationId: string): Promise<boolean> {
   if (deploymentTransport()) return true;
   const config = await readEmailConfig(organizationId);
-  return Boolean(config?.resendApiKey?.trim());
+  return Boolean(config.resendApiKey?.trim());
 }

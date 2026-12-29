@@ -1,11 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { bootstrapAccount, drain, gotoApp, watch } from "./helpers";
 
-/**
- * A brand-new account signs up with no membership. Before this flow, the app
- * shell rendered with every org-scoped request answering 403 and no screen
- * offered a way to create the first organisation.
- */
 test("a first sign-in creates its organisation through the UI", async ({ page }) => {
   const problems = watch(page);
   await bootstrapAccount(page, "create-org", { signUpOnly: true });
@@ -21,7 +16,7 @@ test("a first sign-in creates its organisation through the UI", async ({ page })
   await page.getByRole("button", { name: "Create organization" }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText("Inventory Dashboard")).toBeVisible();
+  await expect(page.getByText("Inventory dashboard")).toBeVisible();
   const me = await page.evaluate(() =>
     fetch("/api/auth/me", { credentials: "include" }).then((response) => response.json()),
   );

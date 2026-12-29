@@ -1,8 +1,4 @@
 /*
- * Surface treatments applied through the theme, not by class name in JSX.
- * `glass` replaces the dead `glass-card` Tailwind class the shadcn era left
- * behind; see theme.ts, which maps Card variant="glass" onto .glass.
- *
  * Written with explicit [data-mantine-color-scheme] selectors because this
  * project has no postcss-preset-mantine, so the light-dark() helper and rem()
  * are unavailable.
@@ -37,15 +33,6 @@
   }
 }
 
-/* Finger-sized hit area for small controls. Mouse layouts keep the compact
-   size; touch screens and phone-width windows get the 44 px minimum. */
-@media (pointer: coarse), (max-width: 48em) {
-  .touchTarget {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-
 /* The phone shell pins a 60 px tab bar to the bottom edge; bottom toasts sit
    above it, not over it. Same breakpoint as the bar in AppLayout.
    shortcut: lifts toasts on every page, tab bar or not; scope it with
@@ -54,6 +41,24 @@
   .toasts[data-position^="bottom"] {
     bottom: calc(60px + var(--mantine-spacing-md));
   }
+}
+
+/* Field edges at 3:1 (WCAG 1.4.11). Focus, error, success and disabled keep Mantine's colours. */
+.fieldEdge:not(:focus):not(:focus-within):not([data-error]):not([data-success]):not(:disabled):not([data-disabled]) {
+  border-color: var(--mantine-color-gray-6);
+}
+
+[data-mantine-color-scheme="dark"]
+  .fieldEdge:not(:focus):not(:focus-within):not([data-error]):not([data-success]):not(:disabled):not([data-disabled]) {
+  border-color: var(--mantine-color-dark-2);
+}
+
+.checkEdge:not(:checked):not([data-indeterminate]):not([data-error]):not(:disabled) {
+  border-color: var(--mantine-color-gray-6);
+}
+
+[data-mantine-color-scheme="dark"] .checkEdge:not(:checked):not([data-indeterminate]):not([data-error]):not(:disabled) {
+  border-color: var(--mantine-color-dark-2);
 }
 
 /* Phones: a dialog with no text field sits on the bottom edge, where the

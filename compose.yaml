@@ -17,7 +17,7 @@ services:
       # Empty keeps TLS off, as the bundled database needs. See docs/DEPLOYMENT.md.
       - PGSSLMODE=${PGSSLMODE:-}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
-      - BETTER_AUTH_URL=${BETTER_AUTH_URL:-http://localhost:3101}
+      - BETTER_AUTH_URL=${BETTER_AUTH_URL:-http://localhost:${APP_PORT:-3101}}
       - BETTER_AUTH_TRUSTED_ORIGINS=${BETTER_AUTH_TRUSTED_ORIGINS:-}
       - APP_URL=${APP_URL:-}
       - PORT=${APP_PORT:-3101}
@@ -34,6 +34,7 @@ services:
       - AI_ALLOW_PRIVATE_ENDPOINTS=${AI_ALLOW_PRIVATE_ENDPOINTS:-}
       - SENTRY_ALLOW_PRIVATE_HOSTS=${SENTRY_ALLOW_PRIVATE_HOSTS:-}
       - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      - OTEL_SERVICE_NAME=${OTEL_SERVICE_NAME:-ictrl}
     depends_on:
       - db
       - mailpit

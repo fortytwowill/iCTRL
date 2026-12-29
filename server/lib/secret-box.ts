@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { ConflictError } from "./route-errors.js";
+import { ConflictError } from "./errors.js";
 
 /**
  * Encrypts the provider keys an organisation saves (Resend, Twilio, AI), so a copy
@@ -40,15 +40,11 @@ export class SecretUnreadableError extends Error {
   }
 }
 
-/** Ties a sealed value to its organisation and setting, so it cannot be moved to another row. */
-export function secretScope(organizationId: string, settingKey: string): string {
-  return `${organizationId}:${settingKey}`;
-}
-
 export function isSealed(value: string): boolean {
   return SEALED.test(value);
 }
 
+/** `scope` names the one row the sealed value opens in, so it cannot be moved to another. */
 export function sealSecret(plain: string, scope: string): string {
   if (plain === "") return "";
   const key = encryptionKey();
@@ -80,43 +76,4 @@ export function openSecret(stored: string, scope: string): string {
   } catch {
     throw new SecretUnreadableError();
   }
-}
-
-/** The one secret in each setting that holds one. */
-const SECRET_FIELDS = new Map([
-  ["email", "resendApiKey"],
-  ["sms", "authToken"],
-  ["ai_assistant", "apiKey"],
-]);
-
-export const SECRET_SETTING_KEYS = [...SECRET_FIELDS.keys()];
-
-/** The stored secret of a settings row, or null when the row holds none. */
-function settingSecret(settingKey: string, value: string | null) {
-  const field = SECRET_FIELDS.get(settingKey);
-  if (!field || !value) return null;
-  let config: unknown;
-  try {
-    config = JSON.parse(value);
-  } catch {
-    return null;
-  }
-  if (typeof config !== "object" || config === null) return null;
-  const secret: unknown = Reflect.get(config, field);
-  if (typeof secret !== "string" || secret === "") return null;
-  return { config, field, secret };
-}
-
-/** A settings row's value with its secret sealed, or null when there is nothing to seal. */
-export function sealedSettingValue(organizationId: string, settingKey: string, value: string | null): string | null {
-  const found = settingSecret(settingKey, value);
-  if (!found || isSealed(found.secret)) return null;
-  const { config, field, secret } = found;
-  return JSON.stringify({ ...config, [field]: sealSecret(secret, secretScope(organizationId, settingKey)) });
-}
-
-/** Throws SecretUnreadableError when a row is sealed under another key than this process has. */
-export function assertSettingReadable(organizationId: string, settingKey: string, value: string | null): void {
-  const found = settingSecret(settingKey, value);
-  if (found && isSealed(found.secret)) openSecret(found.secret, secretScope(organizationId, settingKey));
 }

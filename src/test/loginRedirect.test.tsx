@@ -2,22 +2,8 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { fireEvent, render, screen, waitFor } from "./render";
 import Login from "@/pages/Login";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 
-/**
- * Where the login form sends a user who just authenticated.
- *
- * It sent them to `/dashboard`, which has no route in src/App.tsx. The session
- * was created and the browser then rendered the 404 page, so every password
- * sign-in and every sign-up in the product dead-ended. Nothing caught it: the
- * visual lane signs in through the HTTP API rather than the form, so the form's
- * own navigation had no test anywhere.
- *
- * The destination is also the one place that has to honour `?next=` — written
- * by `buildLoginHref` — and the `location.state.from` that ProtectedRoute sets
- * when it bounces an unauthenticated visitor. Both existed, with
- * `getSafeInternalPath` already written to validate them, and neither was read.
- */
 
 const signInEmail = vi.fn();
 const signUpEmail = vi.fn();
@@ -39,9 +25,14 @@ vi.mock("@/lib/authClient", () => ({
 
 type Entry = string | { pathname: string; search?: string; state?: unknown };
 
+function Account() {
+  return <output data-testid="account">{useAuth().user?.email ?? "signed out"}</output>;
+}
+
 function renderLogin(entry: Entry) {
   return render(
     <AuthProvider>
+      <Account />
       <MemoryRouter initialEntries={[entry as never]}>
         <Routes>
           <Route path="/login" element={<Login />} />
@@ -55,17 +46,12 @@ function renderLogin(entry: Entry) {
   );
 }
 
-/**
- * Field lookups stay scoped to their own form. Only the active tab's panel is
- * mounted now (see the keepMounted test below), but scoping is still what
- * makes each lookup say which form it means.
- */
 function fill(input: Element, value: string) {
   fireEvent.change(input, { target: { value } });
 }
 
 async function signIn() {
-  const submit = screen.getByRole("button", { name: "Sign In" });
+  const submit = screen.getByRole("button", { name: "Sign in" });
   const form = submit.closest("form")!;
   fill(form.querySelector('input:not([type="password"])')!, "auditor@example.invalid");
   fill(form.querySelector('input[type="password"]')!, "not-a-real-password");
@@ -73,8 +59,8 @@ async function signIn() {
 }
 
 async function signUp() {
-  fireEvent.click(screen.getByRole("tab", { name: "Sign Up" }));
-  const form = (await screen.findByRole("button", { name: "Create Account" })).closest("form")!;
+  fireEvent.click(screen.getByRole("tab", { name: "Sign up" }));
+  const form = (await screen.findByRole("button", { name: "Create account" })).closest("form")!;
   const texts = form.querySelectorAll('input:not([type="password"])');
   fill(texts[0]!, "Rosalind Achebe");
   fill(texts[1]!, "auditor@example.invalid");
@@ -86,24 +72,23 @@ describe("the login tabs", () => {
   it("mounts one panel at a time, so a password manager sees one form", async () => {
     renderLogin("/login");
 
-    // Mantine keeps every Tabs.Panel mounted by default. Both forms were in the
-    // DOM at once, so a password manager offering to fill "the" email and
-    // password field had two of each to choose from and filled the hidden
-    // sign-up pair, which then submitted nothing.
+    // Mantine keeps every Tabs.Panel mounted by default, and a password manager then fills
+    // the hidden pair.
     expect(document.querySelectorAll('input[type="password"]')).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Create Account" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create account" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Sign Up" }));
-    await screen.findByRole("button", { name: "Create Account" });
+    fireEvent.click(screen.getByRole("tab", { name: "Sign up" }));
+    await screen.findByRole("button", { name: "Create account" });
 
     expect(document.querySelectorAll('input[type="password"]')).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Sign In" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in" })).not.toBeInTheDocument();
   });
 });
 
 describe("where the login form lands after authenticating", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getSession.mockResolvedValue({ data: null });
     signInEmail.mockResolvedValue({ error: null });
     signUpEmail.mockResolvedValue({ error: null });
   });
@@ -118,18 +103,18 @@ describe("where the login form lands after authenticating", () => {
     expect(screen.queryByText("NOT FOUND SENTINEL")).toBeNull();
   });
 
-  it("reloads the session after a successful sign-in", async () => {
-    // The form used to call `authClient.signIn.email` itself, so the provider
-    // kept the anonymous session it read at mount: the session existed on the
-    // server and every screen still rendered signed out until a reload.
+  it("shows the signed-in account without a reload", async () => {
+    signInEmail.mockImplementation(async () => {
+      getSession.mockResolvedValue({
+        data: { session: { id: "s1" }, user: { id: "user-1", email: "auditor@example.invalid" } },
+      });
+      return { error: null };
+    });
     renderLogin("/login");
-    await waitFor(() => expect(getSession).toHaveBeenCalled());
-    const atMount = getSession.mock.calls.length;
-
+    expect(screen.getByTestId("account")).toHaveTextContent("signed out");
     await signIn();
 
-    await waitFor(() => expect(screen.getByText("ROOT SENTINEL")).toBeInTheDocument());
-    expect(getSession.mock.calls.length).toBeGreaterThan(atMount);
+    await waitFor(() => expect(screen.getByTestId("account")).toHaveTextContent("auditor@example.invalid"));
   });
 
   it("sends a signed-up user to the application root, not /dashboard", async () => {

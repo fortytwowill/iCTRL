@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { RequestError } from "./route-errors.js";
+import { RequestError } from "./errors.js";
 import { toDate, toInt, toRouteParam, toTrimmedString } from "./request-values.js";
 
 describe("toInt", () => {

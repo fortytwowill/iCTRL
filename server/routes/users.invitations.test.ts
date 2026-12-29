@@ -25,6 +25,7 @@ function selectChain() {
 
 const writer = {
   select: () => selectChain(),
+  insert: () => ({ values: () => ({ onConflictDoUpdate: async () => undefined }) }),
   update: () => ({ set: () => ({ where: async () => undefined }) }),
   delete: (table: { name: string }) => ({
     where: async () => {
@@ -41,6 +42,7 @@ vi.mock("../db/index.js", () => ({
 }));
 
 vi.mock("../db/schema.js", () => ({
+  formerMembers: {},
   invitation: { name: "invitation" },
   member: { name: "member" },
   user: { name: "user" },
@@ -52,7 +54,11 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
+  // The role a test queues first, which the real requireOrg reads from the membership row.
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = (selectQueue.shift()?.[0] as { role?: string } | undefined)?.role;
+    next();
+  },
 }));
 
 describe("a member who loses standing", () => {
@@ -71,8 +77,8 @@ describe("a member who loses standing", () => {
       const s = app.listen(0, "127.0.0.1", () => resolve(s));
     });
     port = (server.address() as AddressInfo).port;
-    // requireOrgAdmin reads the caller, then findOrgMember reads the target.
-    selectQueue.push([{ role: "master_admin" }], [{ id: "member-2", user_id: "other-user", role: "admin" }]);
+    // The caller's role, then the target.
+    selectQueue.push([{ role: "master_admin" }], [{ id: "member-2", user_id: "other-user", role: "admin", email: "Other@example.com" }]);
   });
 
   afterEach(async () => {
@@ -87,9 +93,9 @@ describe("a member who loses standing", () => {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
 
-  it("has their invitations cancelled on removal", async () => {
+  it("has the invitations from and to them cancelled on removal", async () => {
     expect((await call("DELETE", "")).status).toBe(200);
-    expect(deletedFrom).toEqual(["member", "invitation"]);
+    expect(deletedFrom).toEqual(["member", "invitation", "invitation"]);
   });
 
   it("has their invitations cancelled on demotion", async () => {
