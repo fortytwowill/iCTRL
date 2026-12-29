@@ -66,7 +66,6 @@ export function ItemGrid({ rows, thresholds, isLoading, selection, onShowQr }: I
                     onClick={() => onShowQr(item)}
                     title={t("dashboard.generateQrCode")}
                     aria-label={t("dashboard.generateQrCodeFor", { code: item.item_code })}
-                    className={surfaces.touchTarget}
                   >
                     <QrCode size={16} />
                   </ActionIcon>

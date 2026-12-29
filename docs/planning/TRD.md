@@ -140,7 +140,6 @@ Whether the project runs a public instance is not stated in the current document
 | OpenAI-compatible provider | Answers inventory questions | Master admin, in Configurations | Optional |
 | Sentry | Receives browser and server errors for one organization | Master admin saves the DSN | Optional |
 | OpenTelemetry collector | Receives traces | Operator, `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional |
-| Google Fonts | Serves Outfit and JetBrains Mono to every browser (`index.html`) | No key | Always requested; the app falls back to system fonts |
 
 By default, the AI and Sentry addresses must be public, and the AI address must use HTTPS. The operator can allow private ones with `AI_ALLOW_PRIVATE_ENDPOINTS` and `SENTRY_ALLOW_PRIVATE_HOSTS` (`server/lib/public-http.ts`).
 
@@ -207,7 +206,6 @@ InventoryCtrl ran on Supabase (hosted Postgres, login, edge functions and storag
 ## Open questions
 
 - Is there an official test or demo address?
-- Should Outfit and JetBrains Mono be served by the app instead of Google Fonts?
 - How should an operator read bug reports?
 - Which browsers and versions are supported? Automated tests use Chromium only.
 - How often should backups run, and how long are they kept?

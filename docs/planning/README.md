@@ -30,7 +30,6 @@ Only what is still unresolved. The planning documents describe what the code doe
 | Says | But | Paths |
 | --- | --- | --- |
 | The landing page says items and vendors can be added "through the inventory screens" | Only locations have such a screen | `src/i18n/locales/areas/public.ts`, `src/App.tsx` |
-| The privacy page says iCTRL sends nothing outside the network unless an integration is set up | Every page load requests fonts from Google | `src/i18n/locales/areas/public.ts`, `index.html` |
 | The privacy page mentions scheduled reports, purchase orders, serial numbers and batch lots | None of them exists | `src/i18n/locales/areas/public.ts`, `server/db/schema.ts` |
 | The remove-user dialog says the person's account is permanently deleted | Only the membership is removed | `src/i18n/locales/areas/ops.ts`, `server/routes/users.ts` |
 | The organization form says the slug is used in the organization's address | No route uses it | `src/i18n/locales/areas/public.ts`, `src/App.tsx` |

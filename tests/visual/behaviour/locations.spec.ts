@@ -91,7 +91,7 @@ test("the create form's Active switch is honoured", async ({ page }) => {
   await seedInventory(page);
   await gotoApp(page, "/locations");
 
-  await page.getByRole("button", { name: /Add Location/i }).click();
+  await page.getByRole("button", { name: /Add location/i }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/Name/i).fill("Inactive Yard");
 

@@ -62,7 +62,6 @@ export function LogCard({ log, tone, icon, badges, userFallback, projectFallback
                     size="compact-sm"
                     onClick={onEdit}
                     leftSection={<Pencil size={14} />}
-                    className={surfaces.touchTarget}
                   >
                     {t("logs.edit")}
                   </Button>

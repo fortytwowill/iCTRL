@@ -49,11 +49,11 @@ vi.mock("@mantine/notifications", () => ({
 
 /** The three threshold inputs, in A, B, C order (the Projects label is also a textbox). */
 function thresholdInputs() {
-  return screen.getAllByLabelText("Low Stock Threshold (%)");
+  return screen.getAllByLabelText("Low stock threshold (%)");
 }
 
 function saveThresholdsButton() {
-  return screen.getByRole("button", { name: /Save Thresholds/ });
+  return screen.getByRole("button", { name: /Save thresholds/ });
 }
 
 describe("ABC thresholds on the Management page", () => {
@@ -108,8 +108,8 @@ describe("ABC thresholds on the Management page", () => {
     Object.assign(thresholdsQuery, { data: undefined, isError: true });
     try {
       render(<Settings />);
-      expect(screen.queryAllByLabelText("Low Stock Threshold (%)")).toEqual([]);
-      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(screen.queryAllByLabelText("Low stock threshold (%)")).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
       expect(thresholdsQuery.refetch).toHaveBeenCalledTimes(1);
     } finally {
       Object.assign(thresholdsQuery, { data: DEFAULT_ABC_THRESHOLDS, isError: false });

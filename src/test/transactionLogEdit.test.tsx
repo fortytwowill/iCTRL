@@ -42,7 +42,7 @@ describe("the transaction log edit dialog", () => {
   it("submits only the fields the endpoint accepts", async () => {
     renderDialog();
 
-    fireEvent.submit(screen.getByRole("button", { name: /Save Changes/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /Save changes/i }).closest("form")!);
 
     await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
 
@@ -54,7 +54,7 @@ describe("the transaction log edit dialog", () => {
     // field back rewrote created_at to :00 on every project-only edit.
     renderDialog();
 
-    fireEvent.submit(screen.getByRole("button", { name: /Save Changes/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /Save changes/i }).closest("form")!);
 
     await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
     expect(mutate.mock.calls[0][0]).not.toHaveProperty("created_at");
@@ -78,7 +78,7 @@ describe("the transaction log edit dialog", () => {
 
     const createdAt = screen.getByLabelText(/Created At/i);
     fireEvent.change(createdAt, { target: { value: "2026-11-01T09:30" } });
-    fireEvent.submit(screen.getByRole("button", { name: /Save Changes/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /Save changes/i }).closest("form")!);
 
     await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
     expect(new Date(mutate.mock.calls[0][0].created_at).getTime()).toBe(
@@ -90,7 +90,7 @@ describe("the transaction log edit dialog", () => {
     renderDialog();
 
     fireEvent.change(screen.getByLabelText(/Created At/i), { target: { value: "" } });
-    fireEvent.submit(screen.getByRole("button", { name: /Save Changes/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /Save changes/i }).closest("form")!);
 
     expect(mutate).not.toHaveBeenCalled();
   });

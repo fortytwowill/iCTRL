@@ -19,7 +19,7 @@ test("the low-stock banner lands on a filtered dashboard", async ({ page }) => {
   await link.click();
 
   await expect(page).toHaveURL(/\/\?stock=low$/);
-  await expect(page.locator('input[placeholder="Stock"]')).toHaveValue("Low Stock");
+  await expect(page.locator('input[placeholder="Stock"]')).toHaveValue("Low stock");
   await expect(page.getByText("LOW-0001")).toBeVisible();
 
   await expect(page.getByText("FST-0041"), "the filter matched everything").toHaveCount(0);

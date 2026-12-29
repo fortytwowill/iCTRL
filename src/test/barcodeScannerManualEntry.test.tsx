@@ -49,7 +49,7 @@ describe("BarcodeScanner with no usable camera", () => {
       expect(screen.getByText("Camera access denied or unavailable")).toBeInTheDocument();
     });
 
-    // No click on "Use Manual Entry" first: that button was the only way in.
+    // No click on "Use manual entry" first: that button was the only way in.
     const input = screen.getByPlaceholderText("Scan or enter code...");
     fireEvent.change(input, { target: { value: "FST-0041" } });
     fireEvent.submit(input.closest("form")!);
@@ -60,7 +60,7 @@ describe("BarcodeScanner with no usable camera", () => {
   it("still lets the error panel switch the mode over explicitly", async () => {
     render(<BarcodeScanner onScan={vi.fn()} isBusy={false} />);
 
-    const button = await screen.findByRole("button", { name: "Use Manual Entry" });
+    const button = await screen.findByRole("button", { name: "Use manual entry" });
     fireEvent.click(button);
 
     await waitFor(() => {

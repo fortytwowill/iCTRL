@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
+import { useSavedFlash } from "@/hooks/useSavedFlash";
 
 interface SettingsMutation<Values> {
   mutate: (values: Partial<Values>, options: { onSuccess: () => void }) => void;
@@ -18,6 +19,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(trimmed(a)) === JSON.str
 export function useSettingsDraft<Values extends object>(stored: Values, mutation: SettingsMutation<Values>) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<Partial<Values>>({});
+  const [saved, flash] = useSavedFlash();
 
   const save = () => {
     const changed = Object.entries(draft).filter(([key, value]) => !same(value, stored[key as keyof Values]));
@@ -26,7 +28,12 @@ export function useSettingsDraft<Values extends object>(stored: Values, mutation
       return;
     }
     const changes = Object.fromEntries(changed.map(([key, value]) => [key, trimmed(value)]));
-    mutation.mutate(changes as Partial<Values>, { onSuccess: () => setDraft({}) });
+    mutation.mutate(changes as Partial<Values>, {
+      onSuccess: () => {
+        setDraft({});
+        flash();
+      },
+    });
   };
 
   return {
@@ -34,5 +41,6 @@ export function useSettingsDraft<Values extends object>(stored: Values, mutation
     edit: (change: Partial<Values>) => setDraft((current) => ({ ...current, ...change })),
     save,
     saving: mutation.isPending,
+    saved,
   };
 }

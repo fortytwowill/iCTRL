@@ -28,7 +28,7 @@ describe("locations that failed to load", () => {
     expect(document.body).not.toHaveTextContent("db down");
 
     down = false;
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Depot")).toBeInTheDocument();
   });
 });

@@ -49,8 +49,8 @@ function renderLogin() {
 }
 
 async function requestMagicLink() {
-  fireEvent.click(screen.getByText("Sign in with Magic Link"));
-  const submit = await screen.findByRole("button", { name: "Send Magic Link" });
+  fireEvent.click(screen.getByText("Sign in with magic link"));
+  const submit = await screen.findByRole("button", { name: "Send magic link" });
   const form = submit.closest("form")!;
   fireEvent.change(form.querySelector("input")!, {
     target: { value: "auditor@example.invalid" },
@@ -93,7 +93,7 @@ describe("the magic-link form", () => {
     await waitFor(() => {
       expect(screen.getByText("Too many requests")).toBeInTheDocument();
     });
-    expect(screen.getByRole("button", { name: "Send Magic Link" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send magic link" })).toBeEnabled();
   });
 
   it("falls back to a message of its own when the refusal carries none", async () => {
@@ -109,7 +109,7 @@ describe("the magic-link form", () => {
 
   it("tells a new account to confirm its address instead of leaving the page", async () => {
     renderLogin();
-    fireEvent.click(screen.getByRole("tab", { name: "Sign Up" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Sign up" }));
     const password = await screen.findByLabelText(/^Password/, { selector: "input" });
     const form = password.closest("form")!;
     const texts = form.querySelectorAll('input:not([type="password"])');
@@ -130,7 +130,7 @@ describe("the magic-link form", () => {
     first.unmount();
 
     renderLogin();
-    expect(screen.getByRole("button", { name: "Send Magic Link" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send magic link" })).toBeInTheDocument();
   });
 
   it("still reports an error that was thrown rather than returned", async () => {

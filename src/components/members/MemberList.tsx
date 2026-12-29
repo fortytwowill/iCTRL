@@ -159,7 +159,6 @@ function MemberRow({ member, isCurrentUser, removing, busy, onRoleChange, onRemo
               size="xs"
               w={{ base: "100%", sm: "auto" }}
               onClick={onRemove}
-              className={surfaces.touchTarget}
               disabled={busy || !canWrite}
             >
               {removing ? <Loader size={16} /> : <Trash2 size={16} />}

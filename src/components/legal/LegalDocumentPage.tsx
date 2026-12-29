@@ -43,7 +43,7 @@ export function LegalDocumentPage({ title, kicker, summary, contactLine, childre
               <Text size="xs" fw={700} tt="uppercase" c="blue">
                 {kicker}
               </Text>
-              <Title order={2}>{title}</Title>
+              <Title order={1} size="h2">{title}</Title>
               <Text size="sm" c="dimmed" maw={600}>
                 {summary}
               </Text>

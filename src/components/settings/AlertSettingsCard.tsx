@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSavedFlash } from "@/hooks/useSavedFlash";
 import { Alert, Checkbox, Table, Text } from "@mantine/core";
 import { Bell } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -21,6 +22,7 @@ function AlertSettingsForm({ settings }: { settings: AlertSettingsView }) {
   const updateAlerts = useUpdateAlertSettings();
   /** Null until something is ticked: a refetch after an email or SMS change keeps unsaved ticks. */
   const [draft, setDraft] = useState<AlertSettingsView["rules"] | null>(null);
+  const [saved, flash] = useSavedFlash();
   const rules = draft ?? settings.rules;
   const dirty = JSON.stringify(rules) !== JSON.stringify(settings.rules);
 
@@ -83,8 +85,16 @@ function AlertSettingsForm({ settings }: { settings: AlertSettingsView }) {
         </Table.Tbody>
       </Table>
       <SaveRow
-        onSave={() => updateAlerts.mutate(rules, { onSuccess: () => setDraft(null) })}
+        onSave={() =>
+          updateAlerts.mutate(rules, {
+            onSuccess: () => {
+              setDraft(null);
+              flash();
+            },
+          })
+        }
         saving={updateAlerts.isPending}
+        saved={saved}
         disabled={!dirty}
       />
     </>

@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Button, Card, Group, NumberInput, Stack, Text, TextInput, Title } from "@mantine/core";
-import { Building2, Save, Settings as SettingsIcon } from "lucide-react";
+import { Card, Group, NumberInput, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Building2, Settings as SettingsIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ABC_COLORS } from "@/components/common/AbcBadge";
-import { SettingsCard } from "@/components/settings/SettingsCard";
+import { SaveButton, SettingsCard } from "@/components/settings/SettingsCard";
+import { useSavedFlash } from "@/hooks/useSavedFlash";
 import UserManagement from "@/components/UserManagement";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -29,7 +30,7 @@ export default function Settings() {
 
   return (
     <Stack gap="xl">
-      <Title order={2}>{t("settings.title")}</Title>
+      <Title order={1} size="h2">{t("settings.title")}</Title>
 
       <SettingsCard
         icon={Building2}
@@ -51,7 +52,7 @@ export default function Settings() {
 
       <Card withBorder>
         <Card.Section withBorder p="md">
-          <Text fw={600}>{t("settings.howAbcWorks")}</Text>
+          <Title order={2} size="h4">{t("settings.howAbcWorks")}</Title>
         </Card.Section>
         <Stack gap="sm" p="md">
           <Text size="sm" c="dimmed">
@@ -86,7 +87,7 @@ export default function Settings() {
         </Stack>
       </Card>
 
-      <UserManagement />
+      <UserManagement embedded />
     </Stack>
   );
 }
@@ -96,6 +97,7 @@ function ProjectLabelForm({ label }: { label: string }) {
   const { isAdmin } = useAuth();
   const updateProjectLabel = useUpdateProjectLabel();
   const [draft, setDraft] = useState<string | null>(null);
+  const [saved, flash] = useSavedFlash();
   const value = draft ?? label;
 
   return (
@@ -110,14 +112,21 @@ function ProjectLabelForm({ label }: { label: string }) {
         maw={320}
         mb="md"
       />
-      <Button
-        onClick={() => updateProjectLabel.mutate(value.trim(), { onSuccess: () => setDraft(null) })}
+      <SaveButton
+        saved={saved}
+        onClick={() =>
+          updateProjectLabel.mutate(value.trim(), {
+            onSuccess: () => {
+              setDraft(null);
+              flash();
+            },
+          })
+        }
         loading={updateProjectLabel.isPending}
         disabled={value === label || !isAdmin}
-        leftSection={<Save size={16} />}
       >
         {t("misc.save")}
-      </Button>
+      </SaveButton>
     </div>
   );
 }
@@ -127,6 +136,7 @@ function ThresholdsForm({ stored }: { stored: AbcThresholds }) {
   const { isAdmin } = useAuth();
   const updateThresholds = useUpdateABCThresholds();
   const [draft, setDraft] = useState<AbcThresholds | null>(null);
+  const [saved, flash] = useSavedFlash();
   const thresholds = draft ?? stored;
 
   const problem = thresholdsProblem(thresholds);
@@ -173,14 +183,21 @@ function ThresholdsForm({ stored }: { stored: AbcThresholds }) {
         </Text>
       )}
       <Group justify="flex-end" pt="md">
-        <Button
-          onClick={() => updateThresholds.mutate(thresholds, { onSuccess: () => setDraft(null) })}
+        <SaveButton
+          saved={saved}
+          onClick={() =>
+            updateThresholds.mutate(thresholds, {
+              onSuccess: () => {
+                setDraft(null);
+                flash();
+              },
+            })
+          }
           loading={updateThresholds.isPending}
           disabled={!isAdmin || problem !== null}
-          leftSection={<Save size={16} />}
         >
           {t("settings.saveThresholds")}
-        </Button>
+        </SaveButton>
       </Group>
     </>
   );

@@ -11,7 +11,7 @@ export default function Configurations() {
   return (
     <Stack gap="xl">
       <div>
-        <Title order={2}>{t("configuration.title")}</Title>
+        <Title order={1} size="h2">{t("configuration.title")}</Title>
         <Text c="dimmed">{t("configuration.masterAdminOnly")}</Text>
       </div>
       <EmailSettingsCard />

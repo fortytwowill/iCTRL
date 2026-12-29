@@ -133,7 +133,7 @@ describe("Dashboard filters", () => {
     });
     expect(screen.queryByText("ITEM-0001")).not.toBeInTheDocument();
     expect(screen.queryByText("OUT-0001")).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Stock")).toHaveValue("Low Stock");
+    expect(screen.getByPlaceholderText("Stock")).toHaveValue("Low stock");
   });
 
   it("ignores a stock filter value the filter does not implement", async () => {
@@ -149,7 +149,7 @@ describe("Dashboard filters", () => {
   it("writes the stock filter to the URL so a filtered view can be shared", async () => {
     renderDashboard("/");
 
-    await chooseOption("Stock", "Low Stock");
+    await chooseOption("Stock", "Low stock");
 
     await waitFor(() => {
       expect(screen.getByTestId("search-probe")).toHaveTextContent(`${SEARCH_PROBE_PREFIX}?stock=low`);
@@ -212,7 +212,7 @@ describe("Dashboard filters", () => {
     await waitFor(() => expect(screen.getByText("No items match your filters")).toBeInTheDocument());
 
     fireEvent.mouseDown(screen.getByPlaceholderText("Category"));
-    fireEvent.click(screen.getByRole("option", { name: "All Categories", hidden: true }));
+    fireEvent.click(screen.getByRole("option", { name: "All categories", hidden: true }));
     await waitFor(() => expect(screen.getByText("ITEM-0001")).toBeInTheDocument());
   });
 
@@ -241,9 +241,9 @@ describe("Dashboard filters", () => {
 
     expect(screen.getByText("Couldn't load your inventory. Please try again.")).toBeInTheDocument();
     expect(screen.queryByText("No items in inventory")).not.toBeInTheDocument();
-    expect(screen.queryByText("Total Items")).not.toBeInTheDocument();
+    expect(screen.queryByText("Total items")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetchItems).toHaveBeenCalledTimes(1);
   });
 });

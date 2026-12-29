@@ -94,7 +94,7 @@ describe("App routing", () => {
     // Wait for the login page to arrive. Asserting only that the scanner is
     // absent passes before any page has rendered, even with the route public.
     await waitFor(() => {
-      expect(document.body.textContent).toContain("Sign in with Magic Link");
+      expect(document.body.textContent).toContain("Sign in with magic link");
     });
   });
 

@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Download, Filter, X } from "lucide-react";
-import { Button, Card, Group, Skeleton, Stack, Text } from "@mantine/core";
+import { Button, Card, Group, Skeleton, Stack, Text, Title } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { LoadError } from "@/components/common/LoadError";
 import { LogPeriodPicker } from "@/components/common/LogPeriodPicker";
@@ -17,7 +17,6 @@ import type { TransactionLog } from "@/types/inventory";
 import { EmptyState } from "@/components/common/EmptyState";
 import surfaces from "@/components/ui/surfaces.module.css";
 import motionClasses from "@/components/ui/motion.module.css";
-import { BRAND_GRADIENT } from "@/theme";
 
 interface LogListPageProps {
   title: string;
@@ -78,9 +77,9 @@ export function LogListPage({
     <Stack gap="lg">
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <div style={{ minWidth: 0 }}>
-          <Text size="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
+          <Title order={1} size="h2">
             {title}
-          </Text>
+          </Title>
         </div>
         <Button
           onClick={handleExport}
@@ -105,7 +104,6 @@ export function LogListPage({
                 size="compact-sm"
                 onClick={onClear}
                 leftSection={<X size={12} />}
-                className={surfaces.touchTarget}
               >
                 {t("logs.clear")}
               </Button>

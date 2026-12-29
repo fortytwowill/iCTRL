@@ -1,6 +1,6 @@
 import { exportDashboardInventoryToCsv } from "@/lib/exportCsv";
 import { useRef, useState } from "react";
-import { Button, Card, Flex, Group, Stack, Text } from "@mantine/core";
+import { Button, Card, Flex, Group, Stack, Text, Title } from "@mantine/core";
 import { CheckSquare, Download, LayoutGrid, List, Printer } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import { useTranslation } from "react-i18next";
@@ -36,7 +36,6 @@ import { useLocations } from "@/hooks/useLocations";
 import { PREDEFINED_FORMATS } from "@/lib/labels";
 import { notifyError } from "@/lib/notify";
 import { itemQrText } from "@/lib/qrParser";
-import { BRAND_GRADIENT } from "@/theme";
 import type { Item } from "@/types/inventory";
 
 export default function Dashboard() {
@@ -62,7 +61,9 @@ export default function Dashboard() {
     setSearchParams(next, { replace: true });
   };
 
-  const [viewMode, setViewMode] = useState<"table" | "grid">("table");
+  const [viewMode, setViewMode] = useState<"table" | "grid">(() =>
+    window.matchMedia("(max-width: 48em)").matches ? "grid" : "table",
+  );
   const [qrItem, setQrItem] = useState<Item>();
   const [qrOpened, setQrOpened] = useState(false);
   const [selectedCodes, setSelectedCodes] = useState<ReadonlySet<string> | null>(null);
@@ -113,9 +114,9 @@ export default function Dashboard() {
   };
 
   const title = (
-    <Text fz="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
+    <Title order={1} size="h2">
       {t("dashboard.title")}
-    </Text>
+    </Title>
   );
 
   // A failed load must not fall through to zero counts and "No items in inventory".
@@ -188,7 +189,6 @@ export default function Dashboard() {
             onClick={() => setViewMode("table")}
             aria-label={t("dashboard.tableView")}
             aria-pressed={viewMode === "table"}
-            className={surfaces.touchTarget}
             style={{ borderRadius: "var(--mantine-radius-sm) 0 0 var(--mantine-radius-sm)" }}
           >
             <List size={16} />
@@ -199,7 +199,6 @@ export default function Dashboard() {
             onClick={() => setViewMode("grid")}
             aria-label={t("dashboard.gridView")}
             aria-pressed={viewMode === "grid"}
-            className={surfaces.touchTarget}
             style={{ borderRadius: "0 var(--mantine-radius-sm) var(--mantine-radius-sm) 0" }}
           >
             <LayoutGrid size={16} />

@@ -6,7 +6,7 @@ import {
   Card,
   Button,
   TextInput,
-  Select,
+  SegmentedControl,
   Group,
   Stack,
   Flex,
@@ -20,7 +20,9 @@ import {
 import motionClasses from "@/components/ui/motion.module.css";
 import { useAuth } from "@/contexts/AuthContext";
 import { DEFAULT_CUSTOM_FORMAT, PREDEFINED_FORMATS } from "@/lib/labels";
-import { notifyError, notifySuccess } from "@/lib/notify";
+import { notifyError } from "@/lib/notify";
+import { SaveButton } from "@/components/settings/SettingsCard";
+import { useSavedFlash } from "@/hooks/useSavedFlash";
 import { labelFormatSchema, type LabelFormat } from "@shared/label-format";
 
 function toNumber(value: unknown): number {
@@ -113,6 +115,7 @@ export default function LabelFormatSettings() {
   const validateNonNegativeT = (value: unknown) => validateNonNegative(value, t("profile.mustBeNonNegative"));
   const [selectedFormatId, setSelectedFormatId] = useState<string>("5160");
   const [isSaving, setIsSaving] = useState(false);
+  const [justSaved, flashSaved] = useSavedFlash();
 
   const form = useForm<LabelFormat>({
     initialValues: DEFAULT_CUSTOM_FORMAT,
@@ -176,7 +179,7 @@ export default function LabelFormatSettings() {
 
       const { error } = await updateLabelFormat(formatToSave);
       if (error) throw error;
-      notifySuccess(t("profile.labelFormatSaved"));
+      flashSaved();
     } catch (error) {
       notifyError(error instanceof Error && error.message ? error.message : t("profile.labelFormatSaveFailed"));
     } finally {
@@ -258,14 +261,15 @@ export default function LabelFormatSettings() {
               </Text>
               <Group gap="xs">
                 <Text size="xs">{t("profile.unit")}</Text>
-                <Select
+                <SegmentedControl
+                  size="xs"
+                  aria-label={t("profile.unit")}
                   value={form.getValues().unit}
                   onChange={(val) => form.setFieldValue("unit", val as "mm" | "in")}
                   data={[
                     { value: "in", label: t("profile.inches") },
                     { value: "mm", label: t("profile.millimeters") },
                   ]}
-                  w={96}
                 />
               </Group>
             </Group>
@@ -369,13 +373,9 @@ export default function LabelFormatSettings() {
 
         <Divider my="md" />
         <Group justify="end">
-          <Button
-            onClick={() => form.onSubmit(onSubmit)()}
-            loading={isSaving}
-            leftSection={<Save size={16} />}
-          >
+          <SaveButton saved={justSaved} onClick={() => form.onSubmit(onSubmit)()} loading={isSaving}>
             {t("profile.saveLabelSettings")}
-          </Button>
+          </SaveButton>
         </Group>
       </Stack>
     </Card>

@@ -29,7 +29,6 @@ export function useUpdateProjectLabel() {
     save: (label: string) => request("/settings", { method: "PUT", body: { projectLabel: label } }),
     invalidates: [queryKeys.settings.all],
     waitForRefresh: true,
-    saved: "misc.projectLabelUpdated",
   });
 }
 
@@ -43,17 +42,14 @@ export function useUpdateABCThresholds() {
       request("/settings/abc-thresholds", { method: "POST", body: thresholds }),
     invalidates: [queryKeys.abcThresholds.all],
     waitForRefresh: true,
-    saved: "misc.abcUpdated",
   });
 }
 
-function useUpdateIntegration<Values>(path: string, saved: string, invalidates: readonly QueryKey[]) {
+function useUpdateIntegration<Values>(path: string, invalidates: readonly QueryKey[]) {
   return useSavingMutation({
     save: (values: Values) => request(path, { method: "PUT", body: values }),
     invalidates,
     waitForRefresh: true,
-    saved,
-    savedTitle: "misc.saved",
   });
 }
 
@@ -74,7 +70,7 @@ export function useEmailSettings() {
 export function useUpdateEmailSettings() {
   return useUpdateIntegration<
     Partial<Omit<EmailSettingsView, "hasResendApiKey">> & { resendApiKey?: string }
-  >("/settings/email", "misc.emailSettingsUpdated", [
+  >("/settings/email", [
     queryKeys.emailSettings.all,
     // Alerts can only use a channel that is ready.
     queryKeys.alertSettings.all,
@@ -98,7 +94,6 @@ export function useSmsSettings() {
 export function useUpdateSmsSettings() {
   return useUpdateIntegration<Partial<Omit<SmsSettingsView, "hasAuthToken">> & { authToken?: string }>(
     "/settings/sms",
-    "misc.smsSettingsUpdated",
     [queryKeys.smsSettings.all, queryKeys.alertSettings.all],
   );
 }
@@ -120,8 +115,6 @@ export function useUpdateAlertSettings() {
     save: (rules: AlertRules) => request("/settings/alerts", { method: "PUT", body: { rules } }),
     invalidates: [queryKeys.alertSettings.all],
     waitForRefresh: true,
-    saved: "misc.alertSettingsUpdated",
-    savedTitle: "misc.saved",
   });
 }
 
@@ -140,7 +133,6 @@ export function useAIAssistantConfig() {
 export function useUpdateAIAssistantConfig() {
   return useUpdateIntegration<Partial<Omit<AIAssistantConfigView, "hasApiKey">> & { apiKey?: string }>(
     "/settings/ai-assistant",
-    "misc.aiSettingsUpdated",
     [queryKeys.aiAssistantConfig.all, queryKeys.settings.all],
   );
 }
@@ -159,7 +151,5 @@ export function useSentrySettings() {
 }
 
 export function useUpdateSentrySettings() {
-  return useUpdateIntegration<SentrySettingsView>("/settings/sentry", "misc.sentrySettingsUpdated", [
-    queryKeys.sentrySettings.all,
-  ]);
+  return useUpdateIntegration<SentrySettingsView>("/settings/sentry", [queryKeys.sentrySettings.all]);
 }
