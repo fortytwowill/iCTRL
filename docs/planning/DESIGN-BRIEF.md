@@ -56,7 +56,7 @@ Rules:
 
 - **Interface:** Outfit, then the system sans-serif. Weights 400 to 700.
 - **Codes:** JetBrains Mono, weights 400 and 500. Use it for item codes, vendor codes and transaction IDs, which people compare by eye.
-- `index.html` loads both from Google Fonts and shows a fallback font until they arrive.
+- Both faces are bundled with the app through `@fontsource-variable`; no request leaves the server.
 
 | Use | Size | Weight |
 | --- | --- | --- |
@@ -156,7 +156,7 @@ Shared by iCTRL, Waycheck, WrenchIO and SafeOps. A difference from a rule is lis
 
 ### Not yet met
 
-- 6, 16
+- 16
 
 ### Deliberate differences
 

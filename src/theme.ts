@@ -4,11 +4,11 @@ import surfaces from "./components/ui/surfaces.module.css";
 import motionClasses from "./components/ui/motion.module.css";
 
 /**
- * Both faces are loaded in index.html. The mono family is not decoration: item
+ * Both faces are bundled with the app (fontsource). The mono family is not decoration: item
  * codes, SKUs and scanned barcodes need even character widths to compare by eye.
  */
-const FONT_SANS = '"Outfit", system-ui, -apple-system, "Segoe UI", sans-serif';
-const FONT_MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+const FONT_SANS = '"Outfit Variable", "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif';
+const FONT_MONO = '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
 /** Use with <Text variant="gradient" gradient={BRAND_GRADIENT}>. */
 export const BRAND_GRADIENT = {
