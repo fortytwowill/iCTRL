@@ -54,7 +54,6 @@ export function ScannedItemsList({ items, onUpdateQuantity, onRemove }: ScannedI
               onClick={() => onUpdateQuantity(item.item_code, -1)}
               disabled={quantity <= 1}
               aria-label={t("scanner.decreaseFor", { code: item.item_code })}
-              className={surfaces.touchTarget}
               p={4}
             >
               <Minus size={12} />
@@ -68,7 +67,6 @@ export function ScannedItemsList({ items, onUpdateQuantity, onRemove }: ScannedI
               onClick={() => onUpdateQuantity(item.item_code, 1)}
               disabled={quantity >= item.amount}
               aria-label={t("scanner.increaseFor", { code: item.item_code })}
-              className={surfaces.touchTarget}
               p={4}
             >
               <Plus size={12} />
@@ -79,7 +77,6 @@ export function ScannedItemsList({ items, onUpdateQuantity, onRemove }: ScannedI
               size="compact-sm"
               onClick={() => onRemove(item.item_code)}
               aria-label={t("scanner.removeFromCheckout", { code: item.item_code })}
-              className={surfaces.touchTarget}
               p={4}
             >
               <Trash2 size={14} />

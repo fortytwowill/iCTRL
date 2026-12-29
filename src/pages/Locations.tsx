@@ -184,7 +184,6 @@ export default function Locations() {
                             variant="subtle"
                             aria-label={t("locations.editFor", { name: loc.name })}
                             onClick={() => handleEdit(loc)}
-                            className={surfaces.touchTarget}
                           >
                             <Pencil size={16} />
                           </ActionIcon>
@@ -193,7 +192,6 @@ export default function Locations() {
                             color="red"
                             aria-label={t("locations.deleteFor", { name: loc.name })}
                             onClick={() => askDelete(loc)}
-                            className={surfaces.touchTarget}
                           >
                             <Trash2 size={16} />
                           </ActionIcon>

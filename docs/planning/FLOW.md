@@ -94,21 +94,21 @@ Errors from the server show the server's own message. A read that gets no answer
 | Create organization | Name; slug of lowercase letters, numbers and hyphens | Button spinner | Organization created, caller is master admin | Red alert, for example when the slug is taken | `/` |
 | Join (invitation) | Invited and confirmed address, expiry, inviter still an administrator; opening the link changes nothing | Button spinner | Membership created and made active | Red alert with the reason | `/` |
 | Scan a code | 1.5 second repeat guard; must be an item code; stock above 0 | Camera pauses | High beep, green message, item listed | Low beep, red message | Stays |
-| Complete Checkout | At least one item and a project; server checks stock | Button spinner, actions disabled | Green message with totals | Red message; list kept | Stays, list cleared |
-| Confirm Return | Project and quantity within the allocation | Button spinner | Green message | Red message; form kept | Scanner, ready to scan |
-| Save a location | Name present; server refuses a duplicate | Button spinner | Green message, dialog closes | Red message; dialog keeps the text | `/locations` |
+| Complete Checkout | At least one item and a project; server checks stock | Button spinner, actions disabled | Green message with totals | Red message, stays until closed; list kept | Stays, list cleared |
+| Confirm Return | Project and quantity within the allocation | Button spinner | Green message | Red message, stays until closed; form kept | Scanner, ready to scan |
+| Save a location | Name present; server refuses a duplicate | Button spinner | Green message, dialog closes | Red message, stays until closed; dialog keeps the text | `/locations` |
 | Delete a location | Confirmation; server refuses if items use it | Row disappears at once | Green message | Row returns; message names up to 5 items | `/locations` |
-| Save a log edit | Valid time; project on checkouts and returns | Button spinner | Green message, dialog closes | Red message; dialog stays open | Same log |
-| Export | Something to export | Button spinner | File downloads | Red message | Stays |
-| Save the project name | Administrator; text changed | Button spinner | Green message | Red message | Stays |
+| Save a log edit | Valid time; project on checkouts and returns | Button spinner | Green message, dialog closes | Red message, stays until closed; dialog stays open | Same log |
+| Export | Something to export | Button spinner | File downloads | Red message, stays until closed | Stays |
+| Save the project name | Administrator; text changed | Button spinner | Green message | Red message, stays until closed | Stays |
 | Save thresholds | 1 to 100, A at most B, B at most C | Button spinner | Green message | Reason under the fields, or a red message | Stays |
-| Send Invitation | Address, role, not already a member | Button spinner | Message, dialog closes, list refreshes | Red message; dialog stays open | Stays |
+| Send Invitation | Address, role, not already a member | Button spinner | Message, dialog closes, list refreshes | Red message, stays until closed; dialog stays open | Stays |
 | Change a role | Not yourself, not the master admin, one administrator left | Row controls disabled | Message | Old role returns with the reason | Stays |
 | Remove a member | Confirmation; same rules as above | Row disappears at once | Message | Row returns with the reason | Stays |
 | Save Configurations cards | Fields for each service; complete before turning on | Button spinner | Green message | Problem under the field, or a red message | Stays |
-| Update Password | Current password; rules; both entries match | Button spinner | Green message, fields clear | Red message | Stays |
+| Update Password | Current password; rules; both entries match | Button spinner | Green message, fields clear | Red message, stays until closed | Stays |
 | Ask AI | A question; assistant set up; rate limit | Spinner in the box, "Thinking…" in the dialog | Answer appears as it is written | The reason in red where the answer would be | Stays |
-| Submit a bug report | Description; image up to 5 MB | Button spinner | Green message, dialog closes | Red message | Stays |
+| Submit a bug report | Description; image up to 5 MB | Button spinner | Green message, dialog closes | Red message, stays until closed | Stays |
 
 An invitation has two more outcomes. If the address is already invited, the dialog closes with a message. If the email could not be sent, the invitation is kept and the message says so.
 

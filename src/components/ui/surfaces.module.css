@@ -33,15 +33,6 @@
   }
 }
 
-/* Finger-sized hit area for small controls. Mouse layouts keep the compact
-   size; touch screens and phone-width windows get the 44 px minimum. */
-@media (pointer: coarse), (max-width: 48em) {
-  .touchTarget {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-
 /* The phone shell pins a 60 px tab bar to the bottom edge; bottom toasts sit
    above it, not over it. Same breakpoint as the bar in AppLayout.
    shortcut: lifts toasts on every page, tab bar or not; scope it with

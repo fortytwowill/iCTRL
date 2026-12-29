@@ -48,11 +48,11 @@ export function LowStockBanner() {
       }}
     >
       <Stack gap={4}>
-        <Text fw={600} c="yellow.7">
+        <Text fw={600}>
           {t("misc.lowStockTitle", { count: lowStockCount })}
         </Text>
-        <Text size="sm" c="yellow.7">
-          <Anchor component={Link} to={stockFilterPath("low")} fw={600} c="yellow.8" underline="always">
+        <Text size="sm">
+          <Anchor component={Link} to={stockFilterPath("low")} fw={600} c="yellow" underline="always">
             {t("misc.viewItems")}
           </Anchor>
         </Text>

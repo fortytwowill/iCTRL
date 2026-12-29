@@ -27,7 +27,6 @@ export function LoadError({ message, onRetry }: { message: string; onRetry: () =
           size="xs"
           loading={retrying}
           onClick={() => void retry()}
-          className={surfaces.touchTarget}
         >
           {t("common.retry")}
         </Button>

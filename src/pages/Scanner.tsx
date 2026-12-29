@@ -33,7 +33,6 @@ function offerUndo(label: string, undoLabel: string, undo: () => void) {
         <Button
           variant="subtle"
           size="compact-sm"
-          className={surfaces.touchTarget}
           onClick={() => {
             undo();
             notifications.hide(id);
@@ -375,7 +374,6 @@ export default function Scanner() {
           variant={mode === "checkout" ? "filled" : "subtle"}
           size="compact-sm"
           onClick={() => switchMode("checkout")}
-          className={surfaces.touchTarget}
           style={{ flex: 1 }}
         >
           {t("scanner.checkout")}
@@ -384,7 +382,6 @@ export default function Scanner() {
           variant={mode === "return" ? "filled" : "subtle"}
           size="compact-sm"
           onClick={() => switchMode("return")}
-          className={surfaces.touchTarget}
           style={{ flex: 1 }}
           disabled={!canWrite}
         >
@@ -450,7 +447,6 @@ export default function Scanner() {
                     variant="default"
                     size="compact-sm"
                     onClick={handleClearAll}
-                    className={surfaces.touchTarget}
                     disabled={isProcessing || cart.lines.length === 0}
                   >
                     {t("scanner.clearAll")}
@@ -459,7 +455,6 @@ export default function Scanner() {
                     size="compact-sm"
                     onClick={handleConfirmCheckout}
                     loading={checkoutItemsBatch.isPending}
-                    className={surfaces.touchTarget}
                     disabled={isProcessing || cart.lines.length === 0 || !selectedProjectId}
                     leftSection={<CheckCircle2 size={16} />}
                     style={{ flex: 1 }}
