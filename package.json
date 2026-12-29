@@ -99,5 +99,8 @@
     "esbuild": "0.25.0",
     "cross-spawn": "^7.1.0"
   },
-  "trustedDependencies": []
+  "trustedDependencies": [],
+  "engines": {
+    "bun": ">=1.5.0"
+  }
 }
