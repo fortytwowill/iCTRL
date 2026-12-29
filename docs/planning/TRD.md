@@ -30,15 +30,15 @@ Versions are the ones resolved in `bun.lock`.
 | Runtime and package manager | Bun (`package.json`, `Dockerfile`) | 1.5.0 |
 | Unit test runtime | Node.js, for Vitest only (`.github/workflows/ci.yml`) | 24 |
 | Interface | React | 19.3.1 |
-| Components | Mantine core, dates, form, hooks, notifications | 9.9.1 |
-| Icons | lucide-react | 1.94.0 |
-| Build | Vite with the SWC React plugin | 8.4.4 |
+| Components | Mantine core, dates, form, hooks, notifications | 9.9.2 |
+| Icons | lucide-react | 1.96.0 |
+| Build | Vite with the SWC React plugin | 8.4.6 |
 | Routing | React Router | 7.18.8 |
-| Server data in the browser | TanStack Query | 5.108.9 |
-| Languages | i18next | 27.2.15 |
+| Server data in the browser | TanStack Query | 5.109.0 |
+| Languages | i18next | 27.2.17 |
 | Server | Express | 5.3.0 |
-| Login | Better Auth | 1.7.31 |
-| Database access | Drizzle ORM with the `postgres` driver | 0.45.4 and 4.3.0 |
+| Login | Better Auth | 1.7.32 |
+| Database access | Drizzle ORM with the `postgres` driver | 0.45.4 and 4.4.0 |
 | Validation | Zod | 4.6.7 |
 | Scanning | html5-qrcode | 2.3.9 |
 | Tests | Vitest and Playwright | 5.1.2 and 1.66.1 |

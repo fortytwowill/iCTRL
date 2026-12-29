@@ -4,7 +4,7 @@ when:
   - event: [push, manual]
 steps:
   - name: clone
-    image: woodpeckerci/plugin-git:2.11.0
+    image: woodpeckerci/plugin-git:2.12.1
   - name: trivy
     image: aquasec/trivy:0.77.0
     commands:
