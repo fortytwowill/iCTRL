@@ -1,4 +1,4 @@
-import { Card, Menu, Modal, createTheme, rem, type CSSVariablesResolver } from "@mantine/core";
+import { Card, Checkbox, Input, Menu, Modal, createTheme, rem, type CSSVariablesResolver } from "@mantine/core";
 import i18n from "@/i18n";
 import surfaces from "./components/ui/surfaces.module.css";
 import motionClasses from "./components/ui/motion.module.css";
@@ -73,6 +73,9 @@ export const theme = createTheme({
       classNames: (_theme, props: { variant?: string }) =>
         props.variant === "glass" ? { root: surfaces.glass } : {},
     }),
+    // Every Mantine field is built on Input, so one entry covers text, select, number and date fields.
+    Input: Input.extend({ classNames: { input: surfaces.fieldEdge } }),
+    Checkbox: Checkbox.extend({ classNames: { input: surfaces.checkEdge } }),
     TextInput: {
       defaultProps: {
         radius: "md",

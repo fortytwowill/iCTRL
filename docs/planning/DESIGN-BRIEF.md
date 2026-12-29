@@ -74,8 +74,8 @@ Rules:
 - **Secondary button:** `default` variant, with a border.
 - **Quiet action:** `subtle`, for icon buttons and small links.
 - **Delete or remove:** red, after a confirmation. Removing a scanned item offers Undo instead.
-- **Height:** 36 px normally, 42 px on error pages, 50 px on the landing page. Small list controls use `compact-sm`, 26 px, with the touch class described below.
-- **Fields:** label above, help or error below, 36 px high. Password rules tick off while the person types.
+- **Height:** 36 px normally, 42 px on error pages, 50 px on the landing page. Small list controls use `compact-sm`, 26 px; on touch they grow to 44 px through the rule in `src/global.css`.
+- **Fields:** label above, help or error below, 36 px high. Field edges and checkbox edges are `#868e96` in light and `#828282` in dark, 3:1 on the surface (rule 17), set by `fieldEdge` and `checkEdge` in `src/components/ui/surfaces.module.css`. Focus, error, success and disabled keep Mantine's colours. Password rules tick off while the person types.
 - **Cards:** a border and 8 px corners. The `glass` variant adds a translucent background; Scanner and User Management use it.
 - **Menus:** open below the button, lined up with its right edge.
 - **Dialogs:** centred or near the top. Confirmations use the `sheet` variant, which sits at the bottom of a phone. Never use it for a form, because the keyboard would cover it.
@@ -156,7 +156,7 @@ Shared by iCTRL, Waycheck, WrenchIO and SafeOps. A difference from a rule is lis
 
 ### Not yet met
 
-- 6, 13, 16, 17
+- 6, 13, 16
 
 ### Deliberate differences
 
