@@ -5,8 +5,8 @@
 //
 //   bun scripts/generate-brand-assets.mjs
 //
-// It needs the Playwright browser (`bun --bun playwright install chromium`) and network access
-// to Google Fonts, which serves the banner's typeface.
+// It needs the Playwright browser (`bun --bun playwright install chromium`). The banner's
+// typeface is the app's own, read from node_modules, so the render needs no network.
 
 import { chromium } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -35,18 +35,18 @@ if (!markup.includes('viewBox="0 0 512 512"')) {
 const art = markup.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
 const tile = `<svg ${XMLNS} viewBox="0 0 512 512" role="img" aria-label="iCTRL">${art}</svg>`;
 
-// "iCTRL" in Outfit Bold as outlines on the lockup grid: font size 300, baseline 362, ink from
-// x 572 (a gap of 60 after the 512-wide tile) to x 1384. Outlines, because GitHub has no Outfit
+// "iCTRL" in Allo Bold as outlines on the lockup grid: font size 300, baseline 362, ink from
+// x 572 (a gap of 60 after the 512-wide tile) to x 1361. Outlines, because GitHub has no Allo
 // font and would draw live text in a fallback face.
 const WORDMARK = readFileSync(new URL("./ictrl-wordmark-path.txt", import.meta.url), "utf8").trim();
 
 const lockupArt = (blue) =>
   `${art}<defs>` +
-  `<linearGradient id="word" gradientUnits="userSpaceOnUse" x1="572" y1="236" x2="1384" y2="276">` +
+  `<linearGradient id="word" gradientUnits="userSpaceOnUse" x1="572" y1="236" x2="1361" y2="276">` +
   `<stop offset="0" stop-color="${blue}"/><stop offset="1" stop-color="${WORD_ORANGE}"/>` +
   `</linearGradient></defs><path d="${WORDMARK}" fill="url(#word)"/>`;
 const logo = (blue) =>
-  `<svg ${XMLNS} viewBox="0 0 1392 512" role="img" aria-label="iCTRL">${lockupArt(blue)}</svg>`;
+  `<svg ${XMLNS} viewBox="0 0 1369 512" role="img" aria-label="iCTRL">${lockupArt(blue)}</svg>`;
 
 // 1600 x 800 banner, the GitHub social preview: the generated scene shows on the right and a
 // scrim in the page surface colour keeps the left clear for the lockup and the headline. The
@@ -54,16 +54,19 @@ const logo = (blue) =>
 // it. It is 3:2, so a quarter of its height is cropped: mostly from the bottom, to keep the head.
 const SURFACE = "#F5F7FB";
 const scene = readFileSync(join(assetsDir, "ictrl-banner-scene.webp")).toString("base64");
+const allo = readFileSync(
+  join(root, "node_modules/allo-font/fonts/webfonts/AlloVariableFriendly.woff2"),
+).toString("base64");
 const banner = `<!doctype html><html><head><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..700&display=swap">
 <style>
+  @font-face { font-family: "Allo"; font-weight: 100 900; src: url(data:font/woff2;base64,${allo}) format("woff2"); }
   html, body { margin: 0; }
   body { width: 1600px; height: 800px; position: relative; overflow: hidden; }
   img, svg { position: absolute; left: 0; top: 0; width: 1600px; height: 800px; }
   img { object-fit: cover; object-position: 50% 12%; }
 </style></head><body>
 <img src="data:image/webp;base64,${scene}" alt="">
-<svg ${XMLNS} viewBox="0 0 1600 800" font-family="Outfit, sans-serif">
+<svg ${XMLNS} viewBox="0 0 1600 800" font-family="Allo, sans-serif">
   <defs>
     <linearGradient id="scrim" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1600" y2="0">
       <stop offset="0.46" stop-color="${SURFACE}"/>
@@ -111,14 +114,14 @@ try {
   await icon(180, join(publicDir, "apple-touch-icon.png"), BRAND_NAVY);
 
   await page.setViewportSize({ width: 1600, height: 800 });
-  await page.setContent(banner, { waitUntil: "networkidle" });
-  const outfit = await page.evaluate(async () => {
+  await page.setContent(banner, { waitUntil: "load" });
+  const loaded = await page.evaluate(async () => {
     // fonts.check() is true for a family no stylesheet declared, so count the faces load() found.
-    const faces = await Promise.all([document.fonts.load("700 56px Outfit"), document.fonts.load("400 26px Outfit")]);
+    const faces = await Promise.all([document.fonts.load("700 56px Allo"), document.fonts.load("400 26px Allo")]);
     return faces.every((found) => found.length > 0);
   });
-  if (!outfit) {
-    throw new Error("Outfit did not load from Google Fonts; the banner text would use a fallback face.");
+  if (!loaded) {
+    throw new Error("Allo did not load; the banner text would use a fallback face.");
   }
   const bannerFile = join(assetsDir, "ictrl-banner.jpg");
   await page.screenshot({ path: bannerFile, type: "jpeg", quality: 90 });

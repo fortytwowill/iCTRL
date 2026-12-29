@@ -22,11 +22,11 @@ The mark is a spreadsheet with one cell selected in orange, on a navy tile. `src
 
 After changing the mark:
 
-1. Run `bun scripts/generate-brand-assets.mjs`. It writes the favicons in `public/`, the README logos (`.github/assets/ictrl-logo.svg` and `.github/assets/ictrl-logo-dark.svg`) and the social banner (`.github/assets/ictrl-banner.jpg`). It needs the Playwright browser and access to Google Fonts.
+1. Run `bun scripts/generate-brand-assets.mjs`. It writes the favicons in `public/`, the README logos (`.github/assets/ictrl-logo.svg` and `.github/assets/ictrl-logo-dark.svg`) and the social banner (`.github/assets/ictrl-banner.jpg`). It needs the Playwright browser.
 2. Raise the `?v=` number on the icon links in `index.html`.
 3. Take the README screenshots again, as [GETTING_STARTED.md](../GETTING_STARTED.md) describes under "The visual audit".
 
-The logo sets "iCTRL" in Outfit Bold, drawn as outlines. The banner puts drawn text over the photo `.github/assets/ictrl-banner-scene.webp`, whose prompt is saved in `.github/assets/ictrl-banner-scene.prompt.txt`.
+The logo sets "iCTRL" in Allo Bold, drawn as outlines. The banner puts drawn text over the photo `.github/assets/ictrl-banner-scene.webp`, whose prompt is saved in `.github/assets/ictrl-banner-scene.prompt.txt`.
 
 ## Colours
 
