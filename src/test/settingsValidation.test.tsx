@@ -109,7 +109,7 @@ describe("ABC thresholds on the Management page", () => {
     try {
       render(<Settings />);
       expect(screen.queryAllByLabelText("Low Stock Threshold (%)")).toEqual([]);
-      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
       expect(thresholdsQuery.refetch).toHaveBeenCalledTimes(1);
     } finally {
       Object.assign(thresholdsQuery, { data: DEFAULT_ABC_THRESHOLDS, isError: false });

@@ -29,7 +29,7 @@ export default function Settings() {
 
   return (
     <Stack gap="xl">
-      <Title order={2}>{t("settings.title")}</Title>
+      <Title order={1} size="h2">{t("settings.title")}</Title>
 
       <SettingsCard
         icon={Building2}
@@ -51,7 +51,7 @@ export default function Settings() {
 
       <Card withBorder>
         <Card.Section withBorder p="md">
-          <Text fw={600}>{t("settings.howAbcWorks")}</Text>
+          <Title order={2} size="h4">{t("settings.howAbcWorks")}</Title>
         </Card.Section>
         <Stack gap="sm" p="md">
           <Text size="sm" c="dimmed">
@@ -86,7 +86,7 @@ export default function Settings() {
         </Stack>
       </Card>
 
-      <UserManagement />
+      <UserManagement embedded />
     </Stack>
   );
 }

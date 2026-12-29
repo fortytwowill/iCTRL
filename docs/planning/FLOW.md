@@ -125,7 +125,7 @@ An invitation has two more outcomes. If the address is already invited, the dial
 | Nothing to return | Orange note: the item has no active allocations | `src/pages/Scanner.tsx` |
 | Camera refused or missing | Red note, with the manual field beside it | `src/components/scanner/BarcodeScanner.tsx` |
 | Offline or server down at start | "Can't reach iCTRL" and Try again | `src/components/SessionLoadError.tsx` |
-| List failed to load | A card with the reason and Retry, never an empty list | `src/components/common/LoadError.tsx` |
+| List failed to load | A card with the reason and Try again, never an empty list | `src/components/common/LoadError.tsx` |
 | Role not allowed | "No access" and Back to home | `src/components/ProtectedRoute.tsx` |
 | Page crashed | "Something went wrong", Back to home and Reload | `src/components/common/ErrorBoundary.tsx` |
 | New release while a tab is open | One automatic reload | `src/lib/staleChunk.ts` |

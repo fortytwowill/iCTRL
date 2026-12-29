@@ -4,7 +4,6 @@ import { AppShell, Burger, Group, Text, NavLink as MantineNavLink, Box, Button }
 import { useDisclosure } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { BRAND_GRADIENT } from "@/theme";
 
 export function AdminLayout() {
   const { t } = useTranslation();
@@ -30,7 +29,7 @@ export function AdminLayout() {
               aria-label={opened ? t("nav.closeNav") : t("nav.openNav")}
               aria-expanded={opened}
             />
-            <Text size="lg" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
+            <Text size="lg" fw={700}>
               {t("nav.adminPanel")}
             </Text>
           </Group>

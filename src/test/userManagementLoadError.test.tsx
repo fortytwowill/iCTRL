@@ -57,7 +57,7 @@ describe("users and invitations that failed to load", () => {
       ]),
     );
     const card = usersMessage.closest<HTMLElement>('[role="alert"]')!;
-    fireEvent.click(within(card).getByRole("button", { name: "Retry" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("dana@example.invalid")).toBeInTheDocument();
   });
 });

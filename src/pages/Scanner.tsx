@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, Group, Select, Stack, Text, TextInput } from "@mantine/core";
+import { Button, Card, Group, Select, Stack, Text, TextInput, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { CheckCircle2, Package, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -224,6 +224,7 @@ export default function Scanner() {
 
   return (
     <Stack gap="md" maw={512} mx="auto">
+      <Title order={1} size="h2">{t("nav.scanner")}</Title>
       {mode === "return" && scannedItem ? (
         <Stack gap="lg">
           <Text size="lg" fw={600}>
@@ -234,7 +235,7 @@ export default function Scanner() {
             <Card.Section p="md" pb="xs">
               <Group gap="xs">
                 <Package size={16} style={{ color: "var(--mantine-color-blue-filled)" }} />
-                <Text fw={600}>{t("scanner.itemSummary")}</Text>
+                <Title order={2} size="h4">{t("scanner.itemSummary")}</Title>
               </Group>
             </Card.Section>
             <Card.Section p="md" pt={0}>
@@ -263,7 +264,7 @@ export default function Scanner() {
             <Card.Section p="md" pb="xs">
               <Group gap="xs">
                 <Undo2 size={16} style={{ color: "var(--mantine-color-blue-filled)" }} />
-                <Text fw={600}>{t("scanner.returnSetup")}</Text>
+                <Title order={2} size="h4">{t("scanner.returnSetup")}</Title>
               </Group>
             </Card.Section>
             <Card.Section p="md" pt={0}>
@@ -395,7 +396,7 @@ export default function Scanner() {
             <Card.Section p="md" pb="xs">
               <Group gap="xs">
                 <Package size={16} style={{ color: "var(--mantine-color-blue-filled)" }} />
-                <Text fw={600}>{t("scanner.scannedItems")}</Text>
+                <Title order={2} size="h4">{t("scanner.scannedItems")}</Title>
               </Group>
             </Card.Section>
             <Card.Section p="md" pt={0}>
