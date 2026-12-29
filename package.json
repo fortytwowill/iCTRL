@@ -42,7 +42,7 @@
     "@sentry/core": "11.28.0",
     "@tanstack/react-query": "^5.108.9",
     "allo-font": "^1.2.5",
-    "better-auth": "^1.7.31",
+    "better-auth": "^1.7.32",
     "compression": "^1.8.2",
     "cors": "^2.8.6",
     "date-fns": "^4.4.0",
