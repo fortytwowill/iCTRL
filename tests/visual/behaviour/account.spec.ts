@@ -33,7 +33,7 @@ test("inviting with the default role no longer 400s", async ({ page }) => {
   await gotoApp(page, "/admin/accounts");
 
   const email = "invitee-default@example.invalid";
-  await page.getByRole("button", { name: /Invite User/i }).click();
+  await page.getByRole("button", { name: /Invite user/i }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByPlaceholder("user@example.com").fill(email);
 

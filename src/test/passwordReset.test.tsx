@@ -53,7 +53,7 @@ function renderLogin(entry: string) {
 }
 
 function resetForm() {
-  return screen.getByRole("button", { name: "Set New Password" }).closest("form")!;
+  return screen.getByRole("button", { name: "Set new password" }).closest("form")!;
 }
 
 function submitNewPassword(password: string, confirmation = password) {
@@ -76,7 +76,7 @@ describe("choosing a new password from a reset link", () => {
     expect(screen.getByLabelText("New password")).toBeInTheDocument();
     expect(screen.getByLabelText("Confirm new password")).toBeInTheDocument();
     // The sign-in tabs would let the recipient wander off without spending the token.
-    expect(screen.queryByRole("tab", { name: "Sign Up" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Sign up" })).toBeNull();
   });
 
   it("sends the new password with the token from the link", async () => {
@@ -96,7 +96,7 @@ describe("choosing a new password from a reset link", () => {
     submitNewPassword("A-Brand-New-Password-1");
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
     });
     expect(screen.getByText(/password has been changed/i)).toBeInTheDocument();
     expect(screen.queryByLabelText("New password")).toBeNull();
@@ -114,7 +114,7 @@ describe("choosing a new password from a reset link", () => {
     expect(screen.getByText("Your email address is confirmed. Choose a password to finish.")).toBeInTheDocument();
     submitNewPassword("A-Brand-New-Password-1");
 
-    const form = (await screen.findByRole("button", { name: "Sign In" })).closest("form")!;
+    const form = (await screen.findByRole("button", { name: "Sign in" })).closest("form")!;
     expect(screen.queryByText(/Choose a password to finish/)).toBeNull();
     fireEvent.change(form.querySelector('input:not([type="password"])')!, { target: { value: "me@example.test" } });
     fireEvent.change(form.querySelector('input[type="password"]')!, { target: { value: "A-Brand-New-Password-1" } });
@@ -164,7 +164,7 @@ describe("choosing a new password from a reset link", () => {
   it("leaves the ordinary sign-in form alone when there is no token", () => {
     renderLogin("/login");
 
-    expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.queryByLabelText("New password")).toBeNull();
   });
 });

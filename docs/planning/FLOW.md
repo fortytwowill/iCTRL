@@ -10,7 +10,7 @@ Routes come from `src/App.tsx`. Button names are the English ones in `src/i18n/l
 | --- | --- | --- |
 | Opens the address while signed out | `/`, the public landing page | `src/App.tsx` |
 | Opens the address while signed in | `/`, the dashboard | `src/App.tsx` |
-| Clicks "Self-host free" or "Sign In" on the landing page | `/login`, on the sign-up or sign-in tab | `src/pages/LandingPage.tsx` |
+| Clicks "Self-host free" or "Sign in" on the landing page | `/login`, on the sign-up or sign-in tab | `src/pages/LandingPage.tsx` |
 | Opens an invitation email | `/accept-invitation?invitation=<id>`, the same whether or not the address has an account | `server/routes/invitations.ts` |
 | Opens the confirmation email after sign-up | `/`, signed in; an invited person returns to the invitation. In another browser than the one that signed up, `/login?token=<token>&confirmed=1` to choose a password first | `server/src/auth/index.ts`, `src/components/auth/AcceptInvitation.tsx` |
 | Opens a sign-in link email | `/`, signed in | `server/src/auth/index.ts` |
@@ -27,17 +27,17 @@ Alert emails and texts contain no link.
 | Route | Screen | Purpose | Who |
 | --- | --- | --- | --- |
 | `/` | Landing page | Present the product; lead to sign-in | Signed out |
-| `/` | Inventory Dashboard | See, search, filter, export and label items | Any member |
+| `/` | Inventory dashboard | See, search, filter, export and label items | Any member |
 | `/login` | Sign in and sign up | Password, emailed link, reset request, new password | Everyone |
 | `/accept-invitation` | Join your team | Sign in or sign up, see who invites you and to which organization, then join or leave | Invited person |
 | `/create-organization` | Create your organization | Name and slug for the first organization | Signed in, no organization |
 | `/scanner` | Scanner | Check out and return | Any member; `read_only` cannot save |
 | `/locations` | Locations | List, add, edit and delete locations | Any member; `read_only` sees no actions |
-| `/logs/input` | Input Logs | Additions, restocks, returns, upward corrections | Any member; editing shows for administrators |
-| `/logs/output` | Output Logs | Checkouts, returns, downward corrections | Any member; editing shows for administrators |
+| `/logs/input` | Input logs | Additions, restocks, returns, upward corrections | Any member; editing shows for administrators |
+| `/logs/output` | Output logs | Checkouts, returns, downward corrections | Any member; editing shows for administrators |
 | `/manage` | Management | Project name, thresholds, members | Menu shows it to administrators; see the note |
 | `/configurations` | Configurations | Email, SMS, alerts, AI and Sentry | `master_admin` |
-| `/profile-settings` | Profile Settings | Name, password, label sheet | Any member |
+| `/profile-settings` | Profile settings | Name, password, label sheet | Any member |
 | `/admin` | None | Redirects to `/admin/accounts` | `admin`, `master_admin` |
 | `/admin/accounts` | User Management in the admin frame | Same member list as Management | `admin`, `master_admin`; only `master_admin` sees the list |
 | `/legal/terms` | Terms and Conditions | Read the terms | Everyone |
@@ -50,7 +50,7 @@ Notes:
 - No menu links to `/admin/accounts`.
 - No route in the table creates or edits items, projects, categories or vendors, or records a restock. See step 3 in [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 - On phones, a bottom bar shows Inventory, Scanner, Logs and Manage. Scanner is hidden there for `read_only`, but the desktop and side menus still show it.
-- "Report a Bug" is in the desktop account menu and, on phones, in the side menu.
+- "Report a bug" is in the desktop account menu and, on phones, in the side menu.
 
 ## Main path
 
@@ -58,12 +58,12 @@ Check materials out to a project. This needs at least one item in stock and one 
 
 1. Sign in. The dashboard opens.
 2. Open Scanner. It starts in Checkout mode with the camera on.
-3. Scan a label, or choose Manual and type a code, vendor code or description. A beep sounds and the item joins Scanned Items with quantity 1.
+3. Scan a label, or choose Manual and type a code, vendor code or description. A beep sounds and the item joins "Scanned items" with quantity 1.
 4. Scan more items, or adjust quantities with the plus and minus buttons. A quantity cannot pass the stock on hand.
 5. Choose the project. If only one is active, it is chosen automatically.
 6. Press Complete Checkout. The server checks every line and saves all of them or none.
 7. A message confirms the totals, and the list clears for the next batch.
-8. The movement appears in Output Logs, and the dashboard shows the new quantities. Alerts go out in the background if any are turned on.
+8. The movement appears in "Output logs", and the dashboard shows the new quantities. Alerts go out in the background if any are turned on.
 
 ## Other paths
 
@@ -75,8 +75,8 @@ Check materials out to a project. This needs at least one item in stock and one 
 - **Print labels:** press the QR button on one item, or choose Bulk QR Print, tick items and print them on the saved label sheet.
 - **Export:** the dashboard exports the filtered items. Each log exports its filtered rows. Both cover only the rows the page loaded, at most 1,000.
 - **Ask the AI:** when it is set up, every member sees a question box and an AI Assistant button on the dashboard.
-- **Invite someone:** a master admin opens Management, presses Invite User, and picks an address and a role. The default role is Read Only.
-- **Wrong account on an invitation:** the page explains it and offers Sign Out and Use Another Account.
+- **Invite someone:** a master admin opens Management, presses "Invite user", and picks an address and a role. The default role is "Read only".
+- **Wrong account on an invitation:** the page explains it and offers "Sign out and use another account".
 - **Cancel or go back:** dialogs close without saving. Pages keep no drafts.
 - **Sign out:** protected pages lead to `/login`; `/` shows the landing page.
 
@@ -86,8 +86,8 @@ Errors from the server show the server's own message. A read that gets no answer
 
 | Action | Checked | While loading | Success | Error | Next screen |
 | --- | --- | --- | --- | --- | --- |
-| Sign In | Email shape; password of 6 or more characters; confirmed address | Button spinner | Session starts | Red alert above the form. With an unconfirmed address it says that a new link was sent | The requested page or `/` |
-| Create Account | Name, email, password rules ticked live | Button spinner | Account created and a notice to check the email | Red alert above the form | Stays. The emailed link signs in, then `/create-organization` opens. In another browser it asks for a password first |
+| Sign in | Email shape; password of 6 or more characters; confirmed address | Button spinner | Session starts | Red alert above the form. With an unconfirmed address it says that a new link was sent | The requested page or `/` |
+| Create account | Name, email, password rules ticked live | Button spinner | Account created and a notice to check the email | Red alert above the form | Stays. The emailed link signs in, then `/create-organization` opens. In another browser it asks for a password first |
 | Send Magic Link | Server checks the address | Button spinner | "Check your email" replaces the button | Red alert above the form | Stays |
 | Forgot password? | Email shape | The page's buttons spin | Same notice whether or not the account exists | Red alert | Stays |
 | Set New Password | Password rules; both entries match | Button spinner | Green alert on the sign-in form | Red alert in the form | `/login` |
