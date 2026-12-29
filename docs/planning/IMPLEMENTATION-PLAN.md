@@ -61,7 +61,7 @@ Statuses come from reading the code. The test commands below were not run while 
 - **Status:** Partly done.
 - **Goes in:** at least one item in stock and one active project.
 - **Comes out:** items checked out to a project, returned, and shown in the logs.
-- **How to test:** `bun run test`, then `bun run visual`, which seeds data through the API. By hand: scan or type a code, check it out, find it in Output Logs, and return part of it.
+- **How to test:** `bun run test`, then `bun run visual`, which seeds data through the API. By hand: scan or type a code, check it out, find it in "Output logs", and return part of it.
 - **What is left:** screens to create and edit items, restock them, and create and edit projects.
 
 ### Step 4: remaining features

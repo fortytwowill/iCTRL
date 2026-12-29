@@ -29,7 +29,7 @@ test("an invited person sees who invites them and joins only on request", async 
     const link = `/accept-invitation?invitation=${invitationId}`;
     await gotoApp(page, link);
     await expect(
-      page.getByText(`${inviter.name} (${inviter.email}) invited you to join ${inviter.orgName} as Read Only.`),
+      page.getByText(`${inviter.name} (${inviter.email}) invited you to join ${inviter.orgName} as Read only.`),
     ).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("invitation.png") });
     expect(await membership()).toBeNull();

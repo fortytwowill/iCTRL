@@ -60,8 +60,8 @@ function responsiveTag(route: Route) {
 const PUBLIC_ROUTES: Route[] = [
   { name: "landing", path: "/", expectText: "Track every item leaving the warehouse" },
   { name: "login", path: "/login", expectText: "Welcome to iCTRL" },
-  { name: "legal-terms", path: "/legal/terms", expectText: "Terms and Conditions" },
-  { name: "legal-privacy", path: "/legal/privacy", expectText: "Privacy Policy" },
+  { name: "legal-terms", path: "/legal/terms", expectText: "Terms and conditions" },
+  { name: "legal-privacy", path: "/legal/privacy", expectText: "Privacy policy" },
   // Public on purpose: the invited person may not have an account yet. The heading is the
   // same with or without a token in the URL, so the seeded fixtures do not create one.
   { name: "accept-invitation", path: "/accept-invitation", expectText: "Join your team on iCTRL" },
@@ -74,15 +74,15 @@ const PUBLIC_ROUTES: Route[] = [
 ];
 
 const AUTHENTICATED_ROUTES: Route[] = [
-  { name: "dashboard", path: "/", expectText: "Inventory Dashboard" },
-  { name: "scanner", path: "/scanner", expectText: "Scanned Items" },
-  { name: "locations", path: "/locations", expectText: "Add Location" },
-  { name: "logs-input", path: "/logs/input", expectText: "Input Logs" },
-  { name: "logs-output", path: "/logs/output", expectText: "Output Logs" },
+  { name: "dashboard", path: "/", expectText: "Inventory dashboard" },
+  { name: "scanner", path: "/scanner", expectText: "Scanned items" },
+  { name: "locations", path: "/locations", expectText: "Add location" },
+  { name: "logs-input", path: "/logs/input", expectText: "Input logs" },
+  { name: "logs-output", path: "/logs/output", expectText: "Output logs" },
   { name: "configurations", path: "/configurations", expectText: "Outbound SMS (Twilio)" },
-  { name: "settings", path: "/manage", expectText: "ABC Curve Thresholds" },
-  { name: "profile", path: "/profile-settings", expectText: "Profile Settings" },
-  { name: "admin-accounts", path: "/admin/accounts", expectText: "User Management" },
+  { name: "settings", path: "/manage", expectText: "ABC curve thresholds" },
+  { name: "profile", path: "/profile-settings", expectText: "Profile settings" },
+  { name: "admin-accounts", path: "/admin/accounts", expectText: "User management" },
 ];
 
 const AUTHENTICATED_REDIRECTS: Route[] = [
@@ -90,7 +90,7 @@ const AUTHENTICATED_REDIRECTS: Route[] = [
     name: "admin-redirect",
     path: "/admin",
     redirectsTo: "/admin/accounts",
-    expectText: "User Management",
+    expectText: "User management",
   },
 ];
 

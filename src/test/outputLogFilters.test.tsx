@@ -21,12 +21,12 @@ it("lists and filters by a category that is named all", async () => {
   expect(useTransactionLogs.mock.lastCall![0].category).toBeUndefined();
 
   const select = screen.getByRole("combobox", { name: "Category" });
-  expect(select).toHaveValue("All Categories");
+  expect(select).toHaveValue("All categories");
   fireEvent.mouseDown(select);
   fireEvent.click(await screen.findByRole("option", { name: "all", hidden: true }));
   await waitFor(() => expect(useTransactionLogs.mock.lastCall![0].category).toBe("all"));
 
   fireEvent.click(screen.getByRole("button", { name: "Clear" }));
   await waitFor(() => expect(useTransactionLogs.mock.lastCall![0].category).toBeUndefined());
-  expect(select).toHaveValue("All Categories");
+  expect(select).toHaveValue("All categories");
 });

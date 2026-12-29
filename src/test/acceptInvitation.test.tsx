@@ -150,7 +150,7 @@ describe("redeeming an invitation at /accept-invitation", () => {
     getSession.mockResolvedValueOnce(signedOut() as never).mockImplementation(resolvesSignedIn());
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
 
-    const submit = await screen.findByRole("button", { name: "Sign In and Join" });
+    const submit = await screen.findByRole("button", { name: "Sign in and join" });
     const form = submit.closest("form")!;
     fireEvent.change(form.querySelector('input:not([type="password"])')!, {
       target: { value: INVITED_EMAIL },
@@ -174,8 +174,8 @@ describe("redeeming an invitation at /accept-invitation", () => {
     signUpEmail.mockResolvedValue({ data: { token: null }, error: null } as never);
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
 
-    fireEvent.click(await screen.findByRole("tab", { name: "Create Account" }));
-    const submit = await screen.findByRole("button", { name: "Create Account and Join" });
+    fireEvent.click(await screen.findByRole("tab", { name: "Create account" }));
+    const submit = await screen.findByRole("button", { name: "Create account and join" });
     const form = submit.closest("form")!;
     const texts = form.querySelectorAll('input:not([type="password"])');
     fireEvent.change(texts[0]!, { target: { value: "Rosalind Achebe" } });
@@ -212,8 +212,8 @@ describe("redeeming an invitation at /accept-invitation", () => {
     getSession.mockResolvedValueOnce(signedOut() as never).mockImplementation(resolvesSignedIn());
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
 
-    fireEvent.click(await screen.findByRole("tab", { name: "Create Account" }));
-    const submit = await screen.findByRole("button", { name: "Create Account and Join" });
+    fireEvent.click(await screen.findByRole("tab", { name: "Create account" }));
+    const submit = await screen.findByRole("button", { name: "Create account and join" });
     const form = submit.closest("form")!;
     const texts = form.querySelectorAll('input:not([type="password"])');
     fireEvent.change(texts[0]!, { target: { value: "Rosalind Achebe" } });
@@ -236,23 +236,23 @@ describe("redeeming an invitation at /accept-invitation", () => {
     getSession.mockResolvedValue(signedOut() as never);
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}&mode=signup`);
 
-    expect(await screen.findByRole("button", { name: "Create Account and Join" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Sign In and Join" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Create account and join" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Sign in and join" })).toBeNull();
   });
 
   it("opens the sign-in form for an address that already has an account", async () => {
     getSession.mockResolvedValue(signedOut() as never);
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}&mode=signin`);
 
-    expect(await screen.findByRole("button", { name: "Sign In and Join" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Create Account and Join" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Sign in and join" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Create account and join" })).toBeNull();
   });
 
   it("refuses a password the API's minimum length would reject", async () => {
     getSession.mockResolvedValue(signedOut() as never);
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}&mode=signup`);
 
-    const submit = await screen.findByRole("button", { name: "Create Account and Join" });
+    const submit = await screen.findByRole("button", { name: "Create account and join" });
     const form = submit.closest("form")!;
     const texts = form.querySelectorAll('input:not([type="password"])');
     fireEvent.change(texts[0]!, { target: { value: "Rosalind Achebe" } });
@@ -272,7 +272,7 @@ describe("redeeming an invitation at /accept-invitation", () => {
     getSession.mockResolvedValue(signedOut() as never);
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}&mode=signup`);
 
-    const submit = await screen.findByRole("button", { name: "Create Account and Join" });
+    const submit = await screen.findByRole("button", { name: "Create account and join" });
     const form = submit.closest("form")!;
     const texts = form.querySelectorAll('input:not([type="password"])');
     fireEvent.change(texts[0]!, { target: { value: "Rosalind Achebe" } });
@@ -293,7 +293,7 @@ describe("redeeming an invitation at /accept-invitation", () => {
     signInEmail.mockResolvedValue({ error: { message: "Invalid email or password" } } as never);
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
 
-    const submit = await screen.findByRole("button", { name: "Sign In and Join" });
+    const submit = await screen.findByRole("button", { name: "Sign in and join" });
     const form = submit.closest("form")!;
     fireEvent.change(form.querySelector('input:not([type="password"])')!, {
       target: { value: INVITED_EMAIL },
@@ -325,7 +325,7 @@ describe("redeeming an invitation at /accept-invitation", () => {
     renderAcceptInvitation(`/accept-invitation?invitation=${INVITATION_ID}`);
 
     expect(
-      await screen.findByText("Ada (ada@acme.test) invited you to join Acme Warehouse as Read Only."),
+      await screen.findByText("Ada (ada@acme.test) invited you to join Acme Warehouse as Read only."),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
 

@@ -27,8 +27,8 @@ describe("the app shell", () => {
         </Routes>
       </MemoryRouter>,
     );
-    fireEvent.click(within(screen.getByRole("navigation", { hidden: true })).getByText("Report a Bug"));
-    expect(await screen.findByRole("button", { name: "Submit Report", hidden: true })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("navigation", { hidden: true })).getByText("Report a bug"));
+    expect(await screen.findByRole("button", { name: "Submit report", hidden: true })).toBeInTheDocument();
   });
 
   it.each([

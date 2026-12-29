@@ -43,7 +43,7 @@ function renderPage() {
 const nameBox = () => screen.findByRole("textbox", { name: /^Name/ });
 
 async function openCreate(name: string) {
-  fireEvent.click(screen.getByRole("button", { name: "Add Location" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add location" }));
   fireEvent.change(await nameBox(), { target: { value: name } });
 }
 

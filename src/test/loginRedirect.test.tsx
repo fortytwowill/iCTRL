@@ -51,7 +51,7 @@ function fill(input: Element, value: string) {
 }
 
 async function signIn() {
-  const submit = screen.getByRole("button", { name: "Sign In" });
+  const submit = screen.getByRole("button", { name: "Sign in" });
   const form = submit.closest("form")!;
   fill(form.querySelector('input:not([type="password"])')!, "auditor@example.invalid");
   fill(form.querySelector('input[type="password"]')!, "not-a-real-password");
@@ -59,8 +59,8 @@ async function signIn() {
 }
 
 async function signUp() {
-  fireEvent.click(screen.getByRole("tab", { name: "Sign Up" }));
-  const form = (await screen.findByRole("button", { name: "Create Account" })).closest("form")!;
+  fireEvent.click(screen.getByRole("tab", { name: "Sign up" }));
+  const form = (await screen.findByRole("button", { name: "Create account" })).closest("form")!;
   const texts = form.querySelectorAll('input:not([type="password"])');
   fill(texts[0]!, "Rosalind Achebe");
   fill(texts[1]!, "auditor@example.invalid");
@@ -75,13 +75,13 @@ describe("the login tabs", () => {
     // Mantine keeps every Tabs.Panel mounted by default, and a password manager then fills
     // the hidden pair.
     expect(document.querySelectorAll('input[type="password"]')).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Create Account" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create account" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Sign Up" }));
-    await screen.findByRole("button", { name: "Create Account" });
+    fireEvent.click(screen.getByRole("tab", { name: "Sign up" }));
+    await screen.findByRole("button", { name: "Create account" });
 
     expect(document.querySelectorAll('input[type="password"]')).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Sign In" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in" })).not.toBeInTheDocument();
   });
 });
 

@@ -16,7 +16,7 @@ test("a first sign-in creates its organisation through the UI", async ({ page })
   await page.getByRole("button", { name: "Create organization" }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText("Inventory Dashboard")).toBeVisible();
+  await expect(page.getByText("Inventory dashboard")).toBeVisible();
   const me = await page.evaluate(() =>
     fetch("/api/auth/me", { credentials: "include" }).then((response) => response.json()),
   );

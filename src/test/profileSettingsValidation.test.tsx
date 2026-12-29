@@ -25,7 +25,7 @@ vi.mock("@mantine/notifications", () => ({
 function openCustomFormat() {
   render(<ProfileSettings />);
   fireEvent.click(screen.getByText("Custom"));
-  return screen.getByLabelText("Sheet Width");
+  return screen.getByLabelText("Sheet width");
 }
 
 function setField(label: string, value: string) {
@@ -33,7 +33,7 @@ function setField(label: string, value: string) {
 }
 
 function save() {
-  fireEvent.click(screen.getByRole("button", { name: /Save Label Settings/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Save label settings/ }));
 }
 
 describe("custom label geometry", () => {
@@ -43,7 +43,7 @@ describe("custom label geometry", () => {
 
   it("sends the geometry as numbers, not as the strings the inputs hold", async () => {
     openCustomFormat();
-    setField("Sheet Width", "10");
+    setField("Sheet width", "10");
     setField("Columns", "14");
     setField("Rows", "15");
 
@@ -56,9 +56,9 @@ describe("custom label geometry", () => {
   });
 
   it.each([
-    ["Sheet Width", "-5"],
-    ["Sheet Height", "0"],
-    ["Label Width", "0"],
+    ["Sheet width", "-5"],
+    ["Sheet height", "0"],
+    ["Label width", "0"],
     ["Columns", "0"],
     ["Rows", "-1"],
   ])("refuses to save %s of %s", async (label, value) => {
@@ -74,8 +74,8 @@ describe("custom label geometry", () => {
   });
 
   it.each([
-    ["Top Margin", "-0.5"],
-    ["Horizontal Gap", "-1"],
+    ["Top margin", "-0.5"],
+    ["Horizontal gap", "-1"],
   ])("refuses to save %s of %s", async (label, value) => {
     openCustomFormat();
     setField(label, value);
@@ -90,8 +90,8 @@ describe("custom label geometry", () => {
 
   it("still allows a zero margin and a zero gap, which are ordinary", async () => {
     openCustomFormat();
-    setField("Top Margin", "0");
-    setField("Vertical Gap", "0");
+    setField("Top margin", "0");
+    setField("Vertical gap", "0");
 
     save();
 
@@ -100,7 +100,7 @@ describe("custom label geometry", () => {
 
   it("refuses a blank geometry field rather than reading it as zero", async () => {
     openCustomFormat();
-    setField("Left Margin", "");
+    setField("Left margin", "");
 
     save();
 

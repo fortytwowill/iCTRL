@@ -164,14 +164,14 @@ test("the ordinary signed-in app still works end to end", async ({ page }) => {
   await seedInventory(page);
 
   for (const [path, text] of [
-    ["/", "Inventory Dashboard"],
-    ["/locations", "Add Location"],
-    ["/logs/input", "Input Logs"],
-    ["/logs/output", "Output Logs"],
+    ["/", "Inventory dashboard"],
+    ["/locations", "Add location"],
+    ["/logs/input", "Input logs"],
+    ["/logs/output", "Output logs"],
     ["/configurations", "Outbound SMS (Twilio)"],
-    ["/manage", "ABC Curve Thresholds"],
-    ["/profile-settings", "Profile Settings"],
-    ["/admin/accounts", "User Management"],
+    ["/manage", "ABC curve thresholds"],
+    ["/profile-settings", "Profile settings"],
+    ["/admin/accounts", "User management"],
   ] as const) {
     await gotoApp(page, path);
     await expect(page.getByText(text, { exact: false }).first(), path).toBeVisible();
