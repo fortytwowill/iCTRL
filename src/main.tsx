@@ -1,4 +1,4 @@
-import "@fontsource-variable/outfit";
+import "allo-font/allo-friendly.css";
 import "@fontsource-variable/jetbrains-mono";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
