@@ -26,7 +26,7 @@ Kiri is still in beta. The `Dockerfile` and `compose.yaml` are standard files, s
 
 Images are pinned by digest in `compose.yaml` and `Dockerfile`, so a rebuild uses the same content every time. Dependabot proposes the updates.
 
-Compose forwards the documented application variables from `.env` into `app`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `SETTINGS_ENCRYPTION_KEY`, `APP_URL`, `SMTP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `ORGANIZATION_MAIL_DAILY_LIMIT`, `TWILIO_API_BASE_URL`, `AI_ALLOW_PRIVATE_ENDPOINTS`, `SENTRY_ALLOW_PRIVATE_HOSTS`, `TRUST_PROXY`, `OTEL_EXPORTER_OTLP_ENDPOINT` and `PORT` (`APP_PORT`). While `SMTP_URL` is unset, mail goes to the bundled catcher at `mailpit:1025`. Do not set it to `localhost`: inside the container that is the container itself. Set `SMTP_URL` to a real server or remove its mailpit default and set `RESEND_API_KEY` before dropping the `mailpit` service.
+Compose forwards the documented application variables from `.env` into `app`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `SETTINGS_ENCRYPTION_KEY`, `APP_URL`, `SMTP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `ORGANIZATION_MAIL_DAILY_LIMIT`, `TWILIO_API_BASE_URL`, `AI_ALLOW_PRIVATE_ENDPOINTS`, `SENTRY_ALLOW_PRIVATE_HOSTS`, `TRUST_PROXY`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME` and `PORT` (`APP_PORT`). While `SMTP_URL` is unset, mail goes to the bundled catcher at `mailpit:1025`. Do not set it to `localhost`: inside the container that is the container itself. Set `SMTP_URL` to a real server or remove its mailpit default and set `RESEND_API_KEY` before dropping the `mailpit` service.
 
 `POSTGRES_USER`, `POSTGRES_PASSWORD` and `APP_DB_PASSWORD` have no defaults — compose fails fast if they are unset, by design.
 
@@ -87,6 +87,8 @@ Backups made before step 3 still hold the keys in readable form. Replace the key
 ## Migrations
 
 `bun run db:migrate` applies the migrations as `MIGRATION_DATABASE_URL`, then the row-level security policies, then creates or updates the login named in `DATABASE_URL`. With Compose, run `kiri compose run --rm --build migrate`. Run it on every deploy, before the new app starts. Take a database backup first; the command applies forward migrations and has no rollback.
+
+The same step lets only the `DATABASE_URL` login, the owner and superusers connect to the database. If another login needs it, such as one for backups or monitoring, run `GRANT CONNECT ON DATABASE <database> TO <login>` once; later runs keep that grant. When several deployments share one PostgreSQL server, give each its own login name and run the migrate step on each: the database roles behind the logins belong to the whole server.
 
 ## Upgrades
 

@@ -1,4 +1,4 @@
-import { addDays, format, isValid, parseISO, startOfDay } from "date-fns";
+import { addDays, format, isValid, parseISO, startOfDay, type Locale } from "date-fns";
 import i18n from "@/i18n";
 
 export interface LogPeriod {
@@ -15,40 +15,22 @@ export type LogDateBounds = {
   latest: string;
 } | null;
 
-/**
- * How many years either side of the known log dates the period picker may
- * navigate to, and accept typed dates in.
- *
- * The picker used to derive its year list from the data bounds alone, so a
- * single day of logs offered exactly one year and no earlier year could be
- * reached from the jump at all.
- */
-export const LOG_PERIOD_YEAR_PADDING = 5;
+const LOG_PERIOD_YEAR_PADDING = 5;
 
-export interface LogYearRange {
+interface LogYearRange {
   minYear: number;
   maxYear: number;
 }
 
-/**
- * The inclusive year range the period picker offers, padded either side of the
- * years it was given. `fallbackYear` is used when no year is known at all.
- */
 export function getLogPeriodYearRange(years: readonly number[], fallbackYear: number): LogYearRange {
   const known = years.length ? years : [fallbackYear];
+  // A YYYY-MM-DD day has a four-digit year.
   return {
-    minYear: Math.min(...known) - LOG_PERIOD_YEAR_PADDING,
-    maxYear: Math.max(...known) + LOG_PERIOD_YEAR_PADDING,
+    minYear: Math.max(1000, Math.min(...known) - LOG_PERIOD_YEAR_PADDING),
+    maxYear: Math.min(9999, Math.max(...known) + LOG_PERIOD_YEAR_PADDING),
   };
 }
 
-/**
- * Whether a YYYY-MM-DD day is a real date inside an inclusive year range.
- *
- * Compares the year alone, since a range always spans whole years. No
- * instant is converted to a local day here, so the answer cannot shift by a
- * timezone.
- */
 export function isLogDayWithinYears(day: string, range: LogYearRange): boolean {
   if (!parseLogDate(day)) return false;
   const year = Number(day.slice(0, 4));
@@ -58,12 +40,7 @@ export function isLogDayWithinYears(day: string, range: LogYearRange): boolean {
 const LOG_DATE_FORMAT = "yyyy-MM-dd";
 const LOG_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
-/**
- * Parse a strict YYYY-MM-DD string into a local Date at midnight.
- * Returns undefined for malformed strings, invalid calendar dates (e.g. Feb 30),
- * or normalised overflow that does not round-trip to the original input.
- * Never uses `new Date('YYYY-MM-DD')`, which treats the value as UTC.
- */
+/** Never uses `new Date('YYYY-MM-DD')`, which treats the value as UTC. */
 export function parseLogDate(value: string): Date | undefined {
   if (!LOG_DATE_REGEX.test(value)) return undefined;
   const parsed = parseISO(value);
@@ -73,15 +50,10 @@ export function parseLogDate(value: string): Date | undefined {
   return startOfDay(parsed);
 }
 
-/**
- * Human label for a range of calendar days. A single day reads once, not as
- * "Dec 12, 2026 – Dec 12, 2026"; the picker allows same-day periods, so the
- * repeated form showed up on every one of them.
- */
-export function formatLogDayRange(startDate: string, endDate: string): string {
-  const start = format(parseISO(startDate), "MMM d, yyyy");
-  if (startDate === endDate) return start;
-  return `${start} – ${format(parseISO(endDate), "MMM d, yyyy")}`;
+/** Takes calendar days or instants; each is shown as its local day. */
+export function formatLogDayRange(startDate: string, endDate: string, locale?: Locale): string {
+  const [start, end] = [startDate, endDate].map((value) => format(parseISO(value), "PP", { locale }));
+  return start === end ? start : `${start} – ${end}`;
 }
 
 /**
@@ -89,9 +61,7 @@ export function formatLogDayRange(startDate: string, endDate: string): string {
  * query compares: `gte(startInclusive)` and `lt(endExclusive)`.
  *
  * endExclusive is local midnight AFTER the end date, so the end day is
- * included whole — `lte` against the end day's own 00:00 excluded every
- * record of that day, and a period of today..today returned nothing.
- * Same-day ranges are valid. Throws on missing, malformed or reversed dates.
+ * included whole. Throws on malformed or reversed dates.
  * Uses calendar-day addition to handle 23/25-hour DST days correctly.
  */
 export function getLogPeriodBounds(period: LogPeriod): {

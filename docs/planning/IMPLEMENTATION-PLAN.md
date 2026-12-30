@@ -23,8 +23,8 @@ Statuses come from reading the code. The test commands below were not run while 
 | Accounts, organizations, roles and invitations | Done | `server/routes/auth.ts`, `server/routes/users.ts`, `server/routes/invitations.ts` |
 | Switching between organizations | API only | `server/routes/auth.ts` |
 | Locations | Done | `src/pages/Locations.tsx` |
-| Excel export | Done, for loaded rows | `src/lib/exportExcel.ts` |
-| Item QR labels | Done | `src/pages/Dashboard.tsx` |
+| CSV export | Done, for loaded rows | `src/lib/exportCsv.ts` |
+| Item QR labels | Done | `src/components/labels/labelSheet.ts` |
 | Project name and thresholds | Done | `src/pages/Settings.tsx` |
 | Email and SMS alerts | Done | `server/lib/stock-alerts.ts` |
 | AI assistant | Done | `server/routes/ai.ts` |
@@ -61,7 +61,7 @@ Statuses come from reading the code. The test commands below were not run while 
 - **Status:** Partly done.
 - **Goes in:** at least one item in stock and one active project.
 - **Comes out:** items checked out to a project, returned, and shown in the logs.
-- **How to test:** `bun run test`, then `bun run visual`, which seeds data through the API. By hand: scan or type a code, check it out, find it in Output Logs, and return part of it.
+- **How to test:** `bun run test`, then `bun run visual`, which seeds data through the API. By hand: scan or type a code, check it out, find it in "Output logs", and return part of it.
 - **What is left:** screens to create and edit items, restock them, and create and edit projects.
 
 ### Step 4: remaining features
@@ -81,9 +81,7 @@ Statuses come from reading the code. The test commands below were not run while 
 - **What is left:**
   - The dashboard, logs, totals and exports stop at 1,000 rows without saying so. The server sends the full count in `X-Total-Count`, but the browser ignores it.
   - Cents in `unit_value`.
-  - The "Low" filter includes out-of-stock items, but the "Low Stock" total does not.
-  - The Excel status rounds the low-stock level up, so an item can be "Low" in the file and "In Stock" on screen.
-  - Contrast below AA in places, with no test for it. The coloured quantity badges in the logs were never checked in dark mode.
+  - The coloured quantity badges in the logs were never checked in dark mode. Theme text colours are tested at 4.5 to 1 (`src/test/themeContrast.test.ts`).
   - A speed target. None is recorded.
 
 ### Step 6: launch and roll back

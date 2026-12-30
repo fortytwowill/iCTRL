@@ -1,94 +1,83 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import express from "express";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import express, { type NextFunction, type Response } from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
+import type { AuthRequest } from "./auth-middleware.js";
+import { orgRouter } from "./org-router.js";
 
-/**
- * Every handler on an org-scoped router is guarded without naming a guard: a
- * read needs a signed-in organisation member, anything else also needs write
- * access. These tests pin that for a route that declares no guards of its own,
- * which is the case a forgotten guard used to produce.
- */
-
-const calls: string[] = [];
-let writeAllowed = true;
-
+/** Stand-ins for the session and membership lookups: the caller names its own standing. */
 vi.mock("./auth-middleware.js", () => ({
-  requireAuth: (_req: unknown, _res: unknown, next: () => void) => {
-    calls.push("auth");
-    next();
+  requireAuth: (req: AuthRequest, res: Response, next: NextFunction) => {
+    if (req.get("x-user")) next();
+    else res.status(401).end();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => {
-    calls.push("org");
-    next();
-  },
-}));
-
-vi.mock("./org-write-guard.js", () => ({
-  requireOrgWrite: (
-    _req: unknown,
-    res: { status: (n: number) => { json: (b: unknown) => void } },
-    next: () => void,
-  ) => {
-    calls.push("write");
-    if (!writeAllowed) {
-      res.status(403).json({ error: "read only" });
-      return;
-    }
-    next();
+  requireOrg: (req: AuthRequest, res: Response, next: NextFunction) => {
+    req.orgRole = req.get("x-role");
+    if (req.orgRole) next();
+    else res.status(403).end();
   },
 }));
 
 let server: Server;
-let port: number;
+let handled = 0;
 
-beforeEach(async () => {
-  calls.length = 0;
-  writeAllowed = true;
-  const { orgRouter } = await import("./org-router.js");
+beforeAll(async () => {
   const router = orgRouter();
-  router.get("/thing", (_req, res) => {
-    calls.push("handler");
+  router.all("/thing", (_req, res) => {
+    handled++;
     res.json({ ok: true });
   });
-  for (const method of ["post", "patch", "delete"] as const) {
-    router[method]("/thing", (_req, res) => {
-      calls.push("handler");
-      res.json({ ok: true });
-    });
-  }
-  const app = express();
-  app.use("/api/things", router);
-  server = await new Promise<Server>((resolve) => {
-    const s = app.listen(0, "127.0.0.1", () => resolve(s));
-  });
-  port = (server.address() as AddressInfo).port;
+  router.post("/echo", (req, res) => res.json(req.body));
+  server = express().use(router).listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
 });
 
-afterEach(() => {
+afterAll(() => {
   server.close();
 });
 
-const call = (method: string) => fetch(`http://127.0.0.1:${port}/api/things/thing`, { method });
+const NOBODY = {};
+const OUTSIDER = { "x-user": "u" };
+const READER = { "x-user": "u", "x-role": "read_only" };
+const WRITER = { "x-user": "u", "x-role": "user" };
 
-describe("orgRouter", () => {
-  it("lets a read through after sign-in and organisation checks only", async () => {
-    const res = await call("GET");
-    expect(res.status).toBe(200);
-    expect(calls).toEqual(["auth", "org", "handler"]);
-  });
+// The route itself declares no guard: that is the case a forgotten guard used to produce.
+it.each([
+  ["GET", "nobody", NOBODY, 401],
+  ["GET", "an outsider", OUTSIDER, 403],
+  ["GET", "a read-only member", READER, 200],
+  ["POST", "nobody", NOBODY, 401],
+  ["POST", "an outsider", OUTSIDER, 403],
+  ["POST", "a read-only member", READER, 403],
+  ["PUT", "a read-only member", READER, 403],
+  ["PATCH", "a read-only member", READER, 403],
+  ["DELETE", "a read-only member", READER, 403],
+  ["POST", "a writing member", WRITER, 200],
+  ["PATCH", "a writing member", WRITER, 200],
+  ["DELETE", "a writing member", WRITER, 200],
+])("%s from %s answers as the role allows", async (method, _who, headers, status) => {
+  handled = 0;
+  const { port } = server.address() as AddressInfo;
 
-  it.each(["POST", "PATCH", "DELETE"])("also requires write access for %s", async (method) => {
-    const res = await call(method);
-    expect(res.status).toBe(200);
-    expect(calls).toEqual(["auth", "org", "write", "handler"]);
-  });
+  const response = await fetch(`http://127.0.0.1:${port}/thing`, { method, headers });
 
-  it("never reaches the handler when write access is refused", async () => {
-    writeAllowed = false;
-    const res = await call("POST");
-    expect(res.status).toBe(403);
-    expect(calls).toEqual(["auth", "org", "write"]);
-  });
+  expect(response.status).toBe(status);
+  expect(handled).toBe(status === 200 ? 1 : 0);
+});
+
+// Parsing costs time and memory, so nobody gets it before they are known.
+it("reads a request body only once the caller is signed in", async () => {
+  const { port } = server.address() as AddressInfo;
+  const post = (headers: Record<string, string>, body: string) =>
+    fetch(`http://127.0.0.1:${port}/echo`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body,
+    });
+
+  expect((await post(NOBODY, "{ not json")).status).toBe(401);
+  expect((await post(WRITER, "{ not json")).status).toBe(400);
+  expect((await post(WRITER, '{"a":"\\u0000"}')).status).toBe(400);
+  expect(await (await post(WRITER, '{"a":1}')).json()).toEqual({ a: 1 });
 });

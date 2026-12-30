@@ -1,18 +1,20 @@
-import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Camera, CameraOff, Keyboard } from "lucide-react";
 import { Button, TextInput, Text, Stack, Group, Flex, Combobox, useCombobox } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { useItems } from "@/hooks/useInventory";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import surfaces from "@/components/ui/surfaces.module.css";
+
+const REPORT_DELAY_MS = 1000;
+/** The camera reads a code ten times a second; the same one counts again only after this. */
+const REPEAT_AFTER_MS = 1500;
 
 interface BarcodeScannerProps {
   onScan: (code: string) => void;
-  isActive: boolean;
-  onCameraActivated?: () => void;
+  isBusy: boolean;
   placeholder?: string;
-  className?: string;
 }
 
 function makeScannerId() {
@@ -26,39 +28,40 @@ function makeScannerId() {
  * To avoid React DOM reconciliation errors, React must NOT render any children inside that target element.
  */
 function ScannerContainer({
-  onScan,
+  onDecode,
   onError,
-  onStarted,
 }: {
-  onScan: (code: string) => void;
+  onDecode: (code: string) => void;
   onError: (error: string) => void;
-  onStarted?: () => void;
 }) {
-  const { t: translate } = useTranslation();
-  const scannerRef = useRef<Html5Qrcode | null>(null);
+  const { t } = useTranslation();
   const targetIdRef = useRef(makeScannerId());
   const [isScanning, setIsScanning] = useState(false);
 
-  // Use refs for callbacks so the effect doesn't re-run when they change
-  const onScanRef = useRef(onScan);
+  // Read through refs, so a new callback does not restart the camera.
+  const onDecodeRef = useRef(onDecode);
   const onErrorRef = useRef(onError);
-  const onStartedRef = useRef(onStarted);
   useEffect(() => {
-    onScanRef.current = onScan;
-  }, [onScan]);
-  useEffect(() => {
+    onDecodeRef.current = onDecode;
     onErrorRef.current = onError;
-  }, [onError]);
-  useEffect(() => {
-    onStartedRef.current = onStarted;
-  }, [onStarted]);
+  });
 
   useEffect(() => {
     let alive = true;
+    let scanner: Html5Qrcode | null = null;
+
+    const release = async (running: Html5Qrcode) => {
+      try {
+        if (running.isScanning) await running.stop();
+        running.clear();
+      } catch {
+        // Already stopped, or its element is gone with the page.
+      }
+    };
 
     const start = async () => {
       try {
-        const scanner = new Html5Qrcode(targetIdRef.current, {
+        scanner = new Html5Qrcode(targetIdRef.current, {
           formatsToSupport: [
             Html5QrcodeSupportedFormats.QR_CODE,
             Html5QrcodeSupportedFormats.CODE_128,
@@ -71,8 +74,6 @@ function ScannerContainer({
           verbose: false,
         });
 
-        scannerRef.current = scanner;
-
         await scanner.start(
           { facingMode: "environment" },
           {
@@ -80,58 +81,30 @@ function ScannerContainer({
             qrbox: { width: 250, height: 250 },
             aspectRatio: 1,
           },
-          (decodedText) => {
-            if (!alive) return;
-            globalThis.setTimeout(() => {
-              onScanRef.current(decodedText);
-            }, 1000);
+          (code) => {
+            if (alive) onDecodeRef.current(code);
           },
           () => {},
         );
 
-        if (alive) {
-          setIsScanning(true);
-          onStartedRef.current?.();
-        }
+        if (alive) setIsScanning(true);
+        // Left while the camera was starting: the cleanup below found nothing running yet.
+        else await release(scanner);
       } catch (error) {
         console.error("Scanner error:", error);
-        if (alive) onErrorRef.current(translate("scanner.cameraAccessDenied"));
+        if (alive) onErrorRef.current(t("scanner.cameraAccessDenied"));
       }
     };
 
-    const t = window.setTimeout(() => {
-      start();
-    }, 0);
+    // Deferred, so that StrictMode's throw-away first mount never opens the camera.
+    const timer = window.setTimeout(() => void start(), 0);
 
     return () => {
       alive = false;
-      window.clearTimeout(t);
-
-      const scanner = scannerRef.current;
-      scannerRef.current = null;
+      window.clearTimeout(timer);
       setIsScanning(false);
-
-      if (!scanner) return;
-
-      void (async () => {
-        try {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const anyScanner = scanner as any;
-          if (anyScanner?.isScanning) {
-            await scanner.stop();
-          }
-        } catch {
-          // ignore
-        }
-
-        try {
-          scanner.clear();
-        } catch {
-          // ignore
-        }
-      })();
+      if (scanner) void release(scanner);
     };
-    // Stable effect — callbacks accessed via refs so scanner is not torn down on re-renders
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -145,7 +118,6 @@ function ScannerContainer({
         minHeight: 280,
       }}
     >
-      {/* The ONLY element html5-qrcode is allowed to mutate */}
       <div id={targetIdRef.current} style={{ position: "absolute", inset: 0 }} />
 
       {!isScanning && (
@@ -162,7 +134,7 @@ function ScannerContainer({
           <div style={{ textAlign: "center" }}>
             <Camera size={48} style={{ margin: "0 auto 8px", color: "var(--mantine-color-dimmed)" }} />
             <Text size="sm" c="dimmed">
-              {translate("scanner.startingCamera")}
+              {t("scanner.startingCamera")}
             </Text>
           </div>
         </div>
@@ -185,13 +157,7 @@ function ScannerContainer({
   );
 }
 
-export function BarcodeScanner({
-  onScan,
-  isActive,
-  onCameraActivated,
-  placeholder,
-  className,
-}: BarcodeScannerProps) {
+export function BarcodeScanner({ onScan, isBusy, placeholder }: BarcodeScannerProps) {
   const { t } = useTranslation();
   const placeholderText = placeholder ?? t("scanner.scanOrEnterCode");
   const [useCamera, setUseCamera] = useState(true);
@@ -200,7 +166,6 @@ export function BarcodeScanner({
   const [scannerKey, setScannerKey] = useState(0);
   const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() });
 
-  // We check for isMobile to restrict the dropdown results count (desktop: 5, mobile: 3)
   const isMobile = useMediaQuery("(max-width: 640px)");
   const { data: items } = useItems();
 
@@ -215,23 +180,40 @@ export function BarcodeScanner({
         const vendorCodeMatch = (item.vendor_code || "").toLowerCase();
         const descriptionMatch = (item.description || "").toLowerCase();
 
-        // Return true if ALL search terms find a match in at least one field
         return searchTerms.every(
           (term) =>
             itemCodeMatch.includes(term) || vendorCodeMatch.includes(term) || descriptionMatch.includes(term),
         );
       })
-      .slice(0, isMobile ? 3 : 5); // Slice down the list size to not drown the UI
+      .slice(0, isMobile ? 3 : 5);
   }, [items, manualCode, isMobile]);
 
-  const handleScannerError = useCallback((error: string) => {
-    setScannerError(error);
-    // useCamera stays true so the error panel renders and says why the camera
-    // is not running. The manual-entry form renders alongside it (see its
-    // condition below): it used to appear only after the panel's button was
-    // pressed, so an operator on a device with a denied camera was handed a
-    // dead panel and no way to enter a code.
+  // Lives here and not in ScannerContainer, which restarts with the camera.
+  const reporting = useRef<{ timer?: number; last?: { code: string; time: number } }>({});
+  useEffect(() => {
+    const { current } = reporting;
+    return () => window.clearTimeout(current.timer);
   }, []);
+  const isBusyRef = useRef(isBusy);
+  useEffect(() => {
+    isBusyRef.current = isBusy;
+  });
+
+  const handleDecode = (code: string) => {
+    const { current } = reporting;
+    const repeated = current.last?.code === code && Date.now() - current.last.time < REPEAT_AFTER_MS;
+    if (isBusyRef.current || current.timer !== undefined || repeated) return;
+    current.timer = window.setTimeout(() => {
+      current.timer = undefined;
+      if (isBusyRef.current) return;
+      current.last = { code, time: Date.now() };
+      onScanRef.current(code);
+    }, REPORT_DELAY_MS);
+  };
+  const onScanRef = useRef(onScan);
+  useEffect(() => {
+    onScanRef.current = onScan;
+  });
 
   const activateCamera = () => {
     setScannerError(null);
@@ -244,29 +226,17 @@ export function BarcodeScanner({
     setUseCamera(false);
   };
 
-  const handleManualSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (manualCode.trim()) {
-      onScan(manualCode.trim());
-      setManualCode("");
-    }
-  };
-
-  const handleSuggestionSubmit = (itemCode: string) => {
+  const submitCode = (code: string) => {
+    if (isBusy || !code.trim()) return;
+    onScan(code.trim());
     setManualCode("");
     combobox.closeDropdown();
-    onScan(itemCode);
   };
 
   return (
-    <Stack gap="md" className={className}>
-      {useCamera && isActive && !scannerError ? (
-        <ScannerContainer
-          key={scannerKey}
-          onScan={onScan}
-          onError={handleScannerError}
-          onStarted={onCameraActivated}
-        />
+    <Stack gap="md">
+      {useCamera && !scannerError ? (
+        <ScannerContainer key={scannerKey} onDecode={handleDecode} onError={setScannerError} />
       ) : null}
 
       {scannerError && useCamera && (
@@ -302,7 +272,6 @@ export function BarcodeScanner({
                 size="compact-sm"
                 onClick={activateManual}
                 mt="md"
-                className={surfaces.touchTarget}
               >
                 {t("scanner.useManualEntry")}
               </Button>
@@ -311,19 +280,18 @@ export function BarcodeScanner({
         </div>
       )}
 
-      {/* Manual Entry. Also shown while the camera is in error, so a refused or
-          missing camera never leaves the operator without an input. */}
-      {(!useCamera || !isActive || scannerError) && (
+      {(!useCamera || scannerError) && (
         <Flex
           component="form"
-          onSubmit={handleManualSubmit}
+          onSubmit={(e: React.FormEvent) => {
+            e.preventDefault();
+            submitCode(manualCode);
+          }}
           direction={{ base: "column", sm: "row" }}
           gap={8}
         >
-          {/* A Combobox, not a hand-rolled absolute list: its dropdown is
-              portalled, so the card around the scanner cannot clip the
-              suggestions the way it clipped every one of them before. */}
-          <Combobox store={combobox} onOptionSubmit={handleSuggestionSubmit}>
+          {/* A Combobox: its dropdown is portalled, so the card cannot clip the suggestions. */}
+          <Combobox store={combobox} onOptionSubmit={submitCode}>
             <Combobox.Target>
               <TextInput
                 value={manualCode}
@@ -338,7 +306,6 @@ export function BarcodeScanner({
                 autoFocus
               />
             </Combobox.Target>
-            {/* Nothing to say until something is typed and the items have loaded. */}
             <Combobox.Dropdown hidden={!manualCode.trim() || !items}>
               <Combobox.Options mah={300} style={{ overflowY: "auto" }}>
                 {filteredItems.map((item) => (
@@ -381,7 +348,7 @@ export function BarcodeScanner({
               </Combobox.Options>
             </Combobox.Dropdown>
           </Combobox>
-          <Button type="submit" disabled={!manualCode.trim()}>
+          <Button type="submit" disabled={isBusy || !manualCode.trim()}>
             {t("scanner.enter")}
           </Button>
         </Flex>
@@ -392,7 +359,6 @@ export function BarcodeScanner({
           variant={useCamera ? "filled" : "default"}
           size="compact-sm"
           onClick={activateCamera}
-          className={surfaces.touchTarget}
           style={{ flex: 1 }}
         >
           <Camera size={16} style={{ marginRight: 8 }} />
@@ -402,7 +368,6 @@ export function BarcodeScanner({
           variant={!useCamera ? "filled" : "default"}
           size="compact-sm"
           onClick={activateManual}
-          className={surfaces.touchTarget}
           style={{ flex: 1 }}
         >
           <Keyboard size={16} style={{ marginRight: 8 }} />

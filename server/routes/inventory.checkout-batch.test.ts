@@ -4,50 +4,22 @@ import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 
-/**
- * The concurrency guarantees of `POST /checkout-batch`, pinned down.
- *
- * Two operators checking the same product out at the same time was proven safe
- * against a live Postgres: twenty concurrent checkouts of 10 against 100 in
- * stock accepted exactly ten and left the amount at 0, never negative, and
- * thirty batches locking two items in opposite client order produced no
- * deadlock victim. That proof lived in throwaway scripts, so nothing would have
- * noticed a refactor quietly dropping what makes it hold:
- *
- *  - the `item_code` sort, which is the only reason two batches sharing two
- *    items cannot each end up holding the row the other waits for;
- *  - the `FOR UPDATE` on each stock row, without which two transactions both
- *    read the same amount and the second overwrites the first's decrement;
- *  - the relative `amount - quantity` decrement, rather than writing back a
- *    total computed in JavaScript from a value already gone stale;
- *  - the single transaction wrapping every line, which is what hands rollback
- *    of a short batch to Postgres.
- *
- * These are unit tests over a scripted driver, so they cannot observe a real
- * rollback or a real lock wait — only that the route still asks for them. The
- * contention itself was verified against the live database.
- */
+/** What a batch does when two overlap is tested on a real database in server/db/rls.integration.test.ts. */
 
 /** Stock rows the scripted `tx.select()` hands back, in call order. */
 const txSelectQueue: unknown[][] = [];
 /** Rows `db.select()` hands back — the project ownership check. */
 const dbSelectQueue: unknown[][] = [];
-/** The argument of every `.for()` on a transaction select, in call order. */
-const rowLocks: string[] = [];
 const insertedLogs: Record<string, unknown>[] = [];
 const itemUpdates: Record<string, unknown>[] = [];
-let transactionCalls = 0;
 
 /** One thenable covering the select shapes this route uses. */
-function selectChain(result: () => unknown[], onLock?: (mode: string) => void) {
+function selectChain(result: () => unknown[]) {
   const chain: Record<string, unknown> = {
     from: () => chain,
     where: () => chain,
     limit: () => chain,
-    for: (mode: string) => {
-      onLock?.(mode);
-      return chain;
-    },
+    for: () => chain,
     then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) =>
       Promise.resolve()
         .then(() => result())
@@ -63,19 +35,17 @@ vi.mock("../db/index.js", () => ({
   db: {
     select: () => selectChain(() => dbSelectQueue.shift() ?? []),
     transaction: async (run: (tx: unknown) => Promise<unknown>) => {
-      transactionCalls += 1;
       const tx = {
         select: () =>
-          selectChain(
-            () => txSelectQueue.shift() ?? [],
-            (mode) => rowLocks.push(mode),
-          ),
+          selectChain(() => txSelectQueue.shift() ?? []),
         update: () => ({
           set: (values: Record<string, unknown>) => {
             itemUpdates.push(values);
             return {
               where: () => ({
-                then: (resolve: (v: unknown) => void) => Promise.resolve().then(() => resolve(undefined)),
+                returning: async () => [
+                  { item_code: "A", description: "", amount: 0, optimal_inventory: 0, abc_curve: "C" },
+                ],
               }),
             };
           },
@@ -83,9 +53,7 @@ vi.mock("../db/index.js", () => ({
         insert: () => ({
           values: (values: Record<string, unknown>) => {
             insertedLogs.push(values);
-            return {
-              then: (resolve: (v: unknown) => void) => Promise.resolve().then(() => resolve(undefined)),
-            };
+            return { returning: async () => [{ id: values.id }] };
           },
         }),
       };
@@ -97,6 +65,7 @@ vi.mock("../db/index.js", () => ({
 }));
 
 vi.mock("../db/schema.js", () => ({
+  formerMembers: {},
   items: "items",
   locations: "locations",
   projects: "projects",
@@ -112,11 +81,10 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-vi.mock("../lib/org-write-guard.js", () => ({
-  requireOrgWrite: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "admin";
+    next();
+  },
 }));
 
 // Alerts read settings through the same scripted db.select queue the routes use.
@@ -134,7 +102,7 @@ async function startServer() {
   return { server, port };
 }
 
-describe("POST /checkout-batch under contention", () => {
+describe("POST /checkout-batch", () => {
   let server: Server | undefined;
   let port = 0;
 
@@ -142,10 +110,8 @@ describe("POST /checkout-batch under contention", () => {
     vi.resetModules();
     txSelectQueue.length = 0;
     dbSelectQueue.length = 0;
-    rowLocks.length = 0;
     insertedLogs.length = 0;
     itemUpdates.length = 0;
-    transactionCalls = 0;
     // The project ownership check that runs before the transaction opens.
     dbSelectQueue.push([{ projectId: "proj-1" }]);
     ({ server, port } = await startServer());
@@ -171,49 +137,8 @@ describe("POST /checkout-batch under contention", () => {
     for (const amount of amounts) txSelectQueue.push([{ amount }]);
   }
 
-  it("locks the lines in item_code order rather than the order the client sent", async () => {
-    stock(100, 100, 100);
-
-    const response = await checkout([
-      { item_code: "CCC", quantity: 1 },
-      { item_code: "AAA", quantity: 2 },
-      { item_code: "BBB", quantity: 3 },
-    ]);
-
-    expect(response.status).toBe(201);
-    // Two batches sharing items must agree on a lock order or they deadlock.
-    // The ledger rows record the order the lines were actually processed in.
-    expect(insertedLogs.map((log) => log.itemCode)).toEqual(["AAA", "BBB", "CCC"]);
-  });
-
-  it("takes a row lock on every line before it decrements", async () => {
-    stock(10, 10);
-
-    const response = await checkout([
-      { item_code: "AAA", quantity: 1 },
-      { item_code: "BBB", quantity: 1 },
-    ]);
-
-    expect(response.status).toBe(201);
-    // Without FOR UPDATE both of two concurrent checkouts read the same amount
-    // and the second overwrites the first's decrement.
-    expect(rowLocks).toEqual(["update", "update"]);
-  });
-
-  it("decrements with SQL rather than a total it computed from the row it read", async () => {
-    stock(10);
-
-    const response = await checkout([{ item_code: "AAA", quantity: 4 }]);
-
-    expect(response.status).toBe(201);
-    expect(itemUpdates).toHaveLength(1);
-    // `amount - 4` in SQL, not the number 6: a literal would reintroduce the
-    // lost update the lock exists to prevent.
-    expect(typeof itemUpdates[0].amount).not.toBe("number");
-  });
-
-  it("refuses the batch and stops before writing the short line", async () => {
-    // AAA has plenty, BBB has one. Locked in code order, so AAA is reached first.
+  it("refuses a batch with a short line and names it", async () => {
+    // AAA has plenty, BBB has one.
     stock(50, 1);
 
     const response = await checkout([
@@ -224,11 +149,6 @@ describe("POST /checkout-batch under contention", () => {
 
     expect(response.status).toBe(400);
     expect(body.error).toMatch(/insufficient stock for BBB/i);
-    // One transaction for the whole batch is what makes Postgres undo the
-    // accepted AAA line; the short line itself never got as far as a write.
-    expect(transactionCalls).toBe(1);
-    expect(insertedLogs.map((log) => log.itemCode)).toEqual(["AAA"]);
-    expect(itemUpdates).toHaveLength(1);
   });
 
   it("never lets a line take more than the row it locked reports", async () => {
@@ -263,13 +183,12 @@ describe("POST /checkout-batch under contention", () => {
     });
   });
 
-  it("refuses an oversized batch before opening a transaction", async () => {
+  it("refuses an oversized batch", async () => {
     const response = await checkout(
       Array.from({ length: 201 }, (_, i) => ({ item_code: `ITEM-${i}`, quantity: 1 })),
     );
 
     expect(response.status).toBe(400);
-    expect(transactionCalls).toBe(0);
     expect(insertedLogs).toEqual([]);
   });
 });

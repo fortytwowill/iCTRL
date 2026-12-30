@@ -1,16 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { render, screen, fireEvent, waitFor } from "./render";
-import { LowStockBanner } from "@/components/common/LowStockBanner";
+import { LowStockBanner } from "@/components/dashboard/LowStockBanner";
 import Dashboard from "@/pages/Dashboard";
-import { DEFAULT_ABC_THRESHOLDS, type Item } from "@/types/inventory";
-
-/**
- * The banner's "View items" link pointed at /manage?filter=low_stock, a route
- * that renders organisation settings and reads no such parameter, so the only
- * call to action on the banner led away from every item list in the app. It
- * now lands on the dashboard with its stock filter applied.
- */
+import type { Item } from "@/types/inventory";
+import { DEFAULT_ABC_THRESHOLDS } from "@shared/stock";
 
 const LOW_STOCK_CODE = "LOW-0001";
 const HEALTHY_CODE = "OK-0001";
@@ -44,12 +38,17 @@ const items: Item[] = [
     amount: 2,
     restock_level: 20,
   }),
+  makeItem({ item_code: "OUT-0001", description: "Empty item", amount: 0 }),
 ];
 
 vi.mock("@/hooks/useInventory", () => ({
   useItems: () => ({ data: items, isLoading: false }),
-  useABCThresholds: () => ({ data: DEFAULT_ABC_THRESHOLDS, isLoading: false }),
   useCategories: () => ({ data: [{ id: "cat-1", name: "Hardware" }] }),
+}));
+vi.mock("@/hooks/useOrgSettings", () => ({
+  useABCThresholds: () => ({ data: DEFAULT_ABC_THRESHOLDS, isLoading: false }),
+}));
+vi.mock("@/hooks/useLocations", () => ({
   useLocations: () => ({ data: [{ id: "loc-warehouse", name: "Warehouse" }] }),
 }));
 
@@ -80,18 +79,6 @@ describe("LowStockBanner", () => {
     expect(screen.getByText("1 item low on stock")).toBeInTheDocument();
   });
 
-  it("links View items at a route that can show the low stock items", () => {
-    render(
-      <MemoryRouter>
-        <LowStockBanner />
-      </MemoryRouter>,
-    );
-
-    const link = screen.getByRole("link", { name: "View items" });
-    expect(link).toHaveAttribute("href", "/?stock=low");
-    expect(link.getAttribute("href")).not.toContain("/manage");
-  });
-
   it("keeps a dismissal across a reload of the same tab", () => {
     const first = render(
       <MemoryRouter>
@@ -102,8 +89,7 @@ describe("LowStockBanner", () => {
     fireEvent.click(screen.getByLabelText("Dismiss low stock warning"));
     expect(screen.queryByText("1 item low on stock")).not.toBeInTheDocument();
 
-    // A remount stands in for the reload that used to bring the banner back,
-    // even though the file called the dismissal per-session.
+    // A remount stands in for the reload.
     first.unmount();
     render(
       <MemoryRouter>

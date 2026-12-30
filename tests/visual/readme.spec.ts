@@ -22,7 +22,7 @@ async function useScheme(page: Page, scheme: "light" | "dark") {
 }
 
 async function capture(page: Page, name: string) {
-  // The UI face comes from Google Fonts; a capture taken before it arrives
+  // The UI face is a web font; a capture taken before it arrives
   // shows the fallback face instead.
   await page.evaluate(() => document.fonts.ready);
   await page.waitForLoadState("networkidle");
@@ -34,7 +34,7 @@ test.describe("README pictures", () => {
     test(`dashboard, ${scheme}`, async ({ page }) => {
       await useScheme(page, scheme);
       await page.goto("/");
-      await expect(page.getByText("Inventory Dashboard", { exact: true }).first()).toBeVisible();
+      await expect(page.getByText("Inventory dashboard", { exact: true }).first()).toBeVisible();
       // Twelve seeded items; the eighth row is the last one inside the viewport.
       await expect(page.locator("tbody tr").nth(7)).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", scheme);
@@ -45,7 +45,7 @@ test.describe("README pictures", () => {
   test("output logs", async ({ page }) => {
     await useScheme(page, "light");
     await page.goto("/logs/output");
-    await expect(page.getByText("Output Logs", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Output logs", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/Transaction ID:/).first()).toBeVisible();
     await capture(page, "logs-output");
   });
@@ -53,7 +53,7 @@ test.describe("README pictures", () => {
   test("locations", async ({ page }) => {
     await useScheme(page, "light");
     await page.goto("/locations");
-    await expect(page.getByText("Add Location", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Add location", { exact: true }).first()).toBeVisible();
     // Three seeded locations.
     await expect(page.locator("tbody tr").nth(2)).toBeVisible();
     await capture(page, "locations");

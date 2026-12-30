@@ -39,7 +39,7 @@ iCTRL is open source under the MIT licence. **Self-host it, change it, or use it
 - **Items, categories, vendors, locations and projects.** Locations have their own screen, and projects can have a custom label. Not every list can be edited on screen: see the [implementation plan](docs/planning/IMPLEMENTATION-PLAN.md) for what needs the API.
 - **Transaction logs.** Input (restock), output (checkout to a project), return and adjustment entries, each with its project and category.
 - **Dashboard.** Stock warnings, totals and the item table at a glance, in light or dark mode.
-- **Excel export.** Download inventory and logs as spreadsheets.
+- **CSV export.** Download inventory and logs as CSV files.
 
 ### Scanning
 

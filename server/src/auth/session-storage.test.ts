@@ -79,13 +79,13 @@ describe("session token storage", () => {
     expect(stored()).toEqual([]);
   });
 
-  it("revokes the other sessions on a password change", async () => {
+  it("revokes the other sessions on a password change, even when asked not to", async () => {
     const other = await signedIn();
     const device = await signedIn();
     const changed = await device.send("/api/auth/change-password", {
       currentPassword: PASSWORD,
       newPassword: `${PASSWORD}!`,
-      revokeOtherSessions: true,
+      revokeOtherSessions: false,
     });
     expect(changed.status).toBe(200);
     expect(stored()).toEqual([sha256(device.token())]);

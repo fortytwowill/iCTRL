@@ -21,7 +21,6 @@ function CrashScreen() {
   );
 }
 
-/** Catches a render error anywhere below it, so a crash shows a way out instead of a blank page. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 

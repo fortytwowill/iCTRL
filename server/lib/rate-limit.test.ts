@@ -45,11 +45,11 @@ describe("takeStockAlertSlot", () => {
   it("caps an organisation's channel at two hundred messages a day", () => {
     const HOUR = 3_600_000;
     const start = 100 * HOUR;
-    for (let i = 0; i < 200; i++) release(takeStockAlertSlot("noisy", "SMS", start + Math.floor(i / 60) * HOUR));
+    for (let i = 0; i < 200; i++) release(takeStockAlertSlot("noisy", `member-${i % 2}`, "SMS", start + Math.floor(i / 60) * HOUR));
 
-    expect(takeStockAlertSlot("noisy", "SMS", start + 5 * HOUR)).toHaveProperty("refusal");
-    release(takeStockAlertSlot("noisy", "email", start + 5 * HOUR));
-    release(takeStockAlertSlot("noisy", "SMS", start + 24 * HOUR));
+    expect(takeStockAlertSlot("noisy", "newcomer", "SMS", start + 5 * HOUR)).toHaveProperty("refusal");
+    release(takeStockAlertSlot("noisy", "newcomer", "email", start + 5 * HOUR));
+    release(takeStockAlertSlot("noisy", "newcomer", "SMS", start + 24 * HOUR));
   });
 });
 
@@ -60,11 +60,12 @@ describe("takeDeploymentMailSlot", () => {
   });
 
   let days = 1000;
+  const established = (id: string) => ({ id, registeredAt: new Date(0) });
   /** Sends for one owner after another until the whole server is refused. */
   function taken(now: number): number {
     let sent = 0;
     for (let owner = 0; owner < 20; owner++) {
-      while (sent < 5000 && "release" in takeDeploymentMailSlot(`owner-${owner}`, now)) sent++;
+      while (sent < 5000 && "release" in takeDeploymentMailSlot(established(`owner-${owner}`), false, now)) sent++;
     }
     return sent;
   }
@@ -81,10 +82,10 @@ describe("takeDeploymentMailSlot", () => {
     vi.stubEnv("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", share);
 
     let sent = 0;
-    while (sent < 5000 && "release" in takeDeploymentMailSlot("one", start)) sent++;
+    while (sent < 5000 && "release" in takeDeploymentMailSlot(established("one"), false, start)) sent++;
 
     expect(sent).toBe(allowed);
-    release(takeDeploymentMailSlot("one", start + DAY));
+    release(takeDeploymentMailSlot(established("one"), false, start + DAY));
   });
 
   it.each([
@@ -101,6 +102,28 @@ describe("takeDeploymentMailSlot", () => {
     expect(taken(start)).toBe(allowed);
     expect(taken(start + DAY - 1)).toBe(0);
     expect(taken(start + DAY)).toBe(allowed);
+  });
+
+  it("gives all owners in their first week one owner's share together, and leaves the rest to the others", () => {
+    const start = (days += 10) * DAY;
+    const newcomer = (i: number, registeredAt = start) => ({ id: `new-${i}`, registeredAt: new Date(registeredAt) });
+    let sent = 0;
+    for (let i = 0; i < 10; i++) {
+      while (sent < 5000 && "release" in takeDeploymentMailSlot(newcomer(i), false, start)) sent++;
+    }
+
+    expect(sent).toBe(100);
+    expect(takeDeploymentMailSlot({ id: "ownerless", registeredAt: null }, false, start)).toHaveProperty("refusal");
+    expect(takeDeploymentMailSlot(newcomer(11, start - 7 * DAY + 1), false, start)).toHaveProperty("refusal");
+    release(takeDeploymentMailSlot(newcomer(12, start - 7 * DAY), false, start));
+    release(takeDeploymentMailSlot(established("tenant"), false, start));
+  });
+
+  it("does not hold a new owner below a share the operator raised", () => {
+    const start = (days += 10) * DAY;
+    vi.stubEnv("ORGANIZATION_MAIL_DAILY_LIMIT", "30");
+    vi.stubEnv("ORGANIZATION_MAIL_OWNER_DAILY_LIMIT", "30");
+    for (let i = 0; i < 30; i++) release(takeDeploymentMailSlot({ id: "team", registeredAt: new Date(start) }, false, start));
   });
 });
 
@@ -133,5 +156,22 @@ describe("takeAccountMailSlot", () => {
     }
 
     expect(take(4)).toHaveProperty("refusal");
+  });
+
+  it("caps one caller at sixty messages an hour and two hundred a day, whatever the addresses", () => {
+    const start = 1000 * HOUR;
+    const kinds = ["reset", "verification", "magic-link"] as const;
+    let sent = 0;
+    const take = (now: number, caller = "203.0.113.1") =>
+      takeAccountMailSlot(kinds[sent % 3]!, `person-${sent++}@example.test`, caller, now);
+
+    for (const [hour, allowed] of [[0, 60], [1, 60], [2, 60], [3, 20]] as const) {
+      for (let i = 0; i < allowed; i++) release(take(start + hour * HOUR));
+      expect(take(start + hour * HOUR)).toHaveProperty("refusal");
+    }
+
+    expect(take(start + 24 * HOUR - 1)).toHaveProperty("refusal");
+    release(take(start + 3 * HOUR, "203.0.113.2"));
+    release(take(start + 24 * HOUR));
   });
 });

@@ -91,17 +91,14 @@ test("the create form's Active switch is honoured", async ({ page }) => {
   await seedInventory(page);
   await gotoApp(page, "/locations");
 
-  await page.getByRole("button", { name: /Add Location/i }).click();
+  await page.getByRole("button", { name: /Add location/i }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/Name/i).fill("Inactive Yard");
 
-  // The switch ships on. Turning it off is the case whose value was dropped
-  // on the way to the API, so every location was created active.
   const active = dialog.getByRole("switch");
   await expect(active).toBeChecked();
   await active.click({ force: true });
   await expect(active).not.toBeChecked();
-  // The dialog closes before the save finishes, so wait for the save itself.
   const saveResponse = page.waitForResponse(
     (response) => response.url().endsWith("/api/locations") && response.request().method() === "POST",
   );

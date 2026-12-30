@@ -3,16 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { render, screen, waitFor } from "./render";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 
-/**
- * `AuthContext.changePassword` returned `{ error: null }` whatever happened.
- *
- * The better-auth client does not throw: it resolves with `{ data, error }`.
- * The `try/catch` here therefore caught nothing, so a wrong current password,
- * a server-side policy refusal and every other failure all came back as
- * success and ProfileSettings announced "Password updated successfully."
- * `signIn` and `signUp` in the same file destructure `error` correctly, which
- * is what made the omission visible.
- */
+/** The better-auth client does not throw on a refusal: it resolves with `{ data, error }`. */
 
 const changePassword = vi.fn();
 

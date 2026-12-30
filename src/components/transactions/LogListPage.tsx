@@ -1,46 +1,36 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Download, Filter, X } from "lucide-react";
-import { Button, Card, Group, Skeleton, Stack, Text } from "@mantine/core";
+import { Button, Card, Group, Skeleton, Stack, Text, Title } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { notifications } from "@mantine/notifications";
 import { LoadError } from "@/components/common/LoadError";
 import { LogPeriodPicker } from "@/components/common/LogPeriodPicker";
-import {
-  DEFAULT_PAGE_SIZE,
-  PageNavigation,
-  PageSizeSelector,
-} from "@/components/common/ListPaginationControls";
+import { PageNavigation, PageSizeSelector } from "@/components/common/ListPaginationControls";
+import { usePagination } from "@/components/common/usePagination";
 import { TransactionLogEditDialog } from "@/components/transactions/TransactionLogEditDialog";
 import { useAuth } from "@/contexts/AuthContext";
-import { useCanWrite } from "@/hooks/useCanWrite";
-import { useProjectLabel } from "@/hooks/useInventory";
+import { useProjectLabel } from "@/hooks/useOrgSettings";
+import { exportLogsToCsv } from "@/lib/exportCsv";
 import type { LogDateBounds, LogPeriod } from "@/lib/logPeriod";
+import { notifyError } from "@/lib/notify";
 import type { TransactionLog } from "@/types/inventory";
 import { EmptyState } from "@/components/common/EmptyState";
 import surfaces from "@/components/ui/surfaces.module.css";
 import motionClasses from "@/components/ui/motion.module.css";
-import { BRAND_GRADIENT } from "@/theme";
 
 interface LogListPageProps {
   title: string;
-  /** Names the export file and the empty message: "input" or "output". */
   kind: "input" | "output";
-  /** What one row is called, for the results count and the page navigation. */
   noun: { one: string; many: string };
-  /** Narrowest a filter control may get before the grid wraps. */
   filterMinWidth: number;
-  /** The page's own filter controls; the period picker follows them. */
   filters: ReactNode;
   hasFilters: boolean;
   onClear: () => void;
-  /** Changes whenever any of the page's own filters changes, to send the list back to page 1. */
   filterKey: string;
   period: LogPeriod | undefined;
   onPeriodChange: (period: LogPeriod | undefined) => void;
   logsQuery: UseQueryResult<TransactionLog[]>;
   boundsQuery: UseQueryResult<LogDateBounds | null>;
-  /** `onEdit` is undefined when the viewer may not edit. */
   renderLog: (log: TransactionLog, onEdit: (() => void) | undefined) => ReactNode;
 }
 
@@ -60,75 +50,44 @@ export function LogListPage({
   renderLog,
 }: LogListPageProps) {
   const { t } = useTranslation();
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [editingLog, setEditingLog] = useState<TransactionLog | null>(null);
-  const [isExporting, setIsExporting] = useState(false);
   const { isAdmin } = useAuth();
-  const { canWrite } = useCanWrite();
   const { data: projectLabel } = useProjectLabel();
 
   const { data: logs, isLoading } = logsQuery;
-  const totalLogs = logs?.length ?? 0;
-  const totalPages = Math.max(1, Math.ceil(totalLogs / pageSize));
-  const paginatedLogs = useMemo(() => {
-    if (!logs) return [];
-    const start = (currentPage - 1) * pageSize;
-    return logs.slice(start, start + pageSize);
-  }, [logs, currentPage, pageSize]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [period, filterKey]);
-
-  useEffect(() => {
-    setCurrentPage((prev) => Math.min(prev, totalPages));
-  }, [totalPages]);
+  const { pageItems, sizeProps, navigationProps } = usePagination(
+    logs ?? [],
+    [period?.startDate, period?.endDate, filterKey].join("|"),
+  );
 
   const exportDisabled =
-    logsQuery.isPending || logsQuery.isFetching || logsQuery.isError || isExporting || !logs?.length;
+    logsQuery.isPending || logsQuery.isFetching || logsQuery.isError || !logs?.length;
 
-  const handleExport = async () => {
-    if (!logs || logs.length === 0 || isExporting) return;
+  const handleExport = () => {
+    if (!logs || logs.length === 0) return;
     // Named by the calendar days the user picked, not by the instants sent to
-    // the API: the filename should read in the same days the picker showed,
-    // while the query itself uses local-midnight instants (getLogPeriodBounds).
+    // the API.
     const filename = period ? `${kind}_logs_${period.startDate}_to_${period.endDate}` : `${kind}_logs`;
-    setIsExporting(true);
-    try {
-      // ExcelJS is ~277 kB gzipped; load it only when an export is asked for.
-      const { exportLogsToExcel } = await import("@/lib/exportExcel");
-      await exportLogsToExcel(logs, filename, projectLabel || undefined);
-    } catch {
-      notifications.show({
-        title: t("logs.exportFailedTitle"),
-        message: t("logs.exportFailedMessage"),
-        color: "red",
-      });
-    } finally {
-      setIsExporting(false);
-    }
+    exportLogsToCsv(logs, filename, projectLabel);
   };
 
-  const canEdit = isAdmin && canWrite;
   const showList = !logsQuery.isError && !isLoading && logs;
 
   return (
     <Stack gap="lg">
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <div style={{ minWidth: 0 }}>
-          <Text size="xl" fw={700} variant="gradient" gradient={BRAND_GRADIENT}>
+          <Title order={1} size="h2">
             {title}
-          </Text>
+          </Title>
         </div>
         <Button
           onClick={handleExport}
-          loading={isExporting}
           disabled={exportDisabled}
           leftSection={<Download size={16} />}
           style={{ flexShrink: 0 }}
         >
-          {t("logs.exportExcel")}
+          {t("logs.exportCsv")}
         </Button>
       </Group>
 
@@ -145,7 +104,6 @@ export function LogListPage({
                 size="compact-sm"
                 onClick={onClear}
                 leftSection={<X size={12} />}
-                className={surfaces.touchTarget}
               >
                 {t("logs.clear")}
               </Button>
@@ -178,13 +136,7 @@ export function LogListPage({
           <Text size="sm" c="dimmed">
             {t("logs.showingCount", { count: logs.length, noun: logs.length === 1 ? noun.one : noun.many })}
           </Text>
-          <PageSizeSelector
-            pageSize={pageSize}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setCurrentPage(1);
-            }}
-          />
+          <PageSizeSelector {...sizeProps} />
         </Group>
       )}
 
@@ -197,7 +149,7 @@ export function LogListPage({
               <Skeleton height={64} />
             </Card>
           ))
-        ) : totalLogs === 0 ? (
+        ) : !logs?.length ? (
           <Card withBorder padding="md">
             <EmptyState
               message={
@@ -213,32 +165,24 @@ export function LogListPage({
             />
           </Card>
         ) : (
-          paginatedLogs.map((log, index) => (
+          pageItems.map((log, index) => (
             <div key={log.id} className={motionClasses.staggerItem} style={{ "--i": index } as CSSProperties}>
-              {renderLog(log, canEdit ? () => setEditingLog(log) : undefined)}
+              {renderLog(log, isAdmin ? () => setEditingLog(log) : undefined)}
             </div>
           ))
         )}
       </Stack>
 
-      {showList && (
-        <PageNavigation
-          totalItems={totalLogs}
-          page={currentPage}
-          pageSize={pageSize}
-          onPageChange={setCurrentPage}
-          itemLabel={noun.many}
+      {showList && <PageNavigation {...navigationProps} itemLabel={noun.many} />}
+
+      {editingLog && (
+        <TransactionLogEditDialog
+          key={editingLog.id}
+          log={editingLog}
+          projectLabel={projectLabel}
+          onClose={() => setEditingLog(null)}
         />
       )}
-
-      <TransactionLogEditDialog
-        open={Boolean(editingLog)}
-        log={editingLog}
-        projectLabel={projectLabel || t("logs.projectFallback")}
-        onOpenChange={(open) => {
-          if (!open) setEditingLog(null);
-        }}
-      />
     </Stack>
   );
 }

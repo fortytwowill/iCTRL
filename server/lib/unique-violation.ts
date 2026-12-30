@@ -1,14 +1,21 @@
 /**
- * True when `error` is Postgres unique_violation (SQLSTATE 23505) on the index
- * named `constraint`.
- *
- * drizzle-orm 0.45 wraps every driver error in DrizzleQueryError and keeps the
- * postgres-js error on `cause` (node_modules/drizzle-orm/pg-core/session.js);
- * the unwrapped shape is accepted too, so a driver error thrown outside
- * drizzle's session still matches.
+ * drizzle-orm wraps every driver error in DrizzleQueryError and keeps the postgres-js error on
+ * `cause`; an unwrapped one, thrown outside drizzle's session, is read too.
  */
-export function isUniqueViolation(error: unknown, constraint: string): boolean {
+function postgresError(error: unknown) {
   const cause = (error as { cause?: unknown } | null | undefined)?.cause ?? error;
-  const pg = cause as { code?: unknown; constraint_name?: unknown } | null | undefined;
-  return pg?.code === "23505" && pg?.constraint_name === constraint;
+  return cause as { code?: unknown; constraint_name?: unknown } | null | undefined;
+}
+
+const UNIQUE_VIOLATION = "23505";
+const FOREIGN_KEY_VIOLATION = "23503";
+
+export function violatedConstraint(error: unknown): string | undefined {
+  const pg = postgresError(error);
+  if (pg?.code !== UNIQUE_VIOLATION && pg?.code !== FOREIGN_KEY_VIOLATION) return undefined;
+  return typeof pg.constraint_name === "string" ? pg.constraint_name : undefined;
+}
+
+export function isUniqueViolation(error: unknown, constraint: string): boolean {
+  return postgresError(error)?.code === UNIQUE_VIOLATION && violatedConstraint(error) === constraint;
 }

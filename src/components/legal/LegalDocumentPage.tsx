@@ -7,10 +7,8 @@ import { useTranslation } from "react-i18next";
 
 interface LegalDocumentPageProps {
   title: string;
-  /** The small label above the title: "Legal Document", "Legal Policy". */
   kicker: string;
   summary: string;
-  /** How to reach the project about this document, shown in the footer. */
   contactLine: string;
   children: ReactNode;
 }
@@ -40,12 +38,12 @@ export function LegalDocumentPage({ title, kicker, summary, contactLine, childre
 
       <Box component="main" maw={1200} mx="auto" px="md" py="xl">
         <Card withBorder padding={0}>
-          <Card.Section p="xl" bg="var(--mantine-color-gray-0)">
+          <Card.Section p="xl" bg="var(--mantine-color-default-hover)">
             <Stack gap="md" maw={800}>
               <Text size="xs" fw={700} tt="uppercase" c="blue">
                 {kicker}
               </Text>
-              <Title order={2}>{title}</Title>
+              <Title order={1} size="h2">{title}</Title>
               <Text size="sm" c="dimmed" maw={600}>
                 {summary}
               </Text>

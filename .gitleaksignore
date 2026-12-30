@@ -1,0 +1,2 @@
+# False positive: a made-up password that the password policy test sends to a hook. Nothing to rotate.
+4b4068d2282d814a8882166340c4c812f738112c:server/src/auth/password-policy-hook.test.ts:generic-api-key:27

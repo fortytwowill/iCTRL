@@ -1,4 +1,3 @@
-# Build stage: every dependency, then the SPA into dist/.
 FROM oven/bun:1.5.0-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS builder
 
 WORKDIR /app
@@ -9,7 +8,6 @@ RUN bun install --frozen-lockfile
 COPY . .
 RUN bun run build
 
-# Runtime stage: production dependencies, the built SPA and the server source.
 # Bun runs the TypeScript server directly, so there is no server compile step.
 FROM oven/bun:1.5.0-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645
 
@@ -23,6 +21,7 @@ RUN bun install --frozen-lockfile --production
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server ./server
+COPY --from=builder /app/shared ./shared
 # For drizzle-kit commands inside the container.
 COPY drizzle.config.ts ./
 

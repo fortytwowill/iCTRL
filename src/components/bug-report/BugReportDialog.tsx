@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Bug, Loader2 } from "lucide-react";
-import { notifications } from "@mantine/notifications";
+import { Bug } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, FileInput, Modal, Textarea, Group, Stack } from "@mantine/core";
-import { failWithServerReason } from "@/lib/api";
+import { errorMessage, request } from "@/lib/api";
+import { notifyError, notifySuccess } from "@/lib/notify";
+import { MAX_SCREENSHOT_BYTES } from "@shared/limits";
 
 interface BugReportDialogProps {
   open: boolean;
@@ -20,49 +21,25 @@ export function BugReportDialog({ open, onClose }: BugReportDialogProps) {
     e.preventDefault();
     if (!description.trim()) return;
 
-    if (screenshot && screenshot.size > 5 * 1024 * 1024) {
-      notifications.show({
-        title: t("misc.bugScreenshotTooLarge"),
-        message: t("misc.submissionFailedMessage"),
-        color: "red",
-      });
+    if (screenshot && screenshot.size > MAX_SCREENSHOT_BYTES) {
+      notifyError(t("misc.submissionFailedMessage"), t("misc.bugScreenshotTooLarge"));
       return;
     }
 
     setIsSubmitting(true);
     try {
-      // Multipart is parsed by multer in the bug-reports route (the global
-      // express.json() ignores multipart); the reporter still comes from the
-      // session server-side, never the body. Credentials carry the session.
       const formData = new FormData();
       formData.set("description", description);
       formData.set("pageUrl", window.location.href);
       if (screenshot) formData.set("screenshot", screenshot);
-      const res = await fetch("/api/bug-reports", {
-        method: "POST",
-        credentials: "include",
-        body: formData,
-      });
+      await request("/bug-reports", { method: "POST", body: formData });
 
-      // Surface the server's own reason (e.g. screenshot too large or not an
-      // image) instead of a generic retry-later; fall back when unparseable.
-      if (!res.ok) await failWithServerReason(res, t("misc.failedToSubmitReport"));
-
-      notifications.show({
-        title: t("misc.reportSubmittedTitle"),
-        message: t("misc.reportSubmittedMessage"),
-        color: "green",
-      });
-
+      notifySuccess(t("misc.reportSubmittedMessage"), t("misc.reportSubmittedTitle"));
       setDescription("");
       setScreenshot(null);
       onClose();
     } catch (error) {
-      notifications.show({
-        title: t("misc.submissionFailedTitle"),
-        message: error instanceof Error ? error.message : t("misc.submissionFailedMessage"),
-        color: "red",
-      });
+      notifyError(errorMessage(error), t("misc.submissionFailedTitle"));
     } finally {
       setIsSubmitting(false);
     }

@@ -1,3 +1,5 @@
+import type { EntryType } from "@shared/entry-types";
+
 export type ABCClassification = "A" | "B" | "C";
 
 export interface Category {
@@ -46,39 +48,6 @@ export interface Project {
   updated_at: string;
 }
 
-/**
- * The ledger's row kinds and what each means for the UI. Mirrors ENTRY_TYPES
- * in server/lib/entry-types.ts, which documents the kinds;
- * src/test/entryTypeParity.test.ts fails if a kind, side or project flag
- * diverges.
- *
- * - `side` is the row's transaction_type. The logs screens split on it: Input
- *   Logs reads the restock side, Output Logs the checkout side plus returns.
- * - `project`: the row moves a project's allocation, so it can be reassigned to
- *   another project from the logs screen.
- * - `correction`: written when PATCH /api/inventory/items/:code changes an
- *   item's amount. A correction is not a restock or a checkout, and counting
- *   it as one would overstate what came in or left. There are two kinds rather
- *   than one so an upward correction never lands on the outgoing side.
- */
-export const ENTRY_TYPES = {
-  added_item: { label: "Added Item", side: "restock", project: false, correction: false },
-  restock: { label: "Restock", side: "restock", project: false, correction: false },
-  return: { label: "Return", side: "restock", project: true, correction: false },
-  checkout: { label: "Checkout", side: "checkout", project: true, correction: false },
-  adjustment_in: { label: "Adjustment", side: "restock", project: false, correction: true },
-  adjustment_out: { label: "Adjustment", side: "checkout", project: false, correction: true },
-} as const;
-
-export type EntryType = keyof typeof ENTRY_TYPES;
-
-/** The table row for a stored kind; undefined for a pre-entry_type row or an unknown value. */
-export function entryTypeInfo(entryType: string | null | undefined) {
-  return entryType && Object.prototype.hasOwnProperty.call(ENTRY_TYPES, entryType)
-    ? ENTRY_TYPES[entryType as EntryType]
-    : undefined;
-}
-
 export interface TransactionLog {
   id: string;
   user_id: string | null;
@@ -93,87 +62,6 @@ export interface TransactionLog {
   items?: Item;
 }
 
-export interface ScannedCheckoutItem {
-  item: Item;
-  quantity: number;
-}
-
-/** Puts a removed entry back where it was, unless its code was scanned again meanwhile. */
-export function restoreScannedItem(
-  list: ScannedCheckoutItem[],
-  entry: ScannedCheckoutItem,
-  index: number,
-): ScannedCheckoutItem[] {
-  if (list.some((existing) => existing.item.item_code === entry.item.item_code)) return list;
-  return [...list.slice(0, index), entry, ...list.slice(index)];
-}
-
-export interface ABCThresholds {
-  A: number;
-  B: number;
-  C: number;
-}
-
-/**
- * Percent-of-optimal levels below which an item counts as low stock, per ABC
- * class. A-class items are the costly, critical ones, so they trip earliest.
- *
- * These were duplicated across four files with two different sets of numbers
- * ({A:30,B:20,C:10} in the pages, {A:10,B:15,C:20} in the banner and on the
- * server), which meant the dashboard tiles and the low-stock banner could
- * disagree about the same item until the org's saved settings loaded.
- */
-export const DEFAULT_ABC_THRESHOLDS: ABCThresholds = { A: 10, B: 15, C: 20 };
-
-/** Stock events an organisation can be alerted about. Must match ALERT_KINDS in server/lib/stock-rules.ts (src/test/stockStatusParity.test.ts checks). */
-export const ALERT_KINDS = [
-  "out_of_stock",
-  "low_stock",
-  "overstock",
-  "back_in_stock",
-  "item_added",
-  "item_removed",
-  "checkout_recorded",
-  "return_recorded",
-  "restock_received",
-] as const;
-export type AlertKind = (typeof ALERT_KINDS)[number];
-
-export interface Settings {
-  id: string;
-  key: string;
-  value: ABCThresholds | Record<string, unknown>;
-  created_at: string;
-  updated_at: string;
-}
-
-/**
- * `thresholds[curve] || 10` treated a stored 0 as missing and substituted 10,
- * so a class configured never to report low stock reported it at 10% of
- * optimal instead — and 10 was a fourth number, matching neither of the two
- * threshold sets this file consolidated.
- *
- * Only a value that is absent or not finite falls back now, and it falls back
- * to that class's own documented default.
- */
-function resolveThreshold(item: Item, thresholds: ABCThresholds): number {
-  const configured = thresholds[item.abc_curve];
-  if (typeof configured === "number" && Number.isFinite(configured)) return configured;
-  return DEFAULT_ABC_THRESHOLDS[item.abc_curve] ?? DEFAULT_ABC_THRESHOLDS.C;
-}
-
-export function isLowStock(item: Item, thresholds: ABCThresholds): boolean {
-  const lowStockLevel = (item.optimal_inventory * resolveThreshold(item, thresholds)) / 100;
-  return item.amount <= lowStockLevel;
-}
-
-export function getLowStockThreshold(item: Item, thresholds: ABCThresholds): number {
-  return Math.ceil((item.optimal_inventory * resolveThreshold(item, thresholds)) / 100);
-}
-
-export function isOverstock(item: Item): boolean {
-  return item.amount > item.optimal_inventory;
-}
 export interface Location {
   id: string;
   organization_id: string;

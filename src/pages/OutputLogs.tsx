@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowDownLeft, Undo2 } from "lucide-react";
 import { Badge, Select } from "@mantine/core";
@@ -7,49 +7,35 @@ import {
   useTransactionLogDateBounds,
   useCategories,
   useProjects,
-  useProjectLabel,
 } from "@/hooks/useInventory";
+import { useProjectLabel } from "@/hooks/useOrgSettings";
 import { LogCard } from "@/components/transactions/LogCard";
 import { LogListPage } from "@/components/transactions/LogListPage";
 import { type LogPeriod } from "@/lib/logPeriod";
+import type { EntryType } from "@shared/entry-types";
 
-function useEntryTypeFilter() {
-  const { t } = useTranslation();
-  return [
-    { value: "all", label: t("logs.allTypes") },
-    { value: "checkout", label: t("logs.checkoutsPlural") },
-    { value: "return", label: t("logs.returnsPlural") },
-    // Written when an item's amount is corrected downward from the item screen.
-    { value: "adjustment_out", label: t("logs.adjustmentsPlural") },
-  ];
-}
+/** What this screen lists, returns included: they undo a checkout. */
+const OUTPUT_KINDS = [
+  { kind: "checkout", labelKey: "logs.checkoutsPlural" },
+  { kind: "return", labelKey: "logs.returnsPlural" },
+  { kind: "adjustment_out", labelKey: "logs.adjustmentsPlural" },
+] as const satisfies readonly { kind: EntryType; labelKey: string }[];
+
+type OutputKind = (typeof OUTPUT_KINDS)[number]["kind"];
 
 export default function OutputLogs() {
   const { t } = useTranslation();
-  const ENTRY_TYPE_FILTER = useEntryTypeFilter();
-  const [category, setCategory] = useState<string>("");
-  const [projectId, setProjectId] = useState<string>("");
+  // "" for "all": a category can have any name, "all" included, but never an empty one.
+  const [category, setCategory] = useState("");
+  const [projectId, setProjectId] = useState("");
   const [period, setPeriod] = useState<LogPeriod | undefined>(undefined);
-  const [entryTypeFilter, setEntryTypeFilter] = useState<string>("all");
+  const [entryType, setEntryType] = useState<OutputKind | "all">("all");
 
-  // This screen selects by entry type alone, with no transaction_type filter,
-  // which is why an outbound correction has its own entry type: a shared
-  // 'adjustment' would have put upward corrections on the outgoing screen too.
-  const entryTypes = useMemo((): ("checkout" | "return" | "adjustment_out")[] => {
-    if (entryTypeFilter === "checkout") return ["checkout"];
-    if (entryTypeFilter === "return") return ["return"];
-    if (entryTypeFilter === "adjustment_out") return ["adjustment_out"];
-    return ["checkout", "return", "adjustment_out"];
-  }, [entryTypeFilter]);
-
-  const nonDateFilters = useMemo(
-    () => ({
-      entryTypes,
-      category: category && category !== "all" ? category : undefined,
-      projectId: projectId && projectId !== "all" ? projectId : undefined,
-    }),
-    [entryTypes, category, projectId],
-  );
+  const nonDateFilters = {
+    entryTypes: entryType === "all" ? OUTPUT_KINDS.map(({ kind }) => kind) : [entryType],
+    category: category || undefined,
+    projectId: projectId || undefined,
+  };
 
   const logsQuery = useTransactionLogs({ ...nonDateFilters, period });
   const boundsQuery = useTransactionLogDateBounds(nonDateFilters);
@@ -58,10 +44,7 @@ export default function OutputLogs() {
   const { data: projectLabel } = useProjectLabel();
 
   const hasFilters =
-    Boolean(period) ||
-    (category && category !== "all") ||
-    (projectId && projectId !== "all") ||
-    entryTypeFilter !== "all";
+    Boolean(period) || category !== "" || projectId !== "" || entryType !== "all";
 
   return (
     <LogListPage
@@ -72,44 +55,44 @@ export default function OutputLogs() {
       filters={
         <>
           <Select
-            value={entryTypeFilter}
-            onChange={(v) => setEntryTypeFilter(v || "all")}
-            data={ENTRY_TYPE_FILTER}
-            placeholder={t("logs.allTypes")}
-            allowDeselect={false}
+            value={entryType}
+            onChange={(value) => setEntryType(value as OutputKind | "all")}
+            data={[
+              { value: "all", label: t("logs.allTypes") },
+              ...OUTPUT_KINDS.map(({ kind, labelKey }) => ({ value: kind, label: t(labelKey) })),
+            ]}
+            aria-label={t("logs.entryType")}
           />
 
           <Select
-            value={category || "all"}
-            onChange={(value) => setCategory(value === "all" ? "" : value || "")}
+            value={category}
+            onChange={(value) => setCategory(value ?? "")}
             data={[
-              { value: "all", label: t("logs.allCategories") },
-              ...(categories?.map((cat) => ({ value: cat.name, label: cat.name })) || []),
+              { value: "", label: t("logs.allCategories") },
+              ...(categories?.map((cat) => ({ value: cat.name, label: cat.name })) ?? []),
             ]}
-            placeholder={t("logs.allCategories")}
-            allowDeselect={false}
+            aria-label={t("logs.category")}
           />
 
           <Select
-            value={projectId || "all"}
-            onChange={(value) => setProjectId(value === "all" ? "" : value || "")}
+            value={projectId}
+            onChange={(value) => setProjectId(value ?? "")}
             data={[
-              { value: "all", label: t("logs.allProjects", { label: projectLabel || t("logs.projects") }) },
-              ...(projects?.map((proj) => ({ value: proj.project_id, label: proj.project_name })) || []),
+              { value: "", label: t("logs.allProjects", { label: projectLabel }) },
+              ...(projects?.map((proj) => ({ value: proj.project_id, label: proj.project_name })) ?? []),
             ]}
-            placeholder={t("logs.allProjects", { label: projectLabel || t("logs.projects") })}
-            allowDeselect={false}
+            aria-label={projectLabel}
           />
         </>
       }
-      hasFilters={Boolean(hasFilters)}
+      hasFilters={hasFilters}
       onClear={() => {
         setCategory("");
         setProjectId("");
         setPeriod(undefined);
-        setEntryTypeFilter("all");
+        setEntryType("all");
       }}
-      filterKey={[category, projectId, entryTypeFilter].join("|")}
+      filterKey={[category, projectId, entryType].join("|")}
       period={period}
       onPeriodChange={setPeriod}
       logsQuery={logsQuery}
@@ -138,8 +121,6 @@ export default function OutputLogs() {
                     {t("logs.entryTypes.return")}
                   </Badge>
                 )}
-                {/* A correction is not a checkout, and reading it as one would
-                    overstate what left the warehouse. */}
                 {isAdjustment && (
                   <Badge color="grape" variant="outline">
                     {t("logs.entryTypes.adjustment_out")}

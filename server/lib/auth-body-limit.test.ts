@@ -6,9 +6,9 @@ import type { Server } from "node:http";
 import { AUTH_BODY_LIMIT_BYTES, limitAuthBody } from "./auth-body-limit.js";
 
 /**
- * Regression test for an unbounded unauthenticated surface: `express.json({
- * limit: '1mb' })` is mounted after every `/api/auth` mount in
- * `server/index.ts`, because better-auth reads the raw stream, so no
+ * Regression test for an unbounded unauthenticated surface: no JSON parser
+ * runs before the `/api/auth` mounts in `server/index.ts`, because
+ * better-auth reads the raw stream, so no
  * server-chosen cap applied to sign-in, sign-up, forget-password or
  * magic-link. An anonymous caller sized the pre-authentication allocation in
  * the one process that serves every tenant.
@@ -28,7 +28,7 @@ function startServer() {
       bytes += chunk.length;
     });
     req.on("end", () => {
-      res.json({ reached: true, bytes, consumed: req.readableEnded });
+      res.json({ reached: true, bytes });
     });
   });
   return new Promise<{ server: Server; port: number }>((resolve) => {
@@ -60,11 +60,7 @@ describe("limitAuthBody", () => {
       expect(response.status).toBe(200);
       // The handler behind the middleware read every byte itself: proof the
       // middleware did not consume the stream.
-      expect(await response.json()).toEqual({
-        reached: true,
-        bytes: Buffer.byteLength(body),
-        consumed: true,
-      });
+      expect(await response.json()).toEqual({ reached: true, bytes: Buffer.byteLength(body) });
     });
   });
 

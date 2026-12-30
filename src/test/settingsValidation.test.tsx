@@ -1,27 +1,23 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "./render";
-import Settings, { describeThresholdProblem } from "@/pages/Settings";
-import { EmailSettingsCard, isUsableFromAddress } from "@/components/settings/EmailSettingsCard";
-import { DEFAULT_ABC_THRESHOLDS } from "@/types/inventory";
+import { act, render, screen, fireEvent, waitFor } from "./render";
+import Settings from "@/pages/Settings";
+import { EmailSettingsCard } from "@/components/settings/EmailSettingsCard";
+import { isUsableFromAddress } from "@shared/contact";
+import { DEFAULT_ABC_THRESHOLDS } from "@shared/stock";
 
 /**
- * Two findings on the Management page.
- *
- *  - The ABC threshold inputs declared `min={1} max={100}` and nothing else, so
- *    `A=90, B=50, C=5` saved happily although the three numbers are the
- *    percentage of optimal inventory at which `isLowStock` flags an item: a
- *    higher percentage flags sooner, so an inverted order made every A-class
- *    item read as low below 90% of optimal.
- *  - The From address was never validated, so `this is not an address <<>>` was
- *    stored and outbound mail only failed later, the next time a sign-in link
- *    was sent.
- *
- * Both rules are enforced on the server as well — see
- * server/routes/settings.validation.test.ts — because a disabled button is not
- * a validation.
+ * A threshold is the percentage of optimal inventory at which an item counts as low, so a
+ * higher one flags sooner. The server enforces these rules too: see
+ * server/routes/settings.validation.test.ts.
  */
 
+const thresholdsQuery = {
+  data: DEFAULT_ABC_THRESHOLDS as typeof DEFAULT_ABC_THRESHOLDS | undefined,
+  isError: false,
+  refetch: vi.fn(),
+};
 const updateThresholds = { mutate: vi.fn(), isPending: false };
+const projectLabel = { data: "Projects", isLoading: false };
 const updateProjectLabel = { mutate: vi.fn(), isPending: false };
 const updateEmail = { mutate: vi.fn(), isPending: false };
 const emailConfig = {
@@ -31,17 +27,17 @@ const emailConfig = {
   alertRecipients: [] as string[],
 };
 
-vi.mock("@/hooks/useInventory", () => ({
-  useABCThresholds: () => ({ data: DEFAULT_ABC_THRESHOLDS, isLoading: false }),
+vi.mock("@/hooks/useOrgSettings", () => ({
+  useABCThresholds: () => thresholdsQuery,
   useUpdateABCThresholds: () => updateThresholds,
-  useProjectLabel: () => ({ data: "Projects", isLoading: false }),
+  useProjectLabel: () => projectLabel,
   useUpdateProjectLabel: () => updateProjectLabel,
   useEmailSettings: () => ({ data: emailConfig, isLoading: false }),
   useUpdateEmailSettings: () => updateEmail,
 }));
 
-vi.mock("@/hooks/useCanWrite", () => ({
-  useCanAdministerOrg: () => ({ canAdminister: true }),
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ isAdmin: true }),
 }));
 
 // Reaches for the organisation's member list; not under test here.
@@ -53,41 +49,12 @@ vi.mock("@mantine/notifications", () => ({
 
 /** The three threshold inputs, in A, B, C order (the Projects label is also a textbox). */
 function thresholdInputs() {
-  return screen.getAllByLabelText("Low Stock Threshold (%)");
+  return screen.getAllByLabelText("Low stock threshold (%)");
 }
 
 function saveThresholdsButton() {
-  return screen.getByRole("button", { name: /Save Thresholds/ });
+  return screen.getByRole("button", { name: /Save thresholds/ });
 }
-
-describe("describeThresholdProblem", () => {
-  it("accepts the shipped defaults", () => {
-    expect(describeThresholdProblem(DEFAULT_ABC_THRESHOLDS)).toBeNull();
-  });
-
-  it("accepts three equal percentages as one deliberate policy", () => {
-    expect(describeThresholdProblem({ A: 12, B: 12, C: 12 })).toBeNull();
-  });
-
-  it("names the ordering rule when A sits above B", () => {
-    const problem = describeThresholdProblem({ A: 90, B: 50, C: 5 });
-    expect(problem).toMatch(/A/);
-    expect(problem).toMatch(/B/);
-  });
-
-  it("names the ordering rule when B sits above C", () => {
-    expect(describeThresholdProblem({ A: 10, B: 40, C: 20 })).toMatch(/C/);
-  });
-
-  it.each([
-    [{ A: 500, B: -20, C: 0 }],
-    [{ A: 0, B: 15, C: 20 }],
-    [{ A: 10, B: 15, C: 101 }],
-    [{ A: Number.NaN, B: 15, C: 20 }],
-  ])("rejects out-of-range thresholds %j", (thresholds) => {
-    expect(describeThresholdProblem(thresholds)).toMatch(/between 1% and 100%/);
-  });
-});
 
 describe("ABC thresholds on the Management page", () => {
   beforeEach(() => {
@@ -119,7 +86,48 @@ describe("ABC thresholds on the Management page", () => {
     fireEvent.click(saveThresholdsButton());
 
     await waitFor(() => expect(updateThresholds.mutate).toHaveBeenCalledTimes(1));
-    expect(updateThresholds.mutate).toHaveBeenCalledWith({ A: 8, B: 15, C: 20 });
+    expect(updateThresholds.mutate.mock.calls[0][0]).toEqual({ A: 8, B: 15, C: 20 });
+  });
+
+  it("shows what the server stored once a save is done", async () => {
+    const { rerender } = render(<Settings />);
+    fireEvent.change(thresholdInputs()[0], { target: { value: "8" } });
+    fireEvent.click(saveThresholdsButton());
+
+    Object.assign(thresholdsQuery, { data: { A: 9, B: 15, C: 20 } });
+    try {
+      act(() => updateThresholds.mutate.mock.calls[0][1].onSuccess());
+      rerender(<Settings />);
+      expect(thresholdInputs()[0]).toHaveValue("9%");
+    } finally {
+      Object.assign(thresholdsQuery, { data: DEFAULT_ABC_THRESHOLDS });
+    }
+  });
+
+  it("offers a retry, not the default percentages, when they could not be loaded", () => {
+    Object.assign(thresholdsQuery, { data: undefined, isError: true });
+    try {
+      render(<Settings />);
+      expect(screen.queryAllByLabelText("Low stock threshold (%)")).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(thresholdsQuery.refetch).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.assign(thresholdsQuery, { data: DEFAULT_ABC_THRESHOLDS, isError: false });
+    }
+  });
+});
+
+describe("the project label on the Management page", () => {
+  it("follows the stored label until it is edited, so an untouched one cannot be saved", () => {
+    const { rerender } = render(<Settings />);
+    projectLabel.data = "Projets";
+    try {
+      rerender(<Settings />);
+      expect(screen.getByDisplayValue("Projets")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    } finally {
+      projectLabel.data = "Projects";
+    }
   });
 });
 
@@ -239,5 +247,16 @@ describe("email alerts: the switch and the recipient list", () => {
 
     await waitFor(() => expect(updateEmail.mutate).toHaveBeenCalledTimes(1));
     expect(updateEmail.mutate.mock.calls[0][0]).toEqual({ alertRecipients: ["dev@example.test"] });
+  });
+
+  it("keeps what is being typed when the stored settings are fetched again", () => {
+    const { rerender } = render(<EmailSettingsCard />);
+    fireEvent.change(screen.getByLabelText("From address"), { target: { value: "new@example.test" } });
+
+    Object.assign(emailConfig, { from: "stored@example.test", alertRecipients: ["ops@example.test"] });
+    rerender(<EmailSettingsCard />);
+
+    expect(screen.getByLabelText("From address")).toHaveValue("new@example.test");
+    expect(screen.getByRole("button", { name: "Remove ops@example.test" })).toBeInTheDocument();
   });
 });

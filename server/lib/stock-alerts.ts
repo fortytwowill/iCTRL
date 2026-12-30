@@ -3,9 +3,10 @@ import { alertEmailRecipients } from "./alert-recipients.js";
 import { runBackground } from "./background.js";
 import { logError } from "./error-reporting.js";
 import { readAbcThresholds } from "./abc-thresholds.js";
-import { readEmailConfig, sendEmail } from "./email.js";
+import { isEmailConfigured, readEmailConfig, sendEmail } from "./email.js";
 import { readSettingObject } from "./org-settings.js";
-import type { Language } from "./messages.js";
+import type { Language } from "../../shared/languages.js";
+import type { AlertRules } from "../../shared/alerts.js";
 import { takeStockAlertSlot } from "./rate-limit.js";
 import { openSmsConfig, readSmsConfig, sendSms, smsReady } from "./sms.js";
 import {
@@ -15,12 +16,17 @@ import {
   emailSubject,
   emailText,
   smsBody,
-  type AlertRules,
   type StockChange,
 } from "./stock-rules.js";
 
 export async function readAlertRules(organizationId: string): Promise<AlertRules> {
   return alertRulesFrom(await readSettingObject(organizationId, ALERT_SETTINGS_KEY));
+}
+
+export async function alertChannelsReady(organizationId: string): Promise<{ emailReady: boolean; smsReady: boolean }> {
+  const [email, sms] = await Promise.all([readEmailConfig(organizationId), readSmsConfig(organizationId)]);
+  const hasRecipient = (await alertEmailRecipients(organizationId, email)).length > 0;
+  return { emailReady: hasRecipient && (await isEmailConfigured(organizationId)), smsReady: smsReady(sms) };
 }
 
 /**
@@ -29,7 +35,11 @@ export async function readAlertRules(organizationId: string): Promise<AlertRules
  * message (so addresses are not disclosed to each other), and one failing
  * recipient does not stop the others.
  */
-export async function deliverStockAlerts(organizationId: string, changes: StockChange[]): Promise<void> {
+export async function deliverStockAlerts(
+  organizationId: string,
+  userId: string,
+  changes: StockChange[],
+): Promise<void> {
   const rules = await readAlertRules(organizationId);
   if (!Object.values(rules).some((r) => r.email || r.sms)) return;
 
@@ -55,7 +65,7 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
   let dropped = 0;
   const admit = (channel: "email" | "SMS", recipients: string[]) =>
     recipients.filter(() => {
-      const admitted = "release" in takeStockAlertSlot(organizationId, channel);
+      const admitted = "release" in takeStockAlertSlot(organizationId, userId, channel);
       if (!admitted) dropped++;
       return admitted;
     });
@@ -69,7 +79,7 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
     ]);
     for (const to of admit("email", emailRecipients)) {
       const message = emailAlerts(languages.get(to.toLowerCase()) ?? fallback);
-      sends.push(sendEmail({ to, ...message }, organizationId));
+      sends.push(sendEmail({ to, ...message }, organizationId, email));
     }
   }
   if (smsLines.length > 0 && smsReady(sms)) {
@@ -92,11 +102,11 @@ export async function deliverStockAlerts(organizationId: string, changes: StockC
 }
 
 /**
- * Off the request path: the response never waits on a mail or SMS provider, and
+ * `userId` is who made the changes. Off the request path: the response never waits on a mail or SMS provider, and
  * a provider failure is logged, never surfaced. Call only after the transaction
  * has committed, so a rolled-back write cannot alert.
  */
-export function dispatchStockAlerts(organizationId: string, changes: StockChange[]): void {
+export function dispatchStockAlerts(organizationId: string, userId: string, changes: StockChange[]): void {
   if (changes.length === 0) return;
-  runBackground("stock alerts", () => deliverStockAlerts(organizationId, changes), organizationId);
+  runBackground("stock alerts", () => deliverStockAlerts(organizationId, userId, changes), organizationId);
 }

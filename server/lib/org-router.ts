@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireAuth, requireOrg, type AuthRequest } from "./auth-middleware.js";
-import { requireOrgWrite } from "./org-write-guard.js";
+import { jsonBody } from "./nul-byte-guard.js";
+import { requireOrgWrite } from "./org-role-guards.js";
 
 /**
  * A router for data owned by an organisation. Every route needs a signed-in
@@ -10,7 +11,7 @@ import { requireOrgWrite } from "./org-write-guard.js";
  */
 export function orgRouter(): Router {
   const router = Router();
-  router.use(requireAuth, requireOrg);
+  router.use(requireAuth, jsonBody("1mb"), requireOrg);
   router.use((req: AuthRequest, res, next) => {
     if (req.method === "GET" || req.method === "HEAD") {
       next();

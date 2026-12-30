@@ -4,7 +4,7 @@ import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import type * as AiProvider from "../lib/ai-provider.js";
-import { sealSecret, secretScope } from "../lib/secret-box.js";
+import { sealSettingSecret } from "../lib/setting-secrets.js";
 
 /** What the model is given: bounded, and marked as data rather than instructions. */
 
@@ -79,7 +79,6 @@ describe("the assistant's inventory snapshot", () => {
     return prompt;
   }
 
-  /** The text between the marker's opening and closing lines. */
   function marked(text: string) {
     const match = /^BEGIN INVENTORY DATA (\S+)\n([\s\S]*)\nEND INVENTORY DATA \1$/m.exec(text);
     if (!match) throw new Error("the snapshot is not delimited");
@@ -89,7 +88,7 @@ describe("the assistant's inventory snapshot", () => {
   it("opens a sealed key for the provider, and explains when it cannot", async () => {
     vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
     try {
-      apiKey = sealSecret("ai-sealed", secretScope("o1", "ai_assistant"));
+      apiKey = sealSettingSecret("o1", "ai_assistant", "ai-sealed");
       await ask();
       expect(sentKey).toBe("ai-sealed");
 

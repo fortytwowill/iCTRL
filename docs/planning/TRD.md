@@ -30,17 +30,16 @@ Versions are the ones resolved in `bun.lock`.
 | Runtime and package manager | Bun (`package.json`, `Dockerfile`) | 1.5.0 |
 | Unit test runtime | Node.js, for Vitest only (`.github/workflows/ci.yml`) | 24 |
 | Interface | React | 19.3.1 |
-| Components | Mantine core, dates, form, hooks, notifications | 9.9.1 |
-| Icons | lucide-react | 1.94.0 |
-| Build | Vite with the SWC React plugin | 8.4.4 |
+| Components | Mantine core, dates, form, hooks, notifications | 9.9.2 |
+| Icons | lucide-react | 1.96.0 |
+| Build | Vite with the SWC React plugin | 8.4.6 |
 | Routing | React Router | 7.18.8 |
-| Server data in the browser | TanStack Query | 5.108.9 |
-| Languages | i18next | 27.2.15 |
+| Server data in the browser | TanStack Query | 5.109.0 |
+| Languages | i18next | 27.2.17 |
 | Server | Express | 5.3.0 |
-| Login | Better Auth | 1.7.31 |
-| Database access | Drizzle ORM with the `postgres` driver | 0.45.4 and 4.3.0 |
+| Login | Better Auth | 1.7.32 |
+| Database access | Drizzle ORM with the `postgres` driver | 0.45.4 and 4.4.0 |
 | Validation | Zod | 4.6.7 |
-| Spreadsheets | ExcelJS | 4.4.0 |
 | Scanning | html5-qrcode | 2.3.9 |
 | Tests | Vitest and Playwright | 5.1.2 and 1.66.1 |
 
@@ -50,8 +49,8 @@ Versions are the ones resolved in `bun.lock`.
 
 - `src/App.tsx` holds the routes. Pages load on demand. `BrowserRouter` is in `src/main.tsx`.
 - `src/contexts/AuthContext.tsx` wraps the Better Auth client and supplies the user, session, organization and role.
-- Data hooks such as `src/hooks/useInventory.ts` call the API through TanStack Query. Data counts as fresh for 2 minutes, is kept for 10, and is not fetched again on window focus.
-- Cache keys live in `src/lib/queryKeys.ts`. Server error messages are read by `failWithServerReason` in `src/lib/api.ts`.
+- The data hooks in `src/hooks/` call the API through TanStack Query. Data counts as fresh for 2 minutes, is kept for 10, and is not fetched again on window focus.
+- Cache keys live in `src/lib/queryKeys.ts`. Every call goes through `request` in `src/lib/api.ts`, which reads the server's error message.
 - There is no Tailwind or shadcn/ui. `src/components/ui/` holds only CSS modules.
 
 ### API routes
@@ -72,7 +71,7 @@ Versions are the ones resolved in `bun.lock`.
 
 A handler ends its `catch` with `sendRouteError` (`server/lib/route-errors.ts`): `RequestError` answers 400, `ConflictError` answers 409, and anything else is logged and answers 500. Duplicate names and item codes also answer 409. Rate limits answer 429. `server/lib/request-values.ts` parses untyped input.
 
-Request bodies are limited to 64 KiB on `/api/auth` and 1 MB elsewhere. Screenshots are the exception, at 5 MB.
+Request bodies are limited to 64 KiB on `/api/auth` and 1 MB elsewhere, where they are read only after the session is checked. Screenshots are the exception, at 5 MB.
 
 ## Database
 
@@ -87,11 +86,11 @@ Request bodies are limited to 64 KiB on `/api/auth` and 1 MB elsewhere. Screensh
 - Methods: email and password, or an emailed link. No social login, passkey or second factor is configured in `server/src/auth/index.ts`.
 - Sessions are database rows with a cookie. The repository sets no lifetime, so the Better Auth 1.7.31 defaults apply: 7 days, extended at most once a day.
 - A new account gets no session until its address is confirmed from a mailed link. A password sign-in before that sends a new link. So a server without working account email cannot take new people.
-- The password chosen at sign-up survives confirmation only in a browser that has shown it knows it (`server/src/auth/registrant-proof.ts`). Elsewhere the link opens a form to choose one.
+- The password chosen at sign-up survives confirmation only in a browser that has shown it knows it (`server/src/auth/browser-marks.ts`). Elsewhere the link opens a form to choose one.
 - Reset links last 1 hour and sign-in links 5 minutes, also library defaults.
 - A password change ends the person's other sessions. A password reset ends all of them.
-- Better Auth's rate limiter is on in development and production. Only the browser tests turn it off. This repository sets 10 sign-ups, 5 reset requests and 5 confirmation emails a minute for each client address. The server also limits account mail of each kind to 5 messages an hour for each mailbox and client address, and 15 for each mailbox. Behind a proxy, set `TRUST_PROXY`, or every client counts as one address.
-- There is no CAPTCHA and no account lockout.
+- Better Auth's rate limiter is on in development and production. Only the browser tests turn it off. This repository sets 10 sign-ups, 5 reset requests and 5 confirmation emails a minute for each client address. The server also limits account mail of each kind to 5 messages an hour for each mailbox and client address, and 15 for each mailbox. A browser that has signed in to the account in the last 180 days has 5 of its own, so strangers cannot keep the owner out. Behind a proxy, set `TRUST_PROXY`, or every client counts as one address.
+- An account takes 30 password attempts an hour from all browsers together, and 30 more from browsers that have signed in to it before, so guessing cannot lock the owner out. A sign-in link works meanwhile. There is no CAPTCHA.
 - Organization roles are `master_admin`, `admin`, `user` and `read_only`. The server reads the role from the database on every request.
 - A separate account role, `platform_admin`, opens Better Auth's admin endpoints (`server/src/auth/access-control.ts`). No screen or application route grants it.
 
@@ -104,8 +103,7 @@ Guards, in the order a request meets them:
 | `server/lib/auth-surface-guard.ts` | Hides the Better Auth organization routes that the app replaces |
 | `server/lib/nul-byte-guard.ts` | Refuses NUL characters |
 | `server/lib/auth-middleware.ts` | Requires a session and a current membership |
-| `server/lib/org-write-guard.ts` | Refuses writes from `read_only` |
-| `server/lib/org-role-guards.ts` | Requires an administrator or the master admin |
+| `server/lib/org-role-guards.ts` | Refuses writes from `read_only`; requires an administrator or the master admin where a route asks for one |
 
 `server/lib/org-router.ts` applies the session, membership and write guards to every inventory, category, location, vendor and project route. A new router for organization data must use it.
 
@@ -142,7 +140,6 @@ Whether the project runs a public instance is not stated in the current document
 | OpenAI-compatible provider | Answers inventory questions | Master admin, in Configurations | Optional |
 | Sentry | Receives browser and server errors for one organization | Master admin saves the DSN | Optional |
 | OpenTelemetry collector | Receives traces | Operator, `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional |
-| Google Fonts | Serves Outfit and JetBrains Mono to every browser (`index.html`) | No key | Always requested; the app falls back to system fonts |
 
 By default, the AI and Sentry addresses must be public, and the AI address must use HTTPS. The operator can allow private ones with `AI_ALLOW_PRIVATE_ENDPOINTS` and `SENTRY_ALLOW_PRIVATE_HOSTS` (`server/lib/public-http.ts`).
 
@@ -192,7 +189,6 @@ The operator controls the server, the database and the backups.
 | Account email uses only the operator's transport | A reset link must not travel on a tenant's provider (`server/lib/email.ts`) | Using the organization's key |
 | AI through a server route with a saved provider | Not decided | Puter, called from the browser |
 | Rate limits in memory | One process is the supported setup (`server/lib/rate-limit.ts`) | Database counters, named as the upgrade path |
-| ExcelJS | Maintained, with no known vulnerabilities when chosen (`src/lib/exportExcel.ts`) | The `xlsx` package |
 | Vitest on Node.js | Its module mocking does not work on Bun (`.github/workflows/ci.yml`) | Vitest on Bun |
 | No pixel comparison in browser tests | Fonts differ between machines (`playwright.config.ts`) | Screenshot baselines |
 
@@ -204,14 +200,12 @@ InventoryCtrl ran on Supabase (hosted Postgres, login, edge functions and storag
 
 - `bun.lock` is the only lockfile. CI and `Dockerfile` install with `--frozen-lockfile`.
 - Fixes for transitive packages go in `overrides` in `package.json`. `SECURITY.md` records the reasons.
-- `glob` is pinned at 14.0.6, the first release that fixes GHSA-c6wh-w8c3-cv3g. ExcelJS 4.4.0 is its last release and brings in `archiver-utils`, which calls an older `glob` API. ExcelJS never reaches that call. Code that starts archiving directories would.
 - `@opentelemetry/core` is pinned at 3.2.0 so that one copy is installed. The 0.303 packages need that exact version while the instrumentations accept `^3.0.0`. Update them all together.
 - `scripts/check-doc-links.mjs` is the project's own link checker. It replaced `markdown-link-check`, whose dependencies had advisories with no fix.
 
 ## Open questions
 
-- Is there an official test or demo address? `verify-live-admin.spec.ts` and `src/lib/authUrls.ts` name `ictrl.app`, but no current document says it runs this code.
-- Should Outfit and JetBrains Mono be served by the app instead of Google Fonts?
+- Is there an official test or demo address?
 - How should an operator read bug reports?
 - Which browsers and versions are supported? Automated tests use Chromium only.
 - How often should backups run, and how long are they kept?

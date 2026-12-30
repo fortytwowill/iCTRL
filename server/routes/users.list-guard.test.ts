@@ -16,9 +16,6 @@ import type { Server } from "node:http";
  * and `AdminRoute` shows a non-admin a no-access screen. That is the shape of every
  * authorisation finding in this product — a control hidden in the browser and
  * open on the wire.
- *
- * The only caller is `fetchOrganizationUsers` in src/contexts/AuthContext.tsx,
- * used by `UserManagement` alone, so administrators keep everything they had.
  */
 
 /** Rows the mocked `db.select()` hands back, in call order. */
@@ -44,6 +41,7 @@ vi.mock("../db/index.js", () => ({
 }));
 
 vi.mock("../db/schema.js", () => ({
+  invitation: {},
   member: {
     id: "id",
     userId: "user_id",
@@ -60,7 +58,11 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
+  // The role a test queues first, which the real requireOrg reads from the membership row.
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = (selectQueue.shift()?.[0] as { role?: string } | undefined)?.role;
+    next();
+  },
 }));
 
 const MEMBER_ROWS = [

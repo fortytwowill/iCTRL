@@ -3,27 +3,10 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { fireEvent, render, screen, waitFor } from "./render";
 import Login from "@/pages/Login";
 
-/**
- * What the magic-link form says when the request was refused.
- *
- * `handleMagicLink` only caught thrown errors. Better Auth's client returns a
- * failure as `res.error` rather than throwing, so a refused request — rate
- * limited, an unconfigured mail transport, an untrusted origin — still showed
- * the green "Check your email for the magic link!" alert and then disabled the
- * form. The user waited for an email that was never sent and had no way to tell
- * that anything had gone wrong.
- *
- * `handleSignIn` in the same component already checked `res.error`; this is the
- * same check on the other path.
- */
+/** The better-auth client returns a refusal as `res.error` instead of throwing it. */
 
 const magicLink = vi.fn();
 
-/**
- * Login signs in through the context, which reloads the session; a direct
- * `authClient` call left the app anonymous until a reload. The mock drives the
- * same client underneath.
- */
 vi.mock("@/contexts/AuthContext", async () => {
   const { authClient } = await import("@/lib/authClient");
   const viaClient = async (run: Promise<{ error?: { message?: string } | null }>) => {
@@ -66,8 +49,8 @@ function renderLogin() {
 }
 
 async function requestMagicLink() {
-  fireEvent.click(screen.getByText("Sign in with Magic Link"));
-  const submit = await screen.findByRole("button", { name: "Send Magic Link" });
+  fireEvent.click(screen.getByText("Sign in with magic link"));
+  const submit = await screen.findByRole("button", { name: "Send magic link" });
   const form = submit.closest("form")!;
   fireEvent.change(form.querySelector("input")!, {
     target: { value: "auditor@example.invalid" },
@@ -110,7 +93,7 @@ describe("the magic-link form", () => {
     await waitFor(() => {
       expect(screen.getByText("Too many requests")).toBeInTheDocument();
     });
-    expect(screen.getByRole("button", { name: "Send Magic Link" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send magic link" })).toBeEnabled();
   });
 
   it("falls back to a message of its own when the refusal carries none", async () => {
@@ -126,7 +109,7 @@ describe("the magic-link form", () => {
 
   it("tells a new account to confirm its address instead of leaving the page", async () => {
     renderLogin();
-    fireEvent.click(screen.getByRole("tab", { name: "Sign Up" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Sign up" }));
     const password = await screen.findByLabelText(/^Password/, { selector: "input" });
     const form = password.closest("form")!;
     const texts = form.querySelectorAll('input:not([type="password"])');
@@ -147,7 +130,7 @@ describe("the magic-link form", () => {
     first.unmount();
 
     renderLogin();
-    expect(screen.getByRole("button", { name: "Send Magic Link" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send magic link" })).toBeInTheDocument();
   });
 
   it("still reports an error that was thrown rather than returned", async () => {

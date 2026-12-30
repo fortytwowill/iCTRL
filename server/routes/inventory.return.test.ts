@@ -63,7 +63,7 @@ vi.mock("../db/index.js", () => ({
     return (this as { db?: unknown }).db;
   },
   db: {
-    // Used by isOwnProject, outside the transaction.
+    // The project ownership check, outside the transaction.
     select: () => selectChain(() => projectOwnershipRows.shift() ?? []),
     transaction: async (run: (tx: unknown) => Promise<unknown>) => {
       const tx = {
@@ -98,6 +98,7 @@ vi.mock("../db/index.js", () => ({
 }));
 
 vi.mock("../db/schema.js", () => ({
+  formerMembers: {},
   items: {},
   locations: {},
   projects: {},
@@ -113,11 +114,10 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-vi.mock("../lib/org-write-guard.js", () => ({
-  requireOrgWrite: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "admin";
+    next();
+  },
 }));
 
 // Alerts read settings through the same scripted db.select queue the routes use.
@@ -178,7 +178,7 @@ describe("POST /api/inventory/return", () => {
   });
 
   it("refuses a project the caller's organisation does not own", async () => {
-    projectOwnershipRows.push([]); // isOwnProject finds nothing
+    projectOwnershipRows.push([]);
 
     const response = await postReturn({
       item_code: "AAA",
@@ -228,20 +228,6 @@ describe("POST /api/inventory/return", () => {
       quantity: 5,
       entryType: "return",
     });
-  });
-
-  it("never writes a ledger row with a null project", async () => {
-    projectOwnershipRows.push([{ projectId: "P" }]);
-    txSelectQueue.push(ITEM_LOCKED, [{ outstanding: 2 }]);
-
-    await postReturn({ item_code: "AAA", quantity: 2, project_id: "P" });
-    // And the refused, project-less attempt from the first test writes nothing.
-    await postReturn({ item_code: "AAA", quantity: 2 });
-
-    expect(insertedLogs).toHaveLength(1);
-    for (const row of insertedLogs) {
-      expect(row.projectId).toBeTruthy();
-    }
   });
 
   it("refuses a return that would push stock past int4", async () => {

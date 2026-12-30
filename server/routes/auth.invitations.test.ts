@@ -9,17 +9,14 @@ import type { Server } from "node:http";
  * bearer token. Anyone signed in could once POST a pending id and be joined to
  * that organisation at the invited role, so the route must compare the
  * invitation's address to the caller's own.
- *
- * The db is faked at the drizzle query-builder level. The route previously
- * used libsql's `db.execute({ sql, args })`, which this test used to mock; it
- * now builds queries through drizzle, so the fake mirrors the chains the
- * handler actually calls and records whether a write was attempted.
  */
 
 const selectInvitation = vi.fn();
 const insertedMembers: unknown[] = [];
 const invitationUpdates: unknown[] = [];
 let txLockFound = true;
+/** What changed in the invitation between the first read and the lock. */
+let txRenewal: Record<string, unknown> = {};
 /** The inviter's membership as the accept transaction finds it. */
 let txInviter: { role: string }[] = [];
 const invitationDeletes: unknown[] = [];
@@ -47,7 +44,9 @@ vi.mock("../db/index.js", () => ({
         // The inviter's role, the invitation lock, then the caller's existing membership.
         select: (columns: Record<string, unknown>) => ({
           from: (table: { name?: string }) => {
-            if (table.name === "invitation") return chain(txLockFound ? [{ id: "locked-invitation" }] : []);
+            if (table.name === "invitation") {
+              return chain(txLockFound ? [{ ...selectInvitation()[0], ...txRenewal }] : []);
+            }
             return chain("role" in columns ? txInviter : []);
           },
         }),
@@ -142,6 +141,7 @@ describe("POST /api/auth/invitations/accept", () => {
     insertedMembers.length = 0;
     invitationUpdates.length = 0;
     txLockFound = true;
+    txRenewal = {};
     txInviter = [{ role: "admin" }];
     invitationDeletes.length = 0;
     setActiveOrganization.mockClear();
@@ -224,6 +224,22 @@ describe("POST /api/auth/invitations/accept", () => {
     expect(setActiveOrganization).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["was given another role", { role: "read_only" }],
+    ["came from another administrator", { inviterId: "admin-2" }],
+    ["expired", { expiresAt: new Date(Date.now() - 1000) }],
+  ])("refuses an invitation that meanwhile %s", async (_what, renewal) => {
+    selectInvitation.mockReturnValue([{ ...PENDING_INVITE, email: "attacker@example.com" }]);
+    txRenewal = renewal;
+
+    const response = await accept(port);
+
+    expect(response.status).toBe(404);
+    expect(insertedMembers).toHaveLength(0);
+    expect(invitationUpdates).toHaveLength(0);
+    expect(invitationDeletes).toHaveLength(0);
+  });
+
   it("refuses an expired invitation even when the email matches", async () => {
     selectInvitation.mockReturnValue([
       {
@@ -240,7 +256,6 @@ describe("POST /api/auth/invitations/accept", () => {
   });
 });
 
-/** What an invited person is shown before they decide. It writes nothing. */
 describe("GET /api/auth/invitations/:id", () => {
   const MINE = { ...PENDING_INVITE, email: "attacker@example.com" };
   const INVITER = { organizationName: "Acme", inviterName: "Ada", inviterEmail: "ada@acme.test", inviterRole: "admin" };
@@ -331,6 +346,7 @@ describe("POST /api/auth/invitations/accept role validation", () => {
     insertedMembers.length = 0;
     invitationUpdates.length = 0;
     txLockFound = true;
+    txRenewal = {};
     txInviter = [{ role: "admin" }];
     invitationDeletes.length = 0;
     setActiveOrganization.mockClear();

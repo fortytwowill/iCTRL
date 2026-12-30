@@ -31,6 +31,8 @@ const sentMessages: string[] = [];
 const savedLanguages = new Map<string, "en" | "fr" | "es">();
 let insertFailure: unknown = null;
 let emailVerified = true;
+let deletedRows: { id: string }[] = [];
+let deleteCalls = 0;
 /** Another request already renewed the expired invitation, so the conditional update matches no row. */
 let reissueLost = false;
 
@@ -74,6 +76,12 @@ vi.mock("../db/index.js", () => ({
             },
           ],
         };
+      },
+    }),
+    delete: () => ({
+      where: () => {
+        deleteCalls++;
+        return { returning: async () => deletedRows };
       },
     }),
     update: () => ({
@@ -137,7 +145,11 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
+  // The role a test queues first, which the real requireOrg reads from the membership row.
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = (selectQueue.shift()?.[0] as { role?: string } | undefined)?.role;
+    next();
+  },
 }));
 
 async function startServer() {
@@ -183,10 +195,34 @@ describe("POST /api/invitations", () => {
     });
   }
 
-  it("refuses an address that already belongs to the organisation", async () => {
-    // 1. requireOrgAdmin reads the caller's own membership.
+  function cancel(id: string) {
+    return fetch(`http://127.0.0.1:${port}/api/invitations/${id}`, { method: "DELETE" });
+  }
+
+  it("answers 404 when there is no pending invitation to cancel", async () => {
+    deletedRows = [];
     selectQueue.push([{ role: "admin" }]);
-    // 2. the membership check finds the invitee already in this organisation.
+
+    const res = await cancel("accepted-invitation");
+
+    expect(res.status).toBe(404);
+  });
+
+  it.each(["read_only", "user"])("refuses a %s member's request to invite or cancel", async (role) => {
+    deletedRows = [{ id: "invitation-1" }];
+    deleteCalls = 0;
+
+    selectQueue.push([{ role }]);
+    expect((await invite("new@example.com")).status).toBe(403);
+    selectQueue.push([{ role }]);
+    expect((await cancel("invitation-1")).status).toBe(403);
+
+    expect(inserted).toHaveLength(0);
+    expect(deleteCalls).toBe(0);
+  });
+
+  it("refuses an address that already belongs to the organisation", async () => {
+    selectQueue.push([{ role: "admin" }]);
     selectQueue.push([{ id: "member-4", role: "user" }]);
 
     const res = await invite("already@example.com");

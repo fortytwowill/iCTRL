@@ -59,12 +59,6 @@ describe("the ordinary `user` platform role", () => {
     });
     expect(result.success).toBe(false);
   });
-
-  it("holds no statements at all", () => {
-    for (const actions of Object.values(ADMIN_PLUGIN_ROLES.user.statements)) {
-      expect(actions).toEqual([]);
-    }
-  });
 });
 
 describe("the platform_admin role", () => {

@@ -10,7 +10,7 @@ import type { Server } from "node:http";
  *  - `POST /api/settings/abc-thresholds` coerced the three numbers and applied
  *    no bound and no ordering rule, so `A=500, B=-20, C=0` answered 200, and so
  *    did `A=90, B=50, C=5` — which inverts the classes, since the thresholds are
- *    the percentage of optimal inventory at which `isLowStock` flags an item and
+ *    the percentage of optimal inventory at which an item counts as low and
  *    a higher percentage flags sooner. Every A-class item then read as low below
  *    90% of optimal.
  *  - `PUT /api/settings/email` stored `this is not an address <<>>` verbatim, so
@@ -59,12 +59,10 @@ vi.mock("../lib/auth-middleware.js", () => ({
     req.organizationId = "org-1";
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
-
-vi.mock("../lib/org-role-guards.js", () => ({
-  requireOrgAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
-  requireOrgMasterAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "master_admin";
+    next();
+  },
 }));
 
 const DEFAULTS = { A: 10, B: 15, C: 20 };
@@ -296,15 +294,26 @@ describe("generic PUT /api/settings", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(upserted).toEqual([
-      ["abcThresholds", { A: 10, B: 15, C: 20 }],
-      ["projectLabel", "Jobs"],
-    ]);
+    expect(Object.fromEntries(upserted)).toEqual({
+      abcThresholds: { A: 10, B: 15, C: 20 },
+      projectLabel: "Jobs",
+    });
     expect(await response.json()).toEqual({
       abcThresholds: { A: 10, B: 15, C: 20 },
       projectLabel: "Jobs",
     });
   });
+
+  it.each([["a number", 5], ["an object", { a: 1 }], ["null", null], ["201 characters", "x".repeat(201)]])(
+    "refuses %s as the project label",
+    async (_label, projectLabel) => {
+      const response = await put({ projectLabel });
+
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { error: string }).error).toMatch(/^projectLabel: /);
+      expect(upserted).toHaveLength(0);
+    },
+  );
 
   it.each(["Email", "SMS", "AI_Assistant"])("refuses the protected key %j", async (key) => {
     const response = await put({ [key]: { resendApiKey: "re_attacker_key" } });

@@ -5,24 +5,14 @@ import { Alert, Button, PasswordInput, Stack, Text } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { PasswordRules } from "@/components/auth/PasswordRules";
 import { authClient } from "@/lib/authClient";
-
-/** Mirrors the floor the sign-in and sign-up forms already enforce. */
+import { unwrapAuth } from "@/lib/authResult";
 
 interface PasswordResetFormProps {
   /** The token better-auth put in `?token=` when it redirected the reset link. */
   token: string;
-  /** Called once the new password is stored, so the caller can clear the token. */
   onComplete: () => void;
 }
 
-/**
- * The screen the emailed reset link lands on.
- *
- * This did not exist: the link resolved to `/login?token=<token>` and Login
- * rendered the plain sign-in form, so there was no field to type a new
- * password into and the token sat unused in the address bar. The endpoint
- * behind it, POST /api/auth/reset-password, worked the whole time.
- */
 export function PasswordResetForm({ token, onComplete }: PasswordResetFormProps) {
   const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
@@ -43,14 +33,10 @@ export function PasswordResetForm({ token, onComplete }: PasswordResetFormProps)
     setIsSubmitting(true);
     setError(null);
     try {
-      const res = await authClient.resetPassword({
-        newPassword: values.newPassword,
-        token,
-      });
-      if (res.error) {
-        setError(res.error.message || t("auth.resetFailed"));
-        return;
-      }
+      unwrapAuth(
+        await authClient.resetPassword({ newPassword: values.newPassword, token }),
+        t("auth.resetFailed"),
+      );
       onComplete();
     } catch (e) {
       const message = e instanceof Error ? e.message : t("auth.unexpectedError");

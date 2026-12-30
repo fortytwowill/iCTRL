@@ -23,7 +23,7 @@ These are the deployment mistakes most likely to matter:
 
 ## How authorization works
 
-Authorization lives on the server, not in the client routes. Every list and write endpoint passes through `server/lib/auth-surface-guard.ts`, `server/lib/org-write-guard.ts`, `server/lib/org-roles.ts` and `server/src/auth/access-control.ts`. Client-side guards such as `ProtectedRoute` are a convenience and are not a security boundary.
+Authorization lives on the server, not in the client routes. Every list and write endpoint passes through `server/lib/auth-surface-guard.ts`, `server/lib/org-role-guards.ts`, `shared/org-roles.ts` and `server/src/auth/access-control.ts`. Client-side guards such as `ProtectedRoute` are a convenience and are not a security boundary.
 
 Database constraints backstop tenant scoping: composite organisation foreign keys on items and the transaction ledger, org-scoped unique indexes, pending-invitation uniqueness per organisation/address, and the session active-organisation foreign key. Unique conflicts are mapped to defined 400/409 responses. `auth-surface-guard.ts` blocks Better Auth's reimplemented organisation routes; the app owns `/api/auth/organization/create` and invitation acceptance in `server/routes/auth.ts`.
 
@@ -50,12 +50,7 @@ This project is pre-1.0. Security fixes land on `main`; there are no maintained 
 
 | Override | Pin | Why |
 | --- | --- | --- |
-| `unzipper` | `0.12.5` | CVE-2026-59972: Zip Slip file write, fixed in 0.12.5 (high). ExcelJS 4.4.0 asks for 0.10.14. |
-| `glob` | `14.0.6` | GHSA-c6wh-w8c3-cv3g. ExcelJS reaches glob 7.2.3 through `archiver-utils`, and no newer ExcelJS exists. |
-| `glob>minimatch` | `11.0.12` | GHSA-3924-r96c-gp9w, in the copy that sits under `glob`. |
 | `@opentelemetry/core` | `3.2.0` | Keeps one copy across the OpenTelemetry 0.303 packages, which require exactly this version. |
-| `lodash` | `4.18.1` | Code injection via `_.template`, vulnerable `>=4.0.0 <=4.17.23` (high). The tree resolved 4.17.21 through transitive dependents; 4.18.1 is the first published version outside the range. |
-| `uuid` | `11.1.1` | No reason was recorded when this pin was introduced. |
 | `re2js` | `2.8.7` | GHSA-gg6h-894w-4m9c: `<2.8.7` (high). |
 | `katex` | `0.18.11` | GHSA-238p-pmpm-9mq7: `<0.18.2` (low). Stays on the 0.18 line to avoid the 0.19 API jump. |
 | `@typescript-eslint/typescript-estree>minimatch` | `11.0.12` | GHSA-g3hv-75wg-m249: `<11.0.1` (moderate). Scoped to that parent because eslint's own minimatch 3.x is not in the advisory's paths. |

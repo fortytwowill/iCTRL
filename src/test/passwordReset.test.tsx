@@ -2,26 +2,15 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { fireEvent, render, screen, waitFor } from "./render";
 import Login from "@/pages/Login";
-import { AuthCallbackRedirector } from "@/components/AuthCallbackRedirector";
 
 /**
- * The emailed password reset link had no screen to land on.
- *
  * better-auth redirects its /reset-password/:token callback to the configured
- * `redirectTo` — `${origin}/login` — with either `?token=<token>` or
- * `?error=INVALID_TOKEN`. Login read only `?mode=`, so the recipient arrived
- * at the ordinary sign-in form with no new-password field and the token left
- * dangling in the address bar. The server side worked the whole time: POST
- * /api/auth/reset-password with that token answers 200 {"status":true}.
+ * `redirectTo` - `${origin}/login` - with either `?token=<token>` or
+ * `?error=INVALID_TOKEN`.
  */
 
 const resetPassword = vi.fn();
 
-/**
- * Login signs in through the context, which reloads the session; a direct
- * `authClient` call left the app anonymous until a reload. The mock drives the
- * same client underneath.
- */
 vi.mock("@/contexts/AuthContext", async () => {
   const { authClient } = await import("@/lib/authClient");
   const viaClient = async (run: Promise<{ error?: { message?: string } | null }>) => {
@@ -52,12 +41,9 @@ vi.mock("@/lib/authClient", () => ({
   },
 }));
 
-type Entry = string | { pathname: string; search?: string; hash?: string };
-
-function renderLogin(entry: Entry) {
+function renderLogin(entry: string) {
   return render(
-    <MemoryRouter initialEntries={[entry as never]}>
-      <AuthCallbackRedirector />
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<div>ROOT SENTINEL</div>} />
@@ -67,7 +53,7 @@ function renderLogin(entry: Entry) {
 }
 
 function resetForm() {
-  return screen.getByRole("button", { name: "Set New Password" }).closest("form")!;
+  return screen.getByRole("button", { name: "Set new password" }).closest("form")!;
 }
 
 function submitNewPassword(password: string, confirmation = password) {
@@ -89,9 +75,8 @@ describe("choosing a new password from a reset link", () => {
 
     expect(screen.getByLabelText("New password")).toBeInTheDocument();
     expect(screen.getByLabelText("Confirm new password")).toBeInTheDocument();
-    // The sign-in tabs would let the recipient wander off without ever
-    // spending the token, which is exactly what used to happen.
-    expect(screen.queryByRole("tab", { name: "Sign Up" })).toBeNull();
+    // The sign-in tabs would let the recipient wander off without spending the token.
+    expect(screen.queryByRole("tab", { name: "Sign up" })).toBeNull();
   });
 
   it("sends the new password with the token from the link", async () => {
@@ -111,7 +96,7 @@ describe("choosing a new password from a reset link", () => {
     submitNewPassword("A-Brand-New-Password-1");
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
     });
     expect(screen.getByText(/password has been changed/i)).toBeInTheDocument();
     expect(screen.queryByLabelText("New password")).toBeNull();
@@ -129,7 +114,7 @@ describe("choosing a new password from a reset link", () => {
     expect(screen.getByText("Your email address is confirmed. Choose a password to finish.")).toBeInTheDocument();
     submitNewPassword("A-Brand-New-Password-1");
 
-    const form = (await screen.findByRole("button", { name: "Sign In" })).closest("form")!;
+    const form = (await screen.findByRole("button", { name: "Sign in" })).closest("form")!;
     expect(screen.queryByText(/Choose a password to finish/)).toBeNull();
     fireEvent.change(form.querySelector('input:not([type="password"])')!, { target: { value: "me@example.test" } });
     fireEvent.change(form.querySelector('input[type="password"]')!, { target: { value: "A-Brand-New-Password-1" } });
@@ -179,23 +164,7 @@ describe("choosing a new password from a reset link", () => {
   it("leaves the ordinary sign-in form alone when there is no token", () => {
     renderLogin("/login");
 
-    expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.queryByLabelText("New password")).toBeNull();
-  });
-
-  it("normalises a hash-form recovery callback into ?token=", async () => {
-    renderLogin({ pathname: "/", hash: "#token=hash-token-1&type=recovery" });
-
-    await waitFor(() => {
-      expect(screen.getByLabelText("New password")).toBeInTheDocument();
-    });
-    submitNewPassword("A-Brand-New-Password-1");
-
-    await waitFor(() => {
-      expect(resetPassword).toHaveBeenCalledWith({
-        newPassword: "A-Brand-New-Password-1",
-        token: "hash-token-1",
-      });
-    });
   });
 });

@@ -6,13 +6,12 @@ import { AlertSettingsCard } from "@/components/settings/AlertSettingsCard";
 import { AIAssistantSettingsCard } from "@/components/settings/AIAssistantSettingsCard";
 import { SentrySettingsCard } from "@/components/settings/SentrySettingsCard";
 
-/** Master-admin only (MasterAdminRoute; the endpoints enforce it too). */
 export default function Configurations() {
   const { t } = useTranslation();
   return (
     <Stack gap="xl">
       <div>
-        <Title order={2}>{t("configuration.title")}</Title>
+        <Title order={1} size="h2">{t("configuration.title")}</Title>
         <Text c="dimmed">{t("configuration.masterAdminOnly")}</Text>
       </div>
       <EmailSettingsCard />

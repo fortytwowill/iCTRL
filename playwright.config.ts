@@ -15,7 +15,7 @@ import { defineConfig, devices } from "@playwright/test";
  * which is what every contributor runs.
  *
  * The servers below need a database. `bun run visual` creates and migrates a
- * throwaway one; see scripts/visual-audit-db.sh. Nothing here reads .env: the
+ * throwaway one; see scripts/visual-audit.sh. Nothing here reads .env: the
  * database URL and the auth secret are supplied by that script or by CI, so a
  * run can never touch real data or a real secret.
  */

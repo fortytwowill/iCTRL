@@ -3,17 +3,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as SmsModule from "./sms.js";
 
 const settings: Record<string, Record<string, unknown>> = {};
-const sendEmail = vi.fn<(message: { to: string; subject: string; text: string }) => Promise<void>>();
+const sendEmail =
+  vi.fn<(message: { to: string; subject: string; text: string }, organizationId: string, config?: unknown) => Promise<void>>();
 const sendSms = vi.fn<(config: unknown, to: string, body: string) => Promise<void>>();
-let emailConfig: Record<string, unknown> | null = null;
+let emailConfig: Record<string, unknown> = {};
 const savedLanguages = new Map<string, "en" | "fr" | "es">();
+/** Runs between the choice of recipients and the send. */
+let duringLookup = () => {};
 let adminLanguage: "en" | "fr" | "es" = "en";
 
 /** The organisation's members, as the lower-cased addresses the recipient lookup returns. */
 let members: string[] = [];
 
 vi.mock("./account-language.js", () => ({
-  memberLanguages: async () => savedLanguages,
+  memberLanguages: async () => {
+    duringLookup();
+    return savedLanguages;
+  },
   organizationLanguage: async () => adminLanguage,
 }));
 vi.mock("../db/index.js", () => {
@@ -34,14 +40,14 @@ vi.mock("./org-settings.js", () => ({
 }));
 vi.mock("./email.js", () => ({
   readEmailConfig: async () => emailConfig,
-  sendEmail: (message: { to: string; subject: string; text: string }) => sendEmail(message),
+  sendEmail: (...args: Parameters<typeof sendEmail>) => sendEmail(...args),
 }));
 vi.mock("./sms.js", async (importActual) => ({
   ...(await importActual<typeof SmsModule>()),
   sendSms: (config: unknown, to: string, body: string) => sendSms(config, to, body),
 }));
 
-import { sealSecret, secretScope } from "./secret-box.js";
+import { sealSettingSecret } from "./setting-secrets.js";
 import { deliverStockAlerts } from "./stock-alerts.js";
 
 const SMS = {
@@ -79,7 +85,7 @@ describe("deliverStockAlerts", () => {
   });
 
   it("sends each recipient their own message on each enabled channel", async () => {
-    await deliverStockAlerts("org-1", CHECKOUT);
+    await deliverStockAlerts("org-1", "member-1", CHECKOUT);
 
     expect(sendEmail.mock.calls.map(([m]) => m.to)).toEqual(["a@example.test", "b@example.test"]);
     expect(sendEmail.mock.calls[0][0].subject).toBe("iCTRL alert: Out of stock: X-1 Widget");
@@ -92,7 +98,7 @@ describe("deliverStockAlerts", () => {
   it("sends no email while email alerts are switched off, whatever recipients are stored", async () => {
     emailConfig = { enabled: false, alertRecipients: ["a@example.test"] };
 
-    await deliverStockAlerts("org-1", CHECKOUT);
+    await deliverStockAlerts("org-1", "member-1", CHECKOUT);
 
     expect(sendEmail).not.toHaveBeenCalled();
     expect(sendSms).toHaveBeenCalledTimes(2);
@@ -101,7 +107,7 @@ describe("deliverStockAlerts", () => {
   it("mails only the organization's members through the deployment's transport", async () => {
     emailConfig = { enabled: true, alertRecipients: ["A@example.test", "outside@example.test"] };
 
-    await deliverStockAlerts("org-1", CHECKOUT);
+    await deliverStockAlerts("org-1", "member-1", CHECKOUT);
 
     expect(sendEmail.mock.calls.map(([m]) => m.to)).toEqual(["A@example.test"]);
   });
@@ -113,15 +119,31 @@ describe("deliverStockAlerts", () => {
       alertRecipients: ["a@example.test", "outside@example.test"],
     };
 
-    await deliverStockAlerts("org-1", CHECKOUT);
+    await deliverStockAlerts("org-1", "member-1", CHECKOUT);
 
     expect(sendEmail.mock.calls.map(([m]) => m.to)).toEqual(["a@example.test", "outside@example.test"]);
+  });
+
+  // Read again at the send, a removed key would move an outsider's mail to the deployment's account.
+  it("sends with the key that allowed the recipients, even when it is removed meanwhile", async () => {
+    emailConfig = { enabled: true, resendApiKey: "re_own", alertRecipients: ["outside@example.test"] };
+    duringLookup = () => {
+      emailConfig = { enabled: true, alertRecipients: ["outside@example.test"] };
+    };
+    try {
+      await deliverStockAlerts("org-1", "member-1", CHECKOUT);
+    } finally {
+      duringLookup = () => {};
+    }
+    expect(sendEmail.mock.calls.map(([, , config]) => config)).toEqual([
+      expect.objectContaining({ resendApiKey: "re_own" }),
+    ]);
   });
 
   it("sends no SMS while Twilio is switched off", async () => {
     settings.sms = { ...SMS, enabled: false };
 
-    await deliverStockAlerts("org-1", CHECKOUT);
+    await deliverStockAlerts("org-1", "member-1", CHECKOUT);
 
     expect(sendSms).not.toHaveBeenCalled();
     expect(sendEmail).toHaveBeenCalledTimes(2);
@@ -131,7 +153,7 @@ describe("deliverStockAlerts", () => {
     savedLanguages.set("a@example.test", "fr");
     adminLanguage = "es";
     try {
-      await deliverStockAlerts("org-1", CHECKOUT);
+      await deliverStockAlerts("org-1", "member-1", CHECKOUT);
     } finally {
       savedLanguages.clear();
       adminLanguage = "en";
@@ -145,16 +167,16 @@ describe("deliverStockAlerts", () => {
 
   it("opens a sealed Twilio token to send, and still sends email when it cannot", async () => {
     vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
-    settings.sms = { ...SMS, authToken: sealSecret("tw-sealed", secretScope("org-1", "sms")) };
+    settings.sms = { ...SMS, authToken: sealSettingSecret("org-1", "sms", "tw-sealed") };
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      await deliverStockAlerts("org-1", CHECKOUT);
+      await deliverStockAlerts("org-1", "member-1", CHECKOUT);
       expect(sendSms.mock.calls[0][0]).toMatchObject({ authToken: "tw-sealed" });
 
       vi.stubEnv("SETTINGS_ENCRYPTION_KEY", "");
       sendSms.mockClear();
       sendEmail.mockClear();
-      await deliverStockAlerts("org-1", CHECKOUT);
+      await deliverStockAlerts("org-1", "member-1", CHECKOUT);
       expect(sendSms).not.toHaveBeenCalled();
       expect(sendEmail).toHaveBeenCalledTimes(2);
       expect(log).toHaveBeenCalled();
@@ -168,7 +190,7 @@ describe("deliverStockAlerts", () => {
     sendEmail.mockRejectedValueOnce(new Error("mailbox full"));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await deliverStockAlerts("org-1", CHECKOUT);
+    await deliverStockAlerts("org-1", "member-1", CHECKOUT);
 
     expect(sendEmail).toHaveBeenCalledTimes(2);
     expect(sendSms).toHaveBeenCalledTimes(2);
@@ -189,14 +211,23 @@ describe("deliverStockAlerts limit", () => {
     sendSms.mockResolvedValue();
   });
 
+  it("leaves a quarter of the hour's messages to the other members", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (let i = 0; i < 70; i++) await deliverStockAlerts("one-noisy-member", "noisy", CHECKOUT);
+    expect(sendEmail).toHaveBeenCalledTimes(45);
+    await deliverStockAlerts("one-noisy-member", "quiet", CHECKOUT);
+    expect(sendEmail).toHaveBeenCalledTimes(46);
+    log.mockRestore();
+  });
+
   it("stops at sixty messages an hour on each channel", async () => {
-    for (let i = 0; i < 70; i++) await deliverStockAlerts("flooded-org", CHECKOUT);
+    for (let i = 0; i < 70; i++) await deliverStockAlerts("flooded-org", `member-${i % 2}`, CHECKOUT);
 
     expect(sendEmail).toHaveBeenCalledTimes(60);
     // Two numbers per alert, counted per message.
     expect(sendSms).toHaveBeenCalledTimes(60);
 
-    await deliverStockAlerts("quiet-org", CHECKOUT);
+    await deliverStockAlerts("quiet-org", "member-1", CHECKOUT);
     expect(sendEmail).toHaveBeenCalledTimes(61);
   });
 });

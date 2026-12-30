@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { accountDb } from "../db/index.js";
 import { member } from "../db/schema.js";
-import { describeError } from "./error-reporting-rules.js";
+import { describeError } from "../../shared/error-reporting-rules.js";
 
 /**
  * The organisation a new session starts in.
