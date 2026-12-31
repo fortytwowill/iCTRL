@@ -113,6 +113,20 @@
       "when": 1798442654183,
       "tag": "0015_former_members",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798708921629,
+      "tag": "0016_clear_shinko_yamashiro",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798741207262,
+      "tag": "0017_dazzling_xavin",
+      "breakpoints": true
     }
   ]
 }

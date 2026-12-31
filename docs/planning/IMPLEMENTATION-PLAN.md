@@ -27,7 +27,8 @@ Statuses come from reading the code. The test commands below were not run while 
 | Item QR labels | Done | `src/components/labels/labelSheet.ts` |
 | Project name and thresholds | Done | `src/pages/Settings.tsx` |
 | Email and SMS alerts | Done | `server/lib/stock-alerts.ts` |
-| AI assistant | Done | `server/routes/ai.ts` |
+| AI agentic assistant: org-scoped lookup tools, record cards, unsaved checkout and return drafts, streaming tool progress | Done | `server/lib/ai-tools.ts`, `server/lib/ai-agent.ts`, `server/routes/ai.ts` |
+| AI workspace: saved chats, persisted cards and drafts, sharing, help, suggestions and monthly cap | Done | `server/routes/ai-workspace.ts`, `src/pages/Assistant.tsx`, workspace tests |
 | Sentry reporting | Done | `server/lib/error-reporting.ts` |
 | Bug reports | Partly done: sent and stored, no way to read them in the app | `server/routes/bug-reports.ts` |
 | English, French and Spanish; light and dark | Done | `src/i18n/index.ts`, `src/theme.ts` |

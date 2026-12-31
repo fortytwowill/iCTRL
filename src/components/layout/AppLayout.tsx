@@ -22,6 +22,7 @@ import { LanguageSwitcher } from "@/components/common/LanguageSwitcher";
 import { BRAND_GRADIENT } from "@/theme";
 import { BrandMark } from "@/components/common/BrandMark";
 import { BugReportDialog } from "@/components/bug-report/BugReportDialog";
+import { AssistantLauncher } from "@/components/assistant/AssistantLauncher";
 import { isSectionActive, navigationFor, type NavItem } from "@/components/layout/navigation";
 import motionClasses from "@/components/ui/motion.module.css";
 
@@ -276,6 +277,7 @@ export function AppLayout() {
         </Box>
 
         <BugReportDialog open={bugReportOpen} onClose={() => setBugReportOpen(false)} />
+        <AssistantLauncher />
       </AppShell.Main>
     </AppShell>
   );

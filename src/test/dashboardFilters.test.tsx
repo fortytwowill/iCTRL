@@ -125,6 +125,31 @@ describe("Dashboard filters", () => {
     categories = [{ id: "cat-1", name: "Hardware" }];
   });
 
+  it("applies the search filter named in the URL", async () => {
+    renderDashboard("/?q=LOW-0001");
+
+    await waitFor(() => {
+      expect(screen.getByText(LOW_STOCK_CODE)).toBeInTheDocument();
+    });
+    expect(screen.queryByText("ITEM-0001")).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue("LOW-0001")).toBeInTheDocument();
+  });
+
+  it("writes the search filter to the URL", async () => {
+    renderDashboard("/");
+
+    fireEvent.change(
+      screen.getByPlaceholderText("Search by item code, vendor name/code, description, category, ABC, quantity..."),
+      { target: { value: "LOW-0001" } },
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("search-probe")).toHaveTextContent(
+        `${SEARCH_PROBE_PREFIX}?q=LOW-0001`,
+      );
+    });
+  });
+
   it("applies the stock filter named in the URL", async () => {
     renderDashboard("/?stock=low");
 

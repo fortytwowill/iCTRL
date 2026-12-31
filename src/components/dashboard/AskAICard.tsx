@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Card, Textarea, Button, Stack, Text } from "@mantine/core";
 import { Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { AiMessageContent } from "@/components/assistant/AiMessageParts";
 import { useAIAssistant, useAIConversation } from "@/hooks/useAIAssistant";
 import { AI_CHAT_MAX_MESSAGE_CHARS } from "@shared/limits";
 
@@ -13,6 +14,15 @@ export function AskAICard() {
   const answer = messages[messages.length - 1];
 
   if (!enabled) return null;
+
+  const hasAnswer = Boolean(answer && (answer.content || answer.cards?.length || answer.drafts?.length));
+  const waiting =
+    isAnswering && !hasAnswer;
+  const status = answer?.tool
+    ? answer.tool.startsWith("draft_")
+      ? t("misc.aiToolDrafting")
+      : t("misc.aiToolLooking")
+    : t("misc.thinking");
 
   return (
     <Card withBorder p="md" radius="md">
@@ -44,15 +54,19 @@ export function AskAICard() {
           </Stack>
         </form>
 
-        {answer?.content && (
-          <Text
-            size="sm"
-            mt="md"
-            c={answer.failed ? "red" : undefined}
-            role={answer.failed ? "alert" : undefined}
-          >
-            {answer.content}
+        {waiting && (
+          <Text size="sm" c="dimmed">
+            {status}
           </Text>
+        )}
+        {hasAnswer && answer && (
+          <AiMessageContent
+            content={answer.content}
+            cards={answer.cards}
+            total={answer.cardTotal}
+            drafts={answer.drafts}
+            failed={answer.failed}
+          />
         )}
       </Stack>
     </Card>

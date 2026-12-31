@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button, Modal, TextInput, Stack, Text, ScrollArea, Box } from "@mantine/core";
 import { Bot, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { AiMessageContent } from "@/components/assistant/AiMessageParts";
 import { useAIAssistant, useAIConversation } from "@/hooks/useAIAssistant";
 import { AI_CHAT_MAX_MESSAGE_CHARS } from "@shared/limits";
 
@@ -19,6 +20,19 @@ export function AIAssistant() {
   };
 
   if (!enabled) return null;
+
+  const last = messages[messages.length - 1];
+  const waiting =
+    isAnswering &&
+    last?.role === "assistant" &&
+    !last.content &&
+    !last.cards?.length &&
+    !last.drafts?.length;
+  const status = last?.tool
+    ? last.tool.startsWith("draft_")
+      ? t("misc.aiToolDrafting")
+      : t("misc.aiToolLooking")
+    : t("misc.thinking");
 
   return (
     <>
@@ -39,7 +53,9 @@ export function AIAssistant() {
           <ScrollArea flex={1} p="md" bg="var(--mantine-color-body)">
             <Stack gap="md">
               {messages
-                .filter((message) => message.content)
+                .filter(
+                  (message) => message.content || message.cards?.length || message.drafts?.length,
+                )
                 .map((message, i) => (
                   <Box
                     key={i}
@@ -51,19 +67,27 @@ export function AIAssistant() {
                     }
                     style={{ borderRadius: "var(--mantine-radius-md)" }}
                   >
-                    <Text
-                      size="sm"
-                      fw={message.role === "user" ? 600 : 400}
-                      c={message.failed ? "red" : undefined}
-                      role={message.failed ? "alert" : undefined}
-                    >
-                      {message.role === "user" ? t("misc.you") : t("misc.ai")}: {message.content}
+                    <Text size="xs" fw={600} c="dimmed">
+                      {message.role === "user" ? t("misc.you") : t("misc.ai")}
                     </Text>
+                    {message.role === "user" ? (
+                      <Text size="sm" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                        {message.content}
+                      </Text>
+                    ) : (
+                      <AiMessageContent
+                        content={message.content}
+                        cards={message.cards}
+                        total={message.cardTotal}
+                        drafts={message.drafts}
+                        failed={message.failed}
+                      />
+                    )}
                   </Box>
                 ))}
-              {isAnswering && (
+              {waiting && (
                 <Text size="sm" c="dimmed">
-                  {t("misc.thinking")}
+                  {status}
                 </Text>
               )}
             </Stack>

@@ -24,7 +24,7 @@ try {
 }
 const detected = typeof navigator !== "undefined" ? navigator.language : null;
 
-void i18n.use(initReactI18next).init({
+export const i18nReady = i18n.use(initReactI18next).init({
   resources: Object.fromEntries(LANGUAGES.map((lang) => [lang, { translation: merge(lang) }])),
   lng: asLanguage(saved) ?? asLanguage(detected) ?? "en",
   fallbackLng: "en",

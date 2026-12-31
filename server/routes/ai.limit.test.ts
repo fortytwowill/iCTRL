@@ -12,38 +12,58 @@ import type * as AiProvider from "../lib/ai-provider.js";
 
 /** Answers wait here while a test holds them open. */
 let held: Promise<void> | null = null;
-const snapshots = vi.fn(async () => ({
-  itemRows: [],
-  total: 0,
-  movements: [],
-  outstanding: [],
-  projectRows: [],
-}));
+const orgLookups = vi.fn();
 const providerCalls = vi.fn();
+const providerState = vi.hoisted(() => ({ failures: 0 }));
 
-vi.mock("../db/index.js", () => ({
-  get accountDb() {
-    return (this as { db?: unknown }).db;
-  },
-  db: { transaction: () => snapshots() }
+vi.mock("../db/index.js", () => {
+  const db = {
+    select: () => {
+      orgLookups();
+      const chain: Record<string, unknown> = {
+        from: () => chain,
+        where: () => chain,
+        limit: () => chain,
+        then: (resolve: (value: unknown) => void, reject: (error: unknown) => void) =>
+          Promise.resolve([{ name: "Organization" }]).then(resolve, reject),
+      };
+      return chain;
+    },
+  };
+  return { db, accountDb: db };
+});
+vi.mock("../lib/ai-tools.js", () => ({
+  assistantTools: () => [
+    { type: "function", function: { name: "find_items", description: "Find", parameters: { type: "object" } } },
+  ],
+  runTool: async () => ({ result: { total: 0, records: [] } }),
 }));
 vi.mock("../lib/abc-thresholds.js", () => ({ readAbcThresholds: async () => ({ A: 20, B: 30, C: 40 }) }));
 vi.mock("../lib/ai-provider.js", async (importOriginal) => ({
   ...(await importOriginal<typeof AiProvider>()),
   readAiConfig: async () => ({ enabled: true, endpoint: "http://provider.test", model: "m", apiKey: "k" }),
-  streamChatCompletion: async function* () {
+  streamChatStep: async function* () {
     providerCalls();
     await held;
-    yield "answer";
+    if (providerState.failures > 0) {
+      providerState.failures -= 1;
+      throw new Error("provider down");
+    }
+    yield { type: "delta", text: "answer" };
+    return { text: "answer", calls: [] };
   },
 }));
 vi.mock("../lib/auth-middleware.js", () => ({
   requireAuth: (req: Record<string, unknown> & { get: (h: string) => string }, _res: unknown, next: () => void) => {
     req.userId = req.get("x-user");
     req.organizationId = req.get("x-org");
+    req.user = { id: req.userId, email: "u@example.test", name: "User", emailVerified: true };
     next();
   },
-  requireOrg: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireOrg: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    req.orgRole = "user";
+    next();
+  },
 }));
 
 describe("POST /api/ai/chat limits", () => {
@@ -53,7 +73,8 @@ describe("POST /api/ai/chat limits", () => {
   beforeEach(async () => {
     vi.resetModules(); // the counts live in the module
     held = null;
-    snapshots.mockClear();
+    providerState.failures = 0;
+    orgLookups.mockClear();
     providerCalls.mockClear();
     const { default: aiRouter } = await import("./ai.js");
     const app = express();
@@ -87,7 +108,6 @@ describe("POST /api/ai/chat limits", () => {
     expect(refused.status).toBe(429);
     expect(Number(refused.retryAfter)).toBeGreaterThan(0);
     expect(refused.text).toContain("Try again");
-    expect(snapshots).toHaveBeenCalledTimes(10);
     expect(providerCalls).toHaveBeenCalledTimes(10);
     // Another member of the same organisation is not held back.
     expect((await ask("u2")).status).toBe(200);
@@ -128,9 +148,9 @@ describe("POST /api/ai/chat limits", () => {
 
   it("frees the slot when answering fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    snapshots.mockRejectedValueOnce(new Error("db down")).mockRejectedValueOnce(new Error("db down"));
-    expect((await ask()).status).toBe(500);
-    expect((await ask()).status).toBe(500);
+    providerState.failures = 2;
+    expect((await ask()).status).toBe(502);
+    expect((await ask()).status).toBe(502);
 
     expect((await ask()).status).toBe(200);
   });

@@ -1,6 +1,7 @@
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Bot,
   ClipboardList,
   MapPin,
   Package,
@@ -25,6 +26,7 @@ interface NavSection {
 const INVENTORY: NavItem = { path: "/", labelKey: "nav.inventory", icon: Package };
 const SCANNER: NavItem = { path: "/scanner", labelKey: "nav.scanner", icon: ScanLine };
 const LOCATIONS: NavItem = { path: "/locations", labelKey: "nav.locations", icon: MapPin };
+const ASSISTANT: NavItem = { path: "/assistant", labelKey: "misc.assistantNav", icon: Bot };
 
 const LOGS: NavSection = {
   labelKey: "nav.logs",
@@ -57,8 +59,8 @@ export function navigationFor({ canWrite, isAdmin, isMasterAdmin }: Access) {
     items: isMasterAdmin ? [MANAGEMENT, CONFIGURATIONS] : [MANAGEMENT],
   };
   return {
-    main: [INVENTORY, SCANNER, LOCATIONS],
+    main: [INVENTORY, SCANNER, LOCATIONS, ASSISTANT],
     sections: isAdmin ? [LOGS, settings] : [LOGS],
-    tabs: canWrite ? [INVENTORY, SCANNER] : [INVENTORY],
+    tabs: canWrite ? [INVENTORY, SCANNER, ASSISTANT] : [INVENTORY, ASSISTANT],
   };
 }

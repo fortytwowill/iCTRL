@@ -1,7 +1,7 @@
-import "@/i18n";
-import i18n from "i18next";
+import i18n, { i18nReady } from "@/i18n";
 
-void i18n.changeLanguage("en");
+await i18nReady;
+await i18n.changeLanguage("en");
 
 // jest-dom 8's root entry augments Jest's `expect`; the /vitest entry is the
 // one that extends vitest's expect with the same matchers.
@@ -63,6 +63,11 @@ if (!hasWindow) {
     configurable: true,
     enumerable: true,
   });
+
+  // jsdom has no FontFaceSet; Mantine Textarea subscribes to its loading events.
+  if (!document.fonts) {
+    Object.defineProperty(document, "fonts", { value: new EventTarget(), configurable: true });
+  }
 
   // jsdom ships no ResizeObserver. Mantine's FloatingIndicator (used by Tabs,
   // SegmentedControl and the AppShell nav) constructs one in a layout effect, so

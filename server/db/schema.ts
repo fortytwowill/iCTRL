@@ -1,4 +1,5 @@
 import { relations, sql } from "drizzle-orm";
+import type { AiMessageData } from "../../shared/ai.js";
 import {
   pgTable,
   text,
@@ -521,4 +522,81 @@ export const bugReports = pgTable(
     // Also read by the per-person quota in server/routes/bug-reports.ts.
     userIdx: index("bug_reports_user_id_idx").on(table.userId),
   }),
+);
+export const aiConversations = pgTable(
+  "ai_conversations",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+    ownerUserId: text("owner_user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("ai_conversations_org_id_uidx").on(table.organizationId, table.id),
+    index("ai_conversations_owner_updated_idx").on(table.organizationId, table.ownerUserId, table.updatedAt),
+  ],
+);
+
+export const aiMessages = pgTable(
+  "ai_messages",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id").notNull(),
+    conversationId: text("conversation_id").notNull(),
+    sequence: integer("sequence").notNull(),
+    role: text("role").notNull(),
+    content: text("content").notNull(),
+    // Cards and drafts shown with the assistant message; null for user rows and plain answers.
+    data: jsonb("data").$type<AiMessageData>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "ai_messages_org_conversation_fk",
+      columns: [table.organizationId, table.conversationId],
+      foreignColumns: [aiConversations.organizationId, aiConversations.id],
+    }).onDelete("cascade"),
+    uniqueIndex("ai_messages_conversation_sequence_uidx").on(table.conversationId, table.sequence),
+    index("ai_messages_org_conversation_sequence_idx").on(table.organizationId, table.conversationId, table.sequence),
+    check("ai_messages_role_check", sql`${table.role} IN ('user', 'assistant')`),
+  ],
+);
+
+export const aiConversationShares = pgTable(
+  "ai_conversation_shares",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id").notNull(),
+    conversationId: text("conversation_id").notNull(),
+    sharedWithUserId: text("shared_with_user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "ai_conversation_shares_org_conversation_fk",
+      columns: [table.organizationId, table.conversationId],
+      foreignColumns: [aiConversations.organizationId, aiConversations.id],
+    }).onDelete("cascade"),
+    uniqueIndex("ai_conversation_shares_conversation_recipient_uidx").on(table.conversationId, table.sharedWithUserId),
+    index("ai_conversation_shares_org_recipient_idx").on(table.organizationId, table.sharedWithUserId),
+  ],
+);
+
+export const aiUsageMonthly = pgTable(
+  "ai_usage_monthly",
+  {
+    organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+    month: text("month").notNull(),
+    cap: integer("cap").default(1_000_000).notNull(),
+    reservedTokens: integer("reserved_tokens").default(0).notNull(),
+    inputTokens: integer("input_tokens").default(0).notNull(),
+    outputTokens: integer("output_tokens").default(0).notNull(),
+    estimatedTokens: integer("estimated_tokens").default(0).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.organizationId, table.month] }),
+    check("ai_usage_monthly_nonnegative_check", sql`${table.cap} >= 0 AND ${table.reservedTokens} >= 0 AND ${table.inputTokens} >= 0 AND ${table.outputTokens} >= 0 AND ${table.estimatedTokens} >= 0`),
+  ],
 );

@@ -23,6 +23,7 @@ import usersRouter from "./routes/users.js";
 import invitationsRouter from "./routes/invitations.js";
 import bugReportsRouter from "./routes/bug-reports.js";
 import aiRouter from "./routes/ai.js";
+import aiWorkspaceRouter from "./routes/ai-workspace.js";
 import { handleUncaughtError } from "./lib/error-handler.js";
 import { noFraming } from "./lib/no-framing.js";
 import { assertEncryptionKeyUsable } from "./lib/secret-box.js";
@@ -102,6 +103,7 @@ app.use("/api/settings", settingsRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/invitations", invitationsRouter);
 app.use("/api/bug-reports", bugReportsRouter);
+app.use("/api/ai", aiWorkspaceRouter);
 app.use("/api/ai", aiRouter);
 
 app.get("/api/health", (_req, res) => {

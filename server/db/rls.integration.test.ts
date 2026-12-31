@@ -69,7 +69,12 @@ describe.skipIf(!adminUrl)("on a real database", () => {
       await owner.db
         .insert(schema.member)
         .values({ id: `member-${org}`, organizationId: org, userId: `user-${org}`, createdAt: now });
-      await owner.db.insert(schema.items).values({ id: `item-${org}`, organizationId: org, itemCode: "X" });
+      await owner.db.insert(schema.items).values({
+        id: `item-${org}`,
+        organizationId: org,
+        itemCode: "X",
+        description: org === "b" ? "ORG-B-SECRET" : "",
+      });
     }
     // Someone who is in no organisation now but wrote A's log.
     await owner.db.insert(schema.user).values({ id: "former", name: "former", email: "former@example.invalid" });
@@ -489,7 +494,7 @@ describe.skipIf(!adminUrl)("on a real database", () => {
     });
     const { default: users } = await import("../routes/users.js");
     const { default: inventory } = await import("../routes/inventory.js");
-    const { buildInventorySnapshot } = await import("../lib/inventory-snapshot.js");
+    const { runTool } = await import("../lib/ai-tools.js");
     const rename = (name: string) =>
       owner.db.update(schema.user).set({ name }).where(eq(schema.user.id, "leaver"));
     const shownName = async () => {
@@ -498,7 +503,8 @@ describe.skipIf(!adminUrl)("on a real database", () => {
         profile: { full_name: string };
       }[];
       const name = logs.find((log) => log.id === "log-leaver")!.profile.full_name;
-      expect(await inOrg("a", () => buildInventorySnapshot("a", "UTC"))).toContain(`| ${name}`);
+      const found = await inOrg("a", () => runTool({ organizationId: "a", canWrite: false }, "find_items", "{}"));
+      expect(JSON.stringify(found.result)).not.toContain("ORG-B-SECRET");
       return name;
     };
     const remove = () => withRouter(users, (call) => call("DELETE", "/leaver"));

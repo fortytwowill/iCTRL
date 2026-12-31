@@ -19,6 +19,7 @@ const Locations = lazy(() => import("./pages/Locations"));
 const InputLogs = lazy(() => import("./pages/InputLogs"));
 const OutputLogs = lazy(() => import("./pages/OutputLogs"));
 const Configurations = lazy(() => import("./pages/Configurations"));
+const Assistant = lazy(() => import("./pages/Assistant"));
 const Settings = lazy(() => import("./pages/Settings"));
 const ProfileSettings = lazy(() => import("./pages/ProfileSettings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -95,6 +96,7 @@ const App = () => (
             <Route path="/" element={<Dashboard />} />
             <Route path="/scanner" element={<Scanner />} />
             <Route path="/locations" element={<Locations />} />
+            <Route path="/assistant" element={<Assistant />} />
             <Route path="/logs/input" element={<InputLogs />} />
             <Route path="/logs/output" element={<OutputLogs />} />
             <Route

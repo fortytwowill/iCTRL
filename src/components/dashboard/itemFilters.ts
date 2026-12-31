@@ -27,6 +27,9 @@ export const STATUS_LABEL_KEYS: Record<StockStatus, string> = {
 /** The one dashboard filter kept in the address bar, so a link can open a filtered dashboard. */
 export const STOCK_FILTER_PARAM = "stock";
 
+/** The dashboard search query kept in the address bar, so a link can open a filtered dashboard. */
+export const SEARCH_FILTER_PARAM = "q";
+
 /** The stock filter's values in the address bar. Links to them are shared, so they keep their spelling. */
 const STOCK_FILTER_VALUES: Record<StockStatus, string> = { ok: "ok", low: "low", out: "out", over: "overstock" };
 

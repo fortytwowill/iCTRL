@@ -66,7 +66,7 @@ Versions are the ones resolved in `bun.lock`.
 | `/api/users` | Members and roles |
 | `/api/invitations` | Invitations |
 | `/api/bug-reports` | Submit a bug report |
-| `/api/ai` | `POST /chat`, streamed as one JSON object per line |
+| `/api/ai` | `POST /chat` and workspace conversation, share, turn and usage routes. Assistant turns stream NDJSON events: text deltas, tool names, record cards, drafts, done and error |
 | `/api/health` | Public health check that does not touch the database |
 
 A handler ends its `catch` with `sendRouteError` (`server/lib/route-errors.ts`): `RequestError` answers 400, `ConflictError` answers 409, and anything else is logged and answers 500. Duplicate names and item codes also answer 409. Rate limits answer 429. `server/lib/request-values.ts` parses untyped input.
@@ -77,7 +77,7 @@ Request bodies are limited to 64 KiB on `/api/auth` and 1 MB elsewhere, where th
 
 - PostgreSQL 19 in `compose.yaml` and CI. [GETTING_STARTED.md](../GETTING_STARTED.md) says older versions are untested.
 - The schema is `server/db/schema.ts`: 15 tables, described in [BACKEND-SCHEMA.md](BACKEND-SCHEMA.md).
-- Migrations are SQL files in `server/drizzle/`, numbered `0000` to `0011`. `bun run db:generate` writes one and `bun run db:migrate` applies them.
+- Migrations are SQL files in `server/drizzle/`, numbered `0000` to `0017`. `bun run db:generate` writes one and `bun run db:migrate` applies them.
 - Migrations only go forward. There is no rollback command, so back up first ([DEPLOYMENT.md](../DEPLOYMENT.md)).
 - With Compose, data lives in the `pgdata` volume on the operator's machine.
 
@@ -147,7 +147,8 @@ How each one behaves:
 
 - **Email.** Confirmation, reset and sign-in links use the operator's transport only. Organization mail prefers the organization's own Resend key, and its saved From address is used only with that key (`server/lib/email.ts`).
 - **Alerts.** Each stock write calls `dispatchStockAlerts` after its transaction commits. A channel sends only when it is on and has recipients, and each recipient gets a separate message. Sending happens in the background, failures are logged, and an SMS is never retried. The email switch affects alert emails only. Without the organization's own Resend key, only its members get the email (`server/lib/alert-recipients.ts`).
-- **AI.** The server reads a text snapshot in a read-only transaction, shortens long values, marks it as data rather than instructions, sends it with the conversation to `{endpoint}/chat/completions`, and streams the answer. Times in the snapshot use the asker's time zone, or UTC when none is sent.
+- **AI.** Each turn runs a bounded tool loop (`server/lib/ai-agent.ts`) against `{endpoint}/chat/completions`: the model receives the system prompt, bounded conversation history and OpenAI-style tool definitions for lookup tools (items, one item, locations, projects, logs) and, for roles that can write, draft tools. Lookup tools filter by the session organization and return at most 20 clipped records; tools never write inventory data. Events stream as NDJSON. "Today" uses the asker's time zone, or UTC when none is sent.
+- **AI workspace.** Each turn streams the same tool loop and stores the conversation in `ai_messages`; assistant rows keep cards, card count and drafts in `data`. The workspace also stores conversations, same-organization shares and monthly usage. Owners manage their conversations; active recipients have read-only access. The server reserves estimated tokens before provider work and settles or releases the reservation afterward; aborted or failed turns save nothing. Only master admins can read the aggregate monthly token count and cap; the response contains no prompts, answers or per-user details.
 - **Settings.** `GET /api/settings` never returns the email, SMS, alert, AI or Sentry rows. Each has its own route in `server/routes/settings.ts`, and no route returns a saved secret. Saved provider keys are encrypted with `SETTINGS_ENCRYPTION_KEY` and opened only to call the provider.
 
 ## Sensitive data and who sees it
@@ -157,6 +158,7 @@ How each one behaves:
 | Passwords | Nobody | Better Auth stores a hash in `account.password` |
 | Member names and email addresses | `admin` and `master_admin` | Every member sees names in the logs |
 | Pending invitations | `admin` and `master_admin` | `GET /api/invitations` |
+| AI monthly usage | `master_admin` | Aggregate token count and cap only; no prompts, answers or per-user details |
 | Resend key, Twilio token, AI key | Nobody | The API reports only whether one is saved |
 | Alert email addresses and phone numbers | `master_admin` | Configurations |
 | Sentry DSN | Every member | A DSN is public by design |
@@ -166,7 +168,7 @@ How each one behaves:
 
 What leaves the server:
 
-- The AI provider gets the conversation and a text snapshot: up to 500 items, 100 recent movements with people's names, 300 open checkouts and 200 projects (`server/routes/ai.ts`).
+- The AI provider gets the question, bounded chat history with earlier card and draft summaries, the system prompt and the tool results the model asks for: at most 20 clipped records per lookup and up to 20 cards per turn (`server/lib/ai-agent.ts`, `server/lib/ai-tools.ts`). Stored chats remain private unless the owner shares them with named members.
 - Sentry gets the error type, message and stack, after email addresses, phone numbers and link tokens are removed.
 - Twilio and the mail provider get the recipients and the message.
 
@@ -188,6 +190,7 @@ The operator controls the server, the database and the backups.
 | Kiri as the documented runtime | Not decided. The files stay standard, so other engines work | Docker as the documented runtime |
 | Account email uses only the operator's transport | A reset link must not travel on a tenant's provider (`server/lib/email.ts`) | Using the organization's key |
 | AI through a server route with a saved provider | Not decided | Puter, called from the browser |
+| Assistant lookup tools | Read-only tools scoped to the organization; draft tools only for roles that can write, producing unsaved Scanner prefill | Model-supplied SQL, URLs, arbitrary tool names or write tools |
 | Rate limits in memory | One process is the supported setup (`server/lib/rate-limit.ts`) | Database counters, named as the upgrade path |
 | Vitest on Node.js | Its module mocking does not work on Bun (`.github/workflows/ci.yml`) | Vitest on Bun |
 | No pixel comparison in browser tests | Fonts differ between machines (`playwright.config.ts`) | Screenshot baselines |

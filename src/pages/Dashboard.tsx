@@ -14,6 +14,7 @@ import { AskAICard } from "@/components/dashboard/AskAICard";
 import { ItemFilterBar } from "@/components/dashboard/ItemFilterBar";
 import {
   NO_ITEM_FILTERS,
+  SEARCH_FILTER_PARAM,
   STOCK_FILTER_PARAM,
   filterRows,
   hasActiveItemFilters,
@@ -46,17 +47,34 @@ export default function Dashboard() {
   const locationsQuery = useLocations();
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [localFilters, setLocalFilters] = useState(NO_ITEM_FILTERS);
+  const [localFilters, setLocalFilters] = useState<ItemFilterState>(() => ({
+    ...NO_ITEM_FILTERS,
+    search: searchParams.get(SEARCH_FILTER_PARAM) ?? "",
+  }));
   const filters: ItemFilterState = {
     ...localFilters,
     stock: stockFilterFromUrl(searchParams.get(STOCK_FILTER_PARAM)),
   };
-  const changeFilters = ({ stock, ...local }: Partial<ItemFilterState>) => {
-    setLocalFilters((current) => ({ ...current, ...local }));
-    if (stock === undefined || stock === filters.stock) return;
+  const changeFilters = ({ stock, search, ...local }: Partial<ItemFilterState>) => {
+    setLocalFilters((current) => ({
+      ...current,
+      ...local,
+      ...(search !== undefined ? { search } : {}),
+    }));
+    if (stock === undefined && search === undefined) return;
     const next = new URLSearchParams(searchParams);
-    if (stock) next.set(STOCK_FILTER_PARAM, stockFilterValue(stock));
-    else next.delete(STOCK_FILTER_PARAM);
+    let changed = false;
+    if (stock !== undefined && stock !== filters.stock) {
+      if (stock) next.set(STOCK_FILTER_PARAM, stockFilterValue(stock));
+      else next.delete(STOCK_FILTER_PARAM);
+      changed = true;
+    }
+    if (search !== undefined) {
+      if (search) next.set(SEARCH_FILTER_PARAM, search);
+      else next.delete(SEARCH_FILTER_PARAM);
+      changed = true;
+    }
+    if (!changed) return;
     // Changing a filter must not leave a step in the back stack.
     setSearchParams(next, { replace: true });
   };

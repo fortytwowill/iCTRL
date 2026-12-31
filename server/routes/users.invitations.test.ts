@@ -42,6 +42,7 @@ vi.mock("../db/index.js", () => ({
 }));
 
 vi.mock("../db/schema.js", () => ({
+  aiConversationShares: { name: "ai_conversation_shares" },
   formerMembers: {},
   invitation: { name: "invitation" },
   member: { name: "member" },
@@ -95,7 +96,7 @@ describe("a member who loses standing", () => {
 
   it("has the invitations from and to them cancelled on removal", async () => {
     expect((await call("DELETE", "")).status).toBe(200);
-    expect(deletedFrom).toEqual(["member", "invitation", "invitation"]);
+    expect(deletedFrom).toEqual(["ai_conversation_shares", "member", "invitation", "invitation"]);
   });
 
   it("has their invitations cancelled on demotion", async () => {

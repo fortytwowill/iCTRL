@@ -50,7 +50,7 @@ The order is inferred from the problem statement above and the main navigation i
 | 12 | Stock alerts by email and SMS |
 | 13 | Low-stock thresholds and a custom name for "Projects" |
 | 14 | English, French and Spanish, light and dark mode |
-| 15 | Read-only AI assistant |
+| 15 | Read-only AI assistant: saved, searchable chats, read-only inventory answers and same-organization sharing |
 | 16 | Sentry error reporting and in-app bug reports |
 | 17 | Setup wizard that imports existing inventory |
 | 18 | Project consumption export |
@@ -154,6 +154,7 @@ UTF-8 files with comma separators. Text that a spreadsheet would run as a formul
 | AI questions | 10 a minute for each member with 2 running; 60 a minute for each organization with 6 running | `server/lib/rate-limit.ts` |
 | AI snapshot | 200 characters for each value, 120,000 for all items and 40,000 for each other section | `server/routes/ai.ts` |
 | AI answer | 60 seconds and 10 MB of provider stream | `server/routes/ai.ts`, `server/lib/ai-provider.ts` |
+| AI monthly tokens (planned) | 1,000,000 per organization by default; master admin can configure. Provider-reported tokens or labeled estimates | Planned `ai_usage_monthly` |
 | Alert messages | 60 an hour and 200 a day, for each organization and channel; the stock changes of one member can use 45 and 150 of them | `server/lib/rate-limit.ts` |
 | Password sign-ins | 30 attempts an hour for each address; browsers that have signed in to the account before have 30 of their own | `server/lib/rate-limit.ts` |
 | Account mail | 5 reset, 5 confirmation and 5 sign-in links an hour for each address from one network address, 15 of each from all of them; a browser that has signed in to the account before has 5 of each of its own; 60 an hour and 200 a day from one network address to all addresses; more are dropped without telling the caller | `server/lib/rate-limit.ts` |
@@ -185,9 +186,17 @@ A requirement for later. It should export, for one project, the quantity used, q
 - Billing, subscriptions and plan limits. They were removed in the fork.
 - Product analytics. `src/i18n/locales/areas/public.ts` tells users there is none.
 - Selling to customers: sales orders and point of sale. Inferred from the problem statement above.
-- An AI assistant that changes data. `server/routes/ai.ts` gives the model no tools.
+- An AI assistant that changes data. The model gets read-only lookup tools and draft tools that only prepare unsaved Scanner forms; `server/lib/ai-tools.ts` never writes inventory data.
 
 Purchase orders, bundles, serial and batch tracking, and reports once had menu links with no page behind them (`src/components/layout/AppLayout.tsx`). Whether they are out of scope or postponed is not decided.
+
+## AI assistant
+
+- Every member, including `read_only`, can use the dashboard card, dashboard dialog and `/assistant` workspace for saved, searchable private conversations and inventory questions.
+- Each turn runs one tool loop: the model calls permission-filtered tools scoped to the organization, the server streams tool progress, record cards (items, locations, projects, movements) and plain-text answers. Read-only roles get lookup tools only.
+- Draft tools prepare a checkout or return as an unsaved card. A draft opens the normal Scanner flow prefilled; nothing is saved until the user confirms there.
+- Conversations stay private unless the owner shares one with active members of the same organization. Recipients can read persisted cards and drafts, but cannot rename, delete, reshare or add turns.
+- The default monthly cap is 1,000,000 tokens per organization. Master admins see estimated aggregate usage and the cap, including in-progress reservations; prompts, answers and per-user details stay hidden.
 
 ## Success signal
 
