@@ -185,6 +185,17 @@ Write both type columns with `ledgerEntry()` from `shared/entry-types.ts`.
 | `old_row` | jsonb | Yes | The row before the change |
 | `new_row` | jsonb | No | The row after an update |
 
+### AI assistant
+
+Four organization-owned tables. Every row carries `organization_id`; RLS restricts access to the organization. Routes additionally enforce owner or active-share access. Removing a member revokes their shares.
+
+| Table | Holds | Notes |
+| --- | --- | --- |
+| `ai_conversations` | `id`, `organization_id`, `owner_user_id`, `title`, `created_at`, `updated_at` | Owner/org listing index |
+| `ai_messages` | `id`, `organization_id`, `conversation_id`, `sequence`, `role`, `content`, `data`, `created_at` | Only `user` and `assistant`; unique conversation/sequence; `data` is nullable jsonb holding the assistant turn's cards, card count and drafts |
+| `ai_conversation_shares` | `id`, `organization_id`, `conversation_id`, `shared_with_user_id`, `created_at` | Unique conversation/recipient; composite constraint prevents cross-org references |
+| `ai_usage_monthly` | organization, UTC month, cap, reserved, input/output and estimated tokens | One row per organization/month; atomic reservation; aggregate only |
+
 ### Settings and reports
 
 `settings` has `id`, `key` (required) and `value` (JSON text). A key is unique in an organization. The Resend key, Twilio token and AI key inside `value` are encrypted (`server/lib/secret-box.ts`); rows saved before that hold plain text until `bun run db:seal-settings` runs.
@@ -283,6 +294,7 @@ This is what the API allows. "All" means all four roles; "writers" means `master
 | Own name, language, label sheet | Self | At sign-up | Self | Nobody |
 | Bug reports | Nobody | Any signed-in person | Nobody | Nobody |
 | Asking the AI assistant | All | Not applicable | Not applicable | Not applicable |
+| Assistant chats | Owner and active same-org share recipients | Owner | Owner | Owner; deleting chat cascades messages and shares |
 
 The screens are stricter in one place: only the master admin sees member management.
 

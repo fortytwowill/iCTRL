@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "./render";
 import { MantineProvider } from "@mantine/core";
+import { MemoryRouter } from "react-router-dom";
 import Locations from "@/pages/Locations";
 import { theme } from "@/theme";
 
@@ -31,11 +32,13 @@ function renderPage() {
   // env="test" drops the closing animation, which would keep a closed dialog on
   // screen long enough for these assertions to pass.
   render(
-    <MantineProvider theme={theme} env="test">
-      <QueryClientProvider client={client}>
-        <Locations />
-      </QueryClientProvider>
-    </MantineProvider>,
+    <MemoryRouter>
+      <MantineProvider theme={theme} env="test">
+        <QueryClientProvider client={client}>
+          <Locations />
+        </QueryClientProvider>
+      </MantineProvider>
+    </MemoryRouter>,
   );
   return client;
 }

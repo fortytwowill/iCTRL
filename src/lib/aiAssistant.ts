@@ -1,51 +1,20 @@
 import i18n from "@/i18n";
 import { expireSessionOn401, serverReason } from "@/lib/api";
+import { aiClientSettings, consumeAiStream } from "@/lib/aiStream";
+import type { AiHistoryMessage, AiStreamEvent } from "@shared/ai";
 
-export interface AIChatMessage {
-  role: "user" | "assistant";
-  content: string;
-}
-
-type AIStreamResult = { ok: true } | { ok: false; error: string };
-
-type StreamEvent = { type: "delta"; text: string } | { type: "done" } | { type: "error"; message: string };
-
-/** One NDJSON line from POST /api/ai/chat; anything else is ignored. */
-function parseEvent(line: string): StreamEvent | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(line);
-  } catch {
-    return null;
-  }
-  if (typeof parsed !== "object" || parsed === null || !("type" in parsed)) return null;
-  if (parsed.type === "delta" && "text" in parsed && typeof parsed.text === "string") {
-    return { type: "delta", text: parsed.text };
-  }
-  if (parsed.type === "done") return { type: "done" };
-  if (parsed.type === "error" && "message" in parsed && typeof parsed.message === "string") {
-    return { type: "error", message: parsed.message };
-  }
-  return null;
-}
-
-/** Closing the caller (aborting `signal`) is not a failure. */
-export async function streamAIAnswer(
-  messages: AIChatMessage[],
-  onDelta: (text: string) => void,
+export async function streamAssistantEvents(
+  messages: AiHistoryMessage[],
+  onEvent: (event: AiStreamEvent) => void,
   signal: AbortSignal,
-): Promise<AIStreamResult> {
+): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const res = await fetch("/api/ai/chat", {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      // The snapshot's days have to match the days these screens show.
-      body: JSON.stringify({
-        messages,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      }),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]),
+      body: JSON.stringify({ messages, ...aiClientSettings() }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(150_000)]),
     });
     if (!res.ok) {
       expireSessionOn401(res.status);
@@ -54,26 +23,7 @@ export async function streamAIAnswer(
         error: (await serverReason(res)) || i18n.t("misc.requestFailed", { status: res.status }),
       };
     }
-    if (!res.body) return { ok: false, error: i18n.t("misc.aiCutOff") };
-
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        const event = parseEvent(line.trim());
-        if (!event) continue;
-        if (event.type === "delta") onDelta(event.text);
-        else if (event.type === "error") return { ok: false, error: event.message };
-        else return { ok: true };
-      }
-    }
-    return { ok: false, error: i18n.t("misc.aiCutOff") };
+    return await consumeAiStream(res, onEvent);
   } catch (error) {
     if (signal.aborted) return { ok: true };
     if (error instanceof DOMException && error.name === "TimeoutError") {

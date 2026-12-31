@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, Group, Select, Stack, Text, TextInput, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { CheckCircle2, Package, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router-dom";
 import { LoadError } from "@/components/common/LoadError";
 import { BarcodeScanner } from "@/components/scanner/BarcodeScanner";
-import { useCheckoutCart } from "@/components/scanner/checkoutCart";
+import { useCheckoutCart, type CheckoutLine, type ScannerPrefill } from "@/components/scanner/checkoutCart";
 import { ScannedItemsList } from "@/components/scanner/ScannedItemsList";
 import surfaces from "@/components/ui/surfaces.module.css";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useCheckoutItemsBatch,
+  useItems,
   useItemReturnAllocations,
   useLookupItemByCode,
   useProjects,
@@ -19,6 +21,7 @@ import {
 import { useProjectLabel } from "@/hooks/useOrgSettings";
 import { ApiError } from "@/lib/api";
 import { playErrorBeep, playSuccessBeep } from "@/lib/beep";
+import { notifyError } from "@/lib/notify";
 import { parseQRCode } from "@/lib/qrParser";
 import type { Item } from "@/types/inventory";
 
@@ -47,11 +50,15 @@ function offerUndo(label: string, undoLabel: string, undo: () => void) {
 
 export default function Scanner() {
   const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [mode, setMode] = useState<ScannerMode>("checkout");
   const cart = useCheckoutCart();
   const [scannedItem, setScannedItem] = useState<Item | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [quantity, setQuantity] = useState(1);
+  // A prefill applies once per history entry, even before the cleared route state renders.
+  const appliedPrefill = useRef<string | null>(null);
 
   const { canWrite } = useAuth();
   const lookupItem = useLookupItemByCode();
@@ -59,17 +66,71 @@ export default function Scanner() {
   const returnItem = useReturnItem();
   const isProcessing = lookupItem.isPending || checkoutItemsBatch.isPending || returnItem.isPending;
 
+  const itemsQuery = useItems();
   const projectsQuery = useProjects();
   const { data: projects } = projectsQuery;
   const { data: projectLabel } = useProjectLabel();
   const allocationsQuery = useItemReturnAllocations(
     mode === "return" && scannedItem ? scannedItem.item_code : undefined,
   );
-  const { data: returnAllocations } = allocationsQuery;
+  const { data: returnAllocations, isLoading: allocationsLoading } = allocationsQuery;
 
   const activeProjects = useMemo(() => (projects ?? []).filter((project) => project.is_active), [projects]);
   const selectedReturnAllocation = returnAllocations?.find((entry) => entry.project_id === selectedProjectId);
   const checkoutTotalQuantity = cart.lines.reduce((sum, line) => sum + line.quantity, 0);
+
+  // A draft card from the assistant hands over what to prefill; nothing is confirmed here.
+  useEffect(() => {
+    const prefill = (location.state as { aiDraft?: ScannerPrefill } | null)?.aiDraft;
+    if (!prefill) return;
+    const allItems = itemsQuery.data;
+    const allProjects = projectsQuery.data;
+    if (!allItems || !allProjects) return;
+    if (appliedPrefill.current === location.key) return;
+    appliedPrefill.current = location.key;
+    const clearRoute = () => navigate(location.pathname, { replace: true, state: null });
+
+    if (prefill.kind === "checkout") {
+      const projectOk = allProjects.some(
+        (project) => project.project_id === prefill.projectId && project.is_active,
+      );
+      const byCode = new Map(allItems.map((item) => [item.item_code.toLowerCase(), item]));
+      const lines: CheckoutLine[] = [];
+      for (const requested of prefill.items) {
+        const item = byCode.get(requested.itemCode.toLowerCase());
+        if (!item || item.amount <= 0) continue;
+        if (lines.some((line) => line.item.item_code === item.item_code)) continue;
+        const wanted = Math.min(requested.quantity, item.amount);
+        if (wanted < 1) continue;
+        lines.push({ item, quantity: wanted });
+      }
+      if (!projectOk || lines.length === 0) {
+        notifyError(t("misc.aiDraftStale"));
+        clearRoute();
+        return;
+      }
+      cart.setLines(lines);
+      setMode("checkout");
+      setSelectedProjectId(prefill.projectId);
+      clearRoute();
+      return;
+    }
+
+    const item = allItems.find(
+      (candidate) => candidate.item_code.toLowerCase() === prefill.itemCode.toLowerCase(),
+    );
+    const projectOk = allProjects.some((project) => project.project_id === prefill.projectId);
+    if (!item || !projectOk) {
+      notifyError(t("misc.aiDraftStale"));
+      clearRoute();
+      return;
+    }
+    setMode("return");
+    setScannedItem(item);
+    setSelectedProjectId(prefill.projectId);
+    setQuantity(prefill.quantity);
+    clearRoute();
+  }, [location.key, location.pathname, location.state, navigate, itemsQuery.data, projectsQuery.data, cart, t]);
 
   const resetReturn = () => {
     setScannedItem(null);
@@ -120,6 +181,8 @@ export default function Scanner() {
   useEffect(() => {
     if (mode !== "return") return;
     if (!scannedItem) return;
+    // Keep a prefilled project and quantity while the allocations request is still loading.
+    if (allocationsLoading) return;
     if (!returnAllocations || returnAllocations.length === 0) {
       setSelectedProjectId("");
       return;
@@ -129,7 +192,7 @@ export default function Scanner() {
       setSelectedProjectId(returnAllocations[0].project_id);
       setQuantity(1);
     }
-  }, [mode, scannedItem, returnAllocations, selectedProjectId]);
+  }, [mode, scannedItem, allocationsLoading, returnAllocations, selectedProjectId]);
 
   useEffect(() => {
     if (mode !== "return") return;

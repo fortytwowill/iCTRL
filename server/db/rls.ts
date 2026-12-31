@@ -72,6 +72,10 @@ export const RULES: Record<string, Policy[]> = {
   verification: [accountAccess],
   organization: [accountAccess],
   bug_reports: [accountAccess],
+  ai_conversations: [orgIsolation],
+  ai_messages: [orgIsolation],
+  ai_conversation_shares: [orgIsolation],
+  ai_usage_monthly: [orgIsolation],
 };
 
 export function rlsStatements(): string[] {

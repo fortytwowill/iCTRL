@@ -6,6 +6,10 @@ export interface CheckoutLine {
   quantity: number;
 }
 
+export type ScannerPrefill =
+  | { kind: "checkout"; projectId: string; items: { itemCode: string; quantity: number }[] }
+  | { kind: "return"; projectId: string; itemCode: string; quantity: number };
+
 export function addScan(lines: readonly CheckoutLine[], item: Item): { lines: CheckoutLine[]; added: boolean } {
   const current = lines.find((line) => line.item.item_code === item.item_code);
   if (!current) return { lines: [...lines, { item, quantity: 1 }], added: true };
@@ -32,6 +36,7 @@ export function useCheckoutCart() {
 
   return {
     lines,
+    setLines: (next: readonly CheckoutLine[]) => update(next),
     scan: (item: Item): boolean => {
       const { lines: next, added } = addScan(latest.current, item);
       update(next);

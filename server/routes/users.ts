@@ -1,7 +1,7 @@
 import type { Response } from "express";
 import { and, eq, inArray, ne, or } from "drizzle-orm";
 import { db, type Tx } from "../db/index.js";
-import { formerMembers, member, user } from "../db/schema.js";
+import { aiConversationShares, formerMembers, member, user } from "../db/schema.js";
 import type { AuthRequest } from "../lib/auth-middleware.js";
 import { RequestError } from "../lib/errors.js";
 import { cancelInvitationsFrom, cancelInvitationsTo } from "../lib/invitations.js";
@@ -139,6 +139,12 @@ router.delete("/:userId", requireOrgAdmin, async (req: AuthRequest, res) => {
       if (isOrgAdminRole(target.role)) await requireAnotherAdmin(tx, organizationId, target.id);
 
       // Only the membership: the account may belong to other organisations.
+      await tx.delete(aiConversationShares).where(
+        and(
+          eq(aiConversationShares.organizationId, organizationId),
+          eq(aiConversationShares.sharedWithUserId, target.user_id),
+        ),
+      );
       await tx.delete(member).where(memberRow(organizationId, target.id));
       await tx
         .insert(formerMembers)

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createServer, type RequestListener, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { AiProviderError, aiEndpointProblem, streamChatCompletion, type AiConfig } from "./ai-provider.js";
+import { AiProviderError, aiEndpointProblem, streamChatStep, type AiConfig } from "./ai-provider.js";
 import { BlockedAddressError } from "./public-http.js";
 
 // ai-provider.ts reads settings through org-settings, which opens the database; the stream needs none.
@@ -14,29 +14,40 @@ const servers: Server[] = [];
 
 async function serve(handler: RequestListener) {
   const requests: { url?: string; authorization?: string }[] = [];
+  const bodies: string[] = [];
   const server = createServer((req, res) => {
     requests.push({ url: req.url, authorization: req.headers.authorization });
-    handler(req, res);
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      bodies.push(Buffer.concat(chunks).toString("utf8"));
+      handler(req, res);
+    });
   });
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { port: (server.address() as AddressInfo).port, requests };
+  return { port: (server.address() as AddressInfo).port, requests, bodies };
 }
 
-function ask(endpoint: string): Promise<string[]> {
-  return collect(
-    streamChatCompletion(
-      { ...CONFIG, endpoint },
-      [{ role: "user", content: "hi" }],
-      new AbortController().signal,
-    ),
+async function run(
+  endpoint: string,
+  request: { tools?: Parameters<typeof streamChatStep>[1]["tools"]; toolChoice?: "none" } = {},
+) {
+  const stream = streamChatStep(
+    { ...CONFIG, endpoint },
+    { messages: [{ role: "user", content: "hi" }], ...request },
+    new AbortController().signal,
   );
+  const deltas: string[] = [];
+  for (;;) {
+    const next = await stream.next();
+    if (next.done) return { deltas, text: next.value.text, calls: next.value.calls };
+    deltas.push(next.value.text);
+  }
 }
 
-async function collect(stream: AsyncGenerator<string>): Promise<string[]> {
-  const out: string[] = [];
-  for await (const piece of stream) out.push(piece);
-  return out;
+async function ask(endpoint: string): Promise<string[]> {
+  return (await run(endpoint)).deltas;
 }
 
 afterEach(async () => {
@@ -49,7 +60,7 @@ afterEach(async () => {
   );
 });
 
-describe("streamChatCompletion", () => {
+describe("streamChatStep", () => {
   beforeEach(() => {
     vi.stubEnv("AI_ALLOW_PRIVATE_ENDPOINTS", "true");
   });
@@ -69,8 +80,60 @@ describe("streamChatCompletion", () => {
       res.end();
     });
 
-    expect(await ask(`http://127.0.0.1:${provider.port}/v1`)).toEqual(["Stock ", "fine."]);
+    const answer = await run(`http://127.0.0.1:${provider.port}/v1`);
+    expect(answer.deltas).toEqual(["Stock ", "fine."]);
+    expect(answer.calls).toEqual([]);
     expect(provider.requests).toEqual([{ url: "/v1/chat/completions", authorization: "Bearer k" }]);
+  });
+
+  it("merges fragmented tool calls and keeps extra_content", async () => {
+    const provider = await serve((_req, res) => {
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      for (const chunk of [
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"find_items","arguments":"{\\"sta"}}]}}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"tus\\":\\"low\\"}"}}]}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":1,"id":"c2","type":"function","function":{"name":"draft_return","arguments":"{}"},"extra_content":{"k":"v"}}]}}]}\n\n',
+        "data: [DONE]\n\n",
+      ]) {
+        res.write(chunk);
+      }
+      res.end();
+    });
+
+    const answer = await run(`http://127.0.0.1:${provider.port}/v1`);
+
+    expect(answer.deltas).toEqual(["Hi"]);
+    expect(answer.text).toBe("Hi");
+    expect(answer.calls).toEqual([
+      { id: "c1", type: "function", function: { name: "find_items", arguments: '{"status":"low"}' } },
+      {
+        id: "c2",
+        type: "function",
+        function: { name: "draft_return", arguments: "{}" },
+        extra_content: { k: "v" },
+      },
+    ]);
+  });
+
+  it("sends tools and tool_choice only when given", async () => {
+    const provider = await serve((_req, res) => {
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      res.end('data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n');
+    });
+    const tools = [
+      {
+        type: "function" as const,
+        function: { name: "find_items", description: "Find items", parameters: { type: "object" } },
+      },
+    ];
+
+    await run(`http://127.0.0.1:${provider.port}/v1`, { tools, toolChoice: "none" });
+    await run(`http://127.0.0.1:${provider.port}/v1`);
+
+    expect(JSON.parse(provider.bodies[0])).toMatchObject({ tools, tool_choice: "none", stream: true });
+    expect(JSON.parse(provider.bodies[1])).not.toHaveProperty("tools");
+    expect(JSON.parse(provider.bodies[1])).not.toHaveProperty("tool_choice");
   });
 
   it("throws AiProviderError carrying the status", async () => {

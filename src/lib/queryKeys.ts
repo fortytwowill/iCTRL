@@ -13,6 +13,10 @@ export type OrgQueryKey = ReturnType<typeof key>;
 export const queryKeys = {
   abcThresholds: key("abcThresholds"),
   aiAssistantConfig: key("aiAssistantConfig"),
+  aiUsage: key("aiUsage"),
+  aiConversation: key("aiConversation"),
+  aiConversations: key("aiConversations"),
+  aiConversationShares: key("aiConversationShares"),
   alertSettings: key("alertSettings"),
   categories: key("categories"),
   emailSettings: key("emailSettings"),

@@ -13,9 +13,21 @@ export interface AiConfig {
   apiKey: string;
 }
 
-export interface AiMessage {
-  role: "system" | "user" | "assistant";
-  content: string;
+export interface ToolCall {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+  extra_content?: unknown;
+}
+
+export type ProviderMessage =
+  | { role: "system" | "user"; content: string }
+  | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+export interface ProviderTool {
+  type: "function";
+  function: { name: string; description: string; parameters: Record<string, unknown> };
 }
 
 export function aiConfigFrom(raw: Record<string, unknown>): AiConfig {
@@ -87,15 +99,63 @@ export class AiProviderError extends Error {
   }
 }
 
-function deltaText(chunk: unknown): string {
-  if (typeof chunk !== "object" || chunk === null || !("choices" in chunk)) return "";
+/** The text and tool-call fragments carried by one SSE chunk. */
+function chunkDelta(chunk: unknown): { text: string; toolCalls: unknown[] } {
+  if (typeof chunk !== "object" || chunk === null || !("choices" in chunk)) {
+    return { text: "", toolCalls: [] };
+  }
   const { choices } = chunk;
-  if (!Array.isArray(choices)) return "";
+  if (!Array.isArray(choices)) return { text: "", toolCalls: [] };
   const first: unknown = choices[0];
-  if (typeof first !== "object" || first === null || !("delta" in first)) return "";
+  if (typeof first !== "object" || first === null || !("delta" in first)) {
+    return { text: "", toolCalls: [] };
+  }
   const { delta } = first;
-  if (typeof delta !== "object" || delta === null || !("content" in delta)) return "";
-  return typeof delta.content === "string" ? delta.content : "";
+  if (typeof delta !== "object" || delta === null) return { text: "", toolCalls: [] };
+  const text = "content" in delta && typeof delta.content === "string" ? delta.content : "";
+  const toolCalls =
+    "tool_calls" in delta && Array.isArray(delta.tool_calls) ? delta.tool_calls : [];
+  return { text, toolCalls };
+}
+
+interface PartialCall {
+  index?: number;
+  id: string;
+  name: string;
+  args: string;
+  extra?: unknown;
+}
+
+function argumentText(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+/** Folds provider tool-call fragments into complete calls, keeping their order. */
+function mergeToolCall(slots: PartialCall[], raw: unknown): void {
+  if (typeof raw !== "object" || raw === null) return;
+  const fragment = raw as Record<string, unknown>;
+  const index = typeof fragment.index === "number" ? fragment.index : undefined;
+  const id = typeof fragment.id === "string" ? fragment.id : undefined;
+  const fn =
+    typeof fragment.function === "object" && fragment.function !== null
+      ? (fragment.function as Record<string, unknown>)
+      : undefined;
+  const name = fn && typeof fn.name === "string" ? fn.name : undefined;
+  const args = fn ? argumentText(fn.arguments) : "";
+
+  let slot: PartialCall | undefined;
+  if (index !== undefined) slot = slots.find((candidate) => candidate.index === index);
+  else if (id !== undefined) slot = slots[slots.length - 1]?.id === id ? slots[slots.length - 1] : undefined;
+  else slot = slots[slots.length - 1];
+  if (!slot) {
+    slot = { index, id: id ?? "", name: "", args: "" };
+    slots.push(slot);
+  }
+  if (id !== undefined && !slot.id) slot.id = id;
+  if (name !== undefined) slot.name += name;
+  slot.args += args;
+  if (fragment.extra_content !== undefined) slot.extra = fragment.extra_content;
 }
 
 /** A provider that never ends a line must not grow the buffer without limit. */
@@ -104,14 +164,21 @@ const MAX_LINE_LENGTH = 1_000_000;
  * so this is far more than the text a user ever sees. */
 const MAX_REPLY_BYTES = 10_000_000;
 
-export async function* streamChatCompletion(
+export async function* streamChatStep(
   c: AiConfig,
-  messages: AiMessage[],
+  request: { messages: ProviderMessage[]; tools?: ProviderTool[]; toolChoice?: "none" },
   signal: AbortSignal,
-): AsyncGenerator<string> {
+): AsyncGenerator<{ type: "delta"; text: string }, { text: string; calls: ToolCall[] }, void> {
   const url = new URL(`${c.endpoint}/chat/completions`);
   // Saved before https was required. A local address is refused by `post` instead.
   if (sendsKeyInClear(url) && !isLocalUrl(url)) throw new InsecureEndpointError();
+  const body = {
+    model: c.model,
+    messages: request.messages,
+    stream: true,
+    ...(request.tools?.length ? { tools: request.tools } : {}),
+    ...(request.toolChoice ? { tool_choice: request.toolChoice } : {}),
+  };
   const res = await post(url, {
     headers: {
       Authorization: `Bearer ${c.apiKey}`,
@@ -120,7 +187,7 @@ export async function* streamChatCompletion(
       // node:http does not decompress.
       "Accept-Encoding": "identity",
     },
-    body: JSON.stringify({ model: c.model, messages, stream: true }),
+    body: JSON.stringify(body),
     signal,
     allowPrivate: privateEndpointsAllowed(),
   });
@@ -128,6 +195,9 @@ export async function* streamChatCompletion(
   const decoder = new TextDecoder();
   let buffer = "";
   let received = 0;
+  let text = "";
+  let finished = false;
+  const slots: PartialCall[] = [];
   try {
     const status = res.statusCode ?? 502;
     if (status < 200 || status >= 300) throw new AiProviderError(status);
@@ -142,18 +212,33 @@ export async function* streamChatCompletion(
         const line = raw.trim();
         if (!line.startsWith("data:")) continue;
         const payload = line.slice(5).trim();
-        if (payload === "[DONE]") return;
+        if (payload === "[DONE]") {
+          finished = true;
+          break;
+        }
         let parsed: unknown;
         try {
           parsed = JSON.parse(payload);
         } catch {
           continue;
         }
-        const piece = deltaText(parsed);
-        if (piece) yield piece;
+        const delta = chunkDelta(parsed);
+        for (const rawCall of delta.toolCalls) mergeToolCall(slots, rawCall);
+        if (delta.text) {
+          text += delta.text;
+          yield { type: "delta", text: delta.text };
+        }
       }
+      if (finished) break;
     }
   } finally {
     res.destroy();
   }
+  const calls: ToolCall[] = slots.map((slot) => ({
+    id: slot.id,
+    type: "function",
+    function: { name: slot.name, arguments: slot.args },
+    ...(slot.extra !== undefined ? { extra_content: slot.extra } : {}),
+  }));
+  return { text, calls };
 }

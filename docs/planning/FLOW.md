@@ -36,6 +36,7 @@ Alert emails and texts contain no link.
 | `/logs/input` | Input logs | Additions, restocks, returns, upward corrections | Any member; editing shows for administrators |
 | `/logs/output` | Output logs | Checkouts, returns, downward corrections | Any member; editing shows for administrators |
 | `/manage` | Management | Project name, thresholds, members | Menu shows it to administrators; see the note |
+| `/assistant` | Assistant | Saved conversations, lookup tools, record cards, unsaved drafts, sharing, help and usage | Any member, including `read_only` |
 | `/configurations` | Configurations | Email, SMS, alerts, AI and Sentry | `master_admin` |
 | `/profile-settings` | Profile settings | Name, password, label sheet | Any member |
 | `/admin` | None | Redirects to `/admin/accounts` | `admin`, `master_admin` |
@@ -74,7 +75,9 @@ Check materials out to a project. This needs at least one item in stock and one 
 - **Find low stock:** the dashboard banner links to `/?stock=low`. Closing the banner hides it until the tab closes.
 - **Print labels:** press the QR button on one item, or choose Bulk QR Print, tick items and print them on the saved label sheet.
 - **Export:** the dashboard exports the filtered items. Each log exports its filtered rows. Both cover only the rows the page loaded, at most 1,000.
-- **Ask the AI:** when it is set up, every member sees a question box and an AI Assistant button on the dashboard.
+- **Ask the AI:** when it is set up, every member sees a question box and an AI Assistant button on the dashboard. Answers stream with tool progress and record cards; drafts open prefilled Scanner forms and change nothing by themselves.
+- **Assistant workspace:** Ctrl/Cmd+K opens `/assistant` with the question held in memory, never in the URL. A new conversation offers four suggested questions. Each turn sends saved conversation history to the server's lookup tools, streams text, record cards and draft cards, and saves cards and drafts with the answer. Chats are private by default; owners can share them read-only with active members of the same organization. The help text warns answers may be incomplete. Master admins see estimated aggregate monthly usage and cap, never chat content.
+- **Draft from the assistant:** a checkout or return draft card opens `/scanner` with the project and cart or return item prefilled. Nothing is saved until the user presses the confirm button there. If the item, project or stock changed meanwhile, invalid parts are skipped and a notice asks the user to review the form. A record card link opens the dashboard with `/?q=<code>` or Locations with `?q=<name>`.
 - **Invite someone:** a master admin opens Management, presses "Invite user", and picks an address and a role. The default role is "Read only".
 - **Wrong account on an invitation:** the page explains it and offers "Sign out and use another account".
 - **Cancel or go back:** dialogs close without saving. Pages keep no drafts.
@@ -107,7 +110,9 @@ Errors from the server show the server's own message. A read that gets no answer
 | Remove a member | Confirmation; same rules as above | Row disappears at once | Message | Row returns with the reason | Stays |
 | Save Configurations cards | Fields for each service; complete before turning on | Button spinner | Saved on the button for 2 s | Problem under the field, or a red message | Stays |
 | Update Password | Current password; rules; both entries match | Button spinner | Saved on the button for 2 s, fields clear | Red message, stays until closed | Stays |
-| Ask AI | A question; assistant set up; rate limit | Spinner in the box, "Thinking…" in the dialog | Answer appears as it is written | The reason in red where the answer would be | Stays |
+| Ask AI | A question; assistant set up; rate limit | Tool status while the answer streams | Text, record cards and draft cards appear as they arrive | The reason in red where the answer would be; Retry in the workspace | Stays |
+| Review a draft from the assistant | Draft card; project and item still usable | Opens Scanner with project and items or return item prefilled | Scanner shows the prefilled form; nothing saved yet | Orange notice when details could not be prefilled | Stays on Scanner until the user confirms |
+| Failed assistant turn | Chat open; provider failed | Spinner | Retryable error; question remains visible; nothing saved | Error message | Stays |
 | Submit a bug report | Description; image up to 5 MB | Button spinner | Green message, dialog closes | Red message, stays until closed | Stays |
 
 An invitation has two more outcomes. If the address is already invited, the dialog closes with a message. If the email could not be sent, the invitation is kept and the message says so.
